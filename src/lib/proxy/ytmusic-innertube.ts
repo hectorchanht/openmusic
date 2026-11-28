@@ -307,7 +307,7 @@ export function pickCaptionTrack(tracks: YtCaptionTrack[]): YtCaptionTrack | nul
 		return 4;
 	};
 	const score = (c: YtCaptionTrack) => (c.kind === 'asr' ? 10 : 0) + langRank(c.languageCode);
-	return [...tracks].sort((a, b) => score(a) - score(b))[0];
+	return tracks.toSorted((a, b) => score(a) - score(b))[0];
 }
 
 /** quick-261024-lyr — the video description (videoDetails.shortDescription), trimmed. */

@@ -119,8 +119,7 @@ export function setCachedAudioUrl(uid: string, quality: string, url: string): vo
 	const keys = Object.keys(record);
 	if (keys.length > MAX_ENTRIES) {
 		const oldest = keys
-			.slice()
-			.sort((a, b) => (record[a]?.t ?? 0) - (record[b]?.t ?? 0))
+			.toSorted((a, b) => (record[a]?.t ?? 0) - (record[b]?.t ?? 0))
 			.slice(0, keys.length - MAX_ENTRIES);
 		for (const k of oldest) delete record[k];
 	}

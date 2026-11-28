@@ -492,7 +492,7 @@ function better(a: Track, b: Track, preferred?: SourceId): Track {
  * 偏偏喜歡你 into its 320K ringtone before any official/variant partition ran).
  */
 export function preferenceOrder(tracks: Track[], preferred?: SourceId): Track[] {
-	return [...tracks].sort((a, b) => comparePreference(a, b, preferred));
+	return tracks.toSorted((a, b) => comparePreference(a, b, preferred));
 }
 
 /**

@@ -150,7 +150,7 @@ export function generateChart(
 	// Median line window → the break-grid phrase step (§4.1.4).
 	const windows: number[] = [];
 	for (let i = 0; i < lines.length; i++) windows.push(Math.max(0, lineEnd(lines, i, dur) - lines[i].time));
-	const sortedW = [...windows].sort((a, b) => a - b);
+	const sortedW = windows.toSorted((a, b) => a - b);
 	const medianWindow = sortedW.length ? sortedW[Math.floor(sortedW.length / 2)] : 0;
 	const phraseStep = Math.min(1.6, Math.max(0.8, medianWindow / 2));
 

@@ -432,7 +432,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	function playListNext() {
 		// Reversed: each playNext splices at current+1, so feeding the list backwards lands it
 		// after current in its ORIGINAL order.
-		for (const x of [...tabList].reverse()) player.playNext(x);
+		for (const x of tabList.toReversed()) player.playNext(x);
 		toast.show(t('toast.playingNext'));
 		hapticTick();
 		listMenuOpen = false;

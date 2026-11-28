@@ -571,7 +571,7 @@ export function interludeSegmentsFromSpans(
 ): InterludeSegment[] {
 	const out: InterludeSegment[] = [];
 	let cursor = 0;
-	const sorted = spans.slice().sort((a, b) => a.start - b.start);
+	const sorted = spans.toSorted((a, b) => a.start - b.start);
 	for (const s of sorted) {
 		if (s.start > cursor + JOINT_EPS) out.push({ start: snapTenth(cursor), end: snapTenth(s.start) });
 		cursor = Math.max(cursor, s.end);

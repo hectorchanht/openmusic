@@ -119,7 +119,7 @@ function batchKey(lines: string[], to: string, opts?: TranslateOptions): string 
 	// (a skipped segment stays in its source language), so segment batches key on
 	// it — the same lines under a different skip set must never serve each other's
 	// cached stitch. Non-segment keys are byte-identical to before.
-	const segKey = opts?.segments ? `:seg${hash([...(opts.skip ?? [])].sort().join(','))}` : '';
+	const segKey = opts?.segments ? `:seg${hash((opts.skip ?? []).toSorted().join(','))}` : '';
 	return `openmusic:lyrics-tr:${CACHE_VER}:${to}:${hash(lines.join('|'))}${segKey}`;
 }
 

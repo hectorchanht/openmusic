@@ -5810,7 +5810,7 @@ class Player {
 			//     cache layers (collectCoverCandidates itself never writes) so rows converge.
 			const candidates = (await collectCoverCandidates(this.current)) ?? [];
 			if (myGen !== this.playGen) return;
-			const ordered = [...candidates].sort(
+			const ordered = candidates.toSorted(
 				(a, b) => (a.source === 'itunes' ? 0 : 1) - (b.source === 'itunes' ? 0 : 1)
 			);
 			const pool = ordered.filter((c) => hasHttpsScheme(c.url) && c.url !== url && !isCoverUrlDead(c.url));

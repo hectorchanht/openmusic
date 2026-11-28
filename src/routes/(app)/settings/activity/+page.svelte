@@ -23,7 +23,7 @@
 	}
 
 	// Newest-first for the viewer (the store keeps the buffer oldest-first for cheap append/cap).
-	const rows = $derived([...actionLog.entries].reverse());
+	const rows = $derived(actionLog.entries.toReversed());
 
 	/** HH:MM:SS.mmm in local time — the resolution needed to reason about sub-second auto-advance. */
 	function fmtTime(ms: number): string {

@@ -284,8 +284,8 @@ export function addVersion(
 	if (dup) return { rec: pinVersion(rec, dup.id, voter) ?? rec, id: dup.id, duplicate: true };
 	const added: LyricsRecord = { v: 1, versions: [...rec.versions, { ...v, reporters: [], pins: [] }] };
 	const pinned = pinVersion(added, v.id, voter) ?? added;
-	const kept = [...pinned.versions]
-		.sort((a, b) => Number(visible(b)) - Number(visible(a)) || byCanon(a, b))
+	const kept = pinned.versions
+		.toSorted((a, b) => Number(visible(b)) - Number(visible(a)) || byCanon(a, b))
 		.slice(0, MAX_VERSIONS);
 	// The just-added version is never the one evicted (it is pinned and newest among its ties).
 	return { rec: { v: 1, versions: kept }, id: v.id, duplicate: false };
@@ -321,7 +321,7 @@ export function canonicalVersion(rec: LyricsRecord): PublicLyricVersion | null {
 }
 
 export function maintainerVersions(rec: LyricsRecord): MaintainerLyricVersion[] {
-	return [...rec.versions].sort(byCanon).map(({ id, lrc, cls, t, pins, reporters, by }) => ({
+	return rec.versions.toSorted(byCanon).map(({ id, lrc, cls, t, pins, reporters, by }) => ({
 		id,
 		lrc,
 		cls,

@@ -47,7 +47,7 @@ export function pickTileName(
 ): string {
 	if (!candidates.length) return (canonical ?? '').trim();
 	// Most-represented first; every branch below inherits this ordering as its tie-break.
-	const ranked = [...candidates].sort((a, b) => b.trackCount - a.trackCount);
+	const ranked = candidates.toSorted((a, b) => b.trackCount - a.trackCount);
 	const tag = (artistLang ?? '').trim();
 
 	if (tag && tag !== 'auto' && tag !== 'off') {

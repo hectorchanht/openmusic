@@ -183,7 +183,7 @@ export function publicItems(rec: ThreadRecord): PublicComment[] {
 
 /** The maintainer view: everything, with a report COUNT and hidden flag — still never the hashes. */
 export function maintainerItems(rec: ThreadRecord): MaintainerComment[] {
-	return [...rec.items].sort(newestFirst).map(({ id, name, text, t, reporters }) => ({
+	return rec.items.toSorted(newestFirst).map(({ id, name, text, t, reporters }) => ({
 		id,
 		name,
 		text,

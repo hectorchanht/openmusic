@@ -589,7 +589,7 @@
 		// their ORIGINAL text in the corresponding output slot so index alignment +
 		// showTr/translateMode (below/replace) render unchanged. Include skip in the key so
 		// toggling the whitelist re-runs the effect.
-		const key = `${t.uid}:${lang}:${n}:${skip.slice().sort().join(',')}`;
+		const key = `${t.uid}:${lang}:${n}:${skip.toSorted().join(',')}`;
 		if (trKey === key && !forceRun) return;
 		// quick-261121-trfix (Hector 2026-11-21 00:48): WHOLE-SONG SKIP PRE-GATE —
 		// ahead of the cache serve and ahead of ANY fetch. When the song's majority
