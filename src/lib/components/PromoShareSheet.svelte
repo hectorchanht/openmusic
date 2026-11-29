@@ -20,7 +20,7 @@
 	import { toast } from '$lib/stores/toast.svelte';
 	import { orderedPromoLangs, renderShort, whatsappUrl, SENDER_MAX } from '$lib/services/promo-message';
 	import { t } from '$lib/i18n';
-	import { Button, Switch, Tabs } from '@dawn-studio/astryx-svelte';
+	import { Button, IconButton, Switch, Tabs, TextInput } from '@dawn-studio/astryx-svelte';
 
 	const langs = $derived(orderedPromoLangs(promoShare.defaultLang));
 	const message = $derived(promoShare.message());
@@ -88,13 +88,14 @@
 			onChange={(v) => (promoShare.lang = v as typeof promoShare.lang)}
 		/>
 
-		<label class="lbl" for="promo-sender">{t('promo.senderLabel')}</label>
-		<input
-			id="promo-sender"
-			class="txt"
-			type="text"
+		<!-- Fleet step 7b: Astryx TextInput — 0.2.1 forwards maxlength/autocomplete.
+		     value + onchange (not bind): setSender keeps the raw typing in the field
+		     while persisting the cleaned value, so every keystroke must pass through it. -->
+		<TextInput
+			class="sender-ax"
+			label={t('promo.senderLabel')}
 			value={promoShare.sender}
-			oninput={(e) => promoShare.setSender(e.currentTarget.value)}
+			onchange={(v) => promoShare.setSender(v)}
 			maxlength={SENDER_MAX}
 			placeholder={t('promo.senderPlaceholder')}
 			autocomplete="nickname"
@@ -109,33 +110,37 @@
 		<div class="bubble" data-testid="promo-message" lang={promoShare.lang === 'yue' ? 'zh-HK' : promoShare.lang}>{message}</div>
 
 		<div class="actions">
-			<!-- Fleet step 7: Astryx Button (primary). The WhatsApp anchor stays a
-			     native <a> — the port's Button (0.1.1) has no href mode. -->
+			<!-- Fleet step 7: Astryx Button (primary). Fleet step 7b: the WhatsApp
+			     anchor is a Button in href mode too (0.2.0+) — its WhatsApp brand
+			     green rides the .btn-wa-ax override, an identity colour like the
+			     app's other brand surfaces. -->
 			<Button variant="primary" size="lg" class="btn-ax" onclick={() => void copyFull()} data-testid="promo-copy">
 				{#if copied === 'full'}<Check size={18} />{:else}<Copy size={18} />{/if}
 				{t('promo.copy')}
 			</Button>
-			<a
-				class="btn wa"
+			<Button
+				variant="primary"
+				size="lg"
+				class="btn-ax btn-wa-ax"
 				href={whatsappUrl(message)}
 				target="_blank"
 				rel="noopener"
 				onclick={() => promoShare.countWhatsApp()}
-				use:tapBounce
 				data-testid="promo-wa"
 			>
 				<Send size={18} />
 				{t('promo.whatsapp')}
-			</a>
+			</Button>
 		</div>
 
 		{#if shortText}
 			<p class="lbl short-lbl">{t('promo.short')}</p>
 			<div class="short-row">
 				<p class="short-text">{shortText}</p>
-				<button class="icon-btn" aria-label={t('promo.copy')} onclick={() => void copyShort()} use:tapBounce>
+				<!-- Fleet step 7b: Astryx IconButton (was the hand-rolled .icon-btn). -->
+				<IconButton label={t('promo.copy')} onclick={() => void copyShort()}>
 					{#if copied === 'short'}<Check size={18} />{:else}<Copy size={18} />{/if}
-				</button>
+				</IconButton>
 			</div>
 		{/if}
 
@@ -158,20 +163,19 @@
 	/* Fleet step 7: the language strip is Astryx Tabs now (was .langs/.pill). */
 	:global(.langs-ax) { padding: 8px 2px 0; }
 	.lbl { display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-muted); margin: 14px 4px 6px; }
-	.txt { width: 100%; min-height: 44px; padding: 12px 14px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; color: var(--color-text); font-family: inherit; font-size: 1rem; box-sizing: border-box; }
+	/* Fleet step 7b: the sender field is an Astryx TextInput (.sender-ax). */
+	:global(.sender-ax) { margin: 14px 4px 0; }
 	.hint { margin: 6px 4px 0; font-size: 0.75rem; color: var(--color-text-muted); }
 	.bubble { margin-top: 14px; padding: 14px; border-radius: 14px; background: var(--color-surface); border: 1px solid var(--color-border); color: var(--color-text); font-size: 0.9375rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 	.actions { display: flex; gap: 10px; margin-top: 12px; }
-	/* .btn now serves ONLY the WhatsApp anchor (the port's Button has no href
-	   mode); the copy actions are Astryx Buttons (.btn-ax). */
-	.btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 12px; border-radius: 12px; font-size: 0.9375rem; font-weight: 700; border: none; cursor: pointer; text-decoration: none; box-sizing: border-box; }
-	.btn.wa { background: #25d366; color: #0b2e17; }
+	/* Both actions are Astryx Buttons (.btn-ax); the WhatsApp one keeps its brand
+	   green via .btn-wa-ax (identity colour, not a theme token). */
 	.actions :global(.btn-ax) { flex: 1; }
+	.actions :global(.btn-wa-ax.ax-button) { background: #25d366; color: #0b2e17; }
 	:global(.btn-ghost-ax) { width: 100%; margin-top: 14px; border: 1px solid var(--color-border); }
 	.short-lbl { margin-top: 18px; }
 	.short-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--color-surface); border: 1px solid var(--color-border); }
 	.short-text { flex: 1; margin: 0; font-size: 0.875rem; line-height: 1.45; color: var(--color-text); overflow-wrap: anywhere; }
-	.icon-btn { flex: 0 0 auto; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; border: none; background: var(--color-surface-2); color: var(--color-text); cursor: pointer; }
 	/* Fleet step 7: the include-track toggle is an Astryx Switch now. */
 	:global(.include-track) { padding: 12px 4px 0; }
 </style>

@@ -316,20 +316,22 @@
 						void submitCode();
 					}}
 				>
-					<label class="field">
-						<span>{t('account.codeLabel')}</span>
-						<input
-							type="text"
-							inputmode="numeric"
-							pattern="[0-9]*"
-							autocomplete="one-time-code"
-							maxlength={6}
-							placeholder="123456"
-							bind:value={code}
-							oninput={() => (code = code.replace(/[^0-9]/g, '').slice(0, 6))}
-							disabled={verifying}
-						/>
-					</label>
+					<!-- Fleet step 7b: the code field is an Astryx TextInput now — the
+					     port's 0.2.1 forwards inputmode/pattern/maxlength, so the numeric
+					     keyboard + one-time-code contract survives the swap. The digits-only
+					     sanitize rides onchange (fires per input event, like oninput did). -->
+					<TextInput
+						label={t('account.codeLabel')}
+						class="om-code"
+						inputmode="numeric"
+						pattern="[0-9]*"
+						autocomplete="one-time-code"
+						maxlength={6}
+						placeholder="123456"
+						bind:value={code}
+						onchange={(v) => (code = v.replace(/[^0-9]/g, '').slice(0, 6))}
+						isDisabled={verifying}
+					/>
 					{#if codeErrorKey}
 						<p class="error">{t(codeErrorKey)}</p>
 					{/if}
@@ -352,8 +354,8 @@
 				>
 					<!-- Fleet step 7: Astryx TextInput — the label is always rendered
 					     (a11y upgrade over the span+input pairing); type=email keeps
-					     the email keyboard. The code field below stays native: the
-					     port (0.1.1) cannot forward inputmode/pattern/maxlength. -->
+					     the email keyboard. (Step 7b: the code field above converted
+					     too, once 0.2.1 forwarded the native attributes.) -->
 					<TextInput
 						label={t('account.emailLabel')}
 						type="email"
@@ -433,9 +435,6 @@
 	.hint { color: var(--color-text-muted); font-size: 0.8125rem; margin: 0 0 12px; line-height: 1.5; }
 	.hint.net { margin-top: -6px; }
 	.sent { background: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface-2)); border: 1px solid var(--color-primary); border-radius: 12px; padding: 12px 14px; font-size: 0.875rem; line-height: 1.5; margin: 0; }
-	.field { display: flex; flex-direction: column; gap: 6px; font-size: 0.8125rem; color: var(--color-text-muted); margin-bottom: 12px; }
-	.field input { background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 10px; color: var(--color-text); padding: 12px 14px; font-size: 1rem; width: 100%; box-sizing: border-box; }
-	.field input:focus { /* quick-261102-s0k: focus token, >=3:1 on every theme */ outline: 2px solid var(--color-focus); outline-offset: 0; border-color: transparent; }
 	.error { color: #ff5d73; font-size: 0.8125rem; margin: 0 0 12px; }
 	/* quick-261020-onefill — one-tap recent-email chips. Pill buttons, muted; the email
 	   text itself is the label, so no i18n key needed. */
@@ -447,9 +446,12 @@
 	.diag { color: var(--color-text-muted); font-family: ui-monospace, monospace; font-size: 0.6875rem; line-height: 1.5; margin: -6px 0 12px; overflow-wrap: anywhere; opacity: 0.85; }
 	/* quick-261020-code — the 6-digit code form under the link-sent notice. The input
 	   is digits-only and centered with wide letter-spacing so the code reads as one
-	   block; the Verify button reuses the .send style. */
+	   block; the Verify button reuses the .send style. Fleet step 7b: the field is an
+	   Astryx TextInput (.om-code) — the bespoke code typography moves onto its inner
+	   input via :global (parent scoped styles cannot reach component roots). */
 	.codeform { margin-top: 12px; }
-	.codeform .field input { text-align: center; font-size: 1.5rem; letter-spacing: 0.5em; text-indent: 0.5em; font-family: ui-monospace, monospace; font-weight: 700; }
+	:global(.om-code) { margin-bottom: 12px; }
+	:global(.om-code .ax-field__control .ax-field__input) { text-align: center; font-size: 1.5rem; letter-spacing: 0.5em; text-indent: 0.5em; font-family: ui-monospace, monospace; font-weight: 700; }
 	/* Fleet step 7: the Astryx Buttons (.om-send) keep the old .send full-width shape. */
 	:global(.om-send) { width: 100%; }
 	/* quick-261020-google — the divider + second sign-in path. */

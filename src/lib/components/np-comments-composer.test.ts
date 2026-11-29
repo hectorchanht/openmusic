@@ -32,7 +32,10 @@ describe('NpComments composer — Post on top, counter inside, drafts kept', () 
 
 	it('the counter renders inside the textarea wrap, after the textarea', () => {
 		const wrap = src.indexOf('class="ta-wrap"');
-		const area = src.indexOf('</textarea>');
+		// Fleet step 7b: the field is a self-closing Astryx TextArea component now —
+		// the pin's intent (counter after the field, inside the wrap) is unchanged;
+		// the marker is the end of the field's AxScope block.
+		const area = src.indexOf('</AxScope>', src.indexOf('class="cm-text"'));
 		const count = src.indexOf("t('comments.remaining'");
 		expect(wrap).toBeGreaterThan(-1);
 		expect(area).toBeGreaterThan(wrap);

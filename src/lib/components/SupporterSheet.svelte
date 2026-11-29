@@ -38,7 +38,7 @@
 	} from '$lib/config/sponsored';
 	import { track } from '$lib/posthog';
 	import { t } from '$lib/i18n';
-	import { Button, Switch } from '@dawn-studio/astryx-svelte';
+	import { Button, IconButton, Switch, TextInput } from '@dawn-studio/astryx-svelte';
 
 	// Tip-key verify state (ported verbatim from the old /settings/sponsored page).
 	let supporter = $state(false);
@@ -229,17 +229,20 @@
 
 		<!-- The one real tip rail: the Gumroad tip jar (same destination as the
 		     home header's ☕ Tip jar). Ko-fi / GitHub Sponsors buttons were removed
-		     2026-10-24 — their URLs were empty "coming soon" placeholders. -->
-		<a
-			class="cta"
+		     2026-10-24 — their URLs were empty "coming soon" placeholders.
+		     Fleet step 7b: an Astryx Button in href mode (the port gained one in
+		     0.2.0) — same destination, same tracking call. -->
+		<Button
+			variant="primary"
+			size="lg"
+			class="cta-ax"
 			href={TIP_JAR_URL}
 			target="_blank"
 			rel="noopener"
-			use:tapBounce
 			onclick={() => track('tip_jar_opened', { location: 'supporter_sheet' })}
 		>
 			<HandCoins size={18} /> Tip on Gumroad
-		</a>
+		</Button>
 
 		<!-- quick-261023-support: the old /settings/sponsored page, folded in. -->
 		<div class="verify-sect">
@@ -249,12 +252,12 @@
 					<!-- Fleet step 7: Astryx Switch (was the hand-rolled .switch). -->
 					<Switch label="Hide tip jar button" checked={hideStrip} onchange={(c) => toggleHideStrip(c)} />
 					<p class="vhint">Supporters can hide the tip jar button anytime.</p>
-					<label class="vlbl" for="sheet-key-saved">Your license key</label>
+					<!-- Fleet step 7b: Astryx TextInput (read-only) + IconButton copy. -->
 					<div class="keyrow">
-						<input id="sheet-key-saved" class="vtxt mono" type="text" value={key} readonly aria-readonly="true" tabindex={-1} />
-						<button class="vbtn icon" use:tapBounce onclick={() => void copyKey()} aria-label="Copy license key" title="Copy license key">
+						<TextInput class="key-ax" label="Your license key" value={key} isReadOnly tabindex={-1} />
+						<IconButton label="Copy license key" tooltip="Copy license key" onclick={() => void copyKey()}>
 							{#if copied}<Check size={18} />{:else}<Copy size={18} />{/if}
-						</button>
+						</IconButton>
 					</div>
 					{#if copied}<p class="vcopied" role="status">Copied — paste it on another device or in another app.</p>{/if}
 					{#if wallListed}
@@ -266,24 +269,25 @@
 			{:else}
 				<div class="vcard">
 					<p class="vmsg">Already tipped? Enter the license key from your tip receipt.</p>
-					<label class="vlbl" for="sheet-key">Gumroad license key</label>
+					<!-- Fleet step 7b: Astryx TextInput — 0.2.1 forwards autocapitalize /
+					     spellcheck / autocomplete, and its onEnter is the IME-safe Enter
+					     (replaces the hand-rolled keydown). Copy is an IconButton. -->
 					<div class="keyrow">
-						<input
-							id="sheet-key"
-							class="vtxt mono"
-							type="text"
+						<TextInput
+							class="key-ax"
+							label="Gumroad license key"
 							bind:value={key}
 							placeholder="8XXXXXXX-8XXXXXXX-8XXXXXXX-8XXXXXXX"
 							autocapitalize="off"
 							autocorrect="off"
-							spellcheck="false"
+							hasSpellCheck={false}
 							autocomplete="off"
-							disabled={verifying}
-							onkeydown={(e) => { if (e.key === 'Enter') void verify(); }}
+							isDisabled={verifying}
+							onEnter={() => void verify()}
 						/>
-						<button class="vbtn icon" use:tapBounce onclick={() => void copyKey()} disabled={!key.trim()} aria-label="Copy license key" title="Copy license key">
+						<IconButton label="Copy license key" tooltip="Copy license key" onclick={() => void copyKey()} isDisabled={!key.trim()}>
 							{#if copied}<Check size={18} />{:else}<Copy size={18} />{/if}
-						</button>
+						</IconButton>
 					</div>
 					{#if copied}<p class="vcopied" role="status">Copied.</p>{/if}
 					<!-- Supporters wall opt-in (2026-10-24): OFF by default; the name
@@ -291,27 +295,25 @@
 					<!-- Fleet step 7: Astryx Switch (was the hand-rolled .switch). -->
 					<Switch class="wallchk" label="Add my name to the public Supporters wall" bind:checked={wallOptIn} isDisabled={verifying} />
 					{#if wallOptIn}
-						<label class="vlbl" for="sheet-wall-name">Display name</label>
-						<input
-							id="sheet-wall-name"
-							class="vtxt"
-							type="text"
+						<!-- Fleet step 7b: Astryx TextInputs — the hard public-display
+						     maxlength caps (40/80) ride the forwarded native attribute. -->
+						<TextInput
+							class="wall-ax"
+							label="Display name"
 							bind:value={wallName}
 							maxlength={40}
 							placeholder="How your name appears on the wall"
 							autocomplete="off"
-							disabled={verifying}
+							isDisabled={verifying}
 						/>
-						<label class="vlbl wallmsg-lbl" for="sheet-wall-msg">Message <span class="opt">(optional)</span></label>
-						<input
-							id="sheet-wall-msg"
-							class="vtxt"
-							type="text"
+						<TextInput
+							class="wall-ax"
+							label="Message (optional)"
 							bind:value={wallMessage}
 							maxlength={80}
 							placeholder="One short line — thanks, a favourite song, anything kind"
 							autocomplete="off"
-							disabled={verifying}
+							isDisabled={verifying}
 						/>
 						<p class="vhint">Only your display name and message are shown — never your key or email. Untick and verify again anytime to remove your listing.</p>
 					{/if}
@@ -354,27 +356,26 @@
 	.body { margin: 8px 4px 0; font-size: 0.875rem; color: var(--color-text-muted); line-height: 1.5; }
 	.tip-title { margin: 16px 4px 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-muted); }
 	.tip-note { margin: 6px 4px 0; font-size: 0.8125rem; color: var(--color-text-muted); }
-	.cta { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 12px; padding: 13px; border-radius: 12px; font-size: 0.9375rem; font-weight: 700; background: var(--color-primary); color: var(--color-on-primary); /* quick-261102-rrb */ text-decoration: none; border: none; cursor: pointer; box-sizing: border-box; }
+	/* Fleet step 7b: the Gumroad CTA is an Astryx Button (href mode) — full width
+	   + the old top margin; its paint is the primary variant's. */
+	:global(.cta-ax) { width: 100%; margin-top: 12px; }
 	/* Supporters wall opt-in (2026-10-24). */
 	:global(.wallchk) { margin-top: 12px; }
-	.wallmsg-lbl { margin-top: 12px; }
-	.vlbl .opt { text-transform: none; letter-spacing: 0; font-weight: 400; }
 	.wall-link { color: var(--color-primary); font-weight: 700; text-decoration: none; }
-	/* Verify section (ported from the old /settings/sponsored page). */
+	/* Verify section (ported from the old /settings/sponsored page). Fleet step 7b:
+	   the key + wall fields are Astryx TextInputs (.key-ax / .wall-ax) and the copy
+	   controls are IconButtons — the .vlbl/.vtxt/.vbtn rules are deleted with the
+	   native fields they styled. */
 	.verify-sect { margin-top: 16px; }
 	.vcard { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; padding: 14px; }
 	.vmsg { margin: 0 0 12px; font-size: 0.875rem; line-height: 1.5; color: var(--color-text); display: flex; align-items: center; gap: 8px; }
-	.vlbl { display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-muted); margin: 0 0 6px; }
-	.vtxt { width: 100%; min-height: 44px; padding: 12px 14px; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 12px; color: var(--color-text); font-family: inherit; font-size: 0.875rem; }
-	.vtxt.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-	.vtxt:disabled { opacity: 0.6; }
 	.verr { color: #e5484d; font-size: 0.8125rem; margin: 8px 0 0; }
-	.keyrow { display: flex; gap: 8px; align-items: stretch; margin-top: 12px; }
-	.keyrow .vtxt { flex: 1; min-width: 0; }
-	.vbtn.icon { width: 44px; min-height: 44px; margin-top: 0; padding: 0; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; }
+	/* flex-end: the copy IconButton (44px) aligns with the field's input, below its label. */
+	.keyrow { display: flex; gap: 8px; align-items: flex-end; margin-top: 12px; }
+	:global(.keyrow .key-ax) { flex: 1; min-width: 0; }
+	:global(.key-ax .ax-field__control .ax-field__input) { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+	:global(.wall-ax) { margin-top: 10px; }
 	.vcopied { color: var(--color-text-muted); font-size: 0.75rem; margin: 6px 0 0; }
-	.vbtn { width: 100%; margin-top: 12px; min-height: 44px; padding: 12px 16px; background: var(--color-primary); color: var(--color-on-primary); /* quick-261102-rrb */ border: none; border-radius: 12px; font-size: 0.9375rem; font-weight: 700; cursor: pointer; }
-	.vbtn:disabled { opacity: 0.5; cursor: default; }
 	.vhint { margin: 12px 0 0; font-size: 0.75rem; line-height: 1.5; color: var(--color-text-muted); }
 	/* Fleet step 7: both toggles are Astryx Switch now (the hand-rolled .switch
 	   CSS is deleted); the verify Button keeps the old .vbtn full-width shape. */

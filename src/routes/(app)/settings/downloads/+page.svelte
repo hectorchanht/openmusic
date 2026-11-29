@@ -59,7 +59,7 @@
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { t } from '$lib/i18n';
 	import AxScope from '$lib/components/AxScope.svelte';
-	import { Button } from '@dawn-studio/astryx-svelte';
+	import { Button, TextArea, TextInput } from '@dawn-studio/astryx-svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import CoverArt from '$lib/components/CoverArt.svelte';
 
@@ -408,24 +408,27 @@
 				<!-- autocapitalize/autocorrect/spellcheck off is a real bug fix, not a nicety: iOS Safari
 				     capitalises the first character of a regex and autocorrects `(?<artist>` into
 				     something that no longer compiles. -->
-				<input
-					class="txt mono"
-					type="text"
-					bind:value={patternDraft}
-					placeholder="^(?<artist>.+?) - (?<title>.+)$"
-					autocapitalize="off"
-					autocorrect="off"
-					spellcheck="false"
-					aria-label={t('import.customPattern')}
-					aria-invalid={deviceImport.patternError ? 'true' : undefined}
-					aria-describedby={deviceImport.patternError ? 'pattern-msg' : undefined}
-					onblur={commitPattern}
-				/>
-				{#if deviceImport.patternError}
-					<p id="pattern-msg" class="hint reject">
-						{t(deviceImport.patternError === 'invalid' ? 'import.patternInvalid' : deviceImport.patternError === 'no-groups' ? 'import.patternNoGroups' : 'import.patternTooSlow')}
-					</p>
-				{/if}
+				<!-- Fleet step 7b: Astryx TextInput — 0.2.1 forwards the anti-autocorrect
+				     set + onblur (the blur-commit contract), and its error prop carries
+				     the probe verdict with the component's own aria wiring (replacing
+				     the hand-rolled aria-invalid/describedby + #pattern-msg). The label
+				     is visually hidden: the <summary> above is the visible label. -->
+				<AxScope>
+					<TextInput
+						class="pattern-ax"
+						label={t('import.customPattern')}
+						isLabelHidden
+						bind:value={patternDraft}
+						placeholder="^(?<artist>.+?) - (?<title>.+)$"
+						autocapitalize="off"
+						autocorrect="off"
+						hasSpellCheck={false}
+						onblur={commitPattern}
+						error={deviceImport.patternError
+							? t(deviceImport.patternError === 'invalid' ? 'import.patternInvalid' : deviceImport.patternError === 'no-groups' ? 'import.patternNoGroups' : 'import.patternTooSlow')
+							: undefined}
+					/>
+				</AxScope>
 				<p class="hint mono"><span class="muted">{t('import.patternPreview')}</span> {PREVIEW_SAMPLE} → {preview}</p>
 			</details>
 		</section>
@@ -458,17 +461,22 @@
 
 		<section>
 			<h2><ListX size={15} /> {t('import.skipRules')}</h2>
-			<textarea
-				class="txt"
-				rows="3"
-				placeholder={'interview\nringtone\nvoice memo'}
-				autocapitalize="off"
-				spellcheck="false"
-				{...{ autocorrect: 'off' }}
-				value={deviceImport.rules.skipRules.join('\n')}
-				onblur={(e) => deviceImport.setRules({ skipRules: e.currentTarget.value.split('\n').map((x) => x.trim()).filter(Boolean) })}
-				aria-label={t('import.skipRules')}
-			></textarea>
+			<!-- Fleet step 7b: Astryx TextArea — same blur-commit contract via the
+			     forwarded onblur; the label is visually hidden (the section <h2> is
+			     the visible label). -->
+			<AxScope>
+				<TextArea
+					label={t('import.skipRules')}
+					isLabelHidden
+					rows={3}
+					placeholder={'interview\nringtone\nvoice memo'}
+					autocapitalize="off"
+					{...{ autocorrect: 'off' }}
+					hasSpellCheck={false}
+					value={deviceImport.rules.skipRules.join('\n')}
+					onblur={(e) => deviceImport.setRules({ skipRules: (e.currentTarget as HTMLTextAreaElement).value.split('\n').map((x) => x.trim()).filter(Boolean) })}
+				/>
+			</AxScope>
 			<p class="muted">{t('import.skipRulesNote')}</p>
 		</section>
 	</details>
@@ -614,13 +622,15 @@
 	.sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.15s ease; }
 	.sw.on { background: var(--color-primary); }
 	.sw.on::after { transform: translateX(18px); }
-	.txt { width: 100%; min-height: 44px; padding: 12px 14px; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 12px; color: var(--color-text); font-family: inherit; font-size: 0.875rem; }
-	.txt::placeholder { color: var(--color-text-muted); }
-	.txt:focus-visible { /* quick-261102-s0k: focus token, >=3:1 on every theme */ outline: 2px solid var(--color-focus); outline-offset: 2px; }
-	.txt[aria-invalid='true'] { border-color: var(--color-danger-text); }
+	/* Fleet step 7b: the free-text fields are Astryx components now (their paint +
+	   focus + invalid states are the theme's); the pattern input keeps its mono
+	   face on the component's inner input. The .txt rules are deleted with the
+	   native fields they styled. */
+	:global(.pattern-ax .ax-field__control .ax-field__input) { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 	/* A regex is code: in Inter, `\s` and `\5` are ambiguous. The only monospace in the phase. */
 	.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8125rem; }
-	.hint.reject { color: var(--color-danger-text); font-size: 0.75rem; margin: 6px 0 0; }
+	/* (.hint.reject went with the pattern field's hand-rolled error <p> in step 7b —
+	   the Astryx error slot renders the verdict now.) */
 	.advanced.nested { margin: 12px 0 0; }
 	.lbl { display: flex; justify-content: space-between; font-size: 0.875rem; margin-bottom: 6px; }
 	input[type='range'] { width: 100%; accent-color: var(--color-primary); }

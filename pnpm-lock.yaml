@@ -38,8 +38,8 @@ dependencies:
     specifier: 3.3.6
     version: 3.3.6(@capacitor/core@8.5.2)
   '@dawn-studio/astryx-svelte':
-    specifier: 0.1.1
-    version: 0.1.1(svelte@5.57.1)
+    specifier: 0.2.1
+    version: 0.2.1(svelte@5.57.1)
   '@dawn-studio/zh-convert':
     specifier: 0.5.0
     version: 0.5.0
@@ -286,8 +286,8 @@ packages:
       '@jridgewell/trace-mapping': 0.3.9
     dev: true
 
-  /@dawn-studio/astryx-svelte@0.1.1(svelte@5.57.1):
-    resolution: {integrity: sha512-pYKKqBvrpdN41UXWGFjsy107Y/kmuxPGiUdyeAhUmqBCRWP5WPbSRrYbgaA0DPs3hgQY6mCyJJoUihsrWs4XcA==}
+  /@dawn-studio/astryx-svelte@0.2.1(svelte@5.57.1):
+    resolution: {integrity: sha512-UxxtOkDB6vaVtifB89Aaf1rtjbBz6KAPeWF//G0ZVERDYTiFpLvMZc0okXVDIpON7WpMetLK2AEpwS+U7yfc3g==}
     peerDependencies:
       svelte: ^5.0.0
     dependencies:

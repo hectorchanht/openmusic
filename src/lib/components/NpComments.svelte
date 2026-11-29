@@ -16,6 +16,8 @@
 	// quick-261122-ugcb3: the widget + native bridge live in the ONE shared TurnstileGate (the
 	// community-lyrics submit mounts the same gate). See that file for the ot5 bridge rationale.
 	import TurnstileGate from '$lib/components/TurnstileGate.svelte';
+	import AxScope from '$lib/components/AxScope.svelte';
+	import { TextArea, TextInput } from '@dawn-studio/astryx-svelte';
 
 	// quick-260926-nsz: the Comments pane — one public thread per SONG (every source copy and both
 	// Chinese scripts share it; see commentThreadKey). quick-260926-pb0: the thread is loaded by
@@ -149,23 +151,35 @@
 					use:tapBounce><Send size={16} /></button
 				>
 			</div>
-			<input
-				maxlength="24"
-				bind:value={name}
-				placeholder={t('comments.namePlaceholder')}
-				aria-label={t('comments.namePlaceholder')}
-				autocomplete="nickname"
-				disabled={comments.unavailable}
-			/>
+			<!-- Fleet step 7b: Astryx fields — the port's 0.2.1 forwards maxlength /
+			     autocomplete, and TextArea's htmlMaxLength is the native hard cap (its
+			     soft maxLength counter stays OFF: the in-box counter below is the one
+			     Hector ordered). Labels are visually hidden; the placeholders carry
+			     the visible affordance exactly as the native fields did. -->
+			<AxScope>
+				<TextInput
+					label={t('comments.namePlaceholder')}
+					isLabelHidden
+					maxlength={24}
+					bind:value={name}
+					placeholder={t('comments.namePlaceholder')}
+					autocomplete="nickname"
+					isDisabled={comments.unavailable}
+				/>
+			</AxScope>
 			<div class="ta-wrap">
-				<textarea
-					maxlength={TEXT_MAX}
-					bind:value={text}
-					placeholder={t('comments.textPlaceholder')}
-					aria-label={t('comments.textPlaceholder')}
-					rows="3"
-					disabled={comments.unavailable}
-				></textarea>
+				<AxScope>
+					<TextArea
+						label={t('comments.textPlaceholder')}
+						isLabelHidden
+						htmlMaxLength={TEXT_MAX}
+						bind:value={text}
+						placeholder={t('comments.textPlaceholder')}
+						rows={3}
+						isDisabled={comments.unavailable}
+						class="cm-text"
+					/>
+				</AxScope>
 				<!-- quick-261120-ccount (Hector 2026-11-20): the remaining count lives INSIDE
 				     the input, bottom-right, so the limit reads as part of the box itself.
 				     text.length, not code points: it counts what maxlength counts, so the
@@ -215,28 +229,16 @@
 <style>
 	.cm-pane { min-height: 96px; padding: 0 2px; }
 	.composer { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
-	input,
-	textarea {
-		background: var(--color-surface);
-		color: var(--color-text);
-		border: none;
-		border-radius: 8px;
-		padding: 8px 10px;
-		width: 100%;
-		box-sizing: border-box;
-		font: inherit;
-		font-size: 0.875rem;
-	}
-	textarea { resize: vertical; }
-	input:disabled,
-	textarea:disabled { opacity: 0.5; }
+	/* Fleet step 7b: the name/text fields are Astryx components now — their paint
+	   comes from the .om-ax token mapping (AxScope), like every adopted field. */
 	.bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 	/* quick-261120-cpost: the Post row at the composer's head, right-aligned like the bar it left. */
 	.topbar { display: flex; justify-content: flex-end; }
 	/* quick-261120-ccount: the counter inside the textarea's bottom-right corner. The wrap is
 	   the positioned anchor; the textarea's extra bottom padding keeps text out of its corner. */
 	.ta-wrap { position: relative; }
-	.ta-wrap textarea { padding-bottom: 24px; display: block; }
+	/* The counter clearance now pads the Astryx textarea's inner element. */
+	.ta-wrap :global(.cm-text .ax-field__control .ax-field__textarea) { padding-bottom: 24px; }
 	.count { position: absolute; right: 8px; bottom: 6px; color: var(--color-text-muted); font-size: 0.75rem; pointer-events: none; }
 	.post {
 		background: var(--color-primary);
