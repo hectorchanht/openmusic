@@ -24,6 +24,8 @@
 	import { requestLinkErrorKey } from '$lib/auth/request-link-keys';
 	import type { SyncItems } from '$lib/config/defaults';
 	import PageHeader from '$lib/components/PageHeader.svelte';
+	import AxScope from '$lib/components/AxScope.svelte';
+	import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 	import SettingRow from '$lib/components/SettingRow.svelte';
 	import SettingToggle from '$lib/components/SettingToggle.svelte';
 	import ConfirmModal from '$lib/components/ConfirmModal.svelte';
@@ -306,6 +308,7 @@
 				     app (the native-APK path — no browser). Digits only, paste-friendly:
 				     inputmode numeric + autocomplete one-time-code; submitting is via the
 				     Verify button or Enter. -->
+				<AxScope>
 				<form
 					class="codeform"
 					onsubmit={(e) => {
@@ -331,28 +334,33 @@
 						<p class="error">{t(codeErrorKey)}</p>
 					{/if}
 					<!-- Workstream H batch 4 (Dawn-Design §8): icon-only submit — ShieldCheck
-					     carries Verify; the busy word stays as the aria-label only. -->
-					<button class="send" type="submit" aria-label={verifying ? t('account.verifying') : t('account.verifyCode')} title={verifying ? t('account.verifying') : t('account.verifyCode')} disabled={verifying || code.length !== 6} use:tapBounce>
+					     carries Verify; the busy word stays as the aria-label only.
+					     Fleet step 7: the submit is an Astryx Button (primary) — same
+					     icon-only §8 language, same native disabled contract. -->
+					<Button variant="primary" size="lg" type="submit" class="om-send" aria-label={verifying ? t('account.verifying') : t('account.verifyCode')} title={verifying ? t('account.verifying') : t('account.verifyCode')} disabled={verifying || code.length !== 6}>
 						<ShieldCheck size={20} />
-					</button>
+					</Button>
 				</form>
+				</AxScope>
 			{:else}
+				<AxScope>
 				<form
 					onsubmit={(e) => {
 						e.preventDefault();
 						void sendLink();
 					}}
 				>
-					<label class="field">
-						<span>{t('account.emailLabel')}</span>
-						<input
-							type="email"
-							inputmode="email"
-							autocomplete="email"
-							placeholder={t('account.emailPlaceholder')}
-							bind:value={email}
-						/>
-					</label>
+					<!-- Fleet step 7: Astryx TextInput — the label is always rendered
+					     (a11y upgrade over the span+input pairing); type=email keeps
+					     the email keyboard. The code field below stays native: the
+					     port (0.1.1) cannot forward inputmode/pattern/maxlength. -->
+					<TextInput
+						label={t('account.emailLabel')}
+						type="email"
+						autocomplete="email"
+						placeholder={t('account.emailPlaceholder')}
+						bind:value={email}
+					/>
 					{#if errorKey}
 						<p class="error">{t(errorKey)}</p>
 						<!-- quick-261020-sync: the production case this hint exists for — the
@@ -369,19 +377,23 @@
 						{/if}
 					{/if}
 					<!-- Workstream H batch 4 (Dawn-Design §8): icon-only submit — Send carries
-					     "Send sign-in link"; the busy word stays as the aria-label only. -->
-					<button class="send" type="submit" aria-label={sending ? t('account.sending') : t('account.sendLink')} title={sending ? t('account.sending') : t('account.sendLink')} disabled={sending} use:tapBounce>
+					     "Send sign-in link"; the busy word stays as the aria-label only.
+					     Fleet step 7: Astryx Button (primary), same contract. -->
+					<Button variant="primary" size="lg" type="submit" class="om-send" aria-label={sending ? t('account.sending') : t('account.sendLink')} title={sending ? t('account.sending') : t('account.sendLink')} disabled={sending}>
 						<Send size={20} />
-					</button>
+					</Button>
 				</form>
+				</AxScope>
 			{/if}
 			<!-- quick-261020-google — the second sign-in path, next to the magic link. The
 			     two coexist: magic link for email-first, Google for one-tap. -->
 			<div class="or"><span>{t('account.googleOr')}</span></div>
 			{#if isNative}
-				<button class="google" aria-label={googleLoading ? t('account.googleSigningIn') : t('account.googleSignIn')} title={googleLoading ? t('account.googleSigningIn') : t('account.googleSignIn')} onclick={() => void nativeGoogleSignIn()} disabled={googleLoading} use:tapBounce>
-					<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.5 6.1 29.5 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.5 6.1 29.5 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C41 35.4 44 30.2 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>
-				</button>
+				<AxScope>
+					<Button variant="secondary" size="lg" class="om-send" aria-label={googleLoading ? t('account.googleSigningIn') : t('account.googleSignIn')} title={googleLoading ? t('account.googleSigningIn') : t('account.googleSignIn')} onclick={() => void nativeGoogleSignIn()} disabled={googleLoading}>
+						<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.5 6.1 29.5 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.5 6.1 29.5 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C41 35.4 44 30.2 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>
+					</Button>
+				</AxScope>
 			{:else}
 				<div class="gis" bind:this={gisButtonHost}></div>
 				{#if googleLoading}
@@ -438,12 +450,10 @@
 	   block; the Verify button reuses the .send style. */
 	.codeform { margin-top: 12px; }
 	.codeform .field input { text-align: center; font-size: 1.5rem; letter-spacing: 0.5em; text-indent: 0.5em; font-family: ui-monospace, monospace; font-weight: 700; }
-	.send { width: 100%; background: var(--color-primary); color: var(--color-on-primary); /* quick-261102-rrb */ border: none; border-radius: 999px; padding: 12px 20px; font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
-	.send:disabled { opacity: 0.55; cursor: default; }
+	/* Fleet step 7: the Astryx Buttons (.om-send) keep the old .send full-width shape. */
+	:global(.om-send) { width: 100%; }
 	/* quick-261020-google — the divider + second sign-in path. */
 	.or { display: flex; align-items: center; gap: 10px; margin: 16px 0 12px; color: var(--color-text-muted); font-size: 0.75rem; }
 	.or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--color-border); }
-	.google { width: 100%; background: var(--color-surface-2); border: 1px solid var(--color-border); color: var(--color-text); border-radius: 999px; padding: 12px 20px; font-size: 0.9375rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; }
-	.google:disabled { opacity: 0.55; cursor: default; }
 	.gis { display: flex; justify-content: center; margin: 0 0 4px; min-height: 44px; }
 </style>

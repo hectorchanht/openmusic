@@ -58,6 +58,8 @@
 	} from '$lib/services/device-filename';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { t } from '$lib/i18n';
+	import AxScope from '$lib/components/AxScope.svelte';
+	import { Button } from '@dawn-studio/astryx-svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import CoverArt from '$lib/components/CoverArt.svelte';
 
@@ -314,10 +316,13 @@
 			</div>
 		{:else}
 			<!-- Workstream H batch 4 (Dawn-Design §8): icon-only CTA — Smartphone carries
-			     "Import songs from device"; the words survive as aria-label + title. -->
-			<button class="cta" aria-label={t('import.cta')} title={t('import.cta')} onclick={() => deviceImport.runImport()} use:tapBounce>
-				<Smartphone size={18} aria-hidden="true" />
-			</button>
+			     "Import songs from device"; the words survive as aria-label + title.
+			     Fleet step 7: Astryx Button (primary), same §8 contract. -->
+			<AxScope>
+				<Button variant="primary" size="lg" class="cta-ax" aria-label={t('import.cta')} title={t('import.cta')} onclick={() => deviceImport.runImport()}>
+					<Smartphone size={18} aria-hidden="true" />
+				</Button>
+			</AxScope>
 		{/if}
 		<p class="muted">{t('import.ctaNote')}</p>
 
@@ -560,9 +565,11 @@
 	.flash { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabbar-h) + 70px); background: #000; color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 0.8125rem; }
 
 	/* Contract 3/4 + UI-SPEC Color: the import CTA is this page's single accent-filled action. */
-	.cta { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--color-primary); color: var(--color-on-primary); /* quick-261102-rrb */ border: none; border-radius: 12px; font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
-	.cta:focus-visible { /* quick-261102-s0k: focus token, >=3:1 on every theme */ outline: 2px solid var(--color-focus); outline-offset: 2px; }
-	.cta.busy { background: var(--color-surface-2); color: var(--color-text); border: 1px solid var(--color-border); justify-content: space-between; padding: 0 8px 0 14px; gap: 12px; font-weight: 400; }
+	/* Fleet step 7: the idle CTA is an Astryx Button now (full width, like .cta was). */
+	:global(.cta-ax) { width: 100%; }
+	/* The busy state keeps the old .cta bar geometry standalone (the idle .cta
+	   button itself is the Astryx Button above). */
+	.cta.busy { width: 100%; min-height: 48px; display: flex; align-items: center; border-radius: 12px; font-size: 0.9375rem; cursor: pointer; background: var(--color-surface-2); color: var(--color-text); border: 1px solid var(--color-border); justify-content: space-between; padding: 0 8px 0 14px; gap: 12px; font-weight: 400; }
 	.lbl-prog { font-size: 0.8125rem; color: var(--color-text-muted); white-space: nowrap; }
 	.rail { flex: 1; height: 6px; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 999px; overflow: hidden; position: relative; }
 	.rail .fill { display: block; height: 100%; background: var(--color-primary); border-radius: 999px; transition: width 0.25s linear; }

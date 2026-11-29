@@ -478,3 +478,55 @@ button, a, [role="button"] { -webkit-tap-highlight-color: transparent; }
 		transition: none;
 	}
 }
+
+/* ---- Astryx scopes (fleet step 7, @dawn-studio/astryx-svelte) -------------------------------
+   `.om-ax` is the scope class paired with data-astryx-theme="dawn" (AxScope.svelte, or the
+   attributes placed directly on an existing container). The Dawn Astryx theme defines its
+   semantic tokens under that scope in cascade layers; the UNLAYERED mappings below win on
+   the scope element itself and re-point the Astryx slots at OpenMusic's own tokens, so an
+   Astryx control inside a scope follows the member's live theme + accent pick:
+     accent family  <- --color-primary / --color-on-primary (settings.applyTheme, runtime)
+     surfaces       <- --color-surface / --color-surface-2 / --color-bg
+     text + icons   <- --color-text / --color-text-muted
+     font           <- the app stack (Inter), never the theme's Figtree
+   --color-border exists in BOTH vocabularies, so the border mapping goes through the
+   --ax-border alias (one value per app theme, mirroring the theme blocks above) instead of
+   a self-referential var(). Mode: dark + gold + sakura are dark scopes; only the light
+   theme flips color-scheme (the theme's light-dark() tokens follow it). */
+:root { --ax-border: #888888; }
+:root[data-theme='light'] { --ax-border: #80808a; }
+:root[data-theme='gold'] { --ax-border: #6b5a2e; }
+:root[data-theme='sakura'] { --ax-border: #6e4a5a; }
+.om-ax {
+	color-scheme: dark;
+	--color-accent: var(--color-primary);
+	--color-on-accent: var(--color-on-primary);
+	--color-text-accent: var(--color-primary);
+	--color-icon-accent: var(--color-primary);
+	--color-accent-muted: color-mix(in srgb, var(--color-primary) 16%, transparent);
+	--color-background-body: var(--color-bg);
+	--color-background-surface: var(--color-surface);
+	--color-background-card: var(--color-surface);
+	--color-background-popover: var(--color-surface-2);
+	--color-background-muted: var(--color-surface-2);
+	--color-text-primary: var(--color-text);
+	--color-text-secondary: var(--color-text-muted);
+	--color-icon-primary: var(--color-text);
+	--color-icon-secondary: var(--color-text-muted);
+	--color-border: var(--ax-border);
+	--color-border-emphasized: var(--ax-border);
+	--color-error: #ff5a76;
+	--color-on-error: #ffffff;
+	--color-text-error: var(--color-danger-text);
+	--color-border-error: #ff5a76;
+	--font-family-body: 'Inter', system-ui, -apple-system, sans-serif;
+	--font-family-heading: 'Inter', system-ui, -apple-system, sans-serif;
+	/* The app's own input rule (MetadataEditor): field text never under 16px,
+	   or iOS Safari zooms the viewport on focus. The theme's body size dips to
+	   0.875rem in one mode, so scopes pin it to 1rem. */
+	--text-body-size: 1rem;
+	--text-label-size: 1rem;
+}
+:root[data-theme='light'] .om-ax {
+	color-scheme: light;
+}

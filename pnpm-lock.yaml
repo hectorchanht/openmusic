@@ -37,6 +37,9 @@ dependencies:
   '@codetrix-studio/capacitor-google-auth':
     specifier: 3.3.6
     version: 3.3.6(@capacitor/core@8.5.2)
+  '@dawn-studio/astryx-svelte':
+    specifier: 0.1.1
+    version: 0.1.1(svelte@5.57.1)
   '@dawn-studio/zh-convert':
     specifier: 0.5.0
     version: 0.5.0
@@ -282,6 +285,14 @@ packages:
     dependencies:
       '@jridgewell/trace-mapping': 0.3.9
     dev: true
+
+  /@dawn-studio/astryx-svelte@0.1.1(svelte@5.57.1):
+    resolution: {integrity: sha512-pYKKqBvrpdN41UXWGFjsy107Y/kmuxPGiUdyeAhUmqBCRWP5WPbSRrYbgaA0DPs3hgQY6mCyJJoUihsrWs4XcA==}
+    peerDependencies:
+      svelte: ^5.0.0
+    dependencies:
+      svelte: 5.57.1
+    dev: false
 
   /@dawn-studio/zh-convert@0.5.0:
     resolution: {integrity: sha512-pCjoq2mAWG8bws85u1yPFF2cIv9R2SnPuBBT1TZHplfGnU8Z4BTOR1NwB65eOyzx7qTmbyBwLysjvA+WPg9MlA==}

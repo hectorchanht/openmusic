@@ -11,13 +11,13 @@
 	// through the SINGLE dismiss path — the host $effect cleanup is the only overlays.dismiss caller.
 	import { untrack } from 'svelte';
 	import { Check, X } from '@lucide/svelte';
+	import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
 	import { names } from '$lib/stores/names.svelte';
 	import { overlays } from '$lib/stores/overlays.svelte';
 	import { toast } from '$lib/stores/toast.svelte';
 	import { dragClose } from '$lib/actions/dragClose';
 	import { focusTrap } from '$lib/actions/focusTrap';
-	import { tapBounce } from '$lib/actions/tapBounce';
 	import { t } from '$lib/i18n';
 	import { Capacitor } from '@capacitor/core';
 	// quick-260919-3j1: the save goes through the app-wide SERIALIZER, not straight to retagOne. The
@@ -162,64 +162,36 @@
 	<button class="scrim" aria-label={t('menu.close')} onclick={onclose}></button>
 	<!-- use:dragClose lives on the sheet ROOT only, never on the inputs — a drag inside a text field
 	     is text selection, not a dismiss gesture. -->
-	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose }} use:focusTrap>
+	<div class="menu om-ax" data-astryx-theme="dawn" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose }} use:focusTrap>
 		<div class="menu-head">{t('tags.title')}</div>
-		<!-- Real <label for>, not placeholders: a placeholder disappears the moment the field has
-		     content, which is exactly the state this sheet opens in (every field is prefilled). -->
-		<label class="fld" for="mde-title">{t('tags.fieldTitle')}</label>
-		<input
-			id="mde-title"
-			type="text"
-			bind:value={title}
-			autocomplete="off"
-			autocapitalize="off"
-			spellcheck="false"
-			disabled={saving}
-		/>
-		<label class="fld" for="mde-artist">{t('tags.fieldArtist')}</label>
-		<input
-			id="mde-artist"
-			type="text"
-			bind:value={artist}
-			autocomplete="off"
-			autocapitalize="off"
-			spellcheck="false"
-			disabled={saving}
-		/>
-		<label class="fld" for="mde-album">{t('tags.fieldAlbum')}</label>
-		<input
-			id="mde-album"
-			type="text"
-			bind:value={album}
-			autocomplete="off"
-			autocapitalize="off"
-			spellcheck="false"
-			disabled={saving}
-		/>
+		<!-- Real labels, not placeholders: a placeholder disappears the moment the field has
+		     content, which is exactly the state this sheet opens in (every field is prefilled).
+		     Fleet step 7: the fields are Astryx TextInputs (label always rendered). The port
+		     (0.1.1) cannot forward autocapitalize/spellcheck — noted in the wave outcome. -->
+		<TextInput class="mde-field" label={t('tags.fieldTitle')} bind:value={title} autocomplete="off" isDisabled={saving} />
+		<TextInput class="mde-field" label={t('tags.fieldArtist')} bind:value={artist} autocomplete="off" isDisabled={saving} />
+		<TextInput class="mde-field" label={t('tags.fieldAlbum')} bind:value={album} autocomplete="off" isDisabled={saving} />
 		{#if native && !isDevice}
 			<!-- The one field with a placeholder: the derived name is the DEFAULT, not the current
 			     value, so it belongs in the placeholder rather than in the box. The 'mp3' below is a
 			     display-only stand-in — retagOne appends the REAL sniffed container, so the saved
 			     file keeps its own type whatever this shows. -->
-			<label class="fld" for="mde-filename">{t('tags.fieldFilename')}</label>
-			<input
-				id="mde-filename"
-				type="text"
+			<TextInput
+				class="mde-field"
+				label={t('tags.fieldFilename')}
 				bind:value={filename}
 				placeholder={buildDownloadFilename(artist || '', title || '', 'mp3').replace(/\.mp3$/, '')}
 				autocomplete="off"
-				autocapitalize="off"
-				spellcheck="false"
-				disabled={saving}
+				isDisabled={saving}
 			/>
 			<p class="hint">{t('tags.filenameHint')}</p>
 		{/if}
 		<p class="hint">{t('tags.hint')}</p>
 		<div class="actions">
-			<button class="mi" aria-label={t('tags.cancel')} title={t('tags.cancel')} onclick={onclose} use:tapBounce><X size={18} /></button>
-			<button class="mi primary" disabled={saving} aria-busy={saving} aria-label={saving ? t('tags.saving') : t('tags.save')} title={saving ? t('tags.saving') : t('tags.save')} onclick={save} use:tapBounce>
+			<Button variant="secondary" class="mde-btn" aria-label={t('tags.cancel')} title={t('tags.cancel')} onclick={onclose}><X size={18} /></Button>
+			<Button variant="primary" class="mde-btn" disabled={saving} aria-label={saving ? t('tags.saving') : t('tags.save')} title={saving ? t('tags.saving') : t('tags.save')} onclick={save}>
 				<Check size={18} />
-			</button>
+			</Button>
 		</div>
 	</div>
 {/if}
@@ -234,23 +206,9 @@
 		max-height: 90vh; overflow-y: auto;
 	}
 	.menu-head { font-size: calc(0.8125rem * var(--fs-title, 1)); color: var(--color-text-muted); padding: 8px 10px; }
-	.fld { display: block; font-size: 0.75rem; color: var(--color-text-muted); padding: 8px 12px 4px; }
-	input {
-		width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 12px;
-		background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 10px;
-		color: var(--color-text);
-		/* 16px minimum: anything smaller makes iOS Safari zoom the viewport on focus. */
-		font-size: 1rem;
-	}
-	input:disabled { opacity: 0.5; }
+	/* Fleet step 7: Astryx fields/buttons inside the sheet (was .fld/input/.mi). */
+	.menu :global(.mde-field) { padding: 6px 4px 0; }
 	.hint { color: var(--color-text-muted); font-size: 0.75rem; line-height: 1.4; padding: 10px 12px 4px; margin: 0; }
 	.actions { display: flex; gap: 8px; padding: 4px; }
-	.mi {
-		flex: 1; display: flex; align-items: center; justify-content: center; min-height: 44px;
-		background: none; border: none; color: var(--color-text); font-size: 0.9375rem; padding: 12px;
-		border-radius: 10px; cursor: pointer;
-	}
-	.mi:hover { background: var(--color-surface); }
-	.mi:disabled { opacity: 0.4; cursor: default; }
-	.mi.primary { color: var(--color-primary); font-weight: 600; }
+	.actions :global(.mde-btn) { flex: 1; }
 </style>

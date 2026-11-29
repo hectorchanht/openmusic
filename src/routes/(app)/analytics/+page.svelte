@@ -10,6 +10,8 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import PageHeader from '$lib/components/PageHeader.svelte';
+	import AxScope from '$lib/components/AxScope.svelte';
+	import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 	import { apiUrl } from '$lib/services/api-base';
 	import type { PseudoReport } from '$lib/services/pseudo-report';
 
@@ -74,17 +76,20 @@
 
 <PageHeader title="Analytics" backLabel="Settings" onback={() => goto('/settings')} />
 
-<form
-	class="auth"
-	onsubmit={(e) => {
-		e.preventDefault();
-		void load();
-	}}
->
-	<input type="password" placeholder="Read token" bind:value={token} autocomplete="off" />
-	<button type="submit" disabled={loading || !token}>{loading ? 'Loading…' : 'Load'}</button>
-	{#if token}<button type="button" onclick={() => { token = ''; saveToken(''); report = null; }}>Forget</button>{/if}
-</form>
+<!-- Fleet step 7: the token form is Astryx (TextInput password + Buttons). -->
+<AxScope>
+	<form
+		class="auth"
+		onsubmit={(e) => {
+			e.preventDefault();
+			void load();
+		}}
+	>
+		<TextInput label="Read token" isLabelHidden type="password" placeholder="Read token" bind:value={token} autocomplete="off" />
+		<Button variant="primary" type="submit" disabled={loading || !token}>{loading ? 'Loading…' : 'Load'}</Button>
+		{#if token}<Button variant="secondary" onclick={() => { token = ''; saveToken(''); report = null; }}>Forget</Button>{/if}
+	</form>
+</AxScope>
 {#if error}<p class="err">Error: {error}</p>{/if}
 
 {#if report}
@@ -156,9 +161,9 @@
 {/if}
 
 <style>
-	.auth { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
-	.auth input { flex: 1 1 180px; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--color-surface-2); color: var(--color-text); }
-	.auth button { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--color-surface-2); color: var(--color-text); cursor: pointer; }
+	.auth { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; align-items: flex-end; }
+	/* Fleet step 7: the Astryx TextInput field takes the old input's flex share. */
+	.auth :global(.ax-field) { flex: 1 1 180px; }
 	.err { color: var(--color-danger, #e5484d); font-size: 0.85rem; }
 	.muted { color: var(--color-text-muted); font-size: 0.8rem; }
 	section { margin: 18px 0; }

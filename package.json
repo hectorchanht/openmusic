@@ -58,6 +58,7 @@
 		"@capacitor/splash-screen": "^8.0.2",
 		"@capacitor/status-bar": "^8.0.4",
 		"@codetrix-studio/capacitor-google-auth": "3.3.6",
+		"@dawn-studio/astryx-svelte": "0.1.1",
 		"@dawn-studio/zh-convert": "0.5.0",
 		"@jofr/capacitor-media-session": "4.0.0",
 		"@lucide/svelte": "^1.52.0",

@@ -10,8 +10,8 @@
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
 	import { dragClose } from '$lib/actions/dragClose';
 	import { focusTrap } from '$lib/actions/focusTrap';
-	import { tapBounce } from '$lib/actions/tapBounce';
 	import { t } from '$lib/i18n';
+	import { Button } from '@dawn-studio/astryx-svelte';
 	import { Check, X } from '@lucide/svelte';
 	import type { Component } from 'svelte';
 
@@ -50,19 +50,23 @@
 	>
 		<div class="cm-title">{title}</div>
 		<p class="cm-body">{body}</p>
-		<div class="cm-actions">
+		<!-- Fleet step 7: the two actions are Astryx Buttons (secondary / destructive)
+		     scoped by .om-ax on this row; the sheet shell stays the app's own
+		     bottom-sheet pattern. §8 icon-only language unchanged. -->
+		<div class="cm-actions om-ax" data-astryx-theme="dawn">
 			<!-- Workstream H batch 5 (Dawn-Design §8): icon-only actions — X = Cancel,
 			     the caller's glyph = Confirm; both words survive as aria-label + title. -->
-			<button class="cm-btn" aria-label={t('tags.cancel')} title={t('tags.cancel')} onclick={onclose} use:tapBounce><X size={18} /></button>
-			<button
-				class="cm-btn danger"
+			<Button variant="secondary" size="lg" class="cm-ax-btn" aria-label={t('tags.cancel')} title={t('tags.cancel')} onclick={onclose}><X size={18} /></Button>
+			<Button
+				variant="destructive"
+				size="lg"
+				class="cm-ax-btn"
 				aria-label={confirmLabel}
 				title={confirmLabel}
 				onclick={() => {
 					onconfirm();
 					onclose();
-				}}
-				use:tapBounce><ConfirmIcon size={18} /></button
+				}}><ConfirmIcon size={18} /></Button
 			>
 		</div>
 	</div>
@@ -107,22 +111,8 @@
 		display: flex;
 		gap: 8px;
 	}
-	.cm-btn {
+	/* Fleet step 7: Astryx Buttons split the row evenly (was .cm-btn flex:1). */
+	.cm-actions :global(.cm-ax-btn) {
 		flex: 1;
-		min-height: 48px;
-		display: grid;
-		place-items: center;
-		border-radius: 12px;
-		border: 1px solid var(--color-border);
-		background: var(--color-surface);
-		color: var(--color-text);
-		font-size: 0.95rem;
-		font-weight: 600;
-		cursor: pointer;
-	}
-	.cm-btn.danger {
-		background: #ff5a76;
-		border-color: #ff5a76;
-		color: #fff;
 	}
 </style>

@@ -9,7 +9,7 @@
 	// Mounted ONCE in the root layout, ungated, driven one-way by auth.firstSyncPreview.
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
 	import { focusTrap } from '$lib/actions/focusTrap';
-	import { tapBounce } from '$lib/actions/tapBounce';
+	import { Button } from '@dawn-studio/astryx-svelte';
 	import { t } from '$lib/i18n';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { names } from '$lib/stores/names.svelte';
@@ -178,16 +178,18 @@
 				</div>
 			{/each}
 		</div>
-		<div class="rm-actions">
-			<button class="rm-btn primary" onclick={() => choose('merge')} use:tapBounce
-				>{t('sync.review.merge')}</button
+		<!-- Fleet step 7: the three exits are Astryx Buttons (primary / secondary),
+		     scoped by .om-ax on this container; the modal shell stays app-owned. -->
+		<div class="rm-actions om-ax" data-astryx-theme="dawn">
+			<Button variant="primary" size="lg" class="rm-ax-btn rm-ax-merge" onclick={() => choose('merge')}
+				>{t('sync.review.merge')}</Button
 			>
 			<div class="rm-row2">
-				<button class="rm-btn" onclick={() => choose('mine')} use:tapBounce
-					>{t('sync.review.keepMine')}</button
+				<Button variant="secondary" size="lg" class="rm-ax-btn" onclick={() => choose('mine')}
+					>{t('sync.review.keepMine')}</Button
 				>
-				<button class="rm-btn" onclick={() => choose('theirs')} use:tapBounce
-					>{t('sync.review.useTheirs')}</button
+				<Button variant="secondary" size="lg" class="rm-ax-btn" onclick={() => choose('theirs')}
+					>{t('sync.review.useTheirs')}</Button
 				>
 			</div>
 		</div>
@@ -300,28 +302,19 @@
 		border-top: 1px solid var(--color-border);
 		background: var(--color-surface-2);
 	}
-	.rm-btn {
+	/* Fleet step 7: Astryx Buttons keep the old .rm-btn geometry (full-width
+	   merge on top, the two keep-* split below). */
+	.rm-actions :global(.rm-ax-btn) {
 		width: 100%;
-		min-height: 48px;
-		border-radius: 12px;
-		border: 1px solid var(--color-border);
-		background: var(--color-surface);
-		color: var(--color-text);
-		font-size: 0.95rem;
-		font-weight: 600;
-		cursor: pointer;
 	}
-	.rm-btn.primary {
-		background: var(--color-primary);
-		border-color: var(--color-primary);
-		color: var(--color-on-primary); /* quick-261102-rrb */
+	.rm-actions :global(.rm-ax-merge) {
 		margin-bottom: 8px;
 	}
 	.rm-row2 {
 		display: flex;
 		gap: 8px;
 	}
-	.rm-row2 .rm-btn {
+	.rm-row2 :global(.rm-ax-btn) {
 		flex: 1;
 	}
 </style>

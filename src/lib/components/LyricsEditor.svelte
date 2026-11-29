@@ -14,6 +14,8 @@
 	import { lyricsSongKey, type SubmitErr } from '$lib/services/community-lyrics';
 	import type { LyricCheckErr } from '$lib/proxy/community-lyrics';
 	import TurnstileGate from '$lib/components/TurnstileGate.svelte';
+import AxScope from '$lib/components/AxScope.svelte';
+import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 	import { songKey } from '$lib/services/dedupe';
 	import { activeLineAt, lineSeekFraction } from '$lib/services/lrc';
 	import { scrollBehavior } from '$lib/motion';
@@ -708,9 +710,12 @@
 		{:else}
 			<!-- Identity confirmation (brief §2.2): the lyric attaches to the confirmed clean
 			     identity, not to one source's messy title. Phase 1 saves locally by uid; the
-			     songKey readout is the identity Phase 2's community record will key on. -->
-			<label class="fld"><span>{t('tags.fieldTitle')}</span><input bind:value={title} /></label>
-			<label class="fld"><span>{t('tags.fieldArtist')}</span><input bind:value={artist} /></label>
+			     songKey readout is the identity Phase 2's community record will key on.
+			     Fleet step 7: this confirm-step form is Astryx (TextInputs + Buttons)
+			     inside an AxScope; the editor's instrument surfaces stay native. -->
+			<AxScope>
+			<TextInput class="le-field" label={t('tags.fieldTitle')} bind:value={title} />
+			<TextInput class="le-field" label={t('tags.fieldArtist')} bind:value={artist} />
 			<p class="hint">{t('lyricsEditor.confirmHint')}</p>
 			<!-- quick-261122-ugcb3: share with everyone (community B3). -->
 			{#if signedIn}
@@ -728,17 +733,17 @@
 			{#if shareErr}<p class="err" role="alert">{t(errKey(shareErr))}</p>{/if}
 			<p class="hint">{t('lyricsEditor.linesCount', { count: lines.length })}{#if estimated} · {t('lyricsEditor.estimated')}{/if} · {identity}</p>
 			<div class="row2">
-				<button type="button" class="tool" aria-label={t('lyricsEditor.back')} title={t('lyricsEditor.back')} onclick={() => (step = 'edit')} use:tapBounce><ChevronLeft size={14} /></button>
-				<button
-					type="button"
-					class="primary grow"
+				<Button variant="secondary" aria-label={t('lyricsEditor.back')} title={t('lyricsEditor.back')} onclick={() => (step = 'edit')}><ChevronLeft size={14} /></Button>
+				<Button
+					variant="primary"
+					class="le-grow"
 					onclick={save}
 					disabled={busy || (sharing && !token)}
-					use:tapBounce
 					aria-label={sharing ? (token ? t('community.saveAndShare') : t('community.verifying')) : t('lyricsEditor.save')}
-					><Check size={16} /></button
+					><Check size={16} /></Button
 				>
 			</div>
+			</AxScope>
 		{/if}
 	</div>
 {/if}
@@ -751,7 +756,10 @@
 	.head { font-size: calc(0.8125rem * var(--fs-title, 1)); color: var(--color-text-muted); padding: 8px 10px; }
 	.head.row { display: flex; align-items: center; justify-content: space-between; }
 	.x { background: none; border: none; color: var(--color-text); cursor: pointer; display: grid; place-items: center; }
-	.raw, .fld input { width: 100%; box-sizing: border-box; background: var(--color-surface); color: var(--color-text); border: none; border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 0.875rem; }
+	.raw { width: 100%; box-sizing: border-box; background: var(--color-surface); color: var(--color-text); border: none; border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 0.875rem; }
+	/* Fleet step 7: the confirm-step Astryx fields + save button. */
+	:global(.le-field) { padding: 4px 2px; }
+	.row2 :global(.le-grow) { flex: 1; }
 	.raw { resize: vertical; }
 	.tools { display: flex; align-items: center; gap: 8px; padding: 6px 2px; flex-wrap: wrap; }
 	.tool { background: none; border: 1px solid var(--color-border); border-radius: 999px; color: var(--color-text); font-size: 0.8125rem; padding: 6px 12px; min-height: 32px; cursor: pointer; }
@@ -769,12 +777,8 @@
 	.nb { background: none; border: 1px solid var(--color-border); border-radius: 999px; color: var(--color-text); font: inherit; padding: 2px 7px; min-height: 24px; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; }
 	.tm { background: none; border: none; color: var(--color-text); font: inherit; font-variant-numeric: tabular-nums; min-width: 40px; cursor: pointer; }
 	.primary { width: 100%; background: var(--color-primary); color: var(--color-on-primary); border: none; border-radius: 999px; padding: 10px 14px; font-size: 0.875rem; cursor: pointer; margin-top: 8px; }
-	.fld { display: block; padding: 4px 2px; font-size: 0.75rem; color: var(--color-text-muted); }
-	.fld span { display: block; margin-bottom: 4px; }
 	.hint { color: var(--color-text-muted); font-size: 0.75rem; margin: 6px 2px 0; overflow-wrap: anywhere; }
 	.row2 { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
-	.row2 .primary { margin-top: 0; }
-	.grow { flex: 1; }
 	.primary:disabled { opacity: 0.55; cursor: default; }
 	/* quick-261122-ugcb4: character chips. The chip's own fill previews the per-character sweep
 	   (sung share in primary), so a nudge is SEEN against the playing song. */

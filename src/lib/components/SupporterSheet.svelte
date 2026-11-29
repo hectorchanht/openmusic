@@ -38,6 +38,7 @@
 	} from '$lib/config/sponsored';
 	import { track } from '$lib/posthog';
 	import { t } from '$lib/i18n';
+	import { Button, Switch } from '@dawn-studio/astryx-svelte';
 
 	// Tip-key verify state (ported verbatim from the old /settings/sponsored page).
 	let supporter = $state(false);
@@ -215,7 +216,7 @@
 
 {#if support.sheetOpen}
 	<button class="scrim" aria-label={t('menu.close')} onclick={close}></button>
-	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: close }} use:focusTrap>
+	<div class="menu om-ax" data-astryx-theme="dawn" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: close }} use:focusTrap>
 		<div class="menu-head">
 			<Heart size={18} fill="currentColor" /> {t('support.title')}
 		</div>
@@ -245,15 +246,8 @@
 			{#if supporter}
 				<div class="vcard ok">
 					<p class="vmsg"><HandCoins size={18} /> {supporterBadge()} {tierName} {t('support.supporterThanks')}</p>
-					<label class="switch">
-						<input
-							type="checkbox"
-							checked={hideStrip}
-							onchange={(e) => toggleHideStrip(e.currentTarget.checked)}
-						/>
-						<span class="track"><span class="thumb"></span></span>
-						<span class="switch-label">Hide tip jar button</span>
-					</label>
+					<!-- Fleet step 7: Astryx Switch (was the hand-rolled .switch). -->
+					<Switch label="Hide tip jar button" checked={hideStrip} onchange={(c) => toggleHideStrip(c)} />
 					<p class="vhint">Supporters can hide the tip jar button anytime.</p>
 					<label class="vlbl" for="sheet-key-saved">Your license key</label>
 					<div class="keyrow">
@@ -294,11 +288,8 @@
 					{#if copied}<p class="vcopied" role="status">Copied.</p>{/if}
 					<!-- Supporters wall opt-in (2026-10-24): OFF by default; the name
 					     and message are published on /supporters only when ticked. -->
-					<label class="switch wallchk">
-						<input type="checkbox" bind:checked={wallOptIn} disabled={verifying} />
-						<span class="track"><span class="thumb"></span></span>
-						<span class="switch-label">Add my name to the public Supporters wall</span>
-					</label>
+					<!-- Fleet step 7: Astryx Switch (was the hand-rolled .switch). -->
+					<Switch class="wallchk" label="Add my name to the public Supporters wall" bind:checked={wallOptIn} isDisabled={verifying} />
 					{#if wallOptIn}
 						<label class="vlbl" for="sheet-wall-name">Display name</label>
 						<input
@@ -327,9 +318,10 @@
 					{#if error}
 						<p class="verr" role="alert">{error}</p>
 					{/if}
-					<button class="vbtn" use:tapBounce onclick={() => void verify()} disabled={verifying || !key.trim()} aria-label={verifying ? 'Verifying…' : 'Verify key'} title={verifying ? 'Verifying…' : 'Verify key'}>
+					<!-- Fleet step 7: Astryx Button (primary) — same icon-only contract. -->
+					<Button variant="primary" size="lg" class="vbtn-ax" onclick={() => void verify()} disabled={verifying || !key.trim()} aria-label={verifying ? 'Verifying…' : 'Verify key'} title={verifying ? 'Verifying…' : 'Verify key'}>
 						<ShieldCheck size={18} />
-					</button>
+					</Button>
 					<p class="vhint">The key is in the receipt email Gumroad sent after your tip.</p>
 				</div>
 			{/if}
@@ -364,8 +356,7 @@
 	.tip-note { margin: 6px 4px 0; font-size: 0.8125rem; color: var(--color-text-muted); }
 	.cta { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 12px; padding: 13px; border-radius: 12px; font-size: 0.9375rem; font-weight: 700; background: var(--color-primary); color: var(--color-on-primary); /* quick-261102-rrb */ text-decoration: none; border: none; cursor: pointer; box-sizing: border-box; }
 	/* Supporters wall opt-in (2026-10-24). */
-	.wallchk { margin-top: 12px; }
-	.wallchk .switch-label { font-size: 0.875rem; }
+	:global(.wallchk) { margin-top: 12px; }
 	.wallmsg-lbl { margin-top: 12px; }
 	.vlbl .opt { text-transform: none; letter-spacing: 0; font-weight: 400; }
 	.wall-link { color: var(--color-primary); font-weight: 700; text-decoration: none; }
@@ -385,15 +376,9 @@
 	.vbtn { width: 100%; margin-top: 12px; min-height: 44px; padding: 12px 16px; background: var(--color-primary); color: var(--color-on-primary); /* quick-261102-rrb */ border: none; border-radius: 12px; font-size: 0.9375rem; font-weight: 700; cursor: pointer; }
 	.vbtn:disabled { opacity: 0.5; cursor: default; }
 	.vhint { margin: 12px 0 0; font-size: 0.75rem; line-height: 1.5; color: var(--color-text-muted); }
-	/* Hide-strip toggle: plain checkbox styled as a switch (no extra a11y burden). */
-	.switch { display: flex; align-items: center; gap: 12px; cursor: pointer; padding: 4px 0; }
-	.switch input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
-	.track { width: 46px; height: 26px; border-radius: 999px; background: var(--color-border); position: relative; transition: background 0.2s; flex: 0 0 auto; }
-	.thumb { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
-	.switch input:checked + .track { background: var(--color-primary); }
-	.switch input:checked + .track .thumb { transform: translateX(20px); }
-	.switch input:focus-visible + .track { /* quick-261102-s0k: focus token, >=3:1 on every theme */ outline: 2px solid var(--color-focus); outline-offset: 2px; }
-	.switch-label { font-size: 0.9375rem; font-weight: 700; color: var(--color-text); }
+	/* Fleet step 7: both toggles are Astryx Switch now (the hand-rolled .switch
+	   CSS is deleted); the verify Button keeps the old .vbtn full-width shape. */
+	:global(.vbtn-ax) { width: 100%; margin-top: 12px; }
 	/* quick-261023-perks: donor wall. */
 	.wall-sect { margin-top: 4px; }
 	.wall-entry { display: flex; align-items: center; gap: 10px; margin-top: 10px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; padding: 12px 14px; }
