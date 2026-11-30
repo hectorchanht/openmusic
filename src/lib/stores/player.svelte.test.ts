@@ -3022,6 +3022,7 @@ describe('player.probePlayable — silent ~1s muted test-play (PLAY-RESILIENCE)'
 		muted = false;
 		preload = '';
 		src = '';
+		playCalls = 0;
 		static last: ProbeAudio | null = null;
 		private listeners: Record<string, Array<() => void>> = {};
 		setAttribute() {}
@@ -3029,6 +3030,7 @@ describe('player.probePlayable — silent ~1s muted test-play (PLAY-RESILIENCE)'
 		load() {}
 		pause() {}
 		play() {
+			this.playCalls++;
 			return Promise.resolve();
 		}
 		addEventListener(ev: string, cb: () => void) {
@@ -3071,6 +3073,118 @@ describe('player.probePlayable — silent ~1s muted test-play (PLAY-RESILIENCE)'
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	it('NEVER calls play() on the probe element — load-only on every path (fix/midplay-silence)', async () => {
+		// The probe runs during main playback; a second element's play() can claim the
+		// platform audio session and leave the main element ticking in silence (Hector
+		// 2026-11-30). canplay / error / timeout must all settle WITHOUT a play() call.
+		const pOk = probe('https://cdn/ok.mp3');
+		const okEl = ProbeAudio.last;
+		okEl?.fire('canplay');
+		await expect(pOk).resolves.toEqual({ ok: true, errored: false });
+		expect(okEl?.playCalls).toBe(0);
+
+		const pErr = probe('https://cdn/dead.mp3');
+		const errEl = ProbeAudio.last;
+		errEl?.fire('error');
+		await expect(pErr).resolves.toEqual({ ok: false, errored: true });
+		expect(errEl?.playCalls).toBe(0);
+	});
+});
+
+describe('player.checkSilentHole — mid-play silent hole on downloaded playback (fix/midplay-silence)', () => {
+	type HoleInternals = {
+		audio: unknown;
+		hasPlayedSinceSrc: boolean;
+		lastSrcKind: string;
+		lastHoleCheckAt: number;
+		holeRedrivenSrc: string | null;
+		deliberatePause: boolean;
+		cachedBlobUrl: string | null;
+		checkSilentHole(): void;
+	};
+	const internals = () => player as unknown as HoleInternals;
+	const rangesOf = (list: Array<[number, number]>) => ({
+		length: list.length,
+		start: (i: number) => list[i][0],
+		end: (i: number) => list[i][1]
+	});
+
+	function setupHole(opts?: { kind?: string; paused?: boolean; covered?: boolean }) {
+		const track = mk('netease', 'hole1', 'H', 'Hole Song');
+		player.current = track;
+		const fake = {
+			paused: opts?.paused ?? false,
+			currentTime: 45,
+			duration: 300,
+			src: 'blob:hole-src',
+			// a hole at the playhead (45): ranges cover [0,30] and [60,300] only;
+			// the covered variant buffers the whole track.
+			buffered: rangesOf(opts?.covered ? [[0, 300]] : [[0, 30], [60, 300]]),
+			play: vi.fn(() => Promise.resolve()),
+			pause: vi.fn()
+		};
+		const st = internals();
+		st.audio = fake;
+		st.hasPlayedSinceSrc = true;
+		st.lastSrcKind = opts?.kind ?? 'download-blob';
+		st.lastHoleCheckAt = 0;
+		st.holeRedrivenSrc = null;
+		st.deliberatePause = false;
+		st.cachedBlobUrl = 'blob:hole-src';
+		mockLogAction.mockClear();
+		mockBlobGet.mockReset();
+		mockBlobGet.mockResolvedValue(new Blob(['bytes'], { type: 'audio/mpeg' }));
+		vi.stubGlobal('URL', {
+			createObjectURL: vi.fn(() => 'blob:redriven'),
+			revokeObjectURL: vi.fn()
+		} as unknown as typeof URL);
+		return { track, fake };
+	}
+
+	it('logs play.silent-hole and re-drives the same blob ONCE per src at the same position', async () => {
+		const { fake } = setupHole();
+		internals().checkSilentHole();
+		await flush();
+		const holeLog = mockLogAction.mock.calls.find(([ev]) => ev === 'play.silent-hole');
+		expect(holeLog).toBeTruthy();
+		expect(holeLog?.[1]).toMatchObject({ uid: player.current?.uid, at: 45, redriven: false });
+		// the re-drive attached the fresh object URL and resumed playback
+		expect(fake.src).toBe('blob:redriven');
+		expect(fake.play).toHaveBeenCalled();
+		expect(mockLogAction.mock.calls.some(([ev]) => ev === 'play.silent-hole.redrive')).toBe(true);
+
+		// A second hole on the NEW src: evidence still logs, but NO second re-drive (never loop).
+		mockBlobGet.mockClear();
+		internals().lastHoleCheckAt = 0;
+		internals().checkSilentHole();
+		await flush();
+		expect(mockBlobGet).not.toHaveBeenCalled();
+		expect(fake.src).toBe('blob:redriven');
+	});
+
+	it('stays silent when the playhead is covered by the buffer', async () => {
+		setupHole({ covered: true });
+		internals().checkSilentHole();
+		await flush();
+		expect(mockLogAction.mock.calls.some(([ev]) => ev === 'play.silent-hole')).toBe(false);
+		expect(mockBlobGet).not.toHaveBeenCalled();
+	});
+
+	it('ignores streamed (url) srcs — a mid-stream hole is ordinary buffering, not this episode', async () => {
+		setupHole({ kind: 'url' });
+		internals().checkSilentHole();
+		await flush();
+		expect(mockLogAction.mock.calls.some(([ev]) => ev === 'play.silent-hole')).toBe(false);
+		expect(mockBlobGet).not.toHaveBeenCalled();
+	});
+
+	it('ignores a paused element', async () => {
+		setupHole({ paused: true });
+		internals().checkSilentHole();
+		await flush();
+		expect(mockLogAction.mock.calls.some(([ev]) => ev === 'play.silent-hole')).toBe(false);
 	});
 });
 

@@ -91,6 +91,29 @@ describe('readBlobWithProgress — determinate transfer (Content-Length present)
 		await readBlobWithProgress(resp, onProgress);
 		expect(onProgress.mock.calls.map(([f]) => f)).toEqual([0.5, 1]);
 	});
+
+	// fix/midplay-silence INTEGRITY GATE: a stream that ends short of its promised
+	// Content-Length is a truncated file — it must reject (downloadTrack turns that into
+	// 'failed') instead of being persisted as a finished download whose header still
+	// advertises the full duration.
+	it('rejects when the body ends short of the promised Content-Length (truncated)', async () => {
+		const resp = fakeResponse([chunk(25), chunk(25)], {
+			'content-length': '100',
+			'content-type': 'audio/mpeg'
+		});
+		await expect(readBlobWithProgress(resp, () => {})).rejects.toThrow(/truncated body/);
+	});
+
+	it('rejects an empty body against a non-zero Content-Length', async () => {
+		const resp = fakeResponse([], { 'content-length': '100' });
+		await expect(readBlobWithProgress(resp, () => {})).rejects.toThrow(/truncated body/);
+	});
+
+	it('accepts a body that matches its Content-Length exactly', async () => {
+		const resp = fakeResponse([chunk(40), chunk(60)], { 'content-length': '100' });
+		const blob = await readBlobWithProgress(resp, () => {});
+		expect(blob.size).toBe(100);
+	});
 });
 
 describe('readBlobWithProgress — indeterminate transfer (falls back, reports nothing)', () => {

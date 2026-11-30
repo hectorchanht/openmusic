@@ -34,6 +34,7 @@ import {
 	shouldBufferGate,
 	waitForBufferGate,
 	bufferedAheadSec,
+	bufferedSnapshot,
 	SLOW_RESUME_TARGET_SEC,
 	SLOW_RESUME_TIMEOUT_MS
 } from '$lib/services/buffer-gate';
@@ -434,7 +435,7 @@ class Player {
 	 *  lands a probe-verified playable track. Bounded so endless playback never fires an unbounded
 	 *  resolve burst that reads as bot traffic. */
 	private static PREFETCH_MAX_CANDIDATES = 4;
-	/** PLAY-RESILIENCE: cap on the silent ~1s muted test-play probe. A candidate URL that has not
+	/** PLAY-RESILIENCE: cap on the silent ~1s muted load-only probe (fix/midplay-silence: never play()s — see probePlayable). A candidate URL that has not
 	 *  signalled canplay within this window is treated as "not playable right now" (skipped this
 	 *  walk, but NOT marked permanently dead — a timeout can be a transient buffer stall). A hard
 	 *  `error` event marks it dead immediately regardless of the timer. */
@@ -1979,6 +1980,18 @@ class Player {
 	/** bg-lockscreen-stall-noskip: one-shot per-src flag — a load stall retries the SAME song ONCE, then
 	 *  the next stall skips. Reset on a new src (play()) and on a real `playing`. Plain field. */
 	private stallRetried = false;
+	/** fix/midplay-silence: cadence + one-shot budget for the mid-play silent-hole check (see
+	 *  checkSilentHole). The check rides the existing `timeupdate` firehose (TIMER-01 Pattern 1)
+	 *  throttled to HOLE_CHECK_MS — no new interval. `holeRedrivenAt` is the POSITION of the src
+	 *  that already spent its one re-drive (null = budget intact); keying on the src string means
+	 *  a fresh attach (new play / advance / adopt) automatically re-arms the budget. Plain fields. */
+	private static HOLE_CHECK_MS = 10_000;
+	private lastHoleCheckAt = 0;
+	private holeRedrivenSrc: string | null = null;
+	/** fix/midplay-silence: true when a probePlayable ran (start→settle) while the main element
+	 *  was playing — rides the silent-hole log line as correlation evidence for the next episode
+	 *  (the probe was the prime suspect for stealing the iOS audio session mid-play). Plain field. */
+	private probeRanDuringPlayback = false;
 	/** bg-lockscreen-stall-noskip (round 2, bg-stall-burndown-log-1): has audio been AUDIBLE during the
 	 *  current hidden stint? Set at hide-time from this.playing, set true by a real `playing` event, and
 	 *  cleared by a stall.skip (one bg skip per audible streak). While hidden WITHOUT audible playback,
@@ -2650,6 +2663,107 @@ class Player {
 		}
 	}
 
+	/**
+	 * MID-PLAY SILENT-HOLE CHECK (fix/midplay-silence, Hector 2026-11-30 device report).
+	 * A downloaded song would randomly go silent mid-play while the progress bar kept
+	 * advancing; closing and reopening the app always cured it, and the position differed
+	 * every time — not a bad file, not Bluetooth, not the network (a local blob). The
+	 * stall watchdog cannot see this episode: it owns only the initial load (D-13/D-14 —
+	 * once `hasPlayedSinceSrc` flips, a mid-track anomaly is assumed to be buffering).
+	 *
+	 * For a DOWNLOAD-BLOB src the bytes are already local, so a healthy element's
+	 * playhead always sits inside a buffered range. This check (called from the
+	 * `timeupdate` listener, throttled to HOLE_CHECK_MS) treats a playhead in a
+	 * buffered HOLE — ranges exist but none covers currentTime, or no ranges at all
+	 * while duration is known — as the episode's observable shape: it logs
+	 * `play.silent-hole` (uid / position / buffered snapshot / whether a prefetch
+	 * probe ran during this playback) and re-drives the SAME blob at the SAME
+	 * position ONCE per src (see redriveDownloadBlob). Bounded + gen-guarded: a
+	 * second hole on the same src only logs (throttled), never loops.
+	 * Streamed (url) srcs are deliberately out of scope — a mid-stream hole there
+	 * is ordinary buffering, already owned by the buffer-hold / never-stop chains.
+	 */
+	private checkSilentHole() {
+		if (!this.hasPlayedSinceSrc) return; // initial load — stall watchdog owns it
+		if (this.lastSrcKind !== 'download-blob') return; // local bytes only (see above)
+		const now = Date.now();
+		if (now - this.lastHoleCheckAt < Player.HOLE_CHECK_MS) return;
+		this.lastHoleCheckAt = now;
+		const el = this.audio;
+		const cur = this.current;
+		if (!el || !cur || el.paused || this.deliberatePause) return;
+		const snap = bufferedSnapshot(el);
+		if (!snap) return; // unmeasurable buffer — never act on a guess
+		const dur = el.duration;
+		const noRanges = snap.ranges.length === 0 && Number.isFinite(dur) && dur > 0;
+		if (snap.coversPlayhead && !noRanges) return; // healthy — playhead is covered
+		logAction('play.silent-hole', {
+			uid: cur.uid,
+			at: Math.round((el.currentTime || 0) * 10) / 10,
+			buffered: snap.ranges.map(([s, e]) => [Math.round(s * 10) / 10, Math.round(e * 10) / 10]),
+			probeRecent: this.probeRanDuringPlayback,
+			redriven: this.holeRedrivenSrc === el.src
+		});
+		if (this.holeRedrivenSrc === el.src) return; // one re-drive per src — never loop
+		this.holeRedrivenSrc = el.src;
+		void this.redriveDownloadBlob();
+	}
+
+	/**
+	 * Re-drive the CURRENT downloaded track's blob in place (fix/midplay-silence):
+	 * a fresh object URL for the SAME bytes, attached at the SAME position through
+	 * the braked driveSrc — the in-place equivalent of what reopening the app does
+	 * (a fresh element src + fresh blob URL). Shape follows adoptDownloadedCurrent
+	 * (create the new URL BEFORE revoking the old, pendingSeek for the position,
+	 * resume only if it was playing) minus its quality gate and minus any network
+	 * re-resolve — reresolveCurrent was NOT reused because it awaits
+	 * ensureTrackDetails first, and a downloaded track in an offline hole must be
+	 * recoverable with no network at all. Gen-guarded after the blob read; a
+	 * missing blob (record evicted mid-play) or a superseded play leaves the
+	 * element exactly as it was. Never throws.
+	 */
+	private async redriveDownloadBlob() {
+		if (!browser) return;
+		const audio = this.audio;
+		const cur = this.current;
+		if (!audio || !cur) return;
+		const dlUid = library.downloadUidFor(cur) ?? cur.uid;
+		const myGen = this.playGen;
+		const pos = audio.currentTime || 0;
+		const wasPlaying = !audio.paused;
+		const blob = await blobStore.get(dlUid).catch(() => null);
+		if (!blob) return; // no local bytes to re-drive — existing error chains own it
+		if (myGen !== this.playGen) return; // a newer play() superseded this recovery
+		if (this.audio !== audio || this.current?.uid !== cur.uid) return;
+		const newUrl = URL.createObjectURL(blob);
+		const oldUrl = this.cachedBlobUrl;
+		this.pendingSeek = pos > 0 ? pos : null;
+		this.pendingSeekUid = this.pendingSeek != null ? cur.uid : null;
+		if (!this.driveSrc(cur.uid, newUrl, 'download-blob')) {
+			URL.revokeObjectURL(newUrl);
+			this.pendingSeek = null;
+			this.pendingSeekUid = null;
+			return;
+		}
+		this.cachedBlobUrl = newUrl;
+		if (oldUrl && oldUrl !== newUrl) URL.revokeObjectURL(oldUrl);
+		// The one-shot budget must key on the NEW src now attached — otherwise the next
+		// hole check would compare against the dead URL and spend a second re-drive.
+		this.holeRedrivenSrc = newUrl;
+		if (Number.isFinite(audio.duration) && audio.duration > 0 && pos > 0) {
+			audio.currentTime = Math.min(pos, audio.duration);
+			this.pendingSeek = null;
+			this.pendingSeekUid = null;
+		}
+		this.currentTime = pos;
+		logAction('play.silent-hole.redrive', { uid: cur.uid, at: Math.round(pos * 10) / 10 });
+		if (wasPlaying) {
+			void audio.play().catch(() => {
+				/* autoplay restriction — the blob stays loaded; the user can tap play */
+			});
+		}
+	}
+
 	/** Disarm the stall watchdog (a real playing/timeupdate, an error, or end-of-track). */
 	private disarmStall() {
 		if (this.stallTimer) {
@@ -3253,6 +3367,10 @@ class Player {
 			// Coalesce currentTime writes to localStorage so a refresh resumes near where the
 			// user left off (within ~2s). Throttled to avoid the 4×/sec timeupdate firehose.
 			this.persistThrottled();
+			// fix/midplay-silence: mid-play silent-hole check for downloaded (blob) playback.
+			// Internally throttled to HOLE_CHECK_MS, so the per-tick call is a no-op in the
+			// common case (same idiom as the sleep-timer deadline check above).
+			this.checkSilentHole();
 		});
 		const syncDur = () => {
 			this.duration = Number.isFinite(el.duration) ? el.duration : 0;
@@ -4227,7 +4345,7 @@ class Player {
 					continue;
 				}
 
-				// Silent probe — the ~1s muted test-play that proactively detects un-playability.
+				// Silent probe — the ~1s muted load-only probe that proactively detects un-playability.
 				const probe = await this.probePlayable(resolved.audioUrl);
 				if (sig.aborted || this.current?.uid !== seedUid) return; // current changed — discard
 				if (!probe.ok) {
@@ -4339,6 +4457,19 @@ class Player {
 	 * errored:false} on timeout (transient — caller skips this round but does NOT mark dead).
 	 * Degrades to {ok:true} in any environment without a real event-capable Audio (can't probe →
 	 * assume playable; the reactive never-stop chain still backstops). Best-effort, never throws.
+	 *
+	 * LOAD-ONLY (fix/midplay-silence, Hector 2026-11-30): the probe must NEVER call play() on
+	 * its element, on any platform. This probe runs from prefetchNext WHILE the main track is
+	 * playing, and a second element's play() — even muted — can claim the platform audio
+	 * session (iOS/WKWebView) and leave the main element ticking in silence: progress
+	 * advances, no sound, cured only by restarting the app, at a random position every time
+	 * (the probe fires on idle/queue timing). That is the reported mid-play silence's prime
+	 * suspect, and the repo already carries a second-<audio> focus-steal scar from the
+	 * autoadvance era. load() alone drives the byte fetch that canplay/loadeddata/error
+	 * report on; the timeout backstops any engine that only buffers on play.
+	 * Lifecycle is action-logged when it overlaps active playback (probe.start /
+	 * probe.settle with the current uid + position) so a future silence episode leaves
+	 * correlation evidence instead of another mystery.
 	 */
 	private probePlayable(url: string): Promise<{ ok: boolean; errored: boolean }> {
 		// Degrade gracefully where there is no event-capable Audio (SSR, or unit-test stubs whose
@@ -4346,6 +4477,14 @@ class Player {
 		// false-fail every prefetch, and construct NOTHING so we don't perturb asset-warming counts.
 		if (typeof Audio === 'undefined' || typeof Audio.prototype?.addEventListener !== 'function') {
 			return Promise.resolve({ ok: true, errored: false });
+		}
+		const duringPlayback = !!this.audio && !this.audio.paused && !!this.current;
+		if (duringPlayback) {
+			this.probeRanDuringPlayback = true;
+			logAction('probe.start', {
+				uid: this.current?.uid,
+				at: Math.round((this.audio?.currentTime || 0) * 10) / 10
+			});
 		}
 		return new Promise((resolve) => {
 			let a: HTMLAudioElement;
@@ -4373,6 +4512,9 @@ class Player {
 				} catch {
 					/* best-effort teardown */
 				}
+				if (duringPlayback) {
+					logAction('probe.settle', { ok: result.ok, errored: result.errored });
+				}
 				resolve(result);
 			}
 			try {
@@ -4384,9 +4526,8 @@ class Player {
 				a.addEventListener('error', onErr);
 				a.src = url;
 				a.load();
-				// play() nudges buffering on some engines; canplay/loadeddata is the real signal and
-				// the timeout backstops. A rejected play() (autoplay/codec) is ignored here.
-				void a.play?.()?.catch?.(() => {});
+				// fix/midplay-silence: NO play() here — load-only by design (see the header
+				// comment). canplay/loadeddata is the signal; the timeout backstops.
 			} catch {
 				settle({ ok: true, errored: false }); // can't even start a probe → don't penalize
 			}
@@ -5223,6 +5364,7 @@ class Player {
 				// within ~15s) routes into failover.
 				this.hasPlayedSinceSrc = false;
 				this.stallRetried = false; // bg-lockscreen-stall-noskip: fresh src → fresh single-retry budget
+				this.probeRanDuringPlayback = false; // fix/midplay-silence: fresh src → fresh probe-correlation window
 				// IDLE-PREFETCH: a NEW src — cancel any idle arm queued for the previous src
 				// and re-arm the one-shot for THIS src (quick-261102-idle1).
 				this.resetPrefetchArm();

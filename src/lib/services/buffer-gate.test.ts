@@ -7,6 +7,7 @@ import {
 	isSlowBufferSource,
 	shouldBufferGate,
 	bufferedAheadSec,
+	bufferedSnapshot,
 	bufferedToEnd,
 	waitForBufferGate,
 	type BufferGateElement
@@ -79,6 +80,34 @@ describe('buffer-gate — bufferedAheadSec / bufferedToEnd', () => {
 		expect(bufferedToEnd(elWith([[0, 300]]))).toBe(true);
 		expect(bufferedToEnd(elWith([[0, 100]]))).toBe(false);
 		expect(bufferedToEnd(elWith([[0, 300]], { duration: NaN }))).toBe(false);
+	});
+});
+
+describe('buffer-gate — bufferedSnapshot (fix/midplay-silence)', () => {
+	it('reports the ranges and a covered playhead for a healthy local buffer', () => {
+		const snap = bufferedSnapshot(elWith([[0, 300]], { currentTime: 42 }));
+		expect(snap).toEqual({ ranges: [[0, 300]], coversPlayhead: true });
+	});
+
+	it('flags a playhead sitting in a hole between ranges', () => {
+		const snap = bufferedSnapshot(elWith([[0, 30], [60, 300]], { currentTime: 45 }));
+		expect(snap?.coversPlayhead).toBe(false);
+		expect(snap?.ranges).toEqual([
+			[0, 30],
+			[60, 300]
+		]);
+	});
+
+	it('an empty range list is a snapshot (not null) with no coverage', () => {
+		expect(bufferedSnapshot(elWith([], { currentTime: 10 }))).toEqual({
+			ranges: [],
+			coversPlayhead: false
+		});
+	});
+
+	it('returns null when the buffer is unmeasurable — the caller must not guess', () => {
+		expect(bufferedSnapshot(null)).toBeNull();
+		expect(bufferedSnapshot({})).toBeNull();
 	});
 });
 

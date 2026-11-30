@@ -37,7 +37,10 @@
  * response's own type, as before.
  *
  * Never throws on its own account: a mid-stream read error propagates to the caller, which already
- * owns the never-throws boundary (download-track's D-17 try/catch → 'failed').
+ * owns the never-throws boundary (download-track's D-17 try/catch → 'failed'). ONE deliberate
+ * throw of its own (fix/midplay-silence): when a Content-Length was known and the finished read
+ * ends SHORT of it, the body is truncated and this rejects — persisting a truncated file as a
+ * finished download is worse than failing the download.
  */
 export async function readBlobWithProgress(
 	resp: Response,
@@ -73,6 +76,21 @@ export async function readBlobWithProgress(
 			lastPercent = percent;
 			onProgress(fraction);
 		}
+	}
+
+	// INTEGRITY GATE (fix/midplay-silence): the stream ended SHORT of the Content-Length the
+	// server promised — the body was truncated in flight. A truncated audio file must NOT be
+	// persisted as a "complete" download: its header still advertises the full duration, so the
+	// player would tick through missing/corrupt frames later. Throw so the caller
+	// (downloadTrack's never-throws boundary) treats it as 'failed' and the user can retry,
+	// instead of saving a silently-broken file. The indeterminate path above (no usable
+	// Content-Length) is untouched — there is nothing honest to check against. Over-delivery
+	// (received > total) is NOT a failure: the clamp test above pins that an under-reporting
+	// server still lands all its bytes — the file is complete, only the header lied low.
+	if (received < total) {
+		throw new Error(
+			`download-progress: truncated body — received ${received} of ${total} bytes (content-length mismatch)`
+		);
 	}
 
 	// quick-260913-tmi: the caller's `type` wins when supplied — it is derived from the audio URL's

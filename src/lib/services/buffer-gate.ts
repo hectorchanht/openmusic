@@ -141,6 +141,39 @@ export function bufferedAheadSec(el: BufferGateElement | null | undefined, at?: 
 	}
 }
 
+/**
+ * Snapshot of the element's buffered ranges + whether one of them covers the
+ * playhead (fix/midplay-silence). A LOCAL (blob) src holds its bytes in memory,
+ * so after playback has started the playhead must sit inside a buffered range;
+ * a playhead in a hole — ranges exist but none covers currentTime, or no ranges
+ * at all while duration is known — is the observable shape of the "progress
+ * ticks but no sound" episode. Pure + total: returns null when the buffer is
+ * unmeasurable (no `buffered` — a test fake / detached element) and never throws
+ * (a detached element's TimeRanges throw on access).
+ */
+export function bufferedSnapshot(
+	el: BufferGateElement | null | undefined
+): { ranges: Array<[number, number]>; coversPlayhead: boolean } | null {
+	try {
+		const b = el?.buffered;
+		if (!b) return null;
+		const t = el?.currentTime ?? 0;
+		const ranges: Array<[number, number]> = [];
+		let coversPlayhead = false;
+		for (let i = 0; i < b.length; i++) {
+			const s = b.start(i);
+			const e = b.end(i);
+			ranges.push([s, e]);
+			// Same 0.5s leading-edge tolerance as bufferedAheadSec: a range starting
+			// a hair ahead of the playhead is one the browser plays straight into.
+			if ((t >= s && t <= e) || (s > t && s - t < 0.5)) coversPlayhead = true;
+		}
+		return { ranges, coversPlayhead };
+	} catch {
+		return null;
+	}
+}
+
 /** True when the buffered ranges reach (within epsilon) the track end —
  *  a short track can never hold TARGET seconds, so full-buffer IS ready. */
 export function bufferedToEnd(el: BufferGateElement | null | undefined): boolean {
