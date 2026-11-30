@@ -1063,6 +1063,7 @@ const ar: Dict = {
 	"lyricsSettings.sync": "المزامنة",
 	"lyricsSettings.dedupe": "إذا تطابقت الترجمة مع الأصل، اعرض سطرًا واحدًا فقط",
 	"lyricsSettings.furigana": "قراءات يابانية (فوريغانا)",
+	"lyricsSettings.toolbar": "شريط أدوات الكلمات (التوقيت)",
 	"lyrics.furiganaChoose": "اختر قراءة",
 	"lyrics.furiganaHint": "يُثبَّت اختيارك لهذه الأغنية",
 	"lyrics.furiganaEstimated": "تقديرية",

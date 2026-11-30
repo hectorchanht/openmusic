@@ -181,7 +181,13 @@ export const TRANSLATION_DEFAULTS = {
 	 *  in Japanese lyrics, from the local finite-table engine (services/furigana).
 	 *  Default OFF (his spec: a user-selectable option); lines without kana are
 	 *  never annotated, so the toggle is inert outside Japanese lyrics. */
-	lyricsFurigana: false
+	lyricsFurigana: false,
+	/** quick-261130-lytbar (Hector 2026-11-23, GOLD "改 UI 唔准掉功能"): the lyrics tab's
+	 *  TOOLBAR — the timing row (−0.5s / readout / +0.5s / slider / ✕) above the lyrics.
+	 *  Its show/hide toggle was lost from the lyrics settings sheet in the lsheet move.
+	 *  Default OFF = the row's historical default (quick-260926-qat: hidden until asked
+	 *  for), so a fresh install and every existing user see exactly what they saw before. */
+	lyricsToolbar: false
 } as const;
 
 // ---- Playback --------------------------------------------------------------------------

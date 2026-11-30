@@ -45,6 +45,8 @@
 		resetLyricOffset,
 		scheduleLyricOffsetVote
 	} from '$lib/stores/lyric-offset.svelte';
+	// quick-261130-lytbar: the lyrics-tab toolbar's ONE flag (persisted as settings.lyricsToolbar).
+	import { lyricSyncOpen, setLyricSyncOpen } from '$lib/stores/lyric-offset.svelte';
 	import { formatLyricOffset } from '$lib/services/lrc';
 	import { dragClose } from '$lib/actions/dragClose';
 	import { focusTrap } from '$lib/actions/focusTrap';
@@ -332,6 +334,17 @@
 			{/if}
 
 			<h3 class="grp">{t('lyricsSettings.display')}</h3>
+			<!-- quick-261130-lytbar (Hector 2026-11-23, GOLD "改 UI 唔准掉功能"): the lyrics-tab
+			     TOOLBAR (the timing row above the lyrics) Show/Hide — the toggle the lsheet move
+			     dropped (it only survived inside TrackMenu's Fix-lyrics picker). Same flag as
+			     that LyricsTimingToggle and the row's own ✕; persisted, takes effect live. The
+			     sheet's own entry (the NP subnav sliders button) is NOT part of the toolbar, so
+			     hiding the toolbar never hides the way back here. -->
+			<SettingToggle
+				label={t('lyricsSettings.toolbar')}
+				checked={lyricSyncOpen()}
+				onchange={() => setLyricSyncOpen(!lyricSyncOpen())}
+			/>
 			<SettingToggle
 				label={t('settings.embeddedTranslations')}
 				checked={settings.lyricsHideParenLines}

@@ -1063,6 +1063,7 @@ const ru: Dict = {
 	"lyricsSettings.sync": "Синхронизация",
 	"lyricsSettings.dedupe": "Если перевод совпадает с оригиналом, показывать одну строку",
 	"lyricsSettings.furigana": "Японские чтения (фуригана)",
+	"lyricsSettings.toolbar": "Панель текста песни (тайминг)",
 	"lyrics.furiganaChoose": "Выбери чтение",
 	"lyrics.furiganaHint": "Твой выбор закреплён за этой песней",
 	"lyrics.furiganaEstimated": "Примерно",

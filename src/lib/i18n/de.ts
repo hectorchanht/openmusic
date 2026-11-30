@@ -1063,6 +1063,7 @@ const de: Dict = {
 	"lyricsSettings.sync": "Synchronisierung",
 	"lyricsSettings.dedupe": "Wenn die Übersetzung dem Original entspricht, nur eine Zeile anzeigen",
 	"lyricsSettings.furigana": "Japanische Lesungen (Furigana)",
+	"lyricsSettings.toolbar": "Liedtext-Werkzeugleiste (Timing)",
 	"lyrics.furiganaChoose": "Wähle eine Lesung",
 	"lyrics.furiganaHint": "Deine Wahl wird für diesen Song fixiert",
 	"lyrics.furiganaEstimated": "Geschätzt",

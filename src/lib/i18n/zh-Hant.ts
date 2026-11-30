@@ -1095,6 +1095,7 @@ const zhHant: Dict = {
 	"lyricsSettings.sync": "同步",
 	"lyricsSettings.dedupe": "與原文相同時只顯示一行",
 	"lyricsSettings.furigana": "日文讀音",
+	"lyricsSettings.toolbar": "歌詞工具列（時間校正）",
 	"lyrics.furiganaChoose": "揀讀音",
 	"lyrics.furiganaHint": "你嘅選擇會為呢首歌釘住",
 	"lyrics.furiganaEstimated": "估算",

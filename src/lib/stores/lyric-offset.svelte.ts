@@ -20,6 +20,8 @@
 // persisted: it is a default, not a user choice.
 
 import { normalizeLyricOffset } from '$lib/services/lrc';
+// quick-261130-lytbar: the toolbar flag persists in the settings store (a LEAF — no cycle).
+import { settings } from '$lib/stores/settings.svelte';
 import { lyricOffsetKey, fetchSharedOffset, submitOffsetVote } from '$lib/services/lyric-offset-shared';
 
 const KEY = 'openmusic:lyric-offset:v1';
@@ -174,18 +176,23 @@ export function resetLyricOffset(uid: string): void {
 
 // ---- quick-260926-qat: the timing row's open flag ----
 //
-// The lyrics pane's timing row (−0.5s / readout / +0.5s) is hidden by default and opened from the
-// track menu. The flag is IN-MEMORY and SESSION-ONLY on purpose: a fresh app start always shows clean
-// lyrics, so it is never persisted. It stays open across track changes (a user realigning a whole live
-// album should not have to reopen it per song). `req` is a monotonic "bring the row into view" counter
-// NowPlaying reacts to — the same reactive-counter shape as `_v.n` — so that effect depends on the
-// counter alone, never on the flag or on any tab state.
+// The lyrics pane's timing row (−0.5s / readout / +0.5s) — the lyrics tab's TOOLBAR — is hidden by
+// default. It stays open across track changes (a user realigning a whole live album should not have
+// to reopen it per song). `req` is a monotonic "bring the row into view" counter NowPlaying reacts to —
+// the same reactive-counter shape as `_v.n` — so that effect depends on the counter alone, never on
+// the flag or on any tab state.
+//
+// quick-261130-lytbar (Hector 2026-11-23, GOLD "改 UI 唔准掉功能"): the flag is now PERSISTED as
+// `settings.lyricsToolbar` (was in-memory, session-only) — Hector's acceptance requires the Show/Hide
+// choice to survive an app restart, and the lyrics settings sheet now hosts the toggle. Still ONE flag:
+// the sheet toggle, TrackMenu's LyricsTimingToggle, and the row's own ✕ all go through these three
+// functions. Default stays OFF, so nobody's screen changes until they choose.
 
-const _bar = $state({ open: false, req: 0 });
+const _bar = $state({ req: 0 });
 
 /** Is the timing row shown? CALL inside a $derived/template/effect to depend on it. */
 export function lyricSyncOpen(): boolean {
-	return _bar.open;
+	return settings.lyricsToolbar;
 }
 
 /** Bumped on every open request. CALL inside an $effect to react to "show me the row". */
@@ -194,12 +201,15 @@ export function lyricSyncRequest(): number {
 }
 
 export function setLyricSyncOpen(v: boolean): void {
-	_bar.open = v;
+	if (settings.lyricsToolbar !== v) {
+		settings.lyricsToolbar = v;
+		settings.save();
+	}
 	if (v) _bar.req++;
 }
 
 export function toggleLyricSyncOpen(): void {
-	setLyricSyncOpen(!_bar.open);
+	setLyricSyncOpen(!settings.lyricsToolbar);
 }
 
 /** TEST-ONLY: reset the shared layer (mirrors api-base's __resetGovernor). */

@@ -222,6 +222,9 @@ class Settings {
 	lyricsDedupeIdentical = $state<boolean>(TRANSLATION_DEFAULTS.lyricsDedupeIdentical);
 	/** quick-261120-furi: furigana ruby readings in Japanese lyrics (see TRANSLATION_DEFAULTS). */
 	lyricsFurigana = $state<boolean>(TRANSLATION_DEFAULTS.lyricsFurigana);
+	/** quick-261130-lytbar: lyrics-tab toolbar (timing row) shown — see TRANSLATION_DEFAULTS.
+	 *  Read/written ONLY through lyric-offset's lyricSyncOpen/setLyricSyncOpen (one flag). */
+	lyricsToolbar = $state<boolean>(TRANSLATION_DEFAULTS.lyricsToolbar);
 
 	// --- appearance / per-part sizing (quick-260607-fnp) -----------------------------------
 	// Percent scales (100 = today's size). Applied app-wide as CSS custom properties in
@@ -503,6 +506,8 @@ class Settings {
 						: TRANSLATION_DEFAULTS.lyricsDedupeIdentical;
 				this.lyricsFurigana =
 					typeof v.lyricsFurigana === 'boolean' ? v.lyricsFurigana : TRANSLATION_DEFAULTS.lyricsFurigana;
+				this.lyricsToolbar =
+					typeof v.lyricsToolbar === 'boolean' ? v.lyricsToolbar : TRANSLATION_DEFAULTS.lyricsToolbar;
 				this.defaultQuality = (v.defaultQuality as DefaultQuality) ?? PLAYBACK_DEFAULTS.defaultQuality;
 				this.downloadQuality = (v.downloadQuality as DefaultQuality) ?? PLAYBACK_DEFAULTS.downloadQuality;
 				this.defaultSource = (v.defaultSource as DefaultSource) ?? PLAYBACK_DEFAULTS.defaultSource;
@@ -717,6 +722,7 @@ class Settings {
 					lyricsHideParenLines: this.lyricsHideParenLines,
 					lyricsDedupeIdentical: this.lyricsDedupeIdentical,
 					lyricsFurigana: this.lyricsFurigana,
+					lyricsToolbar: this.lyricsToolbar,
 					defaultQuality: this.defaultQuality,
 					downloadQuality: this.downloadQuality,
 					defaultSource: this.defaultSource,
@@ -881,6 +887,7 @@ class Settings {
 		this.lyricsHideParenLines = d.lyricsHideParenLines;
 		this.lyricsDedupeIdentical = d.lyricsDedupeIdentical;
 		this.lyricsFurigana = d.lyricsFurigana;
+		this.lyricsToolbar = d.lyricsToolbar;
 		this.save();
 	}
 

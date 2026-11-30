@@ -1063,6 +1063,7 @@ const id: Dict = {
 	"lyricsSettings.sync": "Sinkronisasi",
 	"lyricsSettings.dedupe": "Jika terjemahan sama dengan aslinya, tampilkan satu baris saja",
 	"lyricsSettings.furigana": "Bacaan Jepang (furigana)",
+	"lyricsSettings.toolbar": "Bilah alat lirik (waktu)",
 	"lyrics.furiganaChoose": "Pilih bacaan",
 	"lyrics.furiganaHint": "Pilihanmu disematkan untuk lagu ini",
 	"lyrics.furiganaEstimated": "Perkiraan",

@@ -1063,6 +1063,7 @@ const th: Dict = {
 	"lyricsSettings.sync": "การซิงค์",
 	"lyricsSettings.dedupe": "หากคำแปลเหมือนต้นฉบับ ให้แสดงเพียงบรรทัดเดียว",
 	"lyricsSettings.furigana": "คำอ่านภาษาญี่ปุ่น (ฟูริกานะ)",
+	"lyricsSettings.toolbar": "แถบเครื่องมือเนื้อเพลง (จังหวะเวลา)",
 	"lyrics.furiganaChoose": "เลือกคำอ่าน",
 	"lyrics.furiganaHint": "ตัวเลือกของคุณจะถูกปักหมุดสำหรับเพลงนี้",
 	"lyrics.furiganaEstimated": "โดยประมาณ",

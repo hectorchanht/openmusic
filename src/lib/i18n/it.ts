@@ -1063,6 +1063,7 @@ const it: Dict = {
 	"lyricsSettings.sync": "Sincronizzazione",
 	"lyricsSettings.dedupe": "Se la traduzione coincide con l'originale, mostra una sola riga",
 	"lyricsSettings.furigana": "Letture giapponesi (furigana)",
+	"lyricsSettings.toolbar": "Barra strumenti testi (sincronia)",
 	"lyrics.furiganaChoose": "Scegli una lettura",
 	"lyrics.furiganaHint": "La tua scelta resta fissata per questo brano",
 	"lyrics.furiganaEstimated": "Stimata",

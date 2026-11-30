@@ -1111,6 +1111,7 @@ const en = {
 	"lyricsSettings.sync": "Timing sync",
 	"lyricsSettings.dedupe": "If the translation matches the original, show one line only",
 	"lyricsSettings.furigana": "Japanese readings (furigana)",
+	"lyricsSettings.toolbar": "Lyrics toolbar (timing)",
 	"lyrics.furiganaChoose": "Choose a reading",
 	"lyrics.furiganaHint": "Your pick is pinned for this song",
 	"lyrics.furiganaEstimated": "Estimated",

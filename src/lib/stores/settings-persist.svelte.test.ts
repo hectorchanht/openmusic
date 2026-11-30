@@ -791,3 +791,52 @@ describe('settings persistence round-trip — swipePlayer / swipeRow (quick-2611
 		expect(settings.swipeRow).toEqual({ left: 'playNext', right: 'like' });
 	});
 });
+
+// quick-261130-lytbar (Hector 2026-11-23, GOLD "改 UI 唔准掉功能"): the lyrics-tab toolbar
+// (timing row) Show/Hide. Acceptance: "重開 app 設定保持" — the choice made through the ONE
+// flag (lyric-offset setLyricSyncOpen, which the sheet toggle / TrackMenu toggle / row ✕ all
+// call) must survive a fresh module instance (= an app restart). Default stays OFF — the
+// row's historical resting state, so nobody's screen changes until they choose.
+describe('settings persistence round-trip — lyricsToolbar (quick-261130-lytbar)', () => {
+	beforeEach(() => memStore.clear());
+
+	it('defaults to false when nothing is persisted (historical hidden-by-default)', async () => {
+		const settings = await freshSettings();
+		settings.load();
+		expect(settings.lyricsToolbar).toBe(false);
+	});
+
+	it('a corrupt non-boolean falls back to the default (false)', async () => {
+		memStore.set(KEY, JSON.stringify({ appLang: 'en', lyricsToolbar: 'yes' }));
+		const settings = await freshSettings();
+		settings.load();
+		expect(settings.lyricsToolbar).toBe(false);
+	});
+
+	it('Show via the shared flag survives a restart; Hide does too', async () => {
+		let settings = await freshSettings();
+		settings.load();
+		let offset = await import('./lyric-offset.svelte');
+		offset.setLyricSyncOpen(true);
+		expect(JSON.parse(localStorage.getItem(KEY) as string).lyricsToolbar).toBe(true);
+		// "restart": fresh modules, load from storage
+		settings = await freshSettings();
+		settings.load();
+		offset = await import('./lyric-offset.svelte');
+		expect(offset.lyricSyncOpen()).toBe(true);
+		offset.toggleLyricSyncOpen();
+		settings = await freshSettings();
+		settings.load();
+		offset = await import('./lyric-offset.svelte');
+		expect(offset.lyricSyncOpen()).toBe(false);
+	});
+
+	it('resetTranslation() reverts the field AND the persisted blob', async () => {
+		const settings = await freshSettings();
+		settings.lyricsToolbar = true;
+		settings.save();
+		settings.resetTranslation();
+		expect(settings.lyricsToolbar).toBe(false);
+		expect(JSON.parse(localStorage.getItem(KEY) as string).lyricsToolbar).toBe(false);
+	});
+});
