@@ -5,6 +5,7 @@
 	import { fly, fade } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
 	import { cubicOut } from 'svelte/easing';
 	import { goto } from '$app/navigation';
+	import BoostButton from '$lib/components/BoostButton.svelte';
 	import { ChevronDown, MoreVertical, Heart, Clapperboard, Info, SkipBack, SkipForward, Play, Pause, Moon, ListMusic, MicVocal, MessageCircle, Sparkles, VolumeX, Volume1, Volume2, SlidersHorizontal, Gamepad2 } from '@lucide/svelte';
 	import { player, fmtTime } from '$lib/stores/player.svelte';
 	import { sleepTimer } from '$lib/stores/sleepTimer.svelte';
@@ -1336,6 +1337,12 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 				<div class="title" use:marquee in:fade={{ duration: xfadeMs }} out:fade={{ duration: xfadeMs }}>
 					<span class="marquee-inner">{player.current ? names.dnTitle(player.current.title, player.current.artist) : ''}</span>
 				</div>
+				{#if player.current && player.current.artist && player.current.title}
+					<!-- openmusic-boost-chart (locked §6 point of use): the fan boost (推) lives where the song
+					     is — a fixed-size pill with the live weekly count + own state, at the title row's end
+					     (before the MV icon). Never in the transport row (its five-slot balance is pinned). -->
+					<span class="np-boost"><BoostButton artist={player.current.artist} title={player.current.title} /></span>
+				{/if}
 				{#if canVideo}
 					<!-- quick-261024-mv3: the MV toggle is an ICON in the title row (Hector's
 					     placement): its margin-left:auto parks it at the row's end — on mobile
@@ -1773,6 +1780,8 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	   but applies to the resting strip so the post-swap repaint does not animate. */
 	@media (prefers-reduced-motion: reduce) { .cover-strip { transition: none; } }
 	:global(:root[data-reduce-motion]) .cover-strip { transition: none; }
+	.np-boost { flex: none; margin-inline-start: auto; display: inline-flex; align-items: center; }
+	.title-row .np-boost ~ .mv-icon, .title-row .np-boost ~ .np-vol { margin-inline-start: 0; }
 	.meta { margin: 0px 0px 12px; transition: margin 0.32s cubic-bezier(.22,1,.36,1); display: flex; flex-direction: column; align-items: flex-start; gap: 0px; }
 	/* Reflow (sheet half/full): cover becomes a full-bleed YT-Music banner that the
 	   header overlaps at the top and the meta overlaps at the bottom. */
