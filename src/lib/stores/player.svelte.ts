@@ -2419,6 +2419,16 @@ class Player {
 		return this.audio ? this.audio.currentTime || 0 : this.currentTime;
 	}
 
+	/**
+	 * quick-261130-audiogen: the URL the audio element is CURRENTLY playing (a `blob:` for an
+	 * offline copy, else the network URL) — Song Beat's music analysis fetches the same bytes
+	 * the user hears. Read-only: never touches src, never seeks. null before attach.
+	 */
+	analysisSrc(): string | null {
+		const a = this.audio;
+		return a ? a.currentSrc || a.src || null : null;
+	}
+
 	/** Push the current finite, in-range position to the OS media UI (guarded, MS-04). */
 	private syncPosition(el: HTMLAudioElement) {
 		const ms = this.ms;

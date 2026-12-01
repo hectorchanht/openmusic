@@ -14,7 +14,7 @@
 	import { tapBounce } from '$lib/actions/tapBounce';
 	// quick-261122-npfix: Song Beat scroll LOCK — auto-pin on round start, a visible top-corner
 	// toggle as its face + manual override (rules: services/songbeat-scroll-lock.ts).
-	import { Lock, LockOpen, Crosshair, Volume2, Swords, Square, Circle, Columns4, WholeWord, HeartPulse, CloudRain, RotateCcw, Headphones, MicVocal } from '@lucide/svelte';
+	import { Lock, LockOpen, Crosshair, Volume2, Swords, Square, Circle, Columns4, WholeWord, HeartPulse, CloudRain, RotateCcw, Headphones, MicVocal, AudioWaveform } from '@lucide/svelte';
 	import { pinScroll } from '$lib/actions/pinScroll';
 	import { nextScrollLock } from '$lib/services/songbeat-scroll-lock';
 	import { readLyrics } from '$lib/stores/lyric-pins.svelte';
@@ -77,6 +77,10 @@
 	import SongBeatPulseSkin from '$lib/components/SongBeatPulseSkin.svelte';
 	import SongBeatRainSkin from '$lib/components/SongBeatRainSkin.svelte';
 	import { kick, snare, pluck, shaker } from '$lib/util/haptics';
+	// quick-261130-audiogen: the game grows out of the music — analysis is precomputed per
+	// track BEFORE the run starts (never mid-run), then feeds the same generateChart.
+	import { analysisUrls, loadFeatures } from '$lib/services/songbeat-audio-source';
+	import { sectionAt, type AudioFeatures } from '$lib/services/songbeat-audio';
 
 	// The pane's only parent seam: the results card's "back to lyrics" (the tab itself
 	// is NowPlaying state). Everything else the game reads straight from the stores.
@@ -150,6 +154,30 @@
 		return (h1 >>> 0).toString(16).padStart(8, '0').repeat(4).slice(0, 32);
 	}
 
+	// ---- music analysis (quick-261130-audiogen) ----
+	// 'analyzing' holds the run back so the whole chart exists before play is judged;
+	// 'failed' is honest — the HUD says the chart fell back to lyric/grid timing.
+	let features = $state<AudioFeatures | null>(null);
+	let analysis = $state<'idle' | 'analyzing' | 'ready' | 'failed'>('idle');
+	let analysisFor = '';
+	const audioReady = $derived(!!track && player.duration > 0);
+	$effect(() => {
+		const tr = track;
+		if (!tr || !audioReady) return;
+		untrack(() => {
+			if (analysisFor === tr.uid) return;
+			analysisFor = tr.uid;
+			features = null;
+			analysis = 'analyzing';
+			const urls = analysisUrls(player.analysisSrc(), tr);
+			void loadFeatures(tr.uid, urls).then((f) => {
+				if (analysisFor !== tr.uid) return; // a newer track won
+				features = f;
+				analysis = f ? 'ready' : 'failed';
+			});
+		});
+	});
+
 	// ---- run lifecycle ----
 	let chart = $state<Chart | null>(null);
 	// Skin D's char chart (addendum §3) — set only while the char family is active;
@@ -175,7 +203,7 @@
 	// runs. The family rides at the END of the park key so settleParked's segment
 	// indices never move. A song with no lyric lines cannot play it — the skin is
 	// honestly unavailable there and the surface falls back to Square (addendum §2).
-	const charAvailable = $derived(gameLines.length > 0);
+	const charAvailable = $derived(gameLines.length > 0 && !beat.musicOnly);
 	const effectiveSkin = $derived(beat.skin === 'character-catch' && !charAvailable ? 'square' : beat.skin);
 	const chartFamily = $derived(effectiveSkin === 'character-catch' ? 'char' : 'note');
 
@@ -183,8 +211,15 @@
 		const key = chartKey;
 		const challenge = beat.challenge;
 		const family = chartFamily;
+		const musicOnly = beat.musicOnly;
+		const phase = analysis;
+		const feats = features;
 		if (!key || !songHash) return;
-		const fullKey = `${key}|${challenge}|${family}`;
+		// Precompute rule: no run is created while the music is still being analysed.
+		if (phase === 'analyzing' || phase === 'idle') return;
+		// The chart's INPUTS ride at the end of the park key (settleParked's indices hold):
+		// m = music-only, a = audio features present.
+		const fullKey = `${key}|${challenge}|${family}|${musicOnly ? 'm' : 'l'}${feats ? 'a' : 'n'}`;
 		untrack(() => {
 			if (fullKey === runKey) return;
 			// Park the outgoing run before replacing it (tab switches unmount instead —
@@ -216,14 +251,19 @@
 			} else {
 				charChart = null;
 				const ck = chartCacheKey(songHash, beat.difficulty);
+				const lines = musicOnly ? [] : gameLines;
 				let nch = parseChart(lsGet(ck));
 				// A cached GRID chart is only valid while the song still shows no lyric
 				// lines: lyrics load async, so a grid generated inside the load window
 				// must not poison the cache once the real lines arrive.
-				if (nch && nch.source === 'grid' && gameLines.length > 0) nch = null;
-				if (!nch) {
-					nch = generateChart(gameLines, player.duration, beat.difficulty, songHash);
-					lsSet(ck, serializeChart(nch));
+				if (nch && nch.source === 'grid' && lines.length > 0) nch = null;
+				if (feats) {
+					// ONE ENGINE with the music as input: regenerated from the session's
+					// features (cheap, deterministic) — never served from the text cache.
+					nch = generateChart(lines, player.duration, beat.difficulty, songHash, undefined, feats);
+				} else if (!nch || (musicOnly && nch.source !== 'grid')) {
+					nch = generateChart(lines, player.duration, beat.difficulty, songHash);
+					if (!musicOnly) lsSet(ck, serializeChart(nch));
 				}
 				ch = nch;
 			}
@@ -409,6 +449,10 @@
 	const fallingChars = $derived(
 		effectiveSkin === 'character-catch' && charChart ? visibleChars(charChart, run, now, beat.approachSec) : []
 	);
+	// Dimension 5: the music's section (verse→chorus) re-themes the field — one hue step
+	// per section, only on music-driven charts.
+	const audioChart = $derived(chart?.source === 'audio' || chart?.source === 'lyric-audio');
+	const phase = $derived(audioChart && features ? sectionAt(features, now) : 0);
 	const activeLine = $derived(activeLineAt(gameLines, now, lyricOffset));
 	const activeLineText = $derived(activeLine.idx >= 0 ? gameLines[activeLine.idx]?.text ?? '' : '');
 
@@ -416,7 +460,7 @@
 	 *  GROW-OUT geometry inputs (Hector 2026-11-23 22:09): signedDt = now − note.t
 	 *  (negative before the hit moment, 0 AT the border = PERFECT, positive past it)
 	 *  — skins turn it into size/position via growOut() and nothing else. */
-	function nextNote(lane: number): { progress: number; hold: boolean; signedDt: number; holdProgress: number } | null {
+	function nextNote(lane: number): { progress: number; hold: boolean; signedDt: number; holdProgress: number; strength?: number; voice?: 'low' | 'high' } | null {
 		if (!run || !chart) return null;
 		for (let i = 0; i < chart.notes.length; i++) {
 			const n = chart.notes[i];
@@ -424,13 +468,13 @@
 			const st = run.notes[i].state;
 			if (st === 'holding') {
 				const p = n.dur > 0 ? Math.min(1, Math.max(0, (now - n.t) / n.dur)) : 1;
-				return { progress: 1, hold: true, signedDt: now - n.t, holdProgress: p };
+				return { progress: 1, hold: true, signedDt: now - n.t, holdProgress: p, strength: n.strength, voice: n.voice };
 			}
 			if (st !== 'pending') continue;
 			const dt = n.t - now;
 			if (dt < -0.22) continue;
 			if (dt > beat.approachSec) return null;
-			return { progress: Math.min(1, Math.max(0, 1 - dt / beat.approachSec)), hold: false, signedDt: -dt, holdProgress: 0 };
+			return { progress: Math.min(1, Math.max(0, 1 - dt / beat.approachSec)), hold: false, signedDt: -dt, holdProgress: 0, strength: n.strength, voice: n.voice };
 		}
 		return null;
 	}
@@ -482,7 +526,7 @@
 	<!-- HUD (§3.3): difficulty + skin left, combo centre, score right; the HP bar
 	     renders ONLY in challenge mode — in casual play the slot is absent entirely. -->
 	<div class="hud">
-		<span class="hud-left">{t(DIFF_KEY[beat.difficulty])} · {t(skinDef(effectiveSkin).labelKey)}{#if chart?.source === 'grid'} · {t('songbeat.gridChart')}{/if}</span>
+		<span class="hud-left">{t(DIFF_KEY[beat.difficulty])} · {t(skinDef(effectiveSkin).labelKey)}{#if analysis === 'analyzing'} · {t('songbeat.analyzing')}{:else if audioChart} · {t('songbeat.audioChart')}{:else if analysis === 'failed' && chart} · {t('songbeat.audioUnavailable')}{/if}{#if chart?.source === 'grid'} · {t('songbeat.gridChart')}{/if}</span>
 		<span class="hud-combo">{#if (stats?.combo ?? 0) >= 2}{stats?.combo} {t('songbeat.combo')}{/if}</span>
 		<span class="hud-score">{(stats?.score ?? 0).toLocaleString()}</span>
 	</div>
@@ -494,7 +538,10 @@
 
 	{#if !track}
 		<p class="ready">{t('songbeat.ready')}</p>
+	{:else if analysis === 'analyzing' && !run}
+		<p class="ready analyzing" role="status"><AudioWaveform size={18} aria-hidden="true" /> {t('songbeat.analyzing')}</p>
 	{:else}
+		<div class="skin-wrap" data-phase={phase} style:filter={phase ? `hue-rotate(${(phase * 47) % 360}deg)` : undefined}>
 		<!-- Skins (brief §2.3, Workstream F): Square is the default renderer; Round is
 		     the circular variant; Highway is the four-lane field; Character-Catch
 		     rains the lyric characters themselves. All are stateless — switching
@@ -512,6 +559,7 @@
 		{:else}
 			<SongBeatSquareSkin pads={displayPads} {laneOf} {nextNote} {pops} {flash} approachSec={beat.approachSec} onPadDown={padDown} onPadUp={padUp} groupLabel={t('nowplaying.game')} />
 		{/if}
+		</div>
 	{/if}
 
 	<!-- Toolbar (§7): every game setting at the point of use, never in global Settings. -->
@@ -539,6 +587,10 @@
 		<button type="button" class="toggle icon-btn" class:on={beat.challenge} aria-pressed={beat.challenge}
 			aria-label={t('songbeat.challenge')} title={t('songbeat.challenge')}
 			onclick={() => { beat = { ...beat, challenge: !beat.challenge }; }}><Swords size={16} aria-hidden="true" /></button>
+		<!-- 純音樂模式: the chart from the music alone (lyrics ignored) — same engine. -->
+		<button type="button" class="toggle icon-btn music-only" class:on={beat.musicOnly} aria-pressed={beat.musicOnly}
+			aria-label={t('songbeat.musicOnly')} title={t('songbeat.musicOnly')}
+			onclick={() => { beat = { ...beat, musicOnly: !beat.musicOnly }; }}><AudioWaveform size={16} aria-hidden="true" /></button>
 		<div class="seg" role="group" aria-label={t('songbeat.approach')}>
 			{#each APPROACH_OPTIONS as a (a)}
 				<button type="button" class:active={beat.approachSec === a} aria-pressed={beat.approachSec === a}
@@ -610,6 +662,9 @@
 	.hp { height: 5px; border-radius: 3px; background: var(--color-surface-2); overflow: hidden; }
 	.hp-fill { height: 100%; background: var(--color-accent, #00c2b8); border-radius: 3px; transition: width 0.18s linear; }
 	.lyric-strip { min-height: 20px; text-align: center; font-size: 14px; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.skin-wrap { transition: filter 0.6s ease; }
+	.ready.analyzing { display: flex; align-items: center; justify-content: center; gap: 8px; }
+	.toggle.music-only.on { background: var(--color-accent, #00c2b8); border-color: var(--color-accent, #00c2b8); color: #04211f; }
 	.ready { text-align: center; color: var(--color-text-muted); font-size: 13px; padding: 18px 8px; }
 	.toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 	.seg { display: inline-flex; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); border-radius: 999px; overflow: hidden; }

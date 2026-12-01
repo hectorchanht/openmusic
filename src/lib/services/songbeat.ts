@@ -14,6 +14,7 @@
 
 import type { LyricLine } from '$lib/services/lrc';
 import type { PadId } from '$lib/services/tapalong';
+import { loudnessAt, sectionAt, type AudioFeatures, type Voice } from '$lib/services/songbeat-audio';
 
 export type Lane = 0 | 1 | 2 | 3;
 
@@ -66,9 +67,23 @@ export interface ChartNote {
 	dur: number;
 	/** True for line-start anchors (priority 0 — never thinned, §4.1.1). */
 	anchor: boolean;
+	// ---- music dimensions (quick-261130-audiogen) — present only on audio-generated
+	// charts ('audio' / 'lyric-audio'); lyric-est / grid notes leave them undefined. ----
+	/** 0..1 — onset salience × loudness: how hard the music hits here (skins size by it). */
+	strength?: number;
+	/** Timbre band the hit came from: 'low' = drums/bass, 'high' = voice/lead. */
+	voice?: Voice;
+	/** 0..1 — the melody's height at this hit (song-relative pitch; 0 = low voice / floor). */
+	y?: number;
+	/** Section index (verse→chorus phase); skins re-theme on change. */
+	section?: number;
 }
 
-export type ChartSource = 'lyric-est' | 'grid';
+/** 'lyric-est' / 'grid' = the text-only path; 'audio' = music-only generation (no lyrics
+ *  needed); 'lyric-audio' = the same audio engine with lyrics as an extra input. */
+export type ChartSource = 'lyric-est' | 'grid' | 'audio' | 'lyric-audio';
+
+export const CHART_SOURCES: readonly ChartSource[] = ['lyric-est', 'grid', 'audio', 'lyric-audio'];
 
 export interface Chart {
 	notes: ChartNote[];
@@ -134,9 +149,13 @@ export function generateChart(
 	duration: number,
 	difficulty: Difficulty,
 	songHash: string,
-	version = CHART_VERSION
+	version = CHART_VERSION,
+	features: AudioFeatures | null = null
 ): Chart {
 	const dur = Number.isFinite(duration) && duration > 0 ? duration : 0;
+	// ONE ENGINE (quick-261130-audiogen): when the music has been analysed, the music
+	// drives the chart and lyrics are one optional input dimension — never a second game.
+	if (features && features.onsets.length > 0) return generateAudioChart(lines ?? [], dur || features.duration, difficulty, features, version);
 	if (!lines || lines.length === 0) {
 		return { notes: laneAssign(gridCandidates(dur), difficulty, songHash, version), source: 'grid', version };
 	}
@@ -215,6 +234,203 @@ export function generateChart(
 	}
 
 	return { notes: laneAssign(kept, difficulty, songHash, version), source: 'lyric-est', version };
+}
+
+// ---- the audio-generated chart (quick-261130-audiogen, Hector 2026-11-23 17:03) ----
+// The music itself writes the chart. Each dimension of songbeat-audio.ts maps to one rule:
+//  1. onset     → a hit exists only where the music has an onset (no onset = no hit).
+//  2. loudness  → density + strength: the thinning floor widens up to 3× in quiet passages,
+//                 and in a crowded neighbourhood the STRONGER onset wins the slot.
+//  3. pitch     → note height `y` (song-relative) and, for pitched hits, the lane:
+//                 lower melody → pluck (2), upper melody → shaker (3). A rising line climbs.
+//  4. timbre    → low band (kick/bass) → kick lane (0); unpitched upper band (snare/hats) →
+//                 snare lane (1). One glance tells which voice a hit belongs to.
+//  5. section   → every note carries its section; the first hit of a new section is an
+//                 anchor (the phase change always lands), skins re-theme per section.
+//  6. silence   → onsets in near-silent stretches never become hits; rests stay rests.
+// Lyrics (when present) are one more input: line starts snap to the nearest onset as
+// never-thinned anchors, sustained lines become holds. They are not a ticket to play.
+// The never-3-same-lane rule (§4.1.6) does not apply here: the lane IS the music's voice.
+
+/** Below this loudness (0..1) an onset is treated as silence — no hit. */
+export const AUDIO_SILENCE = 0.08;
+/** Lyric line starts snap to an onset within this many seconds. */
+export const LYRIC_SNAP_SEC = 0.25;
+
+/** Loudness-scaled thinning floor: loud = the difficulty floor, silence-adjacent = 3×. */
+export function audioMinInterval(difficulty: Difficulty, loud: number): number {
+	const l = loud < 0 ? 0 : loud > 1 ? 1 : loud;
+	return MIN_INTERVAL[difficulty] * (1 + 2 * (1 - l));
+}
+
+interface AudioCand {
+	t: number;
+	strength: number;
+	voice: Voice;
+	pitch: number | null;
+	anchor: boolean;
+	hold: boolean;
+	dur: number;
+	loud: number;
+}
+
+function generateAudioChart(
+	lines: readonly LyricLine[],
+	duration: number,
+	difficulty: Difficulty,
+	f: AudioFeatures,
+	version: number
+): Chart {
+	const dur = duration > 0 ? duration : f.duration;
+	const onsets = f.onsets.filter((o) => o.t >= 0 && (dur <= 0 || o.t <= dur));
+	const cands: AudioCand[] = [];
+	const byOnset = new Map<number, AudioCand>();
+	for (let i = 0; i < onsets.length; i++) {
+		const o = onsets[i];
+		const loud = loudnessAt(f, o.t);
+		if (loud < AUDIO_SILENCE) continue; // dimension 6
+		const c: AudioCand = { t: o.t, strength: o.strength, voice: o.voice, pitch: o.pitch, anchor: false, hold: false, dur: 0, loud };
+		cands.push(c);
+		byOnset.set(i, c);
+	}
+
+	// Lyrics as an input dimension: snap each line start to its nearest onset (anchor).
+	const nearestOnset = (t: number): number => {
+		let best = -1;
+		let bestAbs = Infinity;
+		for (let i = 0; i < onsets.length; i++) {
+			const a = Math.abs(onsets[i].t - t);
+			if (a < bestAbs) {
+				bestAbs = a;
+				best = i;
+			}
+		}
+		return bestAbs <= LYRIC_SNAP_SEC ? best : -1;
+	};
+	for (let li = 0; li < lines.length; li++) {
+		const line = lines[li];
+		const end = lineEnd(lines, li, dur);
+		const lineDur = Math.max(0, end - line.time);
+		const chars = sungChars(line.text);
+		const sustained = lineDur >= 1.6 && chars.length > 0 && chars.length / Math.max(lineDur, 0.001) <= 2.2;
+		const oi = nearestOnset(line.time);
+		let c = oi >= 0 ? byOnset.get(oi) : undefined;
+		if (!c) {
+			// A sung line start with no attack nearby (a soft entry) still anchors — the
+			// singer starts here even if the mix does not spike. Silence still wins.
+			const loud = loudnessAt(f, line.time);
+			if (loud < AUDIO_SILENCE) continue;
+			c = { t: line.time, strength: loud, voice: 'high', pitch: null, anchor: true, hold: false, dur: 0, loud };
+			cands.push(c);
+		}
+		c.anchor = true;
+		if (sustained) {
+			c.hold = true;
+			c.dur = Math.min(Math.max(lineDur * 0.75, 0.8), Math.max(0.8, lineDur - 0.3));
+		}
+	}
+
+	// Section changes (dimension 5): the first hit of each new section is an anchor.
+	for (const s of f.sections) {
+		if (s <= 0) continue;
+		const first = cands.filter((c) => c.t >= s).reduce<AudioCand | null>((a, c) => (!a || c.t < a.t ? c : a), null);
+		if (first && first.t - s < 2) first.anchor = true;
+	}
+
+	// Music-only holds: a pitched hit followed by a long, still-loud gap is a held note.
+	const sortedT = cands.toSorted((a, b) => a.t - b.t);
+	for (let i = 0; i < sortedT.length; i++) {
+		const c = sortedT[i];
+		if (c.hold || c.voice !== 'high' || c.pitch === null) continue;
+		const nextT = i + 1 < sortedT.length ? sortedT[i + 1].t : dur;
+		const gap = nextT - c.t;
+		if (gap < 1.2) continue;
+		let sum = 0;
+		let n = 0;
+		for (let t = c.t + 0.1; t < nextT - 0.1; t += 0.1) {
+			sum += loudnessAt(f, t);
+			n++;
+		}
+		if (n && sum / n >= 0.45) {
+			c.hold = true;
+			c.dur = Math.min(2.4, gap * 0.7);
+		}
+	}
+
+	// Thinning (dimension 2): anchors first, then strongest-first; a candidate survives
+	// only if no kept hit sits within the loudness-scaled floor on either side.
+	const order = cands.toSorted(
+		(a, b) => Number(b.anchor) - Number(a.anchor) || b.strength - a.strength || a.t - b.t
+	);
+	const kept: AudioCand[] = [];
+	for (const c of order) {
+		if (!c.anchor) {
+			const gap = audioMinInterval(difficulty, c.loud);
+			if (kept.some((k) => Math.abs(k.t - c.t) < gap || (k.hold && c.t > k.t && c.t < k.t + k.dur + 0.25))) continue;
+		}
+		kept.push(c);
+	}
+	kept.sort((a, b) => a.t - b.t);
+
+	// Pitch → height (dimension 3): song-relative between the 10th and 90th percentile.
+	const pitches = kept.map((c) => c.pitch).filter((p): p is number => p !== null).sort((a, b) => a - b);
+	const pLo = pitches.length ? pitches[Math.floor(0.1 * (pitches.length - 1))] : 0;
+	const pHi = pitches.length ? pitches[Math.floor(0.9 * (pitches.length - 1))] : 0;
+	const span = pHi - pLo;
+	const heightOf = (p: number) => (span > 0.5 ? Math.min(1, Math.max(0, (p - pLo) / span)) : 0.5);
+
+	// Lanes (dimensions 3+4), with hold clearance: a lane under a hold re-lanes to the
+	// nearest free lane; a non-anchor with nowhere to go is dropped, never stacked.
+	const laneFreeAt = [-Infinity, -Infinity, -Infinity, -Infinity];
+	const notes: ChartNote[] = [];
+	let lastY = 0.5;
+	for (const c of kept) {
+		let y: number;
+		let lane: number;
+		if (c.voice === 'low') {
+			y = 0;
+			lane = 0;
+		} else if (c.pitch === null) {
+			y = lastY;
+			lane = 1;
+		} else {
+			y = heightOf(c.pitch);
+			lastY = y;
+			lane = y < 0.5 ? 2 : 3;
+		}
+		let placed = -1;
+		for (const cand of [lane, lane ^ 1, (lane + 2) % 4, (lane + 3) % 4]) {
+			if (c.t >= laneFreeAt[cand]) {
+				placed = cand;
+				break;
+			}
+		}
+		if (placed < 0) {
+			if (!c.anchor) continue;
+			placed = lane;
+		}
+		const r3 = (v: number) => Math.round(v * 1000) / 1000;
+		notes.push({
+			t: c.t,
+			lane: placed,
+			type: c.hold ? 'hold' : 'tap',
+			dur: c.hold ? r3(c.dur) : 0,
+			anchor: c.anchor,
+			strength: r3(c.strength),
+			voice: c.voice,
+			y: r3(y),
+			section: sectionAt(f, c.t)
+		});
+		if (c.hold) laneFreeAt[placed] = c.t + c.dur + 0.25;
+		// Fever/Hell doubles: anchors only (§4.1.6's rule), and only where the music is at
+		// its loudest AND hits hardest — a phase change or a sung entry on a big hit.
+		if ((difficulty === 'fever' || difficulty === 'hell') && c.anchor && !c.hold && c.strength >= 0.85 && c.loud >= 0.7) {
+			const l2 = placed === 0 ? 1 : 0;
+			if (c.t >= laneFreeAt[l2]) notes.push({ ...notes[notes.length - 1], lane: l2 });
+		}
+	}
+	notes.sort((a, b) => a.t - b.t || a.lane - b.lane);
+	return { notes, source: lines.length > 0 ? 'lyric-audio' : 'audio', version };
 }
 
 function gridCandidates(duration: number): Candidate[] {
@@ -547,6 +763,9 @@ export interface VisibleNote {
 	holding: boolean;
 	/** 0→1 across a hold's duration while it is being held. */
 	holdProgress: number;
+	/** Music dimensions (audio charts only): hit strength 0..1 and timbre band. */
+	strength?: number;
+	voice?: Voice;
 }
 
 /**
@@ -564,7 +783,7 @@ export function visibleNotes(run: Run, now: number, approachSec: number): Visibl
 		const st = run.notes[i].state;
 		if (st === 'holding') {
 			const p = n.dur > 0 ? Math.min(1, Math.max(0, (now - n.t) / n.dur)) : 1;
-			out.push({ index: i, lane: n.lane, t: n.t, type: n.type, dur: n.dur, signedDt: now - n.t, progress: 1, holding: true, holdProgress: p });
+			out.push({ index: i, lane: n.lane, t: n.t, type: n.type, dur: n.dur, signedDt: now - n.t, progress: 1, holding: true, holdProgress: p, strength: n.strength, voice: n.voice });
 		} else if (st === 'pending') {
 			const dt = n.t - now;
 			if (dt < -MISS_AFTER || dt > window) continue;
@@ -577,7 +796,9 @@ export function visibleNotes(run: Run, now: number, approachSec: number): Visibl
 				signedDt: now - n.t,
 				progress: Math.min(1, Math.max(0, 1 - dt / window)),
 				holding: false,
-				holdProgress: 0
+				holdProgress: 0,
+				strength: n.strength,
+				voice: n.voice
 			});
 		}
 	}
@@ -817,6 +1038,9 @@ export interface SongBeatSettings {
 	approachSec: number;
 	calibrationMs: number;
 	mirror: boolean;
+	/** 純音樂模式 (quick-261130-audiogen): chart from the music alone, lyrics ignored —
+	 *  the same engine with the lyric input switched off. Default OFF (lyrics + music). */
+	musicOnly: boolean;
 }
 
 export const SONGBEAT_SETTINGS_KEY = 'openmusic:songbeat:v1';
@@ -829,7 +1053,8 @@ export const DEFAULT_SONGBEAT_SETTINGS: SongBeatSettings = {
 	challenge: false,
 	approachSec: 1.6,
 	calibrationMs: 0,
-	mirror: false
+	mirror: false,
+	musicOnly: false
 };
 
 /** Never-throw per-field parse (house pattern, mirrors parseTapAlongSettings). */
@@ -848,7 +1073,8 @@ export function parseSongBeatSettings(raw: string | null): SongBeatSettings {
 				typeof v.calibrationMs === 'number' && Number.isFinite(v.calibrationMs)
 					? Math.min(150, Math.max(-150, Math.round(v.calibrationMs)))
 					: d.calibrationMs,
-			mirror: typeof v.mirror === 'boolean' ? v.mirror : d.mirror
+			mirror: typeof v.mirror === 'boolean' ? v.mirror : d.mirror,
+			musicOnly: typeof v.musicOnly === 'boolean' ? v.musicOnly : d.musicOnly
 		};
 	} catch {
 		return { ...d };
@@ -933,7 +1159,7 @@ export function parseChart(raw: string | null): Chart | null {
 	if (!raw) return null;
 	try {
 		const v = JSON.parse(raw) as Chart;
-		if (!v || !Array.isArray(v.notes) || (v.source !== 'lyric-est' && v.source !== 'grid')) return null;
+		if (!v || !Array.isArray(v.notes) || !CHART_SOURCES.includes(v.source)) return null;
 		for (const n of v.notes) {
 			if (typeof n.t !== 'number' || typeof n.lane !== 'number' || (n.type !== 'tap' && n.type !== 'hold')) return null;
 		}
