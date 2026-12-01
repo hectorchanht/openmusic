@@ -120,16 +120,14 @@ describe('buildDiversePicks — sampling & search contract', () => {
 		expect(spy).not.toHaveBeenCalled();
 	});
 
-	// CURRENT BEHAVIOUR, suspected bug (flagged in the landing report, not fixed here):
-	// count is clamped only ABOVE (Math.min(count, pool.length)); a negative count reaches
-	// sample() untouched and slice(0, -1) drops just one artist — buildDiversePicks(-1)
-	// searches 19 artists instead of none. All real callers pass a positive count (8).
-	it('negative count currently samples all-but-one artists (slice(0, -1) — pinned as-is)', async () => {
+	// Clamped (2026-11-30, Coverage Inventory picks clamp): count is clamped at BOTH ends, so a
+	// negative count searches nothing. Before the clamp, slice(0, -1) searched 19 artists.
+	it('negative count is clamped to 0 — searches nothing and returns []', async () => {
 		identityShuffle();
 		const spy = stubSearch();
-		await buildDiversePicks(-1);
-		expect(spy).toHaveBeenCalledTimes(ARTIST_POOL.length - 1);
-		expect(spy.mock.calls.map((c) => c[0])).toEqual(ARTIST_POOL.slice(0, -1));
+		await expect(buildDiversePicks(-1)).resolves.toEqual([]);
+		await expect(buildDiversePicks(-50)).resolves.toEqual([]);
+		expect(spy).not.toHaveBeenCalled();
 	});
 });
 

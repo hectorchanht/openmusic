@@ -26,7 +26,9 @@ function sample<T>(arr: T[], n: number): T[] {
  * Best-effort — silently skips artists that error or return nothing.
  */
 export async function buildDiversePicks(count: number, excludeUids: Set<string> = new Set()): Promise<Track[]> {
-	const artists = sample(ARTIST_POOL, Math.min(count, ARTIST_POOL.length));
+	// Coverage Inventory picks clamp (2026-11-30): clamp BOTH ends — a negative count used to reach
+	// sample() and slice(0, -1) searched 19 artists instead of none.
+	const artists = sample(ARTIST_POOL, Math.max(0, Math.min(count, ARTIST_POOL.length)));
 	const results = await Promise.allSettled(artists.map((a) => searchAll(a, 1)));
 	const tops: Track[] = [];
 	for (const r of results) {
