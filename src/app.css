@@ -115,7 +115,7 @@
    as system feedback, not content. Uses the live accent (--color-primary, which applyTheme()
    sets on <html> from the accent pick / supporter-theme primary), never a fixed colour.
    Pinned by src/lib/components/toast-accent-border.test.ts. */
-.toast-accent { border: 1.5px solid var(--color-primary); }
+.toast-accent { border: 2px solid var(--color-primary); }
 /* quick-260920-kxz: the one place the global text size lands. 100% is the browser's own default
    (16px unless the user changed it in their browser), so 1× is byte-for-byte today's rendering. */
 html { font-size: calc(100% * var(--fs-app, 1)); }
