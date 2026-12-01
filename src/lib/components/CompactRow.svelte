@@ -132,7 +132,7 @@ import { sizedCover, ROW_COVER_PX } from '$lib/services/cover-size';
 		     the cover-fit <img>. Everywhere else covers render through CoverArt. -->
 		{#if effectiveCover}<img class="art-img" src={effectiveCover} loading="lazy" decoding="async" alt="" onerror={hideOnError} />{/if}
 	{:else}
-		<CoverArt src={effectiveCover} />
+		<CoverArt src={effectiveCover} heal={track} />
 	{/if}
 {/snippet}
 

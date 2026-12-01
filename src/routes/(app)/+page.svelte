@@ -1290,7 +1290,7 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 					     hideOnError's dead-URL marking). Inserted before .q/.scrim so DOM paint order keeps the
 					     badge and scrim above it. -->
 					<div class="art" style:background-image={fallbackCover(track.uid)}></div>
-					{#if art}<CoverArt src={art} onerror={hideOnError} />{/if}
+					{#if art}<CoverArt src={art} onerror={hideOnError} heal={track} />{/if}
 					<!-- quick-261102-to0 (DECISIONS.md §7): the ONE quality derivation (download record > stamps)
 					     and the Now Playing tag toggle, like every other quality pill -->
 					{#if settings.showQualityTag && displayQualityLabel(track, homeDlQuality(track))}<span class="q">{displayQualityLabel(track, homeDlQuality(track))}</span>{/if}
@@ -1516,7 +1516,7 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 				<div class="tilewrap">
 				<button class="tile" use:tapBounce use:longpress onlongpress={(e) => { (e.currentTarget as HTMLElement)?.blur(); tileMenu(item); }} oncontextmenu={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement)?.blur(); tileMenu(item); }} onclick={() => playDiscovery(item, coverOnPlay ? item.image : null)}>
 					<div class="art" style:background-image={fallbackCover(item.artist + item.title)}></div>
-					{#if tileCover(item)}<CoverArt src={tileCover(item)} onerror={hideOnError} />{/if}
+					{#if tileCover(item)}<CoverArt src={tileCover(item)} onerror={hideOnError} heal={item} />{/if}
 					<div class="scrim"></div>
 					<div class="label">
 						<div class="t-title">{names.dnTitle(item.title, item.artist)}</div>
@@ -1536,7 +1536,7 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 				<div class="tilewrap">
 				<button class="album" use:tapBounce use:longpress onlongpress={(e) => { (e.currentTarget as HTMLElement)?.blur(); tileMenu(item); }} oncontextmenu={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement)?.blur(); tileMenu(item); }} onclick={() => playDiscovery(item, coverOnPlay ? item.image : null)}>
 					<span class="al-cover" style:background-image={fallbackCover(item.artist + item.title)}>
-						{#if tileCover(item)}<CoverArt src={tileCover(item)} onerror={hideOnError} />{/if}
+						{#if tileCover(item)}<CoverArt src={tileCover(item)} onerror={hideOnError} heal={item} />{/if}
 					</span>
 					<span class="al-name" use:marquee><span class="marquee-inner">{names.dnTitle(item.title, item.artist)}</span></span>
 					<span class="al-count" use:marquee><span class="marquee-inner">{names.dnArtist(item.artist)}</span></span>
@@ -1722,7 +1722,7 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 		<!-- psi-home-163mb-payload-lcp follow-up: gradient-only background; the lazy <img> paints the
 		     cover (a CSS url() background is never lazy, so every off-screen pile cover loaded eagerly). -->
 		<span class="al-cover" use:lazyCover={{ track, onResolved: () => bumpCoverVersion() }} style:background-image={fallbackCover(track.uid)}>
-			{#if rowCover}<CoverArt src={rowCover} onerror={hideOnError} />{/if}
+			{#if rowCover}<CoverArt src={rowCover} onerror={hideOnError} heal={track} />{/if}
 		</span>
 		<span class="al-name" use:marquee><span class="marquee-inner">{names.dnTitle(track.title, track.artist)}</span></span>
 		<span class="al-count" use:marquee><span class="marquee-inner">{names.dnArtist(track.artist)}</span></span>
@@ -1760,7 +1760,7 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 					<!-- quick-261102-sfc: same lazy <img> + onerror as the pile row above — a CSS url()
 					     background was eager and a dead URL left a blank tile instead of the gradient. -->
 					<div class="art" use:lazyCover={{ track, onResolved: () => bumpCoverVersion() }} style:background-image={fallbackCover(track.uid)}></div>
-					{#if rowCover}<CoverArt src={rowCover} onerror={hideOnError} />{/if}
+					{#if rowCover}<CoverArt src={rowCover} onerror={hideOnError} heal={track} />{/if}
 					<div class="scrim"></div>
 					<div class="label">
 						<div class="t-title">{names.dnTitle(track.title, track.artist)}</div>

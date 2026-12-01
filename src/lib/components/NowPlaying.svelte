@@ -1267,7 +1267,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 			     non-null (an empty cell stays 'none'); the CURRENT cell is untouched (effectiveCover). -->
 			{#if prevCover}
 				<div class="cover-cell prev" use:lazyCover={{ track: prevCover, onResolved: onCoverResolved }}>
-					<CoverArt src={cellUrl(prevCover)} fallback={fallbackCover(prevCover)} loading="eager" />
+					<CoverArt src={cellUrl(prevCover)} fallback={fallbackCover(prevCover)} loading="eager" heal={prevCover} />
 				</div>
 			{:else}
 				<div class="cover-cell prev"></div>
@@ -1312,7 +1312,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 			</div>
 			{#if nextCover}
 				<div class="cover-cell next" use:lazyCover={{ track: nextCover, onResolved: onCoverResolved }}>
-					<CoverArt src={cellUrl(nextCover)} fallback={fallbackCover(nextCover)} loading="eager" />
+					<CoverArt src={cellUrl(nextCover)} fallback={fallbackCover(nextCover)} loading="eager" heal={nextCover} />
 				</div>
 			{:else}
 				<div class="cover-cell next"></div>

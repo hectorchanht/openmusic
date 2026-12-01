@@ -475,7 +475,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		use:lazyCover={{ track, enabled: lazy, onResolved: (_uid, url) => (resolvedCover = url) }}
 		style:background-image={coverGradient(gradientSeed)}
 	>
-		<CoverArt src={art} />
+		<CoverArt src={art} heal={track} />
 	</span>
 	<span class="meta">
 		<!-- D-8 line 1: the title ALONE — no control may share this line (the title-uncontested

@@ -905,6 +905,10 @@ class Player {
 			getCachedCover(target.artist, target.title) ??
 			(target.uid ? getCachedCoverByUid(target.uid) : null) ??
 			null;
+		// quick-261130-heal TUNNEL: the restored seed goes through the ONE shared channel (both cache
+		// layers + bump) exactly like play()'s Site A, so the current song's Up Next row — and every
+		// other surface — paints the hero's art on a reopen instead of "?" (Hector 2026-11-21 06:42).
+		this.tunnelSeedCover(target);
 		this.syncMetadata();
 		// quick-261021-cov4 (user): proactive cover self-heal BEFORE first render.
 		// The fallback's winning source (e.g. Migu) may carry a wrong cover; the parallel
@@ -921,6 +925,10 @@ class Player {
 					if (this.playGen !== healGen || !this.current || this.current.uid !== healUid) return;
 					if (better && hasHttpsScheme(better) && better !== this.resolvedCover) {
 						this.resolvedCover = better;
+						// quick-261130-heal TUNNEL: resolveCoverForTrack wrote both cache layers but
+						// never bumps — without this the hero repainted (its own $state changed) while
+						// every row for the song kept its stale read until some unrelated bump.
+						bumpCoverVersion();
 						// quick-261114-fsync: a committed auto-layer cover change syncs into the
 						// downloaded file's tags too (bounded — see syncCoverToDownloadedFile).
 						this.syncCoverToDownloadedFile(healUid, better);
@@ -1076,6 +1084,7 @@ class Player {
 			getCachedCover(track.artist, track.title) ??
 			(track.uid ? getCachedCoverByUid(track.uid) : null) ??
 			null;
+		this.tunnelSeedCover(track); // quick-261130-heal TUNNEL — same channel as play()/restore()
 		this.syncMetadata();
 		this.loading = true;
 		this.persist();
@@ -4989,12 +4998,7 @@ class Player {
 		// uid (covers, live versions, other sources) — the exact leak the separate pin store exists to
 		// prevent. The pin store IS the persistence; nothing else needs to learn it.
 		// Phase 40 D-14: same for a crowd-chosen seed — chosen art must not leak into the auto name layer.
-		if (
-			hasHttpsScheme(this.resolvedCover) &&
-			!getPinnedCover(track.uid) &&
-			!getCrowdCover(track.uid, track.artist, track.title)
-		)
-			writeCoverBoth(track.uid, track.artist, track.title, this.resolvedCover);
+		this.tunnelSeedCover(track);
 		// cover-hero-mediacard-missing (Issue 2): populate the OS media card title/artist IMMEDIATELY
 		// from the stub — BEFORE the async ensureTrackDetails resolve — so the card never shows the bare
 		// app name during the resolve gap or when a track goes through the runFallback early-return
@@ -5767,6 +5771,21 @@ class Player {
 	 * bumpCoverVersion, that is the Site C double-write), and re-fire a FRESH MediaMetadata (never an
 	 * in-place artwork mutate, A2/Pitfall 4). Never throws — it is called from an <img> onload handler.
 	 */
+	/**
+	 * quick-261130-heal — THE TUNNEL for a seeded current-track cover (Hector 2026-11-21, MIRROR ·
+	 * TUNNEL · SYMBOLIC LINK). Every path that seeds `resolvedCover` for the current song (play()'s
+	 * Site A, restore(), armTrack()) writes it through the ONE shared channel — writeCoverBoth (uid +
+	 * name layers + bump) — so the song's queue row and every other surface read the SAME url the
+	 * hero paints, with no row-side knowledge of resolvedCover. Chosen art (pin / crowd) is never
+	 * written to the auto layers (D-14), and a url already proven dead is never re-committed.
+	 */
+	private tunnelSeedCover(track: Track): void {
+		const url = this.resolvedCover;
+		if (!hasHttpsScheme(url) || isCoverUrlDead(url)) return;
+		if (getPinnedCover(track.uid) || getCrowdCover(track.uid, track.artist, track.title)) return;
+		writeCoverBoth(track.uid, track.artist, track.title, url as string);
+	}
+
 	adoptCover(uid: string, url: string): void {
 		try {
 			const cur = this.current;

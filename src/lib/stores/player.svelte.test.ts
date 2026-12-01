@@ -2918,6 +2918,17 @@ describe('player repeat — 2-state (PLAY-10)', () => {
 		expect(player.repeatMode).toBe('off');
 	});
 
+	it('TUNNEL (quick-261130-heal): restore() writes the restored cover seed through the shared channel', async () => {
+		seedState('off');
+		const raw = JSON.parse(localStorage.getItem(STATE_KEY) as string);
+		raw.current.cover = 'https://src/restored.jpg';
+		localStorage.setItem(STATE_KEY, JSON.stringify(raw));
+		const wb = vi.mocked(writeCoverBoth);
+		wb.mockClear();
+		await player.restore();
+		expect(wb).toHaveBeenCalledWith(raw.current.uid, 'Artist', 'Title', 'https://src/restored.jpg');
+	});
+
 	it("restore() with persisted repeatMode 'one' stays 'one'", async () => {
 		seedState('one');
 		await player.restore();
@@ -9095,6 +9106,53 @@ describe('cover pin (quick-260915-w4f)', () => {
 		await flush();
 		expect(mockResolveCover).not.toHaveBeenCalled();
 		expect(rc()).toBe(PIN);
+	});
+
+	// ── quick-261130-heal TUNNEL (Hector 2026-11-21 06:42, 下輩子 → 玻璃): every path that seeds the
+	// current song's cover must write it through the ONE shared channel, so its Up Next row (which
+	// reads the shared cache, never resolvedCover) paints the SAME url the hero paints. Each pin
+	// below fails if a seed site sets resolvedCover without the cache write.
+	it('TUNNEL: armTrack() writes its seeded cover through the shared channel (both layers)', async () => {
+		const t = { ...stub('netease', 'TA1', 'Gareth.T', '玻璃'), cover: 'https://src/glass.jpg' };
+		mockEnsure.mockReturnValue(new Promise(() => {}));
+		void player.armTrack(t);
+		expect(rc()).toBe('https://src/glass.jpg');
+		expect(rawCover(coverCacheKey('Gareth.T', '玻璃'))).toBe('https://src/glass.jpg');
+		expect(rawCover(uidCoverCacheKey(t.uid))).toBe('https://src/glass.jpg');
+	});
+
+	it('TUNNEL: armTrack() never writes a PINNED seed into the auto layers', async () => {
+		mockGetPinned.mockReturnValue(PIN);
+		const t = { ...stub('netease', 'TA2', 'Gareth.T', '玻璃'), cover: 'https://src/glass.jpg' };
+		mockEnsure.mockReturnValue(new Promise(() => {}));
+		void player.armTrack(t);
+		expect(rc()).toBe(PIN);
+		expect(rawCover(coverCacheKey('Gareth.T', '玻璃'))).toBeNull();
+	});
+
+	it('TUNNEL: a seed already proven DEAD is never committed to the shared cache', () => {
+		markCoverUrlDead('https://src/dead.jpg');
+		const t = { ...stub('netease', 'TD1', 'Artist', 'Song'), cover: 'https://src/dead.jpg' };
+		mockEnsure.mockReturnValue(new Promise(() => {}));
+		void player.play(t);
+		expect(rawCover(coverCacheKey('Artist', 'Song'))).toBeNull();
+	});
+
+	it('TUNNEL: scripted 下輩子 → 玻璃 — the cache (what every row reads) == the hero url on every play, incl. the resolved-source seed', async () => {
+		const seq = [
+			{ id: 'SQ1', artist: 'Tyson Yoshi', title: '下輩子 (Remix|Explicit)', cover: 'https://src/remix.jpg' },
+			{ id: 'SQ2', artist: 'Gareth.T', title: '玻璃', cover: 'https://src/glass-bw.jpg' }
+		];
+		for (const s of seq) {
+			// The stub carries NO cover: the only art arrives via the resolved source track.
+			const t = stub('netease', s.id, s.artist, s.title);
+			mockEnsure.mockResolvedValue({ ...mk('netease', s.id, s.artist, s.title), cover: s.cover, audioUrl: `https://cdn/${s.id}.mp3` });
+			await player.play(t);
+			await flush();
+			expect(rc()).toBe(s.cover);
+			expect(rawCover(coverCacheKey(s.artist, s.title))).toBe(rc());
+			expect(rawCover(uidCoverCacheKey(t.uid))).toBe(rc());
+		}
 	});
 
 	it('an UNPINNED track with an https inline cover keeps it — no automatic upgrade (Phase 40 D-11a)', async () => {
