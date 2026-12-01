@@ -4,7 +4,7 @@
 // The legacy neteaseQualityToTag / kuwoQualityToTag helpers are intentionally NOT
 // ported (marked 暂时保留不再使用 / "kept but unused" in the monolith).
 
-import { parseCharStamps, serializeCharSpans, charSpansFor, explicitCharsMatch, type CharSpan } from './lyric-chars';
+import { parseCharStamps, serializeCharSpans, charSpansFor, explicitCharsMatch, displayLineEnd, songSyllableRate, type CharSpan } from './lyric-chars';
 
 export interface LyricLine {
 	time: number;
@@ -144,6 +144,22 @@ export function lineEndAt(lines: readonly LyricLine[], i: number, durationSec = 
 }
 
 /**
+ * quick-261130-sungend — the song's singing rate (seconds per syllable) for sung-end estimation:
+ * songSyllableRate over the SUNG lines (no paren clauses, no translations) against the TRUE
+ * lineEndAt windows. The ONE derivation both NowPlaying surfaces read (the NpLyrics sweep and the
+ * Nowbar underline), so the two can never calibrate differently. Pure; call per lyrics, not per tick.
+ */
+export function lyricSongRate(lines: readonly LyricLine[], durationSec = 0): number {
+	const sung: { text: string; start: number; end: number }[] = [];
+	for (let i = 0; i < lines.length; i++) {
+		const l = lines[i];
+		if (l.fromParen || l.isTranslation) continue;
+		sung.push({ text: l.text, start: l.time, end: lineEndAt(lines, i, durationSec) });
+	}
+	return songSyllableRate(sung);
+}
+
+/**
  * quick-261122-ugcb1 — THE Nowbar underline maths (brief §2.6): progress through the line being
  * sung, `(clock − start) / (end − start)` clamped to [0, 1], where `clock = now − offsetSec` (the
  * LYRIC_OFFSET_MAX sign convention) and `end` comes from lineEndAt (explicit §2.4 end, else the
@@ -157,15 +173,23 @@ export function lineProgressAt(
 	lines: LyricLine[],
 	now: number,
 	offsetSec = 0,
-	durationSec = 0
+	durationSec = 0,
+	songRate?: number
 ): { idx: number; frac: number; start: number; end: number } {
 	const { idx, time } = activeLineAt(lines, now, offsetSec);
 	if (idx < 0) return { idx, frac: 0, start: 0, end: 0 };
 	let end = lineEndAt(lines, idx, durationSec);
+	let explicitEnd = typeof lines[idx].end === 'number' && Number.isFinite(lines[idx].end) && lines[idx].end! > time;
 	for (let j = idx + 1; j < lines.length && lines[j].time === time; j++) {
 		const e = lines[j].end;
+		if (typeof e === 'number' && Number.isFinite(e) && e > time) explicitEnd = true;
 		if (typeof e === 'number' && Number.isFinite(e) && e > end) end = e;
 	}
+	// quick-261130-sungend — the sibling of the NpLyrics sweep: with a songRate, a short line before
+	// a long gap fills its underline over the estimated SUNG window (same displayLineEnd), then sits
+	// full until the next line. An explicit end anywhere in the group, or hand-set char stamps on the
+	// anchor, is human timing → untouched. Without songRate (every pre-existing caller) → unchanged.
+	if (songRate !== undefined && !explicitEnd) end = displayLineEnd(lines[idx], end, songRate);
 	const clock = now - offsetSec;
 	const span = end - time;
 	const frac = span > 0 ? Math.min(1, Math.max(0, (clock - time) / span)) : 1;

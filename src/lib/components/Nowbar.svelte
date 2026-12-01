@@ -52,7 +52,7 @@
     // NowPlaying pane shows, including a user's Fix-lyrics pick (D-4).
     // quick-260919-2jo: `parseLyrics`, NOT the raw `parseLRC` — the one lyric seam that applies the
     // Chinese script lock (and repaints live when it is flipped). Same signature, same output shape.
-    import { activeLineAt, lineProgressAt, type LyricLine } from "$lib/services/lrc";
+    import { activeLineAt, lineProgressAt, lyricSongRate, type LyricLine } from "$lib/services/lrc";
     import { parseLyrics } from "$lib/stores/lyric-script.svelte";
     import { readLyrics } from "$lib/stores/lyric-pins.svelte";
     import { splitParenLines, reorderPairs } from "$lib/services/lrc";
@@ -133,6 +133,10 @@
         return rows;
     });
     const lyricLines = $derived(lyricRows.map((r) => r.line));
+    // quick-261130-sungend — the song's singing rate (median s/syllable over its normal-density sung
+    // lines), so the underline finishes when a short line is done being SUNG instead of crawling
+    // across a long instrumental gap (the NpLyrics sweep's sibling; same displayLineEnd maths).
+    const lyricRate = $derived(lyricSongRate(lyricLines, player.duration));
     // quick-260926-mis: same offset as the pane, same function, so the two surfaces cannot drift.
     const lyricOffset = $derived(getEffectiveLyricOffset(player.current?.uid));
     // 2. The early return gates the whole scan: with the setting off this costs one boolean read per
@@ -205,8 +209,9 @@
         const lines = lyricLines;
         const off = lyricOffset;
         const dur = player.duration;
+        const rate = lyricRate;
         const paint = () => {
-            const p = lineProgressAt(lines, player.liveTime(), off, dur);
+            const p = lineProgressAt(lines, player.liveTime(), off, dur, rate);
             const shown = shownIdx;
             const frac = p.idx > shown ? 1 : p.idx < shown ? 0 : p.frac;
             el.style.transform = `scaleX(${frac})`;

@@ -26,10 +26,10 @@
 	// quick-261121-trfix: + applyUniqueChunkFlags (the genuine-flag stitch).
 	import { chunkRanges, dedupeSendList, applyUniqueChunkResult, applyUniqueChunkFlags, initialPending, clearUniqueChunkPending, skeletonWidthPct, LYRICS_CHUNK_SIZE, LYRICS_CHUNK_CONCURRENCY } from '$lib/services/lyric-chunks';
 	import { shouldTranslate, majorityLang } from '$lib/i18n/detect';
-	import { reorderPairs, splitParenLines, serializeLRC, lineSeekFraction, activeLineAt, lineEndAt, lyricAnchorMetrics, formatLyricOffset, LYRIC_OFFSET_MAX, type LyricLine } from '$lib/services/lrc';
+	import { reorderPairs, splitParenLines, serializeLRC, lineSeekFraction, activeLineAt, lineEndAt, lyricSongRate, lyricAnchorMetrics, formatLyricOffset, LYRIC_OFFSET_MAX, type LyricLine } from '$lib/services/lrc';
 	// quick-261123-lyricspin: the pure middle-pin scroll-target maths (see lyric-center.ts).
 	import { centeredScrollTop } from '$lib/services/lyric-center';
-	import { charSpansFor, charFillAt, groupCharSpansBySurfaces, type TimedChar } from '$lib/services/lyric-chars';
+	import { displayCharSpansFor, charFillAt, groupCharSpansBySurfaces, type TimedChar } from '$lib/services/lyric-chars';
 	// quick-261125-cascade: interlude (blank-time) segments — the SAME derivation the
 	// LyricsEditor uses (services/lyrics-editor), never a second interlude model.
 	import { interludeSegmentsFromSpans, activeInterludeAt } from '$lib/services/lyrics-editor';
@@ -147,13 +147,19 @@
 	// Cost discipline: this map changes per LINE (activeTime), never per tick; the per-frame fill
 	// is written straight onto the spans' `--p` by the rAF loop below (the Nowbar underline idiom),
 	// so nothing reactive runs at 60Hz and only the active line's handful of spans are touched.
+	// quick-261130-sungend — SUNG-END ESTIMATION: the song's own singing rate (seconds per syllable,
+	// median over its normal-density lines), derived per LYRICS (not per tick). A pre-allocated
+	// short line before a long gap sweeps over its estimated SUNG window, then rests fully lit until
+	// the next line — it no longer crawls across the instrumental. Hand-set stamps / explicit ends
+	// are never compressed; the editor and LRC serialization keep the true lineEndAt.
+	const songRate = $derived(lyricSongRate(lines, player.duration));
 	const activeChars = $derived.by(() => {
 		const m = new Map<number, TimedChar[]>();
 		if (activeTime < 0) return m;
 		for (let i = 0; i < lines.length; i++) {
 			const l = lines[i];
 			if (l.time !== activeTime || l.fromParen || l.isTranslation) continue;
-			m.set(i, charSpansFor(l, lineEndAt(lines, i, player.duration)));
+			m.set(i, displayCharSpansFor(l, lineEndAt(lines, i, player.duration), songRate));
 		}
 		return m;
 	});
