@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { makeUid, type SourceId, type Track } from '$lib/sources/types';
 import { matchKey } from '$lib/services/dedupe';
 import { __resetAllForeverStoresForTest } from '$lib/services/record-persist';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 // FIX-A: player.playStub is the optimistic resolve-on-tap path. A discovery tile is a
 // Last.fm {artist,title} stub (NOT a Track), so it must be resolved via resolveStub
@@ -1008,22 +1010,46 @@ describe('player.next — a dry grow must never dead-end silently', () => {
 		expect((player as unknown as { dryGrowRetries: number }).dryGrowRetries).toBe(1);
 	});
 
-	it('after the retry budget it STOPS VISIBLY with a sticky Retry notice', async () => {
+	it('NO-STOP-EVER: after the retry budget with ZERO local assets it enters the quiet retrying state — never the sticky stop, never a pause', async () => {
 		vi.useFakeTimers();
 		atEndOfQueue();
+		library.downloads = [];
+		const el = (player as unknown as { audio: ReturnType<typeof makeFakeAudio> }).audio;
 
-        // First grow + both retries, each separated by the retry delay.
+		// First grow + both retries, each separated by the retry delay.
 		player.next();
 		await vi.advanceTimersByTimeAsync(0);
 		await vi.advanceTimersByTimeAsync(6000);
 		await vi.advanceTimersByTimeAsync(6000);
 
-		expect(player.notice).not.toBeNull();
-		expect(player.notice?.kind).toBe('stopped');
-		expect(player.notice?.reason).toBe('up-next-dry');
-		// The whole point: the user gets a way out, not silence.
-		expect(typeof player.notice?.action).toBe('function');
+		expect(player.notice?.kind).toBe('never-stop');
+		expect(player.notice?.msg).toBe('toast.playbackRetrying');
+		expect(player.notice?.action).toBeUndefined(); // no tap needed — background probe owns recovery
+		expect(player.error).not.toBe('toast.playbackStopped');
+		expect(el.pause).not.toHaveBeenCalled(); // no intentional pause as a terminal state
+		expect(player.inRetrying).toBe(true);
 		expect(player.playing).toBe(false);
+	});
+
+	it('NO-STOP-EVER: after the retry budget WITH Downloads it plays the local pool (interlude)', async () => {
+		vi.useFakeTimers();
+		atEndOfQueue();
+		const d1 = mk('kuwo', 'dl1', 'DL', 'Downloaded One');
+		library.downloads = [d1];
+		const playSpy = vi.spyOn(player, 'play').mockImplementation(async (t: Track) => {
+			player.current = t;
+		});
+
+		player.next();
+		await vi.advanceTimersByTimeAsync(0);
+		await vi.advanceTimersByTimeAsync(6000);
+		await vi.advanceTimersByTimeAsync(6000);
+
+		expect(playSpy).toHaveBeenCalledWith(d1, { fresh: false });
+		expect(player.inInterlude).toBe(true);
+		expect(player.notice?.kind).not.toBe('stopped');
+		expect(player.error).not.toBe('toast.playbackStopped');
+		library.downloads = [];
 	});
 
 	it('a successful grow clears the retry budget and advances', async () => {
@@ -2818,14 +2844,20 @@ describe('player single audio.src authority — re-drive brake (debug-song-click
 		p.lastDriveUid = null;
 	});
 
-	it('brakes a rapid SAME-uid re-drive storm → STOP (sticky Retry notice), and returns false', () => {
+	it('NO-STOP-EVER: brakes a rapid SAME-uid re-drive storm (returns false, flood cut) and diverts to the never-stop chain — no sticky stop, no pause', async () => {
+		library.downloads = [];
+		const el = makeFakeAudio();
+		player.attach(el as unknown as HTMLAudioElement);
 		let braked = false;
 		for (let i = 0; i < CAP + 1; i++) {
 			if (!drive('netease:299942', 'https://cdn.example/299942.mp3')) braked = true;
 		}
 		expect(braked).toBe(true); // the storm was cut off, not left to flood
-		expect(player.notice?.kind).toBe('stopped');
-		expect(player.notice?.reason).toBe('loop-guard');
+		await flush();
+		expect(player.notice?.kind).not.toBe('stopped');
+		expect(player.error).not.toBe('toast.playbackStopped');
+		expect(el.pause).not.toHaveBeenCalled();
+		expect(player.inRetrying).toBe(true); // zero local assets → background retrying
 	});
 
 	it('distinct uids (normal fast-skipping through songs) never trip the brake', () => {
@@ -6421,6 +6453,7 @@ describe('player.flushPersist — immediate position flush on hide/freeze/pagehi
 		const el = makeFakeAudio();
 		el.paused = false; // element is actually playing after a bfcache restore
 		player.attach(el as unknown as HTMLAudioElement);
+		el.fire('playing'); // PLAY-TRUTH: it was really sounding before the freeze
 		el.currentTime = 19;
 		player.currentTime = 0; // stale UI state from before the freeze
 		player.playing = false;
@@ -10747,6 +10780,7 @@ describe('PLAYSTATE-ICON: player.playing (the play/pause glyph) == real <audio> 
 		el.src = 'https://cdn/ting-hai.mp3';
 		player.current = mk('kuwo', 'tinghai', '張惠妹', '聽海');
 		player.attach(el as unknown as HTMLAudioElement);
+		(player as unknown as { audibleSinceSrc: boolean }).audibleSinceSrc = false; // fresh src
 		return el;
 	}
 
@@ -10797,6 +10831,7 @@ describe('PLAYSTATE-ICON: player.playing (the play/pause glyph) == real <audio> 
 		const el = attachEl();
 		el.paused = false;
 		el.fire('play');
+		el.fire('playing');
 		expect(glyph()).toBe('pause');
 		el.paused = true; // paused with no `pause` event delivered (bg throttling) — a seek tick arrives
 		el.fire('timeupdate');
@@ -10807,5 +10842,368 @@ describe('PLAYSTATE-ICON: player.playing (the play/pause glyph) == real <audio> 
 		el.paused = true;
 		el.fire('ended');
 		expect(glyph()).toBe('play');
+	});
+});
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+// NO-STOP-EVER (Hector 2026-11-30 20:23, openmusic-no-stop-ever-downloads-and-background-retry):
+// "IT should never happen if user got download music to be played, and our app is trying to get
+// songs in the back too, no stops anymore". The four paths that used to reach the sticky
+// 'playback stopped' notice each get a fault injected; the outcome must be the Fallback Interlude
+// (local pool present) or the retrying state (pool empty) — never error='toast.playbackStopped',
+// never a 'stopped' notice, never an intentional pause as the end state.
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+/** A resolve whose RESULT explodes when play() reads it — a throw inside play()'s own try block
+ *  (the resolve's plain rejection is already absorbed into the cross-source walk upstream), i.e.
+ *  exactly the play.throw → catch path that used to set the sticky stop. */
+function explodingResolve(t: Track): Track {
+	const r = { ...t, audioUrl: 'https://cdn.example/x.mp3' } as Track;
+	Object.defineProperty(r, 'versionMismatch', {
+		get() {
+			throw new Error('resolve result exploded');
+		}
+	});
+	return r;
+}
+
+describe('NO-STOP-EVER: the four old STOP paths divert to interlude / retrying (Hector 2026-11-30)', () => {
+	const d1 = mk('audius', 'dl1', 'DL', 'Downloaded One');
+	const d2 = mk('audius', 'dl2', 'DL', 'Downloaded Two');
+	let el: ReturnType<typeof makeFakeAudio>;
+	const isPool = (t: Track) => t.uid === d1.uid || t.uid === d2.uid;
+
+	beforeEach(() => {
+		mockTryFallback.mockReset();
+		mockTryFallback.mockResolvedValue(null); // every source exhausted
+		mockSimilar.mockReset().mockResolvedValue([]);
+		mockPicks.mockReset().mockResolvedValue([]);
+		vi.stubGlobal('navigator', { onLine: true });
+		player.notice = null;
+		player.error = null;
+		player.repeatMode = 'off';
+		library.downloads = [];
+		el = makeFakeAudio();
+		player.attach(el as unknown as HTMLAudioElement);
+		(player as unknown as { failoverSkips: number }).failoverSkips = 0;
+		(player as unknown as { dryGrowRetries: number }).dryGrowRetries = 0;
+	});
+	afterEach(() => {
+		library.downloads = [];
+		(player as unknown as { clearDryGrowTimer(): void }).clearDryGrowTimer();
+		vi.useRealTimers();
+	});
+
+	function assertNeverStopped() {
+		expect(player.error).not.toBe('toast.playbackStopped');
+		expect(player.notice?.kind).not.toBe('stopped');
+		expect(player.notice?.msg).not.toBe('toast.playbackStopped');
+		expect(el.pause).not.toHaveBeenCalled();
+	}
+
+	/** play() real for streaming tracks (so a throwing resolve reaches play()'s catch), stubbed
+	 *  for pool tracks (the local blob path is covered elsewhere). */
+	function realPlayForStreams() {
+		(player.play as unknown as { mockRestore(): void }).mockRestore?.();
+		const real = player.play.bind(player);
+		return vi.spyOn(player, 'play').mockImplementation(async (t: Track, o?: unknown) => {
+			if (isPool(t)) {
+				player.current = t;
+				return;
+			}
+			return real(t, o as Parameters<typeof real>[1]);
+		});
+	}
+
+	describe('path 1 — play() resolve THROWS', () => {
+		it('below the cap: counts + SKIPS to the next song (no stop, no sticky error)', async () => {
+			const a = mk('netease', 'a', 'A', 'Throws');
+			const b = mk('netease', 'b', 'B', 'Next');
+			player.queue = [a, b];
+			const playSpy = realPlayForStreams();
+			mockEnsure.mockImplementation(async (t: Track) => {
+				if (t.uid === a.uid) return explodingResolve(t);
+				return new Promise<Track>(() => {}); // b: resolve in flight — enough to prove the skip
+			});
+			await player.play(a);
+			await flush();
+			expect(playSpy).toHaveBeenCalledWith(b);
+			assertNeverStopped();
+		});
+
+		it('at the cap with ZERO local assets → retrying state', async () => {
+			const a = mk('netease', 'a', 'A', 'Throws');
+			player.queue = [a];
+			realPlayForStreams();
+			mockEnsure.mockImplementation(async (t: Track) => explodingResolve(t));
+			(player as unknown as { failoverSkips: number }).failoverSkips = Player_SYSTEMIC_SKIP_CAP - 1;
+			await player.play(a);
+			await flush();
+			expect(player.inRetrying).toBe(true);
+			expect(player.notice?.msg).toBe('toast.playbackRetrying');
+			assertNeverStopped();
+		});
+
+		it('at the cap WITH Downloads → the local pool plays (interlude)', async () => {
+			const a = mk('netease', 'a', 'A', 'Throws');
+			player.queue = [a];
+			library.downloads = [d1, d2];
+			const playSpy = realPlayForStreams();
+			mockEnsure.mockImplementation(async (t: Track) => explodingResolve(t));
+			(player as unknown as { failoverSkips: number }).failoverSkips = Player_SYSTEMIC_SKIP_CAP - 1;
+			await player.play(a);
+			await flush();
+			expect(playSpy).toHaveBeenCalledWith(d1, { fresh: false });
+			expect(player.inInterlude).toBe(true);
+			expect(player.current?.uid).toBe(d1.uid);
+			assertNeverStopped();
+		});
+	});
+
+	describe('path 2 — handleDryGrow retries exhausted', () => {
+		async function exhaustDryGrow() {
+			vi.useFakeTimers();
+			const last = mk('netease', 'LAST', 'A', 'Last');
+			player.queue = [last];
+			player.current = last;
+			player.next();
+			await vi.advanceTimersByTimeAsync(0);
+			await vi.advanceTimersByTimeAsync(6000);
+			await vi.advanceTimersByTimeAsync(6000);
+		}
+		it('pool empty → retrying', async () => {
+			await exhaustDryGrow();
+			expect(player.inRetrying).toBe(true);
+			assertNeverStopped();
+		});
+		it('Downloads present → interlude plays them', async () => {
+			library.downloads = [d1];
+			const playSpy = player.play as unknown as ReturnType<typeof vi.fn>;
+			playSpy.mockClear();
+			await exhaustDryGrow();
+			expect(playSpy).toHaveBeenCalledWith(d1, { fresh: false });
+			expect(player.inInterlude).toBe(true);
+			assertNeverStopped();
+		});
+		it('BACKGROUND RETRY: the revival probe GROWS the exhausted saved queue while the pool plays, and the grown song is probed at the next boundary', async () => {
+			library.downloads = [d1, d2];
+			const playSpy = player.play as unknown as ReturnType<typeof vi.fn>;
+			await exhaustDryGrow();
+			expect(player.current?.uid).toBe(d1.uid);
+			const grown = mk('netease', 'G', 'G', 'Grown');
+			mockSimilar.mockResolvedValue([grown]);
+			// Cooldown elapses; the pool track ends (no user action) → probe → saved queue exhausted → grow.
+			await vi.advanceTimersByTimeAsync(61_000);
+			playSpy.mockClear();
+			player.next(); // the `ended` boundary
+			await vi.advanceTimersByTimeAsync(0);
+			expect(playSpy).toHaveBeenCalledWith(d2, { fresh: false }); // the pool never went quiet
+			expect(mockSimilar).toHaveBeenCalled(); // …while the background grow ran
+			// Next boundary: the grown song is the probe.
+			playSpy.mockClear();
+			player.next();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(playSpy).toHaveBeenCalledWith(grown);
+			assertNeverStopped();
+		});
+	});
+
+	describe('path 3 — same-uid re-drive brake (haltRunawayRecovery)', () => {
+		const drive = () =>
+			(player as unknown as { driveSrc(u: string, x: string): boolean }).driveSrc(
+				'netease:1',
+				'https://cdn.example/1.mp3'
+			);
+		it('keeps the flood cuts (prefetch aborted) but ends in the interlude when Downloads exist', async () => {
+			library.downloads = [d1];
+			player.current = mk('netease', '1', 'A', 'Loop');
+			player.queue = [player.current];
+			const aborted = { value: false };
+			(player as unknown as { prefetchController: AbortController | null }).prefetchController = {
+				abort: () => (aborted.value = true)
+			} as unknown as AbortController;
+			const playSpy = player.play as unknown as ReturnType<typeof vi.fn>;
+			playSpy.mockClear();
+			let braked = false;
+			for (let i = 0; i < 6; i++) if (!drive()) braked = true;
+			expect(braked).toBe(true);
+			await flush();
+			await flush();
+			expect(aborted.value).toBe(true); // the /api flood cut survives
+			expect(playSpy).toHaveBeenCalledWith(d1, { fresh: false });
+			expect(player.inInterlude).toBe(true);
+			assertNeverStopped();
+		});
+	});
+
+	describe('path 4 — audio error with NO current', () => {
+		it('pool empty → retrying', async () => {
+			player.current = null;
+			el.fire('error');
+			await flush();
+			expect(player.inRetrying).toBe(true);
+			assertNeverStopped();
+		});
+		it('Downloads present → interlude', async () => {
+			player.current = null;
+			library.downloads = [d1];
+			const playSpy = player.play as unknown as ReturnType<typeof vi.fn>;
+			playSpy.mockClear();
+			el.fire('error');
+			await flush();
+			expect(playSpy).toHaveBeenCalledWith(d1, { fresh: false });
+			assertNeverStopped();
+		});
+	});
+
+	it('ACCEPTANCE 2: Downloads + an all-source 403 storm → the pool carries the music, the probe retries the original queue after the cooldown, and recovery is automatic (zero user actions)', async () => {
+		vi.useFakeTimers();
+		const q = ['a', 'b', 'c', 'd', 'e', 'f'].map((s) => mk('netease', s, 'X', s.toUpperCase()));
+		player.queue = q;
+		player.current = q[0];
+		library.downloads = [d1, d2];
+		const playSpy = player.play as unknown as ReturnType<typeof vi.fn>;
+		const runFallback = (t: Track) =>
+			(player as unknown as { runFallback(f: Track): Promise<void> }).runFallback(t);
+		// The storm: every song fails on every source until the systemic ceiling trips.
+		for (let i = 0; i < Player_SYSTEMIC_SKIP_CAP; i++) {
+			await runFallback(player.current!);
+			await vi.advanceTimersByTimeAsync(0);
+			assertNeverStopped();
+		}
+		expect(player.inInterlude).toBe(true);
+		expect(isPool(player.current!)).toBe(true); // music never stopped — a download is playing
+		// Sources recover; the cooldown elapses; the pool track ENDS on its own.
+		await vi.advanceTimersByTimeAsync(61_000);
+		playSpy.mockClear();
+		el.fire('ended');
+		await vi.advanceTimersByTimeAsync(0);
+		const probed = playSpy.mock.calls[0]?.[0] as Track | undefined;
+		expect(probed && !isPool(probed)).toBe(true); // the original queue is probed
+		el.fire('playing'); // the probe track produced real audio
+		expect(player.inInterlude).toBe(false); // seamlessly back on the original queue
+		expect(player.queue.map((t) => t.uid)).toEqual(q.map((t) => t.uid));
+		assertNeverStopped();
+	});
+
+	it('GREP GATE: player.svelte.ts never assigns the playbackStopped key on any failure path', () => {
+		const src = readFileSync(resolve(__dirname, 'player.svelte.ts'), 'utf8');
+		const code = src
+			.split('\n')
+			.filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l))
+			.join('\n');
+		// Comparisons that CLEAR a stale value are fine; any assignment/emission of the key is not.
+		expect(code).not.toMatch(/(?<![=!<>])=\s*['"]toast\.playbackStopped['"]/);
+		expect(code).not.toMatch(/msg:\s*['"]toast\.playbackStopped['"]/);
+	});
+});
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+// PLAY-TRUTH (Hector 2026-11-30 20:51): "the play/pause button have to be real to status".
+// ⏸ only while sound is really coming out; NowPlaying/Nowbar (player.playing) and the Media
+// Session playbackState read the same derivation.
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+describe('PLAYSTATE-ICON PLAY-TRUTH: ⏸ only while sound really comes out (Hector 2026-11-30)', () => {
+	const glyph = () => (player.playing ? 'pause' : 'play');
+	let el: ReturnType<typeof makeFakeAudio> & { ended: boolean };
+	let ms: { playbackState: string; metadata: unknown; setActionHandler(): void; setPositionState(): void };
+
+	beforeEach(() => {
+		ms = { playbackState: 'none', metadata: null, setActionHandler() {}, setPositionState() {} };
+		vi.stubGlobal('navigator', { onLine: true, mediaSession: ms });
+		mockTryFallback.mockReset();
+		mockTryFallback.mockResolvedValue(null);
+		library.downloads = [];
+		el = Object.assign(makeFakeAudio(), { ended: false });
+		el.duration = 200;
+		player.current = mk('netease', 'np', 'A', 'Now');
+		player.queue = [player.current];
+		player.attach(el as unknown as HTMLAudioElement);
+		(player as unknown as { audibleSinceSrc: boolean }).audibleSinceSrc = false;
+		(player as unknown as { setSrcKind(k: string): void }).setSrcKind('url');
+	});
+	afterEach(() => vi.useRealTimers());
+
+	it('(a) resolve throws → ▶ (glyph AND Media Session)', async () => {
+		(player.play as unknown as { mockRestore(): void }).mockRestore?.();
+		mockEnsure.mockImplementation(async (t: Track) => explodingResolve(t));
+		el.paused = false; // the element's intent survived from an earlier play()
+		await player.play(player.current!);
+		await flush();
+		expect(glyph()).toBe('play');
+		expect(ms.playbackState).toBe('paused');
+	});
+
+	it('(b) unpaused but NO `playing` event → never ⏸, even as the watchdog window passes', async () => {
+		vi.useFakeTimers();
+		el.paused = false;
+		el.fire('play');
+		expect(glyph()).toBe('play');
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(glyph()).toBe('play');
+	});
+
+	it('(b2) sounded, then the playhead froze past the window (stalled/dead src, no events) → ▶ on the glyph and the lock screen', async () => {
+		vi.useFakeTimers();
+		el.paused = false;
+		el.fire('play');
+		el.fire('playing');
+		el.currentTime = 12;
+		el.fire('timeupdate');
+		expect(glyph()).toBe('pause');
+		await vi.advanceTimersByTimeAsync(4100); // no event at all, playhead stuck at 12
+		expect(glyph()).toBe('play');
+		expect(ms.playbackState).toBe('paused');
+	});
+
+	it('(c) error-stop → ▶ immediately and Media Session = paused', () => {
+		el.paused = false;
+		el.fire('play');
+		el.fire('playing');
+		expect(glyph()).toBe('pause');
+		el.fire('error');
+		expect(glyph()).toBe('play');
+		expect(ms.playbackState).toBe('paused');
+	});
+
+	it('(d) really playing (playing event + advancing playhead) → ⏸, and it stays ⏸ across windows', async () => {
+		vi.useFakeTimers();
+		el.paused = false;
+		el.fire('play');
+		el.fire('playing');
+		expect(glyph()).toBe('pause');
+		expect(ms.playbackState).toBe('playing');
+		for (let t = 1; t <= 12; t++) {
+			el.currentTime = t;
+			el.fire('timeupdate');
+			await vi.advanceTimersByTimeAsync(1000);
+		}
+		expect(glyph()).toBe('pause');
+		expect(ms.playbackState).toBe('playing');
+	});
+
+	it('a NEW src drops ⏸ until its own `playing`', () => {
+		el.paused = false;
+		el.fire('playing');
+		expect(glyph()).toBe('pause');
+		(player as unknown as { driveSrc(u: string, x: string): boolean }).driveSrc('netease:next', 'https://cdn/next.mp3');
+		el.fire('timeupdate');
+		expect(glyph()).toBe('play');
+		el.fire('playing');
+		expect(glyph()).toBe('pause');
+	});
+
+	it('tapping the ▶ of a STUCK unpaused element revives it instead of silently pausing', async () => {
+		vi.useFakeTimers();
+		el.paused = false;
+		el.fire('playing');
+		(player as unknown as { armedUid: string | null }).armedUid = player.current!.uid;
+		(player as unknown as { srcSetAt: number }).srcSetAt = Date.now();
+		await vi.advanceTimersByTimeAsync(4100);
+		expect(glyph()).toBe('play');
+		mockEnsure.mockClear();
+		mockEnsure.mockImplementation(() => new Promise<Track>(() => {}));
+		player.toggle();
+		expect(el.pause).not.toHaveBeenCalled();
+		expect(mockEnsure).toHaveBeenCalled(); // in-place re-resolve (same song, same position)
 	});
 });
