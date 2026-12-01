@@ -1109,6 +1109,8 @@ const id: Dict = {
 	"songbeat.skin.characterCatch": "Tangkap Karakter",
 	"songbeat.skin.pulse": "Denyut",
 	"songbeat.skin.rain": "Hujan",
+	"songbeat.skin.trace": "Jejak",
+	"songbeat.traceEst": "Lintasan perkiraan (audio tidak tersedia)",
 	"songbeat.charAccuracy": "Akurasi karakter",
 	"songbeat.charUnavailable": "Tidak ada lirik — Tangkap Karakter butuh lirik",
 

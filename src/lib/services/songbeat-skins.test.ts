@@ -18,8 +18,9 @@ const npGame = readFileSync('src/lib/components/NpGame.svelte', 'utf-8');
 
 describe('skin registry — locked order (feel → Square → Round → Highway → Character-Catch → Pulse → Rain)', () => {
 	it('ships all six skins, in order, with the core id list in lockstep', () => {
-		expect(SONGBEAT_SKINS.map((d) => d.id)).toEqual(['square', 'round', 'highway', 'character-catch', 'pulse', 'rain']);
-		expect([...SONGBEAT_SKIN_IDS]).toEqual(['square', 'round', 'highway', 'character-catch', 'pulse', 'rain']);
+		expect(SONGBEAT_SKINS.map((d) => d.id)).toEqual(['square', 'round', 'highway', 'character-catch', 'pulse', 'rain', 'trace']);
+		expect([...SONGBEAT_SKIN_IDS]).toEqual(['square', 'round', 'highway', 'character-catch', 'pulse', 'rain', 'trace']);
+		expect(skinDef('trace').geometry).toBe('trace-field');
 		expect(skinsInLockedOrder()).toBe(true);
 		expect(skinDef('round').labelKey).toBe('songbeat.skin.round');
 		expect(skinDef('highway').labelKey).toBe('songbeat.skin.highway');

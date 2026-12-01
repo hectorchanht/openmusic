@@ -14,7 +14,7 @@
 	import { tapBounce } from '$lib/actions/tapBounce';
 	// quick-261122-npfix: Song Beat scroll LOCK — auto-pin on round start, a visible top-corner
 	// toggle as its face + manual override (rules: services/songbeat-scroll-lock.ts).
-	import { Lock, LockOpen, Crosshair, Volume2, Swords, Square, Circle, Columns4, WholeWord, HeartPulse, CloudRain, RotateCcw, Headphones, MicVocal } from '@lucide/svelte';
+	import { Lock, LockOpen, Crosshair, Volume2, Swords, Square, Circle, Columns4, WholeWord, HeartPulse, CloudRain, Spline, RotateCcw, Headphones, MicVocal } from '@lucide/svelte';
 	import { pinScroll } from '$lib/actions/pinScroll';
 	import { nextScrollLock } from '$lib/services/songbeat-scroll-lock';
 	import { readLyrics } from '$lib/stores/lyric-pins.svelte';
@@ -75,6 +75,22 @@
 	import SongBeatCharCatchSkin from '$lib/components/SongBeatCharCatchSkin.svelte';
 	import SongBeatPulseSkin from '$lib/components/SongBeatPulseSkin.svelte';
 	import SongBeatRainSkin from '$lib/components/SongBeatRainSkin.svelte';
+	// quick-261130-drag: Skin 7 — Trace (Drag/Trace action): pitch contour → track, corridor judging.
+	import SongBeatTraceSkin from '$lib/components/SongBeatTraceSkin.svelte';
+	import {
+		buildTraceChart,
+		advanceTrace,
+		traceDown,
+		traceUp,
+		seekTrace,
+		visibleTrace,
+		traceSegments,
+		estimatedContour,
+		halfWidthFor,
+		TRACE_HALF_WIDTH,
+		type PitchPoint
+	} from '$lib/services/songbeat-trace';
+	import { loadPitchContour } from '$lib/services/songbeat-pitch-source';
 	import { kick, snare, pluck, shaker } from '$lib/util/haptics';
 
 	// The pane's only parent seam: the results card's "back to lyrics" (the tab itself
@@ -175,7 +191,37 @@
 	// honestly unavailable there and the surface falls back to Square (addendum §2).
 	const charAvailable = $derived(gameLines.length > 0);
 	const effectiveSkin = $derived(beat.skin === 'character-catch' && !charAvailable ? 'square' : beat.skin);
-	const chartFamily = $derived(effectiveSkin === 'character-catch' ? 'char' : 'note');
+	// quick-261130-drag: the Trace skin plays its own family — the base chart + drags
+	// built from the song's pitch contour. The contour is PRECOMPUTED before the run
+	// starts (analysis of the song's own audio); until it lands there is no run.
+	// 'trace-audio' = from the decoded song, 'trace-est' = honest estimated fallback.
+	let contour = $state<PitchPoint[] | null>(null);
+	let contourSrc = $state<'pending' | 'audio' | 'est'>('pending');
+	let contourFor = '';
+	$effect(() => {
+		const tr = track;
+		const hash = songHash;
+		if (effectiveSkin !== 'trace' || !tr || !hash) return;
+		untrack(() => {
+			if (contourFor === hash) return;
+			contourFor = hash;
+			contour = null;
+			contourSrc = 'pending';
+			void loadPitchContour(tr, hash).then((c) => {
+				if (contourFor !== hash) return;
+				if (c && traceSegments(c, 'standard').length > 0) {
+					contour = c;
+					contourSrc = 'audio';
+				} else {
+					contour = estimatedContour(player.duration > 0 ? player.duration : 300, hash);
+					contourSrc = 'est';
+				}
+			});
+		});
+	});
+	const chartFamily = $derived(
+		effectiveSkin === 'character-catch' ? 'char' : effectiveSkin === 'trace' ? (contourSrc === 'pending' ? 'trace-pending' : `trace-${contourSrc}`) : 'note'
+	);
 
 	$effect(() => {
 		const key = chartKey;
@@ -185,6 +231,19 @@
 		const fullKey = `${key}|${challenge}|${family}`;
 		untrack(() => {
 			if (fullKey === runKey) return;
+			if (family === 'trace-pending') {
+				// No run until the contour is ready (precompute, never mid-round).
+				if (run && runKey) {
+					settleParked(runKey, run);
+					runPark.set(runKey, { run, endState });
+				}
+				runKey = fullKey;
+				run = null;
+				chart = null;
+				stats = null;
+				endState = null;
+				return;
+			}
 			// Park the outgoing run before replacing it (tab switches unmount instead —
 			// that path is covered by onDestroy below). A run that already settled
 			// every note banks its best first (§6: a track/config change ends the run).
@@ -224,6 +283,9 @@
 					lsSet(ck, serializeChart(nch));
 				}
 				ch = nch;
+				// quick-261130-drag: Trace family — drags from the contour over the
+				// base chart (lyric OR grid: the track never needs lyrics).
+				if (family.startsWith('trace-') && contour) ch = buildTraceChart(nch, contour, beat.difficulty);
 			}
 			chart = ch;
 			const parked = runPark.get(fullKey);
@@ -232,7 +294,10 @@
 			// Entering (or re-entering) a run mid-song: notes already past are
 			// seek-skipped, never mass-missed (§6 derivation) — opening the tab at
 			// 2:00 in must not drain challenge HP to zero on the first frame.
-			if (!endState) seekRun(run, player.liveTime());
+			if (!endState) {
+				seekRun(run, player.liveTime());
+				seekTrace(run);
+			}
 			// quick-261122-npfix: AUTO-PIN — a live round (fresh, or re-entered mid-round) starts
 			// locked; re-entering a finished round's results card leaves the panel scrollable.
 			scrollLocked = nextScrollLock(scrollLocked, endState ? 'roundEnd' : 'roundStart');
@@ -283,6 +348,7 @@
 				// Seek (or a track loop): re-derive from note states (§6). A seek back
 				// before the end reopens a finished run.
 				seekRun(r, tNow);
+				seekTrace(r);
 				if (endState && chart && tNow < (chart.notes.at(-1)?.t ?? 0)) {
 					endState = null;
 					cardClosed = false;
@@ -295,6 +361,7 @@
 				for (const ev of advanceRun(r, tNow)) {
 					if (ev.kind === 'miss') showPop(r.chart.notes[ev.index].lane, 'miss', 0);
 				}
+				if (effectiveSkin === 'trace') traceEvents(advanceTrace(r, tNow, finger));
 			}
 			const st = runStats(r);
 			stats = st;
@@ -339,6 +406,66 @@
 		const hint = j !== 'miss' && Math.abs(dt) > 0.04 ? (dt < 0 ? t('songbeat.early') : t('songbeat.late')) : '';
 		pops = { ...pops, [lane]: { text: t(JUDGE_KEY[j]), cls: j, hint, seq } };
 		flash = { ...flash, [lane]: { j, seq } };
+		tracePop = { text: t(JUDGE_KEY[j]), cls: j, hint, seq };
+		traceFlash = { j, seq };
+	}
+
+	// ---- quick-261130-drag: Trace input — one field, finger position is the input ----
+	let tracePop = $state<{ text: string; cls: string; hint: string; seq: number } | null>(null);
+	let traceFlash = $state<{ j: Judgment | 'ghost' | 'break'; seq: number } | null>(null);
+	let finger = $state({ down: false, y: 0.5 });
+
+	function traceEvents(evs: ReturnType<typeof advanceTrace>): void {
+		for (const ev of evs) {
+			if (ev.kind === 'break') {
+				// Out of the corridor past the grace: THIS drag fails (combo break) — the song goes on.
+				seq++;
+				traceFlash = { j: 'break', seq };
+				hapticsFor.kick(INTENSITY_SCALES[tapCfg.intensity], 0.5);
+			} else if (ev.kind === 'tick') {
+				playPadSound('shaker', 0, 0.18);
+			} else if (ev.judgment) {
+				showPop(run?.chart.notes[ev.index].lane ?? 2, ev.judgment, 0);
+			}
+		}
+		if (evs.length && run) stats = runStats(run);
+	}
+
+	function traceDownH(y: number, e: PointerEvent): void {
+		unlockSynth();
+		finger = { down: true, y };
+		let judged = false;
+		if (run && player.playing && !endState) {
+			const out = traceDown(run, player.liveTime(), y, beat.calibrationMs / 1000);
+			if (out.kind === 'hit' && out.judgment) {
+				judged = true;
+				const lane = run.chart.notes[out.index].lane;
+				showPop(lane, out.judgment, out.dt);
+				const pad = lanePad(lane);
+				playPadSound(pad, pad === 'pluck' ? (pluckStep = nextPluckStep(pluckStep, 999)) : 0, 0.8);
+				hapticsFor[pad](INTENSITY_SCALES[tapCfg.intensity], 0.8);
+			}
+			traceEvents(advanceTrace(run, player.liveTime(), finger));
+			stats = runStats(run);
+		}
+		// The fusion layer (§3.2): a ghost press still sounds — never punished.
+		if (!judged) playPadSound('pluck', (pluckStep = nextPluckStep(pluckStep, 999)), 0.4);
+		void e;
+	}
+
+	function traceMoveH(y: number): void {
+		finger = { down: true, y };
+		// Judge on the input event itself (not the next frame) — no added latency.
+		if (run && player.playing && !endState) traceEvents(advanceTrace(run, player.liveTime(), finger));
+	}
+
+	function traceUpH(): void {
+		finger = { down: false, y: finger.y };
+		if (run && player.playing && !endState) {
+			traceUp(run, player.liveTime(), beat.calibrationMs / 1000);
+			traceEvents(advanceTrace(run, player.liveTime(), finger));
+			stats = runStats(run);
+		}
 	}
 
 	// ---- input: the fusion layer (§3.2) — every tap sounds, hit or ghost ----
@@ -396,6 +523,9 @@
 	// re-derived per frame from run state — the skins themselves stay stateless.
 	const fallingNotes = $derived(run ? visibleNotes(run, now, beat.approachSec) : []);
 	const displayLanes = $derived(beat.mirror ? [3, 2, 1, 0] : [0, 1, 2, 3]);
+	// quick-261130-drag: the Trace field's visible set + the live drag's height at the judge column.
+	const traceNotes = $derived(run && effectiveSkin === 'trace' ? visibleTrace(run, now, beat.approachSec) : []);
+	const followY = $derived(traceNotes.find((n) => n.type === 'drag' && n.holding)?.y ?? null);
 	// Skin D: the raining character set (stream + targets) for the char family.
 	const fallingChars = $derived(
 		effectiveSkin === 'character-catch' && charChart ? visibleChars(charChart, run, now, beat.approachSec) : []
@@ -473,7 +603,7 @@
 	<!-- HUD (§3.3): difficulty + skin left, combo centre, score right; the HP bar
 	     renders ONLY in challenge mode — in casual play the slot is absent entirely. -->
 	<div class="hud">
-		<span class="hud-left">{t(DIFF_KEY[beat.difficulty])} · {t(skinDef(effectiveSkin).labelKey)}{#if chart?.source === 'grid'} · {t('songbeat.gridChart')}{/if}</span>
+		<span class="hud-left">{t(DIFF_KEY[beat.difficulty])} · {t(skinDef(effectiveSkin).labelKey)}{#if chart?.source === 'grid'} · {t('songbeat.gridChart')}{/if}{#if effectiveSkin === 'trace' && contourSrc === 'est'} · {t('songbeat.traceEst')}{/if}</span>
 		<span class="hud-combo">{#if (stats?.combo ?? 0) >= 2}{stats?.combo} {t('songbeat.combo')}{/if}</span>
 		<span class="hud-score">{(stats?.score ?? 0).toLocaleString()}</span>
 	</div>
@@ -490,7 +620,9 @@
 		     the circular variant; Highway is the four-lane field; Character-Catch
 		     rains the lyric characters themselves. All are stateless — switching
 		     preserves the run (Character-Catch parks its own chart family's run). -->
-		{#if effectiveSkin === 'character-catch'}
+		{#if effectiveSkin === 'trace'}
+			<SongBeatTraceSkin notes={traceNotes} approachSec={beat.approachSec} halfWidth={run ? halfWidthFor(run) : TRACE_HALF_WIDTH[beat.difficulty]} {finger} {followY} pop={tracePop} flash={traceFlash} analysing={contourSrc === 'pending'} onTraceDown={traceDownH} onTraceMove={traceMoveH} onTraceUp={traceUpH} groupLabel={t('nowplaying.game')} />
+		{:else if effectiveSkin === 'character-catch'}
 			<SongBeatCharCatchSkin chars={fallingChars} lanes={displayLanes} {pops} {flash} approachSec={beat.approachSec} onPadDown={padDown} onPadUp={padUp} groupLabel={t('nowplaying.game')} />
 		{:else if beat.skin === 'rain'}
 			<SongBeatRainSkin notes={fallingNotes} lanes={displayLanes} {pops} {flash} approachSec={beat.approachSec} onPadDown={padDown} onPadUp={padUp} groupLabel={t('nowplaying.game')} />
@@ -517,7 +649,7 @@
 				<button type="button" class="icon-btn" class:active={beat.skin === def.id} aria-pressed={beat.skin === def.id}
 					aria-label={t(def.labelKey)} title={def.id === 'character-catch' && !charAvailable ? t('songbeat.charUnavailable') : t(def.labelKey)}
 					disabled={def.id === 'character-catch' && !charAvailable}
-					onclick={() => { beat = { ...beat, skin: def.id }; }}>{#if def.id === 'round'}<Circle size={16} aria-hidden="true" />{:else if def.id === 'highway'}<Columns4 size={16} aria-hidden="true" />{:else if def.id === 'character-catch'}<WholeWord size={16} aria-hidden="true" />{:else if def.id === 'pulse'}<HeartPulse size={16} aria-hidden="true" />{:else if def.id === 'rain'}<CloudRain size={16} aria-hidden="true" />{:else}<Square size={16} aria-hidden="true" />{/if}</button>
+					onclick={() => { beat = { ...beat, skin: def.id }; }}>{#if def.id === 'round'}<Circle size={16} aria-hidden="true" />{:else if def.id === 'highway'}<Columns4 size={16} aria-hidden="true" />{:else if def.id === 'character-catch'}<WholeWord size={16} aria-hidden="true" />{:else if def.id === 'pulse'}<HeartPulse size={16} aria-hidden="true" />{:else if def.id === 'rain'}<CloudRain size={16} aria-hidden="true" />{:else if def.id === 'trace'}<Spline size={16} aria-hidden="true" />{:else}<Square size={16} aria-hidden="true" />{/if}</button>
 			{/each}
 		</div>
 		<div class="seg" role="group" aria-label={t('songbeat.difficulty')}>

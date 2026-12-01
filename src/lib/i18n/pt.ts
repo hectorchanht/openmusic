@@ -1109,6 +1109,8 @@ const pt: Dict = {
 	"songbeat.skin.characterCatch": "Pegue o Caractere",
 	"songbeat.skin.pulse": "Pulso",
 	"songbeat.skin.rain": "Chuva",
+	"songbeat.skin.trace": "Traço",
+	"songbeat.traceEst": "Trilha estimada (áudio indisponível)",
 	"songbeat.charAccuracy": "Precisão de caracteres",
 	"songbeat.charUnavailable": "Sem letra — Pegue o Caractere precisa da letra",
 

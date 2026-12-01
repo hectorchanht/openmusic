@@ -1109,6 +1109,8 @@ const th: Dict = {
 	"songbeat.skin.characterCatch": "จับตัวอักษร",
 	"songbeat.skin.pulse": "ชีพจร",
 	"songbeat.skin.rain": "สายฝน",
+	"songbeat.skin.trace": "ลากตาม",
+	"songbeat.traceEst": "เส้นทางโดยประมาณ (ไม่มีเสียง)",
 	"songbeat.charAccuracy": "ความแม่นยำตัวอักษร",
 	"songbeat.charUnavailable": "เพลงนี้ไม่มีเนื้อร้อง — จับตัวอักษรต้องใช้เนื้อร้อง",
 

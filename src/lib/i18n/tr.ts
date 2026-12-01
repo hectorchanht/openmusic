@@ -1109,6 +1109,8 @@ const tr: Dict = {
 	"songbeat.skin.characterCatch": "Karakter Yakala",
 	"songbeat.skin.pulse": "Nabız",
 	"songbeat.skin.rain": "Yağmur",
+	"songbeat.skin.trace": "İz",
+	"songbeat.traceEst": "Tahmini iz (ses kullanılamıyor)",
 	"songbeat.charAccuracy": "Karakter doğruluğu",
 	"songbeat.charUnavailable": "Bu şarkının sözü yok — Karakter Yakala söz gerektirir",
 

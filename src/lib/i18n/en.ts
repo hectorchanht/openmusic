@@ -1157,6 +1157,8 @@ const en = {
 	"songbeat.skin.characterCatch": "Character-Catch",
 	"songbeat.skin.pulse": "Pulse",
 	"songbeat.skin.rain": "Rain",
+	"songbeat.skin.trace": "Trace",
+	"songbeat.traceEst": "Estimated track (audio unavailable)",
 	"songbeat.charAccuracy": "Character accuracy",
 	"songbeat.charUnavailable": "No lyrics for this song — Character-Catch needs lyrics",
 

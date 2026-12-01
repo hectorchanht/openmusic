@@ -1109,6 +1109,8 @@ const it: Dict = {
 	"songbeat.skin.characterCatch": "Cattura caratteri",
 	"songbeat.skin.pulse": "Impulso",
 	"songbeat.skin.rain": "Pioggia",
+	"songbeat.skin.trace": "Traccia",
+	"songbeat.traceEst": "Traccia stimata (audio non disponibile)",
 	"songbeat.charAccuracy": "Precisione caratteri",
 	"songbeat.charUnavailable": "Nessun testo — Cattura caratteri richiede il testo",
 
