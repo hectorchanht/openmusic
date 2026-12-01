@@ -655,6 +655,7 @@ const en = {
 	"versions.loading": "Finding versions…",
 	"versions.default": "Default",
 	"versions.pinned": "Pinned",
+	"versions.isrc": "ISRC {code}",
 	"versions.pinVariant": "Pin this version as the default",
 	"versions.unpinVariant": "Unpin this version",
 	"menu.versions": "Play from source",

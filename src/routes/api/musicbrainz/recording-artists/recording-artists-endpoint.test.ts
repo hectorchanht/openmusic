@@ -122,4 +122,17 @@ describe('GET /api/musicbrainz/recording-artists', () => {
 		expect(await res.json()).toEqual({ artists: [] });
 		expect(mockMbFetch).not.toHaveBeenCalled();
 	});
+
+	// quick-261130-isrc HARVEST seam: only the CONFIDENT hit's own isrcs are returned, normalised;
+	// a rejected recording (low score / other act) never donates its codes.
+	it('returns the matched recording\'s isrcs and never a rejected hit\'s', async () => {
+		mockMbFetch.mockResolvedValue({
+			recordings: [
+				{ id: 'r0', score: 40, 'artist-credit': EWF_CREDIT, isrcs: ['USX111111111'] },
+				{ id: 'r1', score: 100, 'artist-credit': EWF_CREDIT, isrcs: ['usqx91300108', 'junk', 'USQX91300108'] }
+			]
+		});
+		const body = (await (await GET(event('September', 'Earth, Wind & Fire'))).json()) as { isrcs: string[] };
+		expect(body.isrcs).toEqual(['USQX91300108']);
+	});
 });

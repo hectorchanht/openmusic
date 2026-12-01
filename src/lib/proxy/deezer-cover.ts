@@ -28,6 +28,7 @@
 //    (§C.13) — the reason `prefer` exists below.
 import { fetchWithRetry } from '$lib/proxy/http';
 import { safeImageUrl, DEEZER_IMAGE_HOSTS } from '$lib/proxy/safe-image-url';
+import { normalizeIsrc } from '$lib/services/isrc';
 
 const DEEZER_SEARCH = 'https://api.deezer.com/search';
 
@@ -60,6 +61,10 @@ export interface DeezerHit {
 	 *  collab, hit #2 IS Megan) needs the picture per hit. Optional in the type so pre-existing
 	 *  hit literals stay valid; reshapeHit ALWAYS populates it (absent ⇒ treat as null). */
 	artistPicture?: string | null;
+	/** quick-261130-isrc: THIS hit's ISRC as Deezer returned it (live probe 2026-11-30: every
+	 *  search hit carries `isrc`, e.g. "GBAHS1600463"), normalised; null when absent/invalid.
+	 *  Optional in the type so pre-existing hit literals stay valid. */
+	isrc?: string | null;
 }
 
 /**
@@ -105,6 +110,7 @@ interface DzResult {
 	id?: number;
 	title?: string;
 	preview?: string;
+	isrc?: string;
 	album?: DzAlbum;
 	artist?: DzArtist;
 }
@@ -155,7 +161,8 @@ function reshapeHit(it: DzResult | undefined, prefer: 'xl' | 'big' = 'xl'): Deez
 		album: it.album?.title ?? '',
 		cover: safeDeezerImageUrl(rawCover),
 		preview: safeDeezerPreviewUrl(it.preview),
-		artistPicture: safeDeezerImageUrl(pickArtistPicture(it.artist, prefer))
+		artistPicture: safeDeezerImageUrl(pickArtistPicture(it.artist, prefer)),
+		isrc: normalizeIsrc(it.isrc)
 	};
 }
 

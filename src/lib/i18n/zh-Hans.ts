@@ -590,6 +590,7 @@ const zhHans: Dict = {
 	"versions.loading": "查找版本…",
 	"versions.default": "默认",
 	"versions.pinned": "已固定",
+	"versions.isrc": "ISRC {code}",
 	"versions.pinVariant": "固定此版本为默认",
 	"versions.unpinVariant": "取消固定此版本",
 	"menu.versions": "从音源播放",

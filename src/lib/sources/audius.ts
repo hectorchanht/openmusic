@@ -16,6 +16,7 @@ import { inferQualityFromUrl } from '../services/lrc';
 import { apiFetch, apiUrl } from '../services/api-base';
 import { audiusHealth } from '../services/audius-health';
 import { fetchDirectStreamUrl } from '../services/stream-url';
+import { normalizeIsrc } from '../services/isrc';
 
 // Upstream `data[]` row shape — only the fields we read; all optional (untrusted JSON).
 interface AudiusRow {
@@ -25,6 +26,9 @@ interface AudiusRow {
 	artwork?: Record<string, string> | null;
 	duration?: number;
 	is_streamable?: boolean;
+	/** quick-261130-isrc: Audius exposes the uploader-entered ISRC (often null; free-form
+	 *  spacing like "FR 9W1 19 1551 5" — normalizeIsrc canonicalises or drops it). */
+	isrc?: string | null;
 }
 interface AudiusResponse {
 	data?: AudiusRow[];
@@ -95,6 +99,9 @@ export const audius: SourceAdapter = {
 				displayIndex: idx + 1
 			};
 			if (typeof it.duration === 'number') track.duration = it.duration;
+			// quick-261130-isrc HARVEST: only a provider value that passes normalizeIsrc is kept.
+			const isrc = normalizeIsrc(it.isrc);
+			if (isrc) track.isrc = isrc;
 			tracks.push(track);
 		});
 		return tracks;

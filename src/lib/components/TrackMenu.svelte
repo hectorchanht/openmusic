@@ -83,7 +83,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	// quick-260809-3uo: the share card now carries the cover the user is looking at — read from the
 	// SAME shared reactive cache every other surface reads, plus the retained iTunes id.
 	import { readCoverByUidOrName, readChosenCover } from '$lib/stores/cover-version.svelte';
-	import { pinRecordCover, pinRecordLyrics, unpinRecordLyrics, refreshTrackRecord, registerRecordVariants, readDefaultVariantUid, readVariantPin, pinRecordVariant } from '$lib/stores/records.svelte';
+	import { pinRecordCover, pinRecordLyrics, unpinRecordLyrics, refreshTrackRecord, registerRecordVariants, readDefaultVariantUid, readVariantPin, pinRecordVariant, readVariantIsrc } from '$lib/stores/records.svelte';
 	// Phase 40 D-15: the crowd-shared cover vote — sent ONLY from the picker tap below.
 	import { coverPickKeys, submitCoverPick } from '$lib/services/cover-pick-shared';
 	// quick-260915-w4f: the ENUMERATE-ALL cover collector. Imported for the picker only — it runs
@@ -2241,6 +2241,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	defaultUid={track ? readDefaultVariantUid(track) : null}
 	pinnedUid={track ? readVariantPin(track) : null}
 	onpinvariant={(v) => { if (track) pinRecordVariant(track, readVariantPin(track) === v.uid ? null : v.uid); }}
+	isrcOf={(v) => (track ? readVariantIsrc(track, v) : (v.isrc ?? null))}
 />
 
 <!-- quick-260919-1eh: the metadata editor. Mounted OUTSIDE the {#if open && track} menu block, like

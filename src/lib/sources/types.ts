@@ -137,6 +137,14 @@ export interface Track {
 	 *  cache read for such a re-resolve (the cache cannot supply what is being asked for). Inert once
 	 *  `lrc` lands. Additive/optional — no existing construction or serialize path changes. */
 	lrcUnresolved?: boolean;
+
+	// --- quick-261130-isrc: provider-supplied ISRC, additive/optional ---
+	/** The recording's ISRC exactly as THIS track's provider returned it, normalised by
+	 *  services/isrc normalizeIsrc (12 chars, no separators). Set ONLY by an adapter whose upstream
+	 *  response carries an ISRC field (audit 2026-11-30: Audius). `undefined` = the provider gave
+	 *  none — a normal state, never guessed or derived. Harvested into the TrackRecord as a
+	 *  provenance'd claim (track-record recordTrackVariant). */
+	isrc?: string;
 }
 
 export interface SourceAdapter {

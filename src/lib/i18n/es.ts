@@ -569,6 +569,7 @@ const es: Dict = {
 	"versions.loading": "Buscando versiones…",
 	"versions.default": "Predeterminada",
 	"versions.pinned": "Fijada",
+	"versions.isrc": "ISRC {code}",
 	"versions.pinVariant": "Fijar esta versión como predeterminada",
 	"versions.unpinVariant": "Desfijar esta versión",
 	"menu.versions": "Reproducir desde la fuente",

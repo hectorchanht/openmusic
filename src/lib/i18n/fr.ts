@@ -569,6 +569,7 @@ const fr: Dict = {
 	"versions.loading": "Recherche de versions…",
 	"versions.default": "Par défaut",
 	"versions.pinned": "Épinglée",
+	"versions.isrc": "ISRC {code}",
 	"versions.pinVariant": "Épingler cette version par défaut",
 	"versions.unpinVariant": "Désépingler cette version",
 	"menu.versions": "Lire depuis la source",

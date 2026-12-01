@@ -569,6 +569,7 @@ const ar: Dict = {
 	"versions.loading": "جارٍ البحث عن النسخ…",
 	"versions.default": "الافتراضي",
 	"versions.pinned": "مثبت",
+	"versions.isrc": "ISRC {code}",
 	"versions.pinVariant": "تثبيت هذا الإصدار كافتراضي",
 	"versions.unpinVariant": "إلغاء تثبيت هذا الإصدار",
 	"menu.versions": "التشغيل من مصدر",

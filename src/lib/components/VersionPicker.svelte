@@ -45,7 +45,8 @@
 		target,
 		defaultUid = null,
 		pinnedUid = null,
-		onpinvariant
+		onpinvariant,
+		isrcOf = (v: Track) => v.isrc ?? null
 	}: {
 		versions: Track[];
 		open: boolean;
@@ -62,6 +63,11 @@
 		// When provided, each row carries a pin toggle: pin this variant as the
 		// song's default (record-level — applies on every surface), or unpin it.
 		onpinvariant?: (t: Track) => void;
+		// quick-261130-isrc (Hector 2026-11-21, sources-modal provenance): the provider-supplied
+		// ISRC for a row, shown as a muted chip so the identity behind each variant is visible.
+		// Default = the instance's own field; TrackMenu passes the record-aware read. null = none
+		// (normal state — nothing renders, never a placeholder or a guess).
+		isrcOf?: (t: Track) => string | null;
 		// WR-02: the overlay-stack / history key for THIS instance. Defaults to 'versionpicker'
 		// for back-compat, but co-mounted hosts (a page's own picker + the one inside the
 		// TrackMenu it also mounts) MUST pass DISTINCT ids so a stray concurrent open pushes/pops
@@ -188,6 +194,7 @@
 								     the ONE default every surface renders, and the user's pin. -->
 								{#if v.uid === defaultUid}<span class="ver-tag is-default">{t('versions.default')}</span>{/if}
 								{#if v.uid === pinnedUid}<span class="ver-tag is-pinned">{t('versions.pinned')}</span>{/if}
+								{#if isrcOf(v)}<span class="ver-tag ver-isrc" translate="no">{t('versions.isrc', { code: isrcOf(v) ?? '' })}</span>{/if}
 							</span>
 							<span class="ver-sub">{versionSub(v)}</span>
 						</span>
@@ -244,6 +251,7 @@
 	.pin-btn.is-pinned { color: var(--color-accent, var(--color-text)); }
 	.ver-tag.is-default { color: var(--color-accent, inherit); font-weight: 600; }
 	.ver-tag.is-pinned { font-weight: 600; }
+	.ver-isrc { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 	.ver-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 	/* Title row: the name gets the full width — the source pill was evicted to .tag-row
 	   (quick-261006-tag) so long titles never lose space to it. */

@@ -32,6 +32,7 @@
 import { splitArtists } from '$lib/util/artist-split';
 import { apiUrl } from '$lib/services/api-base';
 import { canonicalKey } from '$lib/proxy/musicbrainz-shared';
+import { recordTrackIsrc } from '$lib/services/track-record';
 
 /** Client-facing shape of /api/musicbrainz/artist (mirrors its MbArtistIdentity). */
 interface MbArtistIdentity {
@@ -44,6 +45,8 @@ interface MbArtistIdentity {
 /** Client-facing shape of /api/musicbrainz/recording-artists. */
 interface MbRecordingArtists {
 	artists: { name: string; mbid: string | null; joinphrase: string }[];
+	/** quick-261130-isrc: the matched recording's ISRCs (edge-normalised; may be absent). */
+	isrcs?: string[];
 }
 
 // quick-261009-ewf: the identity check is a NAME-EQUALITY check, not a score check.
@@ -102,7 +105,14 @@ async function recordingCredits(raw: string, title: string): Promise<string[] | 
 			)
 		);
 		if (res.ok) {
-			const names = ((await res.json()) as MbRecordingArtists).artists
+			const body = (await res.json()) as MbRecordingArtists;
+			// quick-261130-isrc HARVEST (record-level, provider 'musicbrainz'): the edge already
+			// identity-gated the recording (score + exact credit phrase). recordTrackIsrc
+			// re-normalises, so a malformed value writes nothing; a disagreement is a stored conflict.
+			if (Array.isArray(body.isrcs) && body.isrcs.length) {
+				recordTrackIsrc(raw, title, { isrcs: body.isrcs, provider: 'musicbrainz' });
+			}
+			const names = body.artists
 				.map((a) => (a.name ?? '').trim())
 				.filter(Boolean);
 			if (names.length) return names;

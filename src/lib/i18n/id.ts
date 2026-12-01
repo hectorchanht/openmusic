@@ -569,6 +569,7 @@ const id: Dict = {
 	"versions.loading": "Mencari versi…",
 	"versions.default": "Default",
 	"versions.pinned": "Disematkan",
+	"versions.isrc": "ISRC {code}",
 	"versions.pinVariant": "Sematkan versi ini sebagai default",
 	"versions.unpinVariant": "Lepas sematan versi ini",
 	"menu.versions": "Putar dari sumber",

@@ -569,6 +569,7 @@ const th: Dict = {
 	"versions.loading": "กำลังค้นหาเวอร์ชัน…",
 	"versions.default": "ค่าเริ่มต้น",
 	"versions.pinned": "ปักหมุดแล้ว",
+	"versions.isrc": "ISRC {code}",
 	"versions.pinVariant": "ปักหมุดเวอร์ชันนี้เป็นค่าเริ่มต้น",
 	"versions.unpinVariant": "เลิกปักหมุดเวอร์ชันนี้",
 	"menu.versions": "เล่นจากแหล่งที่มา",

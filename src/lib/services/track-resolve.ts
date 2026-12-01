@@ -19,9 +19,11 @@ import type { Track } from '$lib/sources/types';
 import { getCachedCover, getCrowdCover, setCachedCover } from './cover-cache';
 import { resolveCoverForTrack } from './cover-backfill';
 import { hasHttpsScheme } from './url-safety';
+import { deezerSongIsrc } from './deezer';
 import {
 	getTrackRecord,
 	recordTrackCoverCandidates,
+	recordTrackIsrc,
 	recordTrackVariant,
 	type TrackRecord
 } from './track-record';
@@ -60,7 +62,15 @@ export async function resolveTrackRecord(
 	// Golden record: the hint instance IS one of the song's variants — it lives
 	// inside the record as a selectable source (never as a duplicate row).
 	if (hint?.uid) {
-		recordTrackVariant(a, t, { uid: hint.uid, source: hint.source, title: hint.title });
+		recordTrackVariant(a, t, { uid: hint.uid, source: hint.source, title: hint.title, isrc: hint.isrc });
+	}
+	// quick-261130-isrc HARVEST (record-level): Deezer's identity-gated ISRC for the song. Runs
+	// only with a hint (the same resolve points as the cover chain), never per row. Decoupled: a
+	// miss or failure leaves the record's evidence as it was and never fails the resolve.
+	let out = rec;
+	if (hint) {
+		const isrc = await deezerSongIsrc(a, t, signal).catch(() => null);
+		if (isrc) out = recordTrackIsrc(a, t, { isrcs: isrc, provider: 'deezer' }) ?? out;
 	}
 	// Write-through: the AUTO chosen value feeds the shared name layer (un-migrated surfaces
 	// read the same truth). Pin/crowd chosen values stay in their own families by design.
@@ -68,5 +78,5 @@ export async function resolveTrackRecord(
 		const isCrowd = rec.cover.candidates.some((c) => c.source === 'crowd' && c.url === rec.cover.chosen);
 		if (!isCrowd) setCachedCover(a, t, rec.cover.chosen);
 	}
-	return rec;
+	return out ?? getTrackRecord(a, t);
 }

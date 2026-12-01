@@ -569,6 +569,7 @@ const ru: Dict = {
 	"versions.loading": "Поиск версий…",
 	"versions.default": "По умолчанию",
 	"versions.pinned": "Закреплена",
+	"versions.isrc": "ISRC {code}",
 	"versions.pinVariant": "Закрепить эту версию по умолчанию",
 	"versions.unpinVariant": "Открепить эту версию",
 	"menu.versions": "Воспроизвести из источника",

@@ -20,6 +20,16 @@ import { hasHttpsScheme } from './url-safety';
 import { createForeverStore, ensurePersistentStorage } from './record-persist';
 import { getPinnedCover } from './cover-cache';
 import { isOfficialTitle } from './song-variant';
+import {
+	applyIsrcClaim,
+	emptyIsrcState,
+	isrcStateOf,
+	isrcsOfSubject,
+	normalizeIsrc,
+	primaryIsrc,
+	RECORD_SUBJECT,
+	type IsrcState
+} from './isrc';
 
 /** One gate-passing cover candidate, provenance-stamped (WHY NOT ALL: keep them all). */
 export interface TrackCoverCandidate {
@@ -78,6 +88,11 @@ export interface TrackRecord {
 	variantPinUid: string | null;
 	/** True once the song is downloaded: the record travels with the download (protected). */
 	downloaded: boolean;
+	/** ISRC evidence (quick-261130-isrc, services/isrc.ts): provenance'd provider claims per
+	 * subject (an instance uid, or '*' for the song), plus stored conflicts. Optional so records
+	 * persisted before the field existed stay valid — read through isrcStateOf(). Absence of any
+	 * claim is a NORMAL state: the record's `key` is then Dawn's own code for the song. */
+	isrc?: IsrcState;
 	resolvedAt: number;
 	version: number;
 }
@@ -109,6 +124,7 @@ function blankRecord(artist: string, title: string): TrackRecord {
 		variants: [],
 		variantPinUid: null,
 		downloaded: false,
+		isrc: emptyIsrcState(),
 		resolvedAt: 0,
 		version: 0
 	};
@@ -336,10 +352,25 @@ function variantsOf(rec: TrackRecord): TrackVariant[] {
 export function recordTrackVariant(
 	artist: string,
 	title: string,
-	variant: { uid: string; source: string; title: string }
+	variant: { uid: string; source: string; title: string; isrc?: unknown }
 ): TrackRecord {
 	const rec = ensureTrackRecord(artist, title, { uid: variant.uid });
 	const variants = variantsOf(rec);
+	// quick-261130-isrc HARVEST: the instance's provider-supplied ISRC (if any) becomes a claim
+	// about THAT uid, provenance = the variant's source. A disagreement is stored, not applied.
+	let dirty = false;
+	if (variant.uid && variant.isrc != null) {
+		const before = isrcStateOf(rec.isrc);
+		const after = applyIsrcClaim(before, {
+			isrcs: variant.isrc,
+			provider: variant.source ?? '',
+			subject: variant.uid
+		});
+		if (after !== before) {
+			rec.isrc = after;
+			dirty = true;
+		}
+	}
 	if (variant.uid && !variants.some((v) => v.uid === variant.uid)) {
 		rec.variants = [
 			...variants,
@@ -351,11 +382,90 @@ export function recordTrackVariant(
 				at: Date.now()
 			}
 		];
+		dirty = true;
+	}
+	if (dirty) {
 		rec.resolvedAt = Date.now();
 		rec.version += 1;
 		writeRecord(rec);
 	}
 	return rec;
+}
+
+/**
+ * HARVEST seam for a RECORD-LEVEL claim (quick-261130-isrc): an enrichment provider (Deezer,
+ * MusicBrainz) matched the song by artist+title through its identity gate and returned an ISRC
+ * field. `isrcs` is the raw provider field (one code or a list) — it is normalised inside
+ * applyIsrcClaim, so a non-ISRC value is absence and writes nothing. `uid` narrows the claim to
+ * one instance instead of the song. Returns the record (unchanged when nothing applied).
+ */
+export function recordTrackIsrc(
+	artist: string,
+	title: string,
+	claim: { isrcs: unknown; provider: string; uid?: string | null }
+): TrackRecord | null {
+	const a = (artist ?? '').trim();
+	const t = (title ?? '').trim();
+	if (!a && !t) return null;
+	const existing = getTrackRecord(a, t);
+	const before = isrcStateOf(existing?.isrc);
+	const after = applyIsrcClaim(before, {
+		isrcs: claim.isrcs,
+		provider: claim.provider,
+		subject: claim.uid || RECORD_SUBJECT
+	});
+	if (after === before) return existing;
+	const rec = existing ?? ensureTrackRecord(a, t, claim.uid ? { uid: claim.uid } : {});
+	rec.isrc = after;
+	rec.resolvedAt = Date.now();
+	rec.version += 1;
+	writeRecord(rec);
+	return rec;
+}
+
+/** The accepted ISRC codes for one instance of the song (provider-supplied only), or []. */
+export function variantIsrcs(rec: TrackRecord | null, uid: string): string[] {
+	if (!rec || !uid) return [];
+	return isrcsOfSubject(isrcStateOf(rec.isrc), uid);
+}
+
+/**
+ * The song's identity (rules 3 + 5). With an accepted ISRC the identity is that code; without
+ * one, Dawn's own code is the canonical songKey (the record key) — a normal state, not a defect —
+ * and a user pin canonises the identity: the pinned variant becomes the reference other copies
+ * reconcile against. `conflicts` counts stored ISRC disagreements awaiting reconciliation.
+ */
+export function trackIdentityOf(rec: TrackRecord | null): {
+	kind: 'isrc' | 'dawn';
+	code: string;
+	reference: string | null;
+	conflicts: number;
+} | null {
+	if (!rec) return null;
+	const state = isrcStateOf(rec.isrc);
+	const isrc = primaryIsrc(state);
+	return {
+		kind: isrc ? 'isrc' : 'dawn',
+		code: isrc ?? rec.key,
+		reference: rec.variantPinUid ?? null,
+		conflicts: state.conflicts.length
+	};
+}
+
+/**
+ * LINK across records (rule 3): the key of a stored record that holds `isrc` as an accepted
+ * code, or null. Same ISRC = same recording, so a copy whose metadata spells the song
+ * differently still resolves to the record that already owns the code. Never throws.
+ */
+export function findRecordKeyByIsrc(isrc: unknown): string | null {
+	const code = normalizeIsrc(isrc);
+	if (!code) return null;
+	const all = store.read();
+	for (const key of Object.keys(all)) {
+		const state = isrcStateOf(all[key]?.isrc);
+		if (state.claims.some((c) => c.isrcs.includes(code))) return key;
+	}
+	return null;
 }
 
 /** Pin (or, with null, unpin) the song's default-play variant at the RECORD level. */
@@ -394,7 +504,17 @@ export function defaultVariantOf(rec: TrackRecord | null): TrackVariant | null {
 			}
 		);
 	}
-	return variants.find((v) => v.official) ?? variants[0] ?? null;
+	// quick-261130-isrc rule 4: an ISRC is EVIDENCE for official — it ranks variants INSIDE the
+	// existing rungs, never above the pin. official+ISRC > official > ISRC-verified > auto.
+	const state = isrcStateOf(rec.isrc);
+	const verified = (v: TrackVariant) => isrcsOfSubject(state, v.uid).length > 0;
+	return (
+		variants.find((v) => v.official && verified(v)) ??
+		variants.find((v) => v.official) ??
+		variants.find((v) => verified(v)) ??
+		variants[0] ??
+		null
+	);
 }
 
 /** The default variant's uid for a song (pin > official > auto), or null. */
@@ -410,12 +530,23 @@ export function getDefaultVariantUid(artist: string, title: string): string | nu
  * appearance. Surfaces that list songs run their rows through this (or through
  * the record-aware dedupe) so duplicate-source rows can never render.
  */
-export function collapseToCanonicalRows<T extends { artist: string; title: string; uid: string }>(
-	tracks: T[]
-): T[] {
+export function collapseToCanonicalRows<
+	T extends { artist: string; title: string; uid: string; isrc?: string | null }
+>(tracks: T[]): T[] {
 	const groups = new Map<string, T[]>();
+	// quick-261130-isrc LINK: same ISRC = same recording. A track carrying a provider ISRC joins
+	// the group of the first track (in this list) or stored record that holds the same code, even
+	// when the two spell the song differently. A track with no ISRC keeps its metadata key —
+	// ISRC only ever ADDS links; its absence never splits a group.
+	const isrcKey = new Map<string, string>();
 	for (const t of tracks) {
-		const key = trackRecordKey(t.artist, t.title);
+		let key = trackRecordKey(t.artist, t.title);
+		const code = normalizeIsrc(t.isrc);
+		if (code) {
+			const linked = isrcKey.get(code) ?? findRecordKeyByIsrc(code);
+			if (linked) key = linked;
+			isrcKey.set(code, key);
+		}
 		const group = groups.get(key);
 		if (group) group.push(t);
 		else groups.set(key, [t]);

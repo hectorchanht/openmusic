@@ -569,6 +569,7 @@ const vi: Dict = {
 	"versions.loading": "Đang tìm phiên bản…",
 	"versions.default": "Mặc định",
 	"versions.pinned": "Đã ghim",
+	"versions.isrc": "ISRC {code}",
 	"versions.pinVariant": "Ghim phiên bản này làm mặc định",
 	"versions.unpinVariant": "Bỏ ghim phiên bản này",
 	"menu.versions": "Phát từ nguồn",

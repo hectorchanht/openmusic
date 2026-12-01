@@ -569,6 +569,7 @@ const hi: Dict = {
 	"versions.loading": "संस्करण खोजे जा रहे हैं…",
 	"versions.default": "डिफ़ॉल्ट",
 	"versions.pinned": "पिन किया गया",
+	"versions.isrc": "ISRC {code}",
 	"versions.pinVariant": "इस संस्करण को डिफ़ॉल्ट पिन करें",
 	"versions.unpinVariant": "इस संस्करण को अनपिन करें",
 	"menu.versions": "स्रोत से चलाएँ",

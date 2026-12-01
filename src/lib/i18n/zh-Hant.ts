@@ -590,6 +590,7 @@ const zhHant: Dict = {
 	"versions.loading": "尋找版本…",
 	"versions.default": "預設",
 	"versions.pinned": "已釘選",
+	"versions.isrc": "ISRC {code}",
 	"versions.pinVariant": "釘選此版本為預設",
 	"versions.unpinVariant": "取消釘選此版本",
 	"menu.versions": "從音源播放",

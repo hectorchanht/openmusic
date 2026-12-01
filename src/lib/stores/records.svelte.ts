@@ -20,7 +20,8 @@ import {
 	getDefaultVariantUid,
 	getTrackRecord,
 	getTrackChosenCover,
-	bustTrackRecord
+	bustTrackRecord,
+	variantIsrcs
 } from '$lib/services/track-record';
 import {
 	pinArtistImage,
@@ -189,7 +190,7 @@ export function readTrackRecord(artist: string, title: string) {
  */
 export function registerRecordVariants(track: Track, variants: Track[]): void {
 	for (const v of variants) {
-		if (v?.uid) recordTrackVariant(track.artist, track.title, { uid: v.uid, source: v.source, title: v.title });
+		if (v?.uid) recordTrackVariant(track.artist, track.title, { uid: v.uid, source: v.source, title: v.title, isrc: v.isrc });
 	}
 	bumpRecords();
 }
@@ -198,6 +199,17 @@ export function registerRecordVariants(track: Track, variants: Track[]): void {
 export function readDefaultVariantUid(track: Track): string | null {
 	recordVersion();
 	return getDefaultVariantUid(track.artist, track.title);
+}
+
+/**
+ * quick-261130-isrc: the provider-supplied ISRC for one variant row of the sources modal —
+ * the instance's own field first, else the record's accepted claim for that uid. Display only;
+ * null = no provider gave one (a normal state — the record key is then Dawn's own code).
+ */
+export function readVariantIsrc(track: Track, variant: Track): string | null {
+	recordVersion();
+	if (variant.isrc) return variant.isrc;
+	return variantIsrcs(getTrackRecord(track.artist, track.title), variant.uid)[0] ?? null;
 }
 
 /** The user's pinned variant uid for the song — reactive read. */

@@ -569,6 +569,7 @@ const tr: Dict = {
 	"versions.loading": "Sürümler aranıyor…",
 	"versions.default": "Varsayılan",
 	"versions.pinned": "Sabitlendi",
+	"versions.isrc": "ISRC {code}",
 	"versions.pinVariant": "Bu sürümü varsayılan sabitle",
 	"versions.unpinVariant": "Bu sürümün sabitlemesini kaldır",
 	"menu.versions": "Kaynaktan çal",
