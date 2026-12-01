@@ -1,7 +1,7 @@
 // YouTube first-play probe (quick-261201-ytfp): reproduce the 《港耆》 "plays on the 2nd/3rd tap"
 // flake from a COLD browser, exactly as a user meets it. Headless Chrome over CDP, no deps.
 //
-// usage: node scripts/yt-first-play-probe.mjs [baseUrl=https://openmusic.lol] [runs=5] [query=港耆]
+// usage: [LYRIC_NEEDLE=<a lyric line>] node scripts/yt-first-play-probe.mjs [baseUrl=https://openmusic.lol] [runs=5] [query=港耆]
 //
 // Each run: a fresh profile → /search?q=<query> → tap the first ytmusic row ONCE → wait up to 25 s
 // for real audio (currentTime advancing). It prints, per run: did the first tap play, how many
@@ -37,12 +37,15 @@ async function oneRun(n) {
 		let id = 0;
 		const pending = new Map();
 		const streams = new Map(); // requestId → { status, gate, urlcache, cache, t0 }
+		const lyrics = new Map(); // requestId → status: the lyrics hop must still run (off the critical path)
 		ws.onmessage = (m) => {
 			const d = JSON.parse(m.data);
 			if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); return; }
 			if (d.method === 'Network.requestWillBeSent' && d.params.request.url.includes('/api/ytmusic/stream/')) {
 				streams.set(d.params.requestId, { t0: d.params.timestamp, range: d.params.request.headers.Range ?? d.params.request.headers.range ?? '-' });
 			}
+			if (d.method === 'Network.requestWillBeSent' && d.params.request.url.includes('/api/ytmusic/lyrics')) lyrics.set(d.params.requestId, 'pending');
+			if (d.method === 'Network.responseReceived' && lyrics.has(d.params.requestId)) lyrics.set(d.params.requestId, d.params.response.status);
 			if (d.method === 'Network.responseReceived' && streams.has(d.params.requestId)) {
 				const h = Object.fromEntries(Object.entries(d.params.response.headers).map(([k, v]) => [k.toLowerCase(), v]));
 				Object.assign(streams.get(d.params.requestId), {
@@ -82,6 +85,15 @@ async function oneRun(n) {
 			if (played) title = s.src;
 		}
 		const playMs = Date.now() - t0;
+		await sleep(4000); // give the off-critical-path lyric backfill time to land
+		// Open Now Playing on the Lyrics tab and read what the pane shows (the persisted shape strips
+		// `lrc`, so the DOM is the honest check that the deferred backfill reached the screen).
+		await ev(`document.querySelector('.np-open')?.click()`);
+		await sleep(800);
+		await ev(`document.querySelector('[data-tab="lyrics"]')?.click()`);
+		await sleep(1500);
+		const lyricsText = await ev(`(document.querySelector('[data-tab-panel="lyrics"], .lyrics, .lyric-lines, .lrc') ?? document.body).innerText.slice(0, 4000)`);
+		const lyricsShown = process.env.LYRIC_NEEDLE ? lyricsText.includes(process.env.LYRIC_NEEDLE) : null;
 		const el = await ev(`(() => { const a = document.querySelector('audio'); return a ? { src: a.currentSrc.slice(-60), err: a.error?.code ?? null, rs: a.readyState, ns: a.networkState, paused: a.paused, t: a.currentTime } : null })()`);
 		const toast = await ev(`[...document.querySelectorAll('[role=status],[role=alert],.toast')].map(e => e.textContent.trim()).filter(Boolean).join(' | ').slice(0, 200)`);
 		await sleep(1200); // let the throttled action-log write land
@@ -93,7 +105,7 @@ async function oneRun(n) {
 		return {
 			n, label, played, onYt: title.includes('/api/ytmusic/stream/'), playMs,
 			streams: [...streams.values()].map((s) => `${s.status}${s.gate ? '(' + s.gate + ')' : ''}${s.hit ? '[' + s.hit + ']' : ''} ${s.ms ?? '?'}ms`),
-			el, toast, log: played ? lines.slice(0, 6) : lines.slice(0, 40)
+			lyricsReqs: [...lyrics.values()], lyricsShown, el, toast, log: played ? lines.slice(0, 6) : lines.slice(0, 40)
 		};
 	} finally {
 		chrome.kill('SIGKILL');
