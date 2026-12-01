@@ -72,7 +72,7 @@
 					{@const tailY = HALF * (1 + g.offset - n.dur / Math.max(0.1, approachSec))}
 					<span class="trail" class:holding={n.holding} style:top={`${tailY}px`} style:height={`${Math.max(0, y - tailY)}px`}></span>
 				{/if}
-				<span class="note" class:holding={n.holding} style:top={`${y - NOTE_H / 2}px`}></span>
+				<span class="note" class:holding={n.holding} class:low={n.voice === 'low'} style:border-width={n.strength !== undefined ? `${2 + 3 * n.strength}px` : undefined} style:top={`${y - NOTE_H / 2}px`}></span>
 			{/each}
 		</div>
 	{/each}
@@ -88,6 +88,8 @@
 	.lane-target { position: absolute; left: 6px; right: 6px; top: 131px; height: 18px; border: 1px dashed var(--color-border, rgba(255,255,255,0.14)); border-radius: 6px; pointer-events: none; }
 	.lane-icon { position: absolute; left: 0; right: 0; bottom: 8px; display: grid; place-items: center; color: var(--color-text-muted); pointer-events: none; }
 	.note { position: absolute; left: 6px; right: 6px; height: 18px; border-radius: 6px; border: 2px solid var(--color-accent, #00c2b8); background: color-mix(in srgb, var(--color-accent, #00c2b8) 30%, transparent); pointer-events: none; z-index: 1; }
+	/* quick-261130-audiogen: music dimensions — border weight = hit strength, warm = low band. */
+	.note.low { border-color: #f5a524; background: color-mix(in srgb, #f5a524 30%, transparent); }
 	.note.holding { background: var(--color-accent, #00c2b8); }
 	.trail { position: absolute; left: 50%; width: 6px; transform: translateX(-50%); border-radius: 3px; background: var(--color-accent, #00c2b8); opacity: 0.4; pointer-events: none; z-index: 0; }
 	.trail.holding { opacity: 0.75; }

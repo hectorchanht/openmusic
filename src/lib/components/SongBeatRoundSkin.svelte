@@ -17,7 +17,7 @@
 	let { pads, laneOf, nextNote, approachSec, pops, flash, onPadDown, onPadUp, groupLabel }: {
 		pads: PadId[];
 		laneOf: (pad: PadId) => number;
-		nextNote: (lane: number) => { progress: number; hold: boolean; signedDt: number; holdProgress: number } | null;
+		nextNote: (lane: number) => { progress: number; hold: boolean; signedDt: number; holdProgress: number; strength?: number; voice?: 'low' | 'high' } | null;
 		approachSec: number;
 		pops: Record<number, { text: string; cls: string; hint: string; seq: number }>;
 		flash: Record<number, { j: Judgment | 'ghost'; seq: number }>;
@@ -48,7 +48,7 @@
 		>
 			{#if next && !next.hold}
 				{@const g = growOut(next.signedDt, approachSec)}
-				<span class="note-shape" style:transform={`scale(${Math.max(0, g.scale)})`} style:opacity={next.signedDt <= 0 ? 0.3 + 0.7 * next.progress : 1}></span>
+				<span class="note-shape" class:low={next.voice === 'low'} style:border-width={next.strength !== undefined ? `${2 + 3 * next.strength}px` : undefined} style:transform={`scale(${Math.max(0, g.scale)})`} style:opacity={next.signedDt <= 0 ? 0.3 + 0.7 * next.progress : 1}></span>
 			{/if}
 			{#if next?.hold}
 				<span class="holdclip"><span class="holdfill" style:height={`${next.holdProgress * 100}%`}></span></span>
@@ -66,6 +66,8 @@
 	.pad { position: relative; width: 112px; height: 112px; max-width: 100%; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); background: var(--color-surface-2); color: var(--color-text); overflow: visible; touch-action: none; cursor: pointer; }
 	.pad:active { background: var(--color-surface-3, var(--color-surface-2)); }
 	.note-shape { position: absolute; inset: 6px; border: 2px solid var(--color-accent, #00c2b8); border-radius: 50%; pointer-events: none; z-index: 1; }
+	/* quick-261130-audiogen: music dimensions — border weight = hit strength, warm = low band (drums/bass). */
+	.note-shape.low { border-color: #f5a524; }
 	.holdclip { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; z-index: 0; }
 	.holdfill { position: absolute; left: 0; right: 0; bottom: 0; background: var(--color-accent, #00c2b8); opacity: 0.35; pointer-events: none; }
 	.flash-perfect { border-color: var(--color-accent, #00c2b8); box-shadow: 0 0 0 2px var(--color-accent, #00c2b8) inset; }
