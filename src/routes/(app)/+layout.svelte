@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, tick, untrack, type Component } from 'svelte';
+	import { shouldEnterTv, TV_OPTOUT_KEY } from '$lib/services/tv-nav';
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
 	import { page } from '$app/state';
 	import { goto, afterNavigate, preloadCode } from '$app/navigation';
@@ -324,7 +325,26 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		//  - the chosen landing tab is not 'home' (else there's nothing to redirect).
 		// The target is taken from the fixed LANDING_PATHS record, never the raw stored string
 		// (T-w87-05 — no open-redirect). replaceState so Back doesn't bounce to '/'.
+		// dawn-tv-big-screen: a TV (browser or the Android TV APK) landing on '/' goes to the
+		// 10-foot /tv page instead. Same guards as w87 — exact '/', no ?play= deep link — plus a
+		// sticky opt-out: "Phone layout" on /tv (or ?tv=0) keeps this TV on the phone layout.
+		// ?tv=1 forces /tv on any device (testing, or a TV whose UA we do not recognise).
+		const tvQuery = new URLSearchParams(location.search).get('tv');
+		let tvOptedOut = false;
+		try {
+			if (tvQuery === '0') localStorage.setItem(TV_OPTOUT_KEY, '1');
+			if (tvQuery === '1') localStorage.removeItem(TV_OPTOUT_KEY);
+			tvOptedOut = localStorage.getItem(TV_OPTOUT_KEY) === '1';
+		} catch {
+			/* storage blocked — the query param alone decides this visit */
+		}
+		const enterTv =
+			!new URLSearchParams(location.search).get('play') &&
+			shouldEnterTv({ ua: navigator.userAgent, pathname: location.pathname, optedOut: tvOptedOut, query: tvQuery });
+		if (enterTv) goto('/tv', { replaceState: true });
+
 		if (
+			!enterTv &&
 			location.pathname === '/' &&
 			!new URLSearchParams(location.search).get('play') &&
 			settings.homeLandingTab !== 'home'
