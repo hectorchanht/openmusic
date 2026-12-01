@@ -608,7 +608,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	     the nowbar (z:20) and tabbar (z:21). -->
 	{#if host}
 		<div
-			class="notice-toast"
+			class="notice-toast toast-accent"
 			class:sticky={host.kind === 'stopped'}
 			transition:fly={{ y: -20, duration: 180 }}
 		>

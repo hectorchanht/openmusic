@@ -108,6 +108,14 @@
 }
 
 * { box-sizing: border-box; }
+
+/* Dawn toast border (Hector 2026-11-23 03:05: "Toast border be accent color").
+   THE one definition: every toast surface (ToastHost's .toast, +layout's .notice-toast)
+   carries class="toast-accent" instead of drawing its own edge, so a toast reads at a glance
+   as system feedback, not content. Uses the live accent (--color-primary, which applyTheme()
+   sets on <html> from the accent pick / supporter-theme primary), never a fixed colour.
+   Pinned by src/lib/components/toast-accent-border.test.ts. */
+.toast-accent { border: 1.5px solid var(--color-primary); }
 /* quick-260920-kxz: the one place the global text size lands. 100% is the browser's own default
    (16px unless the user changed it in their browser), so 1× is byte-for-byte today's rendering. */
 html { font-size: calc(100% * var(--fs-app, 1)); }
