@@ -500,6 +500,7 @@ class Player {
 		// PLAY-TRUTH: every src attach goes through here (restore / armTrack / driveSrc / the
 		// offline-blob branch) — a NEW src has produced no sound yet, so ⏸ waits for its `playing`.
 		this.audibleSinceSrc = false;
+		this.holdDeadStreak = 0;
 	}
 	/** debug-share-card-play-dead-replay: the uid the element is ARMED for — written at every
 	 *  `audio.src` assignment (restore / armTrack / driveSrc / the offline-blob play branch), next to
@@ -2691,6 +2692,11 @@ class Player {
 	 * was playing, and any sanctioned pause during the hold cancels it
 	 * (pauseAudio clears stallHold). Fast sources and blob kinds never hold.
 	 */
+	/** NO-STOP-EVER: consecutive zero-gain buffer holds on the current src (reset by a new src / a
+	 *  hold that gained data / real `playing`). HOLD_DEAD_CAP of them = a dead stream. */
+	private holdDeadStreak = 0;
+	private static HOLD_DEAD_CAP = 2;
+
 	private onMidSongStall() {
 		if (this.stallHold) return; // already holding — one hold per stall
 		if (!this.hasPlayedSinceSrc) return; // initial load — gate + watchdog own it
@@ -2733,6 +2739,25 @@ class Player {
 		}
 		if (gen !== this.playGen || this.current?.uid !== uid) return; // superseded — newer play owns the element
 		if (outcome === 'superseded') return; // cancelled in place (sanctioned pause) — a human's pause outranks the resume
+		// NO-STOP-EVER (found replaying the 2026-11-30 screenshot in a real browser): a stream that
+		// DIED mid-song never refills, so hold → timeout → resume → `waiting` → hold looped forever —
+		// the song never ended, the never-stop chain never got control, and the user sat in silence
+		// with no notice at all. A hold that gains NOTHING, twice in a row on the same src, is a dead
+		// stream: hand it to the cross-source walk (its exhaustion is the total-failure policy →
+		// skip → Fallback Interlude / retrying).
+		const cur = this.current;
+		if (outcome !== 'ready' && bufferedAheadSec(el) < 0.5 && cur) {
+			if (++this.holdDeadStreak >= Player.HOLD_DEAD_CAP) {
+				this.holdDeadStreak = 0;
+				logAction('buffer.dead', { uid, outcome });
+				this.audibleSinceSrc = false;
+				this.syncTruth();
+				void this.runFallback(cur);
+				return;
+			}
+		} else {
+			this.holdDeadStreak = 0;
+		}
 		logAction('buffer.resume', { uid, outcome, ahead: Math.round(bufferedAheadSec(el) * 10) / 10 });
 		// Resume on EVERY outcome (ready / timeout / error): ready is the
 		// hysteresis win; timeout/error hand the element back to the existing

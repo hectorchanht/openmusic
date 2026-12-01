@@ -10758,6 +10758,31 @@ describe('NEVER-STOP resume hysteresis — mid-song stall holds the resume (Hect
 		await tick(300);
 		expect(el.play).not.toHaveBeenCalled(); // …but the hold stays cancelled
 	});
+
+	it('NO-STOP-EVER: a stream that DIED mid-song (two holds gaining nothing) goes to the cross-source walk instead of holding forever', async () => {
+		const { el, t } = await startPlaying('kuwo', 'BGH4');
+		const fb = vi
+			.spyOn(player as unknown as { runFallback(f: Track): Promise<void> }, 'runFallback')
+			.mockResolvedValue(undefined);
+		el.setRanges([[0, 100]]); // nothing ahead of the playhead — and nothing will ever arrive
+		vi.useFakeTimers();
+		try {
+			// A real element fires `pause` when the hold pauses it (the fake does not) — mirror it.
+			const stall = () => {
+				el.fire('waiting');
+				el.fire('pause');
+			};
+			stall();
+			await vi.advanceTimersByTimeAsync(11_000); // hold #1 times out with zero gain → resume
+			expect(fb).not.toHaveBeenCalled(); // one dry hold may be a blip
+			stall();
+			await vi.advanceTimersByTimeAsync(11_000); // hold #2 — still nothing
+			expect(fb).toHaveBeenCalledWith(expect.objectContaining({ uid: t.uid }));
+			expect(player.playing).toBe(false); // and the glyph says so
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });
 
 /**
