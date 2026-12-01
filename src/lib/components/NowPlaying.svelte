@@ -80,6 +80,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	import NpUpNext from '$lib/components/NpUpNext.svelte';
 	import NpLyrics from '$lib/components/NpLyrics.svelte';
 	import NpGame from '$lib/components/NpGame.svelte';
+	import { sheetPinnedByGame } from '$lib/services/songbeat-scroll-lock';
 	import NpRelated from '$lib/components/NpRelated.svelte';
 	// quick-260926-nsz: per-song comments — the 3rd tab on a phone, and the Comments | Related
 	// toggle of the third column at >=1280px.
@@ -155,6 +156,10 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	// Columns on screen at rest (the sheet stays 'closed' with them visible), so tab taps switch a
 	// column instead of moving the sheet. `wide` implies `mid`.
 	const split = $derived(wide || mid);
+	// quick-261130-sbpin (Hector 2026-11-23: "pin to top and no scroll"): while Song Beat's scroll
+	// LOCK is on, the phone sheet is pinned FULL (game at the top of the screen) and no sheet
+	// gesture moves it. Release = the lock toggle, a round end, or leaving the game tab.
+	let gameLocked = $state(false);
 	// shuffle/repeat moved to the store (gte) so the audio `ended` handler + next() can read
 	// them. The transport buttons below bind to player.shuffle / player.repeatMode directly.
 
@@ -661,6 +666,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	}
 	function npTopMove(e: PointerEvent) {
 		if (!dragArmed) return;
+		if (sheetPinned) return; // quick-261130-sbpin: locked game — no drag claims the sheet
 		const dy = e.clientY - startY;
 		const dx = e.clientX - startX;
 		// Axis-dominance claim (D-05): vertical wins ONLY after the slop threshold AND when the vertical
@@ -749,6 +755,10 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	// gripDown/gripMove/gripUp pointer handlers. Mirrors the old live-drag idiom.
 	type SheetState = 'closed' | 'half' | 'full';
 	let sheetState = $state<SheetState>('closed');
+	const sheetPinned = $derived(sheetPinnedByGame(gameLocked, tab === 'game', split));
+	$effect(() => {
+		if (sheetPinned && sheetState !== 'full') sheetState = 'full';
+	});
 
 	// quick-260926-pb0: load the current track's comment thread so the Comments tab can show its
 	// count — one GET per track. NOT gated on the sheet: the tab bar is visible in every sheet state,
@@ -893,6 +903,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	}
 	function gripMove(e: PointerEvent) {
 		if (!gripActive) return;
+		if (sheetPinned) return; // quick-261130-sbpin: locked game — the sheet does not follow the finger
 		e.stopPropagation();
 		gripVel.sample(e.clientY, e.timeStamp);
 		gripMoved = e.clientY - gripStartY;
@@ -934,6 +945,12 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 				gripStartPlainButton = false;
 				gripStartPlainEl = null;
 				el?.click();
+				armGripClickSuppressor();
+				return;
+			}
+			// quick-261130-sbpin: a locked game keeps the sheet pinned FULL — the grip tap is inert.
+			if (sheetPinned) {
+				gripStartTab = null;
 				armGripClickSuppressor();
 				return;
 			}
@@ -1052,6 +1069,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	function gripKey(e: KeyboardEvent) {
 		if (e.key !== 'Enter') return;
 		e.preventDefault();
+		if (sheetPinned) return; // quick-261130-sbpin: locked game — the sheet stays pinned
 		sheetState = sheetState === 'closed' ? 'half' : sheetState === 'full' ? 'half' : 'closed';
 	}
 
@@ -1171,7 +1189,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 		     bottom-of-screen mini-player; tapping it collapses the sheet (returns to the
 		     full Now Playing view, sheet closed). The lower header (.bar) is hidden by CSS
 		     so the underlying NP chrome doesn't leak through. -->
-		<Nowbar variant="embed" onOpen={() => { sheetState = 'closed'; sheetDragY = offsetFor('closed'); }} />
+		<Nowbar variant="embed" onOpen={() => { if (sheetPinned) return; sheetState = 'closed'; sheetDragY = offsetFor('closed'); }} />
 	{/if}
 	<header class="bar">
 		<button class="icon" aria-label={t('nowplaying.collapse')} onclick={() => player.collapse()} use:tapBounce><ChevronDown /></button>
@@ -1583,7 +1601,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 		{/snippet}
 		{#snippet gamePane()}
 			<!-- quick-261121-beat: Song Beat — the game's results card exits back to lyrics. -->
-			<NpGame onExit={() => selectTab('lyrics')} />
+			<NpGame onExit={() => selectTab('lyrics')} onLockChange={(v) => (gameLocked = v)} />
 		{/snippet}
 
 		{#if wide}

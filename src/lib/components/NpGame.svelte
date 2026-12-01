@@ -79,7 +79,8 @@
 
 	// The pane's only parent seam: the results card's "back to lyrics" (the tab itself
 	// is NowPlaying state). Everything else the game reads straight from the stores.
-	let { onExit }: { onExit?: () => void } = $props();
+	// quick-261130-sbpin: onLockChange — the sheet pins itself FULL while the game is locked.
+	let { onExit, onLockChange }: { onExit?: () => void; onLockChange?: (locked: boolean) => void } = $props();
 
 	// ---- persisted settings (§7: game keys under openmusic:songbeat:v1; instrument
 	// volume/intensity are Tap-Along's keys — read/written here, never duplicated) ----
@@ -242,7 +243,14 @@
 		});
 	});
 
+	// quick-261130-sbpin: report the lock to NowPlaying (pin the sheet FULL + freeze its gestures).
+	$effect(() => {
+		const v = scrollLocked;
+		untrack(() => onLockChange?.(v));
+	});
+
 	onDestroy(() => {
+		onLockChange?.(false); // quick-261130-sbpin: leaving the game tab never strands a pinned sheet
 		if (run && runKey) {
 			settleParked(runKey, run);
 			runPark.set(runKey, { run, endState });
