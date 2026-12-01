@@ -12,11 +12,12 @@
 	import { settings } from '$lib/stores/settings.svelte';
 	import { entityCardUrl } from '$lib/services/share';
 	import { tapBounce } from '$lib/actions/tapBounce';
+	import StatusCard from '$lib/components/StatusCard.svelte';
 	import { toast as globalToast } from '$lib/stores/toast.svelte';
 	import { online } from '$lib/stores/online.svelte';
 	import { tick as hapticTick } from '$lib/util/haptics';
 	import { ListEnd, CircleAlert } from '@lucide/svelte';
-	import { t } from '$lib/i18n';
+	import { t, formatCount } from '$lib/i18n';
 	import { goto } from '$app/navigation';
 	import { resolveStub } from '$lib/services/discovery';
 	import { nameStub } from '$lib/services/similar';
@@ -727,10 +728,15 @@
 	     any exist, this bar offers the one-click repair for all of them at once. Busy follows
 	     the same store album job as Download all, so the two can never run over each other. -->
 	{#if failedAlbumCount > 0}
-		<div class="heal-bar">
-			<CircleAlert size={18} />
-			<span class="heal-label">{t('heal.failedCount', { n: failedAlbumCount })}</span>
-			<button class="heal-btn" disabled={albumDownloading} aria-label={t('heal.all')} title={t('heal.all')} onclick={healAlbum} use:tapBounce><Wrench size={16} /></button>
+		<div class="album-status">
+			<StatusCard
+				icon={CircleAlert}
+				actionIcon={Wrench}
+				title={t('heal.failedCount', { n: formatCount(failedAlbumCount) })}
+				actionLabel={t('heal.all')}
+				busy={albumDownloading}
+				onaction={healAlbum}
+			/>
 		</div>
 	{/if}
 	<ul class="list">
@@ -849,11 +855,9 @@
 	   quick-261103-2xk: 5 buttons since w2q (like / add-to-playlist went), so this no longer has to
 	   squeeze — 12px is still kept so the 44px hit areas (::before below) never overlap. */
 	.album-actions { display: flex; align-items: center; justify-content: center; gap: clamp(12px, 3.2vw, 16px); margin: 2px 0 20px; }
-	/* quick-261105-heal: the failed-downloads repair bar between the actions and the tracklist. */
-	.heal-bar { display: flex; align-items: center; gap: 10px; margin: -6px 0 14px; padding: 10px 12px; border-radius: 10px; background: var(--color-surface-2); color: var(--color-danger-text); }
-	.heal-label { flex: 1; min-width: 0; font-size: 0.8125rem; font-weight: 600; color: var(--color-text); }
-	.heal-btn { flex: none; background: var(--color-primary); border: none; color: #fff; border-radius: 999px; padding: 7px 14px; font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
-	.heal-btn:disabled { opacity: 0.4; cursor: default; }
+	/* quick-261105-heal: the failed-downloads repair card between the actions and the tracklist
+	   (StatusCard — shared stacked layout; this wrapper only keeps the album spacing). */
+	.album-status { margin: -6px 0 2px; }
 	.act { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--color-surface-2); border: 1px solid transparent; color: var(--color-text); cursor: pointer; transition: background 0.15s, transform 0.1s; }
 	/* quick-261102-w2q: the 34px circle stays the visual; the hit area grows to the 44px floor. */
 	.act::before { content: ''; position: absolute; inset: -5px; border-radius: 50%; }

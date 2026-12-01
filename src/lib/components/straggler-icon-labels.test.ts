@@ -83,10 +83,17 @@ describe('H batch 6 — straggler controls are icon-only', () => {
 		}
 	});
 	it('heal = Wrench, canon re-download = Download', () => {
-		expect(album).toContain("aria-label={t('heal.all')}");
-		expect(libraryPage).toContain("aria-label={t('heal.all')}");
-		expect(libraryPage).toContain("aria-label={t('canon.redownload')}");
-		expect(libraryPage).toContain('<Wrench size={16} />');
+		// quick-261201-canoncard: both bars now render through StatusCard — the action
+		// is icon-only there (aria-label + title = actionLabel), so pin the call sites.
+		const card = readFileSync('src/lib/components/StatusCard.svelte', 'utf-8');
+		expect(card).toContain('aria-label={actionLabel}');
+		expect(card).toContain('title={actionLabel}');
+		expect(album).toContain("actionLabel={t('heal.all')}");
+		expect(album).toContain('actionIcon={Wrench}');
+		expect(libraryPage).toContain("actionLabel={t('heal.all')}");
+		expect(libraryPage).toContain('actionIcon={Wrench}');
+		expect(libraryPage).toContain("actionLabel={t('canon.redownload')}");
+		expect(libraryPage).toContain('actionIcon={Download}');
 	});
 	it('artist show-more = ChevronDown glyph', () => {
 		expect(artist).toContain("aria-label={t('artist.showMore')}");
