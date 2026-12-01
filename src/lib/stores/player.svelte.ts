@@ -965,7 +965,8 @@ class Player {
 				}
 			}
 			if (!offlineBlob) {
-				resolved = await ensureTrackDetails(target);
+				// quick-261201-ytfp: deferLyrics — the backfill below fills lyrics off the critical path.
+				resolved = await ensureTrackDetails(target, undefined, undefined, { deferLyrics: true });
 				if (gen !== this.playGen) {
 					superseded = true;
 					return;
@@ -1107,7 +1108,8 @@ class Player {
 				}
 			}
 			if (!offlineBlob) {
-				resolved = await ensureTrackDetails(track);
+				// quick-261201-ytfp: deferLyrics — the backfill below fills lyrics off the critical path.
+				resolved = await ensureTrackDetails(track, undefined, undefined, { deferLyrics: true });
 				if (gen !== this.armGen || playGenAtStart !== this.playGen) {
 					superseded = true;
 					return null;
@@ -1186,7 +1188,9 @@ class Player {
 		// download fetch saturating the shared CDN), and the best-effort re-fetch could fail.
 		const stub: Track = { ...current, detailsLoaded: false, audioUrl: null, proxyUrl: null };
 		try {
-			const resolved = await ensureTrackDetails(stub);
+			// quick-261201-ytfp: deferLyrics — this re-attach needs only a fresh url (ytmusic's load
+			// retry lands here); `lrc` is preserved on the stub and the play's own backfill owns lyrics.
+			const resolved = await ensureTrackDetails(stub, undefined, undefined, { deferLyrics: true });
 			if (myGen !== this.playGen) return; // newer play() superseded
 			if (!resolved.audioUrl) return;
 			this.current = resolved;
@@ -5189,7 +5193,9 @@ class Player {
 			// resolve rejects LATE (apiFetch caller-abort) and the race has already settled — this prevents
 			// that late rejection surfacing as an unhandled rejection. A PRE-timeout reject is caught by the
 			// try/catch below (routed as a failed resolve).
-			const resolveP = ensureTrackDetails(track, ac.signal);
+			// quick-261201-ytfp: deferLyrics — only a playable url may race RESOLVE_WATCHDOG_MS; lyrics
+			// arrive via backfillLyrics (below, on the lrcUnresolved marker) off the critical path.
+			const resolveP = ensureTrackDetails(track, ac.signal, undefined, { deferLyrics: true });
 			resolveP.catch(() => {});
 			let resolveTimer: ReturnType<typeof setTimeout> | undefined;
 			const timeoutP = new Promise<Track>((resolve) => {

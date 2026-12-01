@@ -186,8 +186,23 @@ export interface SourceAdapter {
 	 *  `quality` (WR-07): an explicit per-call quality tier — used by the download path to
 	 *  request settings.downloadQuality WITHOUT mutating the global streaming default (the old
 	 *  temporary-swap pattern raced concurrent playback resolves and could be persisted by any
-	 *  mid-window save()). Absent → the adapter reads settings.defaultQuality as before. */
-	resolve(track: Track, signal: AbortSignal, quality?: DefaultQuality): Promise<Track>;
+	 *  mid-window save()). Absent → the adapter reads settings.defaultQuality as before.
+	 *  `opts` (quick-261201-ytfp): see ResolveOpts. Adapters that do not care ignore it. */
+	resolve(track: Track, signal: AbortSignal, quality?: DefaultQuality, opts?: ResolveOpts): Promise<Track>;
+}
+
+/** quick-261201-ytfp — per-call resolve options, threaded by ensureTrackDetails to the adapter.
+ *  `deferLyrics`: the caller is a PLAYBACK path that only needs a playable url NOW and already
+ *  fills lyrics off the critical path (player.backfillLyrics on the `lrcUnresolved` marker). An
+ *  adapter whose lyrics cost a SEPARATE slow hop (ytmusic: /api/ytmusic/lyrics, 3-4 s cold) may
+ *  then skip that hop and return with `lrcUnresolved: true`. Callers that need the lyrics inside
+ *  the result (downloads embed them) never pass it, so their behaviour is unchanged.
+ *  WHY (2026-12-01, measured): the ytmusic resolve awaited its lyrics hop — and catalog then ran
+ *  crossSourceLyric serially — before the player ever set audio.src, so a cold-lyrics tap blew the
+ *  6 s RESOLVE_WATCHDOG and skipped the song as "no source": the 《港耆》 "plays on the 2nd/3rd
+ *  tap" flake (3/6 cold first taps in the CDP probe; the 2nd tap hit the edge-cached lyrics). */
+export interface ResolveOpts {
+	deferLyrics?: boolean;
 }
 
 export interface SettledSourceResult {

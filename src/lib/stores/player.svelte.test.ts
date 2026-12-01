@@ -7814,13 +7814,44 @@ describe('player resilience — load-retry for flaky-edge sources (loadRetries)'
 		}
 	};
 
-	it('a ytmusic load error re-attaches up to 2 times, then fails over', () => {
+	it('a ytmusic load error re-attaches up to 3 times, then fails over (quick-261201-ytfp: 2 → 3)', () => {
 		const { el, re, fb } = attachLoadErroring('ytmusic');
-		fireSpaced(el, 3);
-		expect(re).toHaveBeenCalledTimes(2);
+		fireSpaced(el, 4);
+		expect(re).toHaveBeenCalledTimes(3);
 		expect(fb).toHaveBeenCalledTimes(1);
 		re.mockRestore();
 		fb.mockRestore();
+	});
+
+	// quick-261201-ytfp — the budget's CEILING. A gated edge answers in ~1.3 s, inside the 1.5 s
+	// SRC_REDRIVE_WINDOW_MS, so every re-drive of the same uid climbs driveBurst. With the REAL
+	// reresolveCurrent + driveSrc (only the catalog is mocked), play + every load retry must stay under
+	// SRC_REDRIVE_CAP: the exhausted budget has to fall through to runFallback (a skip), never to
+	// haltRunawayRecovery (a hard STOP + sticky Retry). Failing-if-broken: loadRetries ≥ 4 trips the halt.
+	it('the whole ytmusic retry budget re-drives through the REAL braked setter without tripping the STOP', async () => {
+		const el = makeFakeAudio();
+		const cur = mk('ytmusic', 'dUlAfTZkjpE', '摩四青年', '港耆');
+		player.current = cur;
+		player.queue = [cur];
+		player.attach(el as unknown as HTMLAudioElement);
+		(player as unknown as { driveSrc(u: string, s: string): boolean }).driveSrc(cur.uid, '/api/ytmusic/stream/dUlAfTZkjpE');
+		internals().hasPlayedSinceSrc = false;
+		internals().lastSeekAt = 0;
+		mockEnsure.mockReset();
+		mockEnsure.mockImplementation(async (t: Track) => ({ ...t, detailsLoaded: true, audioUrl: '/api/ytmusic/stream/dUlAfTZkjpE' }));
+		const fb = vi.spyOn(internals(), 'runFallback').mockResolvedValue(undefined);
+		const halt = vi.spyOn(player as unknown as { haltRunawayRecovery(): void }, 'haltRunawayRecovery');
+		for (let i = 0; i < 4; i++) {
+			el.fire('error');
+			await vi.advanceTimersByTimeAsync(1300); // a gated 503 round trip — inside the redrive window
+		}
+		expect(mockEnsure).toHaveBeenCalledTimes(3);
+		// every retry is a url-only resolve: it must never wait on lyrics (the first-tap flake)
+		for (const c of mockEnsure.mock.calls) expect(c[3]).toEqual({ deferLyrics: true });
+		expect(halt).not.toHaveBeenCalled();
+		expect(fb).toHaveBeenCalledTimes(1);
+		fb.mockRestore();
+		halt.mockRestore();
 	});
 
 	it('a source without loadRetries fails over on the first load error (unchanged)', () => {
@@ -8261,6 +8292,19 @@ describe('player resolve-phase watchdog — stalled/null initial resolve fails f
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	// quick-261201-ytfp — the first-tap seam: play() must ask for a URL-ONLY resolve so a slow lyrics
+	// hop can never consume the watchdog budget. Failing-if-broken: dropping the opts from play()'s
+	// ensureTrackDetails call fails this.
+	it('play() resolves with deferLyrics so only the playable url races the watchdog', async () => {
+		const tapped = stub('ytmusic', 'dUlAfTZkjpE', '摩四青年', '港耆');
+		player.queue = [tapped];
+		mockEnsure.mockImplementation(async (t: Track) => ({ ...t, detailsLoaded: true, audioUrl: '/api/ytmusic/stream/dUlAfTZkjpE' }));
+		await player.play(tapped);
+		const call = mockEnsure.mock.calls.find((c) => (c[0] as Track).uid === tapped.uid);
+		expect(call?.[3]).toEqual({ deferLyrics: true });
+		expect(el.src).toContain('/api/ytmusic/stream/dUlAfTZkjpE');
 	});
 
 	it('a stalled resolve whose cross-source walk exhausts every source auto-skips to the next queue item (never hangs); loading ends false', async () => {

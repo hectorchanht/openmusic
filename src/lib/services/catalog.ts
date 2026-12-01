@@ -5,7 +5,7 @@
 // renderMiniSearchList, playFromList) are dropped — those are Phase 4.
 import { SOURCES, getEnabledAdapters, onlySource, isAutoResolveEligible } from '$lib/sources/registry';
 import { playbackRank } from '$lib/sources/source-order';
-import { makeUid, type SourceId, type Track, type SettledSourceResult } from '$lib/sources/types';
+import { makeUid, type ResolveOpts, type SourceId, type Track, type SettledSourceResult } from '$lib/sources/types';
 import type { DefaultQuality } from '$lib/stores/settings.svelte';
 import { sleep } from '$lib/proxy/http';
 import { cached, evictCached, __clearSearchCache } from './ttl-cache';
@@ -382,7 +382,8 @@ async function resolveFromCachedMid(
 export async function ensureTrackDetails(
 	track: Track,
 	signal?: AbortSignal,
-	quality?: DefaultQuality
+	quality?: DefaultQuality,
+	opts?: ResolveOpts
 ): Promise<Track> {
 	// 34-D-01 / RESEARCH bite #1: a `device:` uid is an IDENTITY namespace, not a registry source, so
 	// `track.source` on one is a PLACEHOLDER ('kuwo') exactly like the resolveByName stubs the RESOLVE-02
@@ -393,7 +394,7 @@ export async function ensureTrackDetails(
 	// refresh stamping — this codebase has been bitten by re-resolve loops three times).
 	if (isDeviceUid(track.uid)) return track;
 	if (isTrackReady(track)) return track;
-	const resolved = await resolveTrackDetails(track, signal, quality);
+	const resolved = await resolveTrackDetails(track, signal, quality, opts);
 	// Stamp ONLY when this call actually produced a url. A fall-through (abort, every source missed,
 	// an unresolved name stub) returns the input track untouched and must stay unstamped, or the next
 	// caller would trust a url this call never validated.
@@ -406,7 +407,8 @@ export async function ensureTrackDetails(
 async function resolveTrackDetails(
 	track: Track,
 	signal?: AbortSignal,
-	quality?: DefaultQuality
+	quality?: DefaultQuality,
+	opts?: ResolveOpts
 ): Promise<Track> {
 	const sig = signal ?? new AbortController().signal;
 
@@ -569,7 +571,15 @@ async function resolveTrackDetails(
 	// quick-261102-u4t (DECISIONS.md §14): adapters get the RESOLVED tier (effectiveQuality ran once
 	// above), never the raw pref — gdnetease tested `quality === 'lossless'` on an undefined/'auto'
 	// pref and always streamed 320, whatever the user's quality setting said.
-	const resolved = fromMid ?? (await SOURCES[track.source].resolve(track, sig, tier));
+	// quick-261201-ytfp: snapshot the marker BEFORE the dispatch — an adapter may mutate `track` in
+	// place (ytmusic does), so "did THIS call defer the lyrics?" must compare against the entry state.
+	const markedOnEntry = Boolean(track.lrcUnresolved);
+	const resolved = fromMid ?? (await SOURCES[track.source].resolve(track, sig, tier, opts));
+	// quick-261201-ytfp: the adapter honoured opts.deferLyrics and returned WITHOUT its lyrics hop.
+	// The serial crossSourceLyric below must not run on this critical path either — it is a searchAll
+	// plus a candidate resolve, seconds on a cold PoP, and the caller's backfillLyrics re-resolve
+	// (which carries the marker in, so it is NOT skipped there) performs it off the critical path.
+	const adapterDeferredLyrics = Boolean(opts?.deferLyrics && resolved.lrcUnresolved && !markedOnEntry);
 
 	// quick-260629-nyl Task 3: bounded cross-source lyric fallback. The readiness guard treats a
 	// track with no lrcUrl and no lrc as "complete with no lyrics" and never re-resolves it, so a
@@ -586,6 +596,7 @@ async function resolveTrackDetails(
 		resolved.audioUrl &&
 		!resolved.lrc &&
 		!LYRICLESS_SOURCES.has(resolved.source) &&
+		!adapterDeferredLyrics &&
 		!sig.aborted
 	) {
 		const lrc = await crossSourceLyric(resolved, sig);

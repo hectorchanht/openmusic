@@ -337,6 +337,41 @@ describe('ytmusic.resolve — deterministic stream stamp + best-effort plain lyr
 	});
 });
 
+// quick-261201-ytfp — the 《港耆》 first-tap flake. A PLAYBACK resolve (deferLyrics) must return the
+// playable url WITHOUT waiting on the slow /api/ytmusic/lyrics hop; every other caller (downloads,
+// the lyric backfill) still gets inline lyrics. Failing-if-broken: re-adding an await of the lyrics
+// fetch on the deferLyrics path hangs the first test (the fetch never settles) and fails the second.
+describe('ytmusic.resolve — deferLyrics: playback resolves never wait on the lyrics hop (quick-261201-ytfp)', () => {
+	it('returns the stream url at once with NO lyrics fetch even when that fetch would never settle', async () => {
+		const never = vi.fn(() => new Promise<Response>(() => {}));
+		vi.stubGlobal('fetch', never);
+		const out = await ytmusic.resolve(stubTrack('dUlAfTZkjpE'), new AbortController().signal, undefined, {
+			deferLyrics: true
+		});
+		expect(out.audioUrl).toBe('/api/ytmusic/stream/dUlAfTZkjpE');
+		expect(out.detailsLoaded).toBe(true);
+		expect(out.lrcUnresolved).toBe(true); // the player's backfillLyrics keys on this marker
+		expect(never).not.toHaveBeenCalled();
+	});
+
+	it('does not mark a track that already carries lyrics (nothing to backfill)', async () => {
+		vi.stubGlobal('fetch', vi.fn());
+		const out = await ytmusic.resolve(stubTrack('v1', { lrc: 'kept' }), new AbortController().signal, undefined, {
+			deferLyrics: true
+		});
+		expect(out.lrc).toBe('kept');
+		expect(out.lrcUnresolved).toBeFalsy();
+	});
+
+	it('the backfill re-resolve (marker in, no deferLyrics) still fetches the lyrics inline', async () => {
+		const spy = mockFetch({ text: 'words', attribution: 'x' });
+		vi.stubGlobal('fetch', spy);
+		const out = await ytmusic.resolve(stubTrack('v2', { lrcUnresolved: true }), new AbortController().signal);
+		expect(out.lrc).toBe('words');
+		expect(spy).toHaveBeenCalledOnce();
+	});
+});
+
 describe('ytmusic.resolve — native on-device googlevideo url with proxy fallback (quick-260915-3ng)', () => {
 	const DIRECT = 'https://rr1---sn-x.googlevideo.com/videoplayback?itag=140';
 
