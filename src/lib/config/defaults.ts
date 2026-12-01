@@ -380,6 +380,11 @@ export const HOME_DEFAULTS = {
 		'downloads',
 		'liked',
 		'chart-songs',
+		// quick-261130-hkusauk (Hector 2026-11-23 「Default show hk, usa, uk shelf on homepage」):
+		// 'regions' sits DIRECTLY after 'chart-songs', so the main-region Top songs shelf (hk) and
+		// the extra-region shelves (us, gb) render as one unbroken HK → USA → UK run. Installs still
+		// on the previous default are moved here once by migrateRegionShelves (homeLayoutVersion 3).
+		'regions',
 		'new-releases',
 		'chart-artists',
 		'chart-albums',
@@ -387,7 +392,6 @@ export const HOME_DEFAULTS = {
 		'genres',
 		'top-hits',
 		'top-artists',
-		'regions',
 		'tags',
 		'countries',
 		// quick-261010-soy: "Songs of the Year" sits right after the country shelves.
@@ -445,7 +449,8 @@ export const HOME_DEFAULTS = {
 	// 'hk', extra ['us'], genres = all 11. A persisted 'auto' is still honoured by load() and
 	// resolved at render by resolveChartRegion.
 	homeChartRegion: 'hk' as 'auto' | ChartRegion,
-	homeExtraRegions: ['us'] as string[],
+	// quick-261130-hkusauk: ['us'] → ['us', 'gb'] — with main region 'hk' the home shows HK → USA → UK.
+	homeExtraRegions: ['us', 'gb'] as string[],
 	/** Every CHART_GENRES pool genre, in pool order. */
 	homeChartGenres: [
 		'cantopop',
@@ -461,8 +466,9 @@ export const HOME_DEFAULTS = {
 		'asian'
 	] as ChartGenre[],
 	/** 39-D-40: NOT a preference — the persisted home-layout version that gates the one-time chart
-	 *  migration in settings.load(). Only bump it alongside a new migrateHomeLayout step. */
-	homeLayoutVersion: 2
+	 *  migration in settings.load(). Only bump it alongside a new migrateHomeLayout step.
+	 *  quick-261130-hkusauk: 3 = the HK/USA/UK region-shelf default (migrateRegionShelves). */
+	homeLayoutVersion: 3
 } as const;
 
 /** All groups in one place — used to drive the reset-group helpers. */

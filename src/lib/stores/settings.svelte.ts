@@ -32,7 +32,7 @@ import { isSupporter } from '$lib/config/sponsored';
 // Pure util (no DOM/browser/store imports) — settings stays a LEAF store. Used by
 // applyTheme() to derive --color-primary-hover from the chosen accent (UX-07 root-cause fix).
 import { darken, onColor, focusColor } from '$lib/services/color';
-import { CHART_REGIONS, HOME_LAYOUT_VERSION, clampShelfSize, migrateDensity, migrateHomeLayout, type ChartRegion, type HomeDensity, type HomeLandingTab, type HomeSectionId } from '$lib/services/home-layout';
+import { CHART_REGIONS, HOME_LAYOUT_VERSION, clampShelfSize, migrateDensity, migrateHomeLayout, migrateRegionShelves, type ChartRegion, type HomeDensity, type HomeLandingTab, type HomeSectionId } from '$lib/services/home-layout';
 // quick-261006-mnu: pure catalog + order normalizer for the customizable TrackMenu grid.
 // PURE (imports nothing from stores) — the LEAF invariant holds, same as home-layout above.
 import { MENU_ACTIONS, normalizeMenuOrder, type MenuActionId } from '$lib/services/track-menu-order';
@@ -629,11 +629,20 @@ class Settings {
 				// the density coercion above, so migrateHomeLayout only ever sees arrays and valid
 				// densities (T-39-37).
 				const ver = typeof v.homeLayoutVersion === 'number' ? v.homeLayoutVersion : 1;
-				if (ver < HOME_LAYOUT_VERSION) {
+				if (ver < 2) {
 					const m = migrateHomeLayout(this.homeSectionOrder, this.homeHidden, this.homeSectionDensity);
 					this.homeSectionOrder = m.order;
 					this.homeHidden = m.hidden;
 					this.homeSectionDensity = m.density;
+					migrated = true;
+				}
+				// quick-261130-hkusauk — v3: the HK → USA → UK region-shelf default. Only a field still
+				// holding the v2 default moves (order / extra regions, each on its own); a personalised
+				// value is untouched. Runs after the type guards above, so it only ever sees arrays.
+				if (ver < 3) {
+					const r = migrateRegionShelves(this.homeSectionOrder, this.homeExtraRegions);
+					this.homeSectionOrder = r.order;
+					this.homeExtraRegions = r.extraRegions;
 					migrated = true;
 				}
 				this.homeLayoutVersion = HOME_LAYOUT_VERSION;

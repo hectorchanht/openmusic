@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { HOME_DEFAULTS } from '$lib/config/defaults';
 import {
 	DISCOVERY_TAGS,
 	DEFAULT_HOME_TAGS,
@@ -27,6 +28,9 @@ import {
 	resolveChartGenres,
 	HOME_LAYOUT_VERSION,
 	migrateHomeLayout,
+	migrateRegionShelves,
+	V2_DEFAULT_SECTION_ORDER,
+	V2_DEFAULT_EXTRA_REGIONS,
 	reorderListed,
 	type HomeSectionId
 } from './home-layout';
@@ -61,12 +65,13 @@ describe('HOME_SECTIONS / DEFAULT_SECTION_ORDER', () => {
 		]);
 	});
 
-	it("DEFAULT_SECTION_ORDER is the user's exported order (quick-260925-vtg)", () => {
+	it("DEFAULT_SECTION_ORDER is the user's exported order with 'regions' right after 'chart-songs' (quick-261130-hkusauk)", () => {
 		expect(DEFAULT_SECTION_ORDER).toEqual([
 			'radio',
 			'downloads',
 			'liked',
 			'chart-songs',
+			'regions',
 			'new-releases',
 			'chart-artists',
 			'chart-albums',
@@ -74,7 +79,6 @@ describe('HOME_SECTIONS / DEFAULT_SECTION_ORDER', () => {
 			'genres',
 			'top-hits',
 			'top-artists',
-			'regions',
 			'tags',
 			'countries',
 			'songs-of-year',
@@ -617,10 +621,6 @@ describe('migrateHomeLayout (39-D-11)', () => {
 		'history'
 	];
 
-	it('HOME_LAYOUT_VERSION is 2', () => {
-		expect(HOME_LAYOUT_VERSION).toBe(2);
-	});
-
 	it('the old 10-id default gets the chart block before top-hits and every classic id hidden', () => {
 		const r = migrateHomeLayout(OLD_DEFAULT, []);
 		expect(r.order).toEqual([
@@ -765,5 +765,84 @@ describe('reorderListed (39-D-12)', () => {
 		const order = [...ORDER];
 		reorderListed(order, 0, 2);
 		expect(order).toEqual(ORDER);
+	});
+});
+
+// quick-261130-hkusauk (Hector 2026-11-23 「Default show hk, usa, uk shelf on homepage」).
+describe('HK / USA / UK default region shelves (quick-261130-hkusauk)', () => {
+	/** The "Top songs · <region>" shelves a config renders, in render order, each tagged with the
+	 *  index of the section it belongs to — mirrors +page.svelte: 'chart-songs' is the main region's
+	 *  shelf, 'regions' renders one shelf per resolved extra region. */
+	function regionSongShelves(cfg: { order: string[]; hidden: string[]; region: unknown; extras: unknown }) {
+		const main = resolveChartRegion(cfg.region, 'en');
+		const out: { cc: string; section: number }[] = [];
+		const visible = resolveSectionOrder(cfg.order).filter((id) => !cfg.hidden.includes(id));
+		visible.forEach((id, i) => {
+			if (id === 'chart-songs') out.push({ cc: main, section: i });
+			if (id === 'regions') for (const cc of resolveExtraRegions(cfg.extras, main)) out.push({ cc, section: i });
+		});
+		return out;
+	}
+	const fresh = () => ({
+		order: [...HOME_DEFAULTS.homeSectionOrder],
+		hidden: [...HOME_DEFAULTS.homeHidden],
+		region: HOME_DEFAULTS.homeChartRegion,
+		extras: [...HOME_DEFAULTS.homeExtraRegions]
+	});
+
+	it('a fresh default config renders exactly HK → USA → UK region shelves, in that order', () => {
+		expect(regionSongShelves(fresh()).map((s) => s.cc)).toEqual(['hk', 'us', 'gb']);
+	});
+
+	it('the three shelves are consecutive — no other visible section between them', () => {
+		const shelves = regionSongShelves(fresh());
+		const [first, last] = [shelves[0].section, shelves[shelves.length - 1].section];
+		// chart-songs (HK) at `first`, regions (USA, UK) at `first + 1` → adjacent sections.
+		expect(last - first).toBe(1);
+	});
+
+	it('the region shelves are visible by default (neither section hidden)', () => {
+		expect(HOME_DEFAULTS.homeHidden).not.toContain('chart-songs');
+		expect(HOME_DEFAULTS.homeHidden).not.toContain('regions');
+	});
+
+	it('the frozen v2 snapshot is not the live default (the migration has something to move)', () => {
+		expect([...V2_DEFAULT_SECTION_ORDER]).not.toEqual(DEFAULT_SECTION_ORDER);
+		expect([...V2_DEFAULT_SECTION_ORDER].sort()).toEqual([...HOME_SECTIONS].sort());
+		expect([...V2_DEFAULT_EXTRA_REGIONS]).toEqual(['us']);
+	});
+
+	it('HOME_LAYOUT_VERSION is 3', () => {
+		expect(HOME_LAYOUT_VERSION).toBe(3);
+	});
+
+	it('migrateRegionShelves: a config still on the v2 defaults becomes the new default (HK → USA → UK)', () => {
+		const m = migrateRegionShelves([...V2_DEFAULT_SECTION_ORDER], ['us']);
+		expect(m.order).toEqual(DEFAULT_SECTION_ORDER);
+		expect(m.extraRegions).toEqual(['us', 'gb']);
+		const shelves = regionSongShelves({ ...fresh(), order: m.order, extras: m.extraRegions });
+		expect(shelves.map((s) => s.cc)).toEqual(['hk', 'us', 'gb']);
+	});
+
+	it('migrateRegionShelves: a personalised order and region list come back unchanged', () => {
+		const order = ['history', 'regions', 'liked', 'chart-songs'];
+		const extras = ['jp', 'us'];
+		const m = migrateRegionShelves(order, extras);
+		expect(m.order).toEqual(['history', 'regions', 'liked', 'chart-songs']);
+		expect(m.extraRegions).toEqual(['jp', 'us']);
+		expect(m.order).not.toBe(order);
+	});
+
+	it('migrateRegionShelves: each field is judged on its own (own order + default regions → regions only)', () => {
+		const order = ['history', ...V2_DEFAULT_SECTION_ORDER.filter((id) => id !== 'history')];
+		const m = migrateRegionShelves(order, ['us']);
+		expect(m.order).toEqual(order);
+		expect(m.extraRegions).toEqual(['us', 'gb']);
+	});
+
+	it('migrateRegionShelves: an empty region list is a choice and stays empty; the result is idempotent', () => {
+		expect(migrateRegionShelves([...V2_DEFAULT_SECTION_ORDER], []).extraRegions).toEqual([]);
+		const once = migrateRegionShelves([...V2_DEFAULT_SECTION_ORDER], ['us']);
+		expect(migrateRegionShelves(once.order, once.extraRegions)).toEqual(once);
 	});
 });

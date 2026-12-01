@@ -7,7 +7,7 @@
 // its own file with the browser-true harness (the library.svelte.test.ts:10-25 idiom).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HOME_DEFAULTS } from '$lib/config/defaults';
-import { CHART_SECTIONS, CLASSIC_SECTIONS } from '$lib/services/home-layout';
+import { CHART_SECTIONS, CLASSIC_SECTIONS, V2_DEFAULT_SECTION_ORDER } from '$lib/services/home-layout';
 vi.mock('$app/environment', () => ({ browser: true }));
 
 const memStore = new Map<string, string>();
@@ -394,10 +394,10 @@ describe('settings persistence round-trip — home chart settings (39-D-25)', ()
 		expect(settings.homeChartRegion).toBe('hk');
 	});
 
-	it("homeExtraRegions defaults to ['us'] when nothing is persisted (quick-260925-vtg)", async () => {
+	it("homeExtraRegions defaults to ['us', 'gb'] when nothing is persisted (quick-261130-hkusauk)", async () => {
 		const settings = await freshSettings();
 		settings.load();
-		expect(settings.homeExtraRegions).toEqual(['us']);
+		expect(settings.homeExtraRegions).toEqual(['us', 'gb']);
 	});
 
 	it('homeChartGenres defaults to all 11 pool genres when nothing is persisted (quick-260925-vtg)', async () => {
@@ -409,7 +409,7 @@ describe('settings persistence round-trip — home chart settings (39-D-25)', ()
 	it('a blob without the three keys (existing install) loads the defaults (quick-260925-vtg)', async () => {
 		const settings = await loadWith({ homeHidden: ['radio'] });
 		expect(settings.homeChartRegion).toBe('hk');
-		expect(settings.homeExtraRegions).toEqual(['us']);
+		expect(settings.homeExtraRegions).toEqual(['us', 'gb']);
 		expect(settings.homeChartGenres).toEqual(DEFAULT_GENRES);
 	});
 
@@ -441,8 +441,8 @@ describe('settings persistence round-trip — home chart settings (39-D-25)', ()
 		expect((await loadWith({ homeExtraRegions: ['tw', 'jp'] })).homeExtraRegions).toEqual(['tw', 'jp']);
 	});
 
-	it("a non-array homeExtraRegions falls back to the default ['us'] (quick-260925-vtg)", async () => {
-		expect((await loadWith({ homeExtraRegions: 'tw' })).homeExtraRegions).toEqual(['us']);
+	it("a non-array homeExtraRegions falls back to the default ['us', 'gb'] (quick-261130-hkusauk)", async () => {
+		expect((await loadWith({ homeExtraRegions: 'tw' })).homeExtraRegions).toEqual(['us', 'gb']);
 	});
 
 	it('persisted homeChartGenres load in their saved order', async () => {
@@ -473,20 +473,20 @@ describe('settings persistence round-trip — home chart settings (39-D-25)', ()
 		const settings = await loadWith({ homeChartRegion: 'tw', homeExtraRegions: ['jp'], homeChartGenres: [] });
 		settings.resetHome();
 		expect(settings.homeChartRegion).toBe('hk');
-		expect(settings.homeExtraRegions).toEqual(['us']);
+		expect(settings.homeExtraRegions).toEqual(['us', 'gb']);
 		expect(settings.homeChartGenres).toEqual(DEFAULT_GENRES);
 		const blob = JSON.parse(localStorage.getItem(KEY) as string);
 		expect(blob.homeChartRegion).toBe('hk');
-		expect(blob.homeExtraRegions).toEqual(['us']);
+		expect(blob.homeExtraRegions).toEqual(['us', 'gb']);
 		expect(blob.homeChartGenres).toEqual(DEFAULT_GENRES);
 	});
 
 	// T-39-36: the version stamp is what stops the one-time layout switch re-running on every load.
-	it('save() writes homeLayoutVersion 2', async () => {
+	it('save() writes homeLayoutVersion 3 (quick-261130-hkusauk)', async () => {
 		const settings = await freshSettings();
 		settings.load();
 		settings.save();
-		expect(JSON.parse(localStorage.getItem(KEY) as string).homeLayoutVersion).toBe(2);
+		expect(JSON.parse(localStorage.getItem(KEY) as string).homeLayoutVersion).toBe(3);
 	});
 });
 
@@ -521,7 +521,7 @@ describe('one-time home layout switch (39-D-40 / P39-06)', () => {
 		expect(settings.homeSectionDensity).toEqual({ 'top-hits': 'pile', 'chart-songs': 'pile' });
 		// load() saved: the persisted blob now carries the new layout AND the version marker.
 		const blob = persisted();
-		expect(blob.homeLayoutVersion).toBe(2);
+		expect(blob.homeLayoutVersion).toBe(3);
 		expect(blob.homeSectionOrder).toEqual(order);
 		expect(blob.homeHidden).toEqual([...CLASSIC_SECTIONS]);
 	});
@@ -555,10 +555,10 @@ describe('one-time home layout switch (39-D-40 / P39-06)', () => {
 		expect(reloaded.homeSectionOrder).toEqual(order);
 	});
 
-	it('a blob already at version 2 is untouched and load() does not write', async () => {
+	it('a blob already at version 3 is untouched and load() does not write', async () => {
 		// quick-261116-srchrank: the fixture is current on BOTH one-time migrations — the
 		// sources-defaults marker rides along, or that migration (correctly) writes.
-		const raw = JSON.stringify({ ...OLD_BLOB, homeLayoutVersion: 2, sourcesDefaultsVersion: 1 });
+		const raw = JSON.stringify({ ...OLD_BLOB, homeLayoutVersion: 3, sourcesDefaultsVersion: 1 });
 		memStore.set(KEY, raw);
 		const settings = await freshSettings();
 		settings.load();
@@ -571,7 +571,7 @@ describe('one-time home layout switch (39-D-40 / P39-06)', () => {
 	it('a non-number homeLayoutVersion is treated as version 1 and migrates', async () => {
 		const settings = await loadWith({ ...OLD_BLOB, homeLayoutVersion: '2' });
 		expect(settings.homeHidden).toEqual([...CLASSIC_SECTIONS]);
-		expect(persisted().homeLayoutVersion).toBe(2);
+		expect(persisted().homeLayoutVersion).toBe(3);
 	});
 
 	it('a fresh install gets the classic-hidden defaults, never migrates and does not save', async () => {
@@ -582,16 +582,76 @@ describe('one-time home layout switch (39-D-40 / P39-06)', () => {
 		expect(localStorage.getItem(KEY)).toBeNull();
 	});
 
-	it('resetHome() yields the new layout and persists version 2', async () => {
+	it('resetHome() yields the new layout and persists version 3', async () => {
 		const settings = await loadWith({ ...OLD_BLOB, homeHidden: ['liked'], homeSectionOrder: ['history', ...OLD_ORDER] });
 		settings.homeHidden = [];
 		settings.resetHome();
 		expect(settings.homeHidden).toEqual([...CLASSIC_SECTIONS]);
 		expect(settings.homeSectionOrder).toEqual(HOME_DEFAULTS.homeSectionOrder);
 		const blob = persisted();
-		expect(blob.homeLayoutVersion).toBe(2);
+		expect(blob.homeLayoutVersion).toBe(3);
 		expect(blob.homeHidden).toEqual([...CLASSIC_SECTIONS]);
 		expect(blob.homeSectionOrder).toEqual(HOME_DEFAULTS.homeSectionOrder);
+	});
+});
+
+// quick-261130-hkusauk (Hector 2026-11-23): the home defaults to HK → USA → UK region shelves.
+// A v2 install still on the v2 defaults moves once; a personalised layout is never reset.
+describe('one-time HK / USA / UK region-shelf default (quick-261130-hkusauk)', () => {
+	beforeEach(() => memStore.clear());
+
+	const V2_BLOB = {
+		appLang: 'en',
+		homeSectionOrder: [...V2_DEFAULT_SECTION_ORDER],
+		homeHidden: [...CLASSIC_SECTIONS],
+		homeChartRegion: 'hk',
+		homeExtraRegions: ['us'],
+		homeLayoutVersion: 2,
+		sourcesDefaultsVersion: 1
+	};
+	async function loadWith(blob: Record<string, unknown>) {
+		memStore.set(KEY, JSON.stringify(blob));
+		const settings = await freshSettings();
+		settings.load();
+		return settings;
+	}
+	const persisted = () => JSON.parse(localStorage.getItem(KEY) as string);
+
+	it('a v2 install still on the v2 defaults upgrades to the new order + [us, gb] and saves version 3', async () => {
+		const settings = await loadWith(V2_BLOB);
+		expect(settings.homeSectionOrder).toEqual(HOME_DEFAULTS.homeSectionOrder);
+		expect(settings.homeExtraRegions).toEqual(['us', 'gb']);
+		const blob = persisted();
+		expect(blob.homeLayoutVersion).toBe(3);
+		expect(blob.homeSectionOrder).toEqual(HOME_DEFAULTS.homeSectionOrder);
+		expect(blob.homeExtraRegions).toEqual(['us', 'gb']);
+	});
+
+	it('a personalised v2 layout (own order, own regions, own hidden) is left exactly as it was', async () => {
+		const order = ['history', 'regions', 'chart-songs', 'liked', 'radio', 'downloads', 'genres'];
+		const settings = await loadWith({ ...V2_BLOB, homeSectionOrder: order, homeExtraRegions: ['jp', 'tw'], homeHidden: ['regions'], homeChartRegion: 'tw' });
+		expect(settings.homeSectionOrder).toEqual(order);
+		expect(settings.homeExtraRegions).toEqual(['jp', 'tw']);
+		expect(settings.homeHidden).toEqual(['regions']);
+		expect(settings.homeChartRegion).toBe('tw');
+		const blob = persisted();
+		expect(blob.homeSectionOrder).toEqual(order);
+		expect(blob.homeExtraRegions).toEqual(['jp', 'tw']);
+	});
+
+	it('an explicitly emptied region list ([]) stays empty — it is a choice', async () => {
+		expect((await loadWith({ ...V2_BLOB, homeExtraRegions: [] })).homeExtraRegions).toEqual([]);
+	});
+
+	it('the upgrade runs once: moving regions away after it survives a reload', async () => {
+		const settings = await loadWith(V2_BLOB);
+		settings.homeSectionOrder = [...V2_DEFAULT_SECTION_ORDER];
+		settings.homeExtraRegions = ['us'];
+		settings.save();
+		const reloaded = await freshSettings();
+		reloaded.load();
+		expect(reloaded.homeSectionOrder).toEqual([...V2_DEFAULT_SECTION_ORDER]);
+		expect(reloaded.homeExtraRegions).toEqual(['us']);
 	});
 });
 
