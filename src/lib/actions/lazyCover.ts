@@ -6,6 +6,7 @@ import {
 	coverAgeByUidOrName
 } from '$lib/services/cover-cache';
 import { resolveCoverForTrack } from '$lib/services/cover-backfill';
+import { probeCoverImage } from '$lib/services/cover-probe';
 import { itunesSongCover, DISPLAY_ARTWORK_SIZE } from '$lib/services/itunes-cover';
 import { removeCoverBoth, bumpCoverVersion, writeCoverBoth } from '$lib/stores/cover-version.svelte';
 import { hasHttpsScheme, isRenderableCover } from '$lib/services/url-safety';
@@ -93,7 +94,7 @@ export function inFlightKey(track: Track): string {
 /**
  * Resolve a row's cover, never throwing. Read order (D-13): uid-first then name. On a cache HIT that
  * is CONFIRMED FRESH (write-time age < FRESH_MS), paint it immediately with ZERO probe (quick-260704-4fr).
- * Otherwise probe the cached url with new Image() — keep it on load (the fast path, zero network), but on
+ * Otherwise probe the cached url with the shared probeCoverImage (8s stall budget) — keep it on load (the fast path, zero network), but on
  * error EVICT both layers (removeCoverBoth) + bump and fall through to the chain so a stale dead-CDN
  * cover self-heals instead of being painted from localStorage forever (quick-260630-ey2). Else if the
  * track already carries a non-empty https cover, probe it — onload keeps it (no chain), onerror treats
@@ -147,7 +148,7 @@ async function resolveCoverForRow(track: Track, onResolved: (uid: string, url: s
 				onResolved(track.uid, cached); // confirmed-fresh → paint now, SKIP the probe (zero image)
 				return;
 			}
-			const keep = await probeImage(cached);
+			const keep = await probeCoverImage(cached);
 			if (keep) {
 				onResolved(track.uid, cached); // fast path preserved — healthy cache, zero network
 				return;
@@ -186,7 +187,7 @@ async function resolveCoverForRow(track: Track, onResolved: (uid: string, url: s
 				}
 				// Chain also missed → probe the Netease URL as last resort.
 			}
-			const keep = await probeImage(track.cover);
+			const keep = await probeCoverImage(track.cover);
 			if (keep) {
 				onResolved(track.uid, track.cover);
 				return;
@@ -221,27 +222,6 @@ async function resolveCoverForRow(track: Track, onResolved: (uid: string, url: s
 	} catch {
 		// Best-effort — a failure leaves the gradient (never a broken image, never throws).
 	}
-}
-
-/**
- * Probe a cover URL with new Image(). Resolves true if it loads (keep it), false on error (treat as
- * broken → repair). SSR guard: when Image is undefined, resolve false so the chain repairs it via
- * the (also-guarded) network path. Never rejects.
- */
-function probeImage(url: string): Promise<boolean> {
-	if (typeof Image === 'undefined') return Promise.resolve(false);
-	return new Promise<boolean>((resolve) => {
-		try {
-			const img = new Image();
-			img.decoding = 'async';
-			img.referrerPolicy = 'no-referrer';
-			img.onload = () => resolve(true);
-			img.onerror = () => resolve(false);
-			img.src = url;
-		} catch {
-			resolve(false);
-		}
-	});
 }
 
 export const lazyCover: Action<HTMLElement, LazyCoverParam> = (node, param) => {

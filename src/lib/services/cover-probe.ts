@@ -3,7 +3,9 @@
 // quick-261020-batch3: collapses the twin probe bodies — lazyCover.probeImage (which had NO
 // timeout, so a stalled-but-not-erroring URL held the module-level inFlight key indefinitely,
 // blocking duplicate rows for the same song) and player.probeCover (whose comment admitted it
-// was a "twin… so the heal does NOT cross the action boundary"). Both now call this. The
+// was a "twin… so the heal does NOT cross the action boundary"). Both now call this — the twins
+// were restored once (quick-261020-lzc) and re-deleted by quick-261201-probewire; cover-probe.test.ts
+// pins that no private Image() probe comes back. services/cover-heal.ts calls it too. The
 // action-boundary concern is gone: this is a pure service module (no runes, no store, no action
 // imports), so the player store and the lazyCover action can both import it, and it stays
 // node-testable via the `typeof Image === 'undefined'` guard.

@@ -83,6 +83,7 @@ import { getCachedCoverByUid, getCachedCover, getPinnedCover, getCrowdCover } fr
 // only READS the crowd (D-15: the TrackMenu picker tap is the only voter).
 import { coverPickKeys, fetchCoverPick } from '$lib/services/cover-pick-shared';
 import { resolveCoverForTrack, collectCoverCandidates } from '$lib/services/cover-backfill';
+import { probeCoverImage } from '$lib/services/cover-probe';
 import { markCoverUrlDead, unmarkCoverUrlDead, isCoverUrlDead } from '$lib/services/dead-cover-urls';
 import { itunesSongCover, DISPLAY_ARTWORK_SIZE } from '$lib/services/itunes-cover';
 
@@ -5858,28 +5859,6 @@ class Player {
 	}
 
 	/**
-	 * Probe a cover URL with new Image() — resolve true if it LOADS (keep it), false on error (treat
-	 * as broken → repair). SSR guard: when Image is undefined resolve false. Never rejects. Private
-	 * 12-line twin of lazyCover's probeImage (quick-260704-20e) so the heal does NOT cross the action
-	 * boundary; mirrors the exact idiom preloadNextCover already uses (decoding/referrerPolicy).
-	 */
-	private probeCover(url: string): Promise<boolean> {
-		if (typeof Image === 'undefined') return Promise.resolve(false);
-		return new Promise<boolean>((resolve) => {
-			try {
-				const img = new Image();
-				img.decoding = 'async';
-				img.referrerPolicy = 'no-referrer';
-				img.onload = () => resolve(true);
-				img.onerror = () => resolve(false);
-				img.src = url;
-			} catch {
-				resolve(false);
-			}
-		});
-	}
-
-	/**
 	 * quick-260809-38i: the ONE seam through which a surface that has VERIFIED a better cover hands it
 	 * to the shared authority (COVER-01 / D-09). NowPlaying's Last.fm hi-res swap used to assign a
 	 * COMPONENT-LOCAL `$state`, so it won on the hero ONLY: Nowbar reads `resolvedCover ?? np.cover`
@@ -6042,7 +6021,7 @@ class Player {
 			// (5) Probe the painted cover. TRUE (loads fine) → unmark any stale dead flag
 			//     (quick-261020-dcvr: a flaky URL that proves alive is unmarked) and stop — the
 			//     zero-network fast path.
-			const alive = await this.probeCover(url);
+			const alive = await probeCoverImage(url);
 			if (alive) {
 				unmarkCoverUrlDead(url);
 				return;
@@ -6077,7 +6056,7 @@ class Player {
 			//     library push + repaint bump as before (the chain already wrote both cache layers;
 			//     do NOT double-write, mirror resolveCoverAsync Site C).
 			if (hasHttpsScheme(fresh) && fresh !== url) {
-				const freshAlive = await this.probeCover(fresh);
+				const freshAlive = await probeCoverImage(fresh);
 				if (myGen !== this.playGen) return;
 				if (freshAlive) {
 					this.healProbed.add(`${uid}|${fresh}`); // verified alive — never re-probe this pair
@@ -6105,7 +6084,7 @@ class Player {
 			);
 			const pool = ordered.filter((c) => hasHttpsScheme(c.url) && c.url !== url && !isCoverUrlDead(c.url));
 			if (pool.length) {
-				const results = await Promise.all(pool.map((c) => this.probeCover(c.url)));
+				const results = await Promise.all(pool.map((c) => probeCoverImage(c.url)));
 				if (myGen !== this.playGen) return;
 				const winIdx = results.findIndex(Boolean);
 				if (winIdx >= 0) {
