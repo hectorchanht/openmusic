@@ -8,26 +8,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1990_US = {
-  id: 'soy-1990-us',
-  title: '1990 美國年選',
-  titleEn: 'United States 1990',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1990,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_1990_HK = {
-  id: 'soy-1990-hk',
-  title: '1990 香港年選',
-  titleEn: 'Hong Kong 1990',
-  description: '香港電台 十大中文金曲獎',
-  free: true,
-  year: 1990,
-  country: 'Hong Kong'
-} as const;
-
 export const SOY_1990: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Wilson Phillips", title: "Hold On", note: "#1 Billboard 年終" },

@@ -5,16 +5,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1948_US = {
-  id: 'soy-1948-us',
-  title: '1948 美國年選',
-  titleEn: 'United States 1948',
-  description: 'Billboard 年終 Top 39',
-  free: true,
-  year: 1948,
-  country: 'United States'
-} as const;
-
 export const SOY_1948: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Pee Wee Hunt", title: "Twelfth Street Rag", note: "#1 Billboard 年終" },

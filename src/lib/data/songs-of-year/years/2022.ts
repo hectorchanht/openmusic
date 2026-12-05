@@ -10,46 +10,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_2022_US = {
-  id: 'soy-2022-us',
-  title: '2022 美國年選',
-  titleEn: 'United States 2022',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 2022,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_2022_HK = {
-  id: 'soy-2022-hk',
-  title: '2022 香港年選',
-  titleEn: 'Hong Kong 2022',
-  description: '叱咤樂壇流行榜 專業推介．叱咤十大',
-  free: true,
-  year: 2022,
-  country: 'Hong Kong'
-} as const;
-
-export const PACK_META_SOY_2022_FR = {
-  id: 'soy-2022-fr',
-  title: '2022 SNEP 法國年終單曲榜',
-  titleEn: 'France 2022',
-  description: 'SNEP 法國年終單曲榜',
-  free: true,
-  year: 2022,
-  country: 'France'
-} as const;
-
-export const PACK_META_SOY_2022_IT = {
-  id: 'soy-2022-it',
-  title: '2022 FIMI 意大利年終單曲榜',
-  titleEn: 'Italy 2022',
-  description: 'FIMI 意大利年終單曲榜',
-  free: true,
-  year: 2022,
-  country: 'Italy'
-} as const;
-
 export const SOY_2022: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Glass Animals", title: "Heat Waves", note: "#1 Billboard 年終" },

@@ -5,16 +5,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1946_US = {
-  id: 'soy-1946-us',
-  title: '1946 美國年選',
-  titleEn: 'United States 1946',
-  description: 'Billboard 年終 Top 41',
-  free: true,
-  year: 1946,
-  country: 'United States'
-} as const;
-
 export const SOY_1946: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Perry Como", title: "Prisoner of Love", note: "#1 Billboard 年終" },

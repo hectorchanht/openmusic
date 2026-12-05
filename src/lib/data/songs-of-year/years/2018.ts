@@ -10,66 +10,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_2018_US = {
-  id: 'soy-2018-us',
-  title: '2018 美國年選',
-  titleEn: 'United States 2018',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 2018,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_2018_HK = {
-  id: 'soy-2018-hk',
-  title: '2018 香港年選',
-  titleEn: 'Hong Kong 2018',
-  description: '叱咤樂壇流行榜 專業推介．叱咤十大',
-  free: true,
-  year: 2018,
-  country: 'Hong Kong'
-} as const;
-
-export const PACK_META_SOY_2018_TW = {
-  id: 'soy-2018-tw',
-  title: '2018 台灣年選',
-  titleEn: 'Taiwan 2018',
-  description: '中華音樂人交流協會 年度十大單曲 (排名不分先後)',
-  free: true,
-  year: 2018,
-  country: 'Taiwan'
-} as const;
-
-export const PACK_META_SOY_2018_GE = {
-  id: 'soy-2018-ge',
-  title: '2018 Media Control 德國年終單曲榜',
-  titleEn: 'Germany 2018',
-  description: 'Media Control 德國年終單曲榜',
-  free: true,
-  year: 2018,
-  country: 'Germany'
-} as const;
-
-export const PACK_META_SOY_2018_FR = {
-  id: 'soy-2018-fr',
-  title: '2018 SNEP 法國年終單曲榜',
-  titleEn: 'France 2018',
-  description: 'SNEP 法國年終單曲榜',
-  free: true,
-  year: 2018,
-  country: 'France'
-} as const;
-
-export const PACK_META_SOY_2018_IT = {
-  id: 'soy-2018-it',
-  title: '2018 FIMI 意大利年終單曲榜',
-  titleEn: 'Italy 2018',
-  description: 'FIMI 意大利年終單曲榜',
-  free: true,
-  year: 2018,
-  country: 'Italy'
-} as const;
-
 export const SOY_2018: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Drake", title: "God's Plan", note: "#1 Billboard 年終" },

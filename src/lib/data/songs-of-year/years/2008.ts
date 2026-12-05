@@ -9,56 +9,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_2008_US = {
-  id: 'soy-2008-us',
-  title: '2008 美國年選',
-  titleEn: 'United States 2008',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 2008,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_2008_HK = {
-  id: 'soy-2008-hk',
-  title: '2008 香港年選',
-  titleEn: 'Hong Kong 2008',
-  description: '叱咤樂壇流行榜 專業推介．叱咤十大',
-  free: true,
-  year: 2008,
-  country: 'Hong Kong'
-} as const;
-
-export const PACK_META_SOY_2008_TW = {
-  id: 'soy-2008-tw',
-  title: '2008 台灣年選',
-  titleEn: 'Taiwan 2008',
-  description: '中華音樂人交流協會 年度十大單曲 (排名不分先後)',
-  free: true,
-  year: 2008,
-  country: 'Taiwan'
-} as const;
-
-export const PACK_META_SOY_2008_GE = {
-  id: 'soy-2008-ge',
-  title: '2008 Media Control 德國年終單曲榜',
-  titleEn: 'Germany 2008',
-  description: 'Media Control 德國年終單曲榜',
-  free: true,
-  year: 2008,
-  country: 'Germany'
-} as const;
-
-export const PACK_META_SOY_2008_IT = {
-  id: 'soy-2008-it',
-  title: '2008 FIMI 意大利年終單曲榜',
-  titleEn: 'Italy 2008',
-  description: 'FIMI 意大利年終單曲榜',
-  free: true,
-  year: 2008,
-  country: 'Italy'
-} as const;
-
 export const SOY_2008: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Flo Rida ft. T-Pain", title: "Low", note: "#1 Billboard 年終" },

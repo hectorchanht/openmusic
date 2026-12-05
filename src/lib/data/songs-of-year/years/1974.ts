@@ -6,16 +6,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1974_US = {
-  id: 'soy-1974-us',
-  title: '1974 美國年選',
-  titleEn: 'United States 1974',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1974,
-  country: 'United States'
-} as const;
-
 export const SOY_1974: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Barbra Streisand", title: "The Way We Were", note: "#1 Billboard 年終" },

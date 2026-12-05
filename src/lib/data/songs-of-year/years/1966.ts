@@ -5,16 +5,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1966_US = {
-  id: 'soy-1966-us',
-  title: '1966 美國年選',
-  titleEn: 'United States 1966',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1966,
-  country: 'United States'
-} as const;
-
 export const SOY_1966: Record<string, PackSong[]> = {
   'United States': [
     { artist: "The Mamas、the Papas", title: "California Dreamin'", note: "#1 Billboard 年終" },

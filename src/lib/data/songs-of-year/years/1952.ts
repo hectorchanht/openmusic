@@ -5,16 +5,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1952_US = {
-  id: 'soy-1952-us',
-  title: '1952 美國年選',
-  titleEn: 'United States 1952',
-  description: 'Billboard 年終 Top 30',
-  free: true,
-  year: 1952,
-  country: 'United States'
-} as const;
-
 export const SOY_1952: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Leroy Anderson", title: "Blue Tango", note: "#1 Billboard 年終" },

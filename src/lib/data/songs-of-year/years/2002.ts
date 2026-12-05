@@ -9,56 +9,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_2002_US = {
-  id: 'soy-2002-us',
-  title: '2002 美國年選',
-  titleEn: 'United States 2002',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 2002,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_2002_HK = {
-  id: 'soy-2002-hk',
-  title: '2002 香港年選',
-  titleEn: 'Hong Kong 2002',
-  description: '叱咤樂壇流行榜 專業推介．叱咤十大',
-  free: true,
-  year: 2002,
-  country: 'Hong Kong'
-} as const;
-
-export const PACK_META_SOY_2002_TW = {
-  id: 'soy-2002-tw',
-  title: '2002 台灣年選',
-  titleEn: 'Taiwan 2002',
-  description: '中華音樂人交流協會 年度十大單曲 (排名不分先後)',
-  free: true,
-  year: 2002,
-  country: 'Taiwan'
-} as const;
-
-export const PACK_META_SOY_2002_GE = {
-  id: 'soy-2002-ge',
-  title: '2002 Media Control 德國年終單曲榜',
-  titleEn: 'Germany 2002',
-  description: 'Media Control 德國年終單曲榜',
-  free: true,
-  year: 2002,
-  country: 'Germany'
-} as const;
-
-export const PACK_META_SOY_2002_IT = {
-  id: 'soy-2002-it',
-  title: '2002 FIMI 意大利年終單曲榜',
-  titleEn: 'Italy 2002',
-  description: 'FIMI 意大利年終單曲榜',
-  free: true,
-  year: 2002,
-  country: 'Italy'
-} as const;
-
 export const SOY_2002: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Nickelback", title: "How You Remind Me", note: "#1 Billboard 年終" },

@@ -10,56 +10,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_2011_US = {
-  id: 'soy-2011-us',
-  title: '2011 美國年選',
-  titleEn: 'United States 2011',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 2011,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_2011_HK = {
-  id: 'soy-2011-hk',
-  title: '2011 香港年選',
-  titleEn: 'Hong Kong 2011',
-  description: '叱咤樂壇流行榜 專業推介．叱咤十大',
-  free: true,
-  year: 2011,
-  country: 'Hong Kong'
-} as const;
-
-export const PACK_META_SOY_2011_TW = {
-  id: 'soy-2011-tw',
-  title: '2011 台灣年選',
-  titleEn: 'Taiwan 2011',
-  description: '中華音樂人交流協會 年度十大單曲 (排名不分先後)',
-  free: true,
-  year: 2011,
-  country: 'Taiwan'
-} as const;
-
-export const PACK_META_SOY_2011_GE = {
-  id: 'soy-2011-ge',
-  title: '2011 Media Control 德國年終單曲榜',
-  titleEn: 'Germany 2011',
-  description: 'Media Control 德國年終單曲榜',
-  free: true,
-  year: 2011,
-  country: 'Germany'
-} as const;
-
-export const PACK_META_SOY_2011_IT = {
-  id: 'soy-2011-it',
-  title: '2011 FIMI 意大利年終單曲榜',
-  titleEn: 'Italy 2011',
-  description: 'FIMI 意大利年終單曲榜',
-  free: true,
-  year: 2011,
-  country: 'Italy'
-} as const;
-
 export const SOY_2011: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Adele", title: "Rolling in the Deep", note: "#1 Billboard 年終" },

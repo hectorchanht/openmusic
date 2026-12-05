@@ -10,56 +10,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_2013_US = {
-  id: 'soy-2013-us',
-  title: '2013 美國年選',
-  titleEn: 'United States 2013',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 2013,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_2013_HK = {
-  id: 'soy-2013-hk',
-  title: '2013 香港年選',
-  titleEn: 'Hong Kong 2013',
-  description: '叱咤樂壇流行榜 專業推介．叱咤十大',
-  free: true,
-  year: 2013,
-  country: 'Hong Kong'
-} as const;
-
-export const PACK_META_SOY_2013_TW = {
-  id: 'soy-2013-tw',
-  title: '2013 台灣年選',
-  titleEn: 'Taiwan 2013',
-  description: '中華音樂人交流協會 年度十大單曲 (排名不分先後)',
-  free: true,
-  year: 2013,
-  country: 'Taiwan'
-} as const;
-
-export const PACK_META_SOY_2013_GE = {
-  id: 'soy-2013-ge',
-  title: '2013 Media Control 德國年終單曲榜',
-  titleEn: 'Germany 2013',
-  description: 'Media Control 德國年終單曲榜',
-  free: true,
-  year: 2013,
-  country: 'Germany'
-} as const;
-
-export const PACK_META_SOY_2013_IT = {
-  id: 'soy-2013-it',
-  title: '2013 FIMI 意大利年終單曲榜',
-  titleEn: 'Italy 2013',
-  description: 'FIMI 意大利年終單曲榜',
-  free: true,
-  year: 2013,
-  country: 'Italy'
-} as const;
-
 export const SOY_2013: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Macklemore、Ryan Lewis ft. Wanz", title: "Thrift Shop", note: "#1 Billboard 年終" },

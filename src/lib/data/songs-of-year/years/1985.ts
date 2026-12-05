@@ -7,26 +7,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1985_US = {
-  id: 'soy-1985-us',
-  title: '1985 美國年選',
-  titleEn: 'United States 1985',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1985,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_1985_HK = {
-  id: 'soy-1985-hk',
-  title: '1985 香港年選',
-  titleEn: 'Hong Kong 1985',
-  description: '香港電台 十大中文金曲獎',
-  free: true,
-  year: 1985,
-  country: 'Hong Kong'
-} as const;
-
 export const SOY_1985: Record<string, PackSong[]> = {
   'United States': [
     { artist: "George Michael", title: "Careless Whisper", note: "#1 Billboard 年終" },

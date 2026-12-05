@@ -11,66 +11,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_2016_US = {
-  id: 'soy-2016-us',
-  title: '2016 美國年選',
-  titleEn: 'United States 2016',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 2016,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_2016_HK = {
-  id: 'soy-2016-hk',
-  title: '2016 香港年選',
-  titleEn: 'Hong Kong 2016',
-  description: '叱咤樂壇流行榜 專業推介．叱咤十大',
-  free: true,
-  year: 2016,
-  country: 'Hong Kong'
-} as const;
-
-export const PACK_META_SOY_2016_TW = {
-  id: 'soy-2016-tw',
-  title: '2016 台灣年選',
-  titleEn: 'Taiwan 2016',
-  description: '中華音樂人交流協會 年度十大單曲 (排名不分先後)',
-  free: true,
-  year: 2016,
-  country: 'Taiwan'
-} as const;
-
-export const PACK_META_SOY_2016_GE = {
-  id: 'soy-2016-ge',
-  title: '2016 Media Control 德國年終單曲榜',
-  titleEn: 'Germany 2016',
-  description: 'Media Control 德國年終單曲榜',
-  free: true,
-  year: 2016,
-  country: 'Germany'
-} as const;
-
-export const PACK_META_SOY_2016_FR = {
-  id: 'soy-2016-fr',
-  title: '2016 SNEP 法國年終單曲榜',
-  titleEn: 'France 2016',
-  description: 'SNEP 法國年終單曲榜',
-  free: true,
-  year: 2016,
-  country: 'France'
-} as const;
-
-export const PACK_META_SOY_2016_IT = {
-  id: 'soy-2016-it',
-  title: '2016 FIMI 意大利年終單曲榜',
-  titleEn: 'Italy 2016',
-  description: 'FIMI 意大利年終單曲榜',
-  free: true,
-  year: 2016,
-  country: 'Italy'
-} as const;
-
 export const SOY_2016: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Justin Bieber", title: "Love Yourself", note: "#1 Billboard 年終" },

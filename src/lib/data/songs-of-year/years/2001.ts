@@ -9,46 +9,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_2001_US = {
-  id: 'soy-2001-us',
-  title: '2001 美國年選',
-  titleEn: 'United States 2001',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 2001,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_2001_HK = {
-  id: 'soy-2001-hk',
-  title: '2001 香港年選',
-  titleEn: 'Hong Kong 2001',
-  description: '叱咤樂壇流行榜 專業推介．叱咤十大',
-  free: true,
-  year: 2001,
-  country: 'Hong Kong'
-} as const;
-
-export const PACK_META_SOY_2001_TW = {
-  id: 'soy-2001-tw',
-  title: '2001 台灣年選',
-  titleEn: 'Taiwan 2001',
-  description: '中華音樂人交流協會 年度十大單曲 (排名不分先後)',
-  free: true,
-  year: 2001,
-  country: 'Taiwan'
-} as const;
-
-export const PACK_META_SOY_2001_GE = {
-  id: 'soy-2001-ge',
-  title: '2001 Media Control 德國年終單曲榜',
-  titleEn: 'Germany 2001',
-  description: 'Media Control 德國年終單曲榜',
-  free: true,
-  year: 2001,
-  country: 'Germany'
-} as const;
-
 export const SOY_2001: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Lifehouse", title: "Hanging by a Moment", note: "#1 Billboard 年終" },

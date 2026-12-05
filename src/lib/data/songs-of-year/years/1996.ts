@@ -9,26 +9,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1996_US = {
-  id: 'soy-1996-us',
-  title: '1996 美國年選',
-  titleEn: 'United States 1996',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1996,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_1996_HK = {
-  id: 'soy-1996-hk',
-  title: '1996 香港年選',
-  titleEn: 'Hong Kong 1996',
-  description: '香港電台 十大中文金曲獎',
-  free: true,
-  year: 1996,
-  country: 'Hong Kong'
-} as const;
-
 export const SOY_1996: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Los del Río", title: "Macarena (Bayside Boys Mix)", note: "#1 Billboard 年終" },

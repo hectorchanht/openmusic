@@ -286,20 +286,6 @@ export function pinTrackLyrics(artist: string, title: string, uid: string | null
 	return rec;
 }
 
-/** Set the lyrics ref Now Playing renders for this song (the playing instance/variant). */
-export function setTrackLyricsRef(
-	artist: string,
-	title: string,
-	ref: { uid: string; variant: string } | null
-): TrackRecord {
-	const rec = ensureTrackRecord(artist, title);
-	rec.lyrics = { ...rec.lyrics, chosenRef: ref };
-	rec.resolvedAt = Date.now();
-	rec.version += 1;
-	writeRecord(rec);
-	return rec;
-}
-
 /**
  * Mark the song downloaded: its record now travels with the download — flagged, and
  * eviction-protected forever (record-persist). The downloading instance is registered and

@@ -10,36 +10,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1998_US = {
-  id: 'soy-1998-us',
-  title: '1998 美國年選',
-  titleEn: 'United States 1998',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1998,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_1998_HK = {
-  id: 'soy-1998-hk',
-  title: '1998 香港年選',
-  titleEn: 'Hong Kong 1998',
-  description: '叱咤樂壇流行榜 專業推介．叱咤十大',
-  free: true,
-  year: 1998,
-  country: 'Hong Kong'
-} as const;
-
-export const PACK_META_SOY_1998_TW = {
-  id: 'soy-1998-tw',
-  title: '1998 台灣年選',
-  titleEn: 'Taiwan 1998',
-  description: '中華音樂人交流協會 年度十大單曲 (排名不分先後)',
-  free: true,
-  year: 1998,
-  country: 'Taiwan'
-} as const;
-
 export const SOY_1998: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Next", title: "Too Close", note: "#1 Billboard 年終" },

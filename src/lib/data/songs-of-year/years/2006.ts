@@ -9,56 +9,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_2006_US = {
-  id: 'soy-2006-us',
-  title: '2006 美國年選',
-  titleEn: 'United States 2006',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 2006,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_2006_HK = {
-  id: 'soy-2006-hk',
-  title: '2006 香港年選',
-  titleEn: 'Hong Kong 2006',
-  description: '叱咤樂壇流行榜 專業推介．叱咤十大',
-  free: true,
-  year: 2006,
-  country: 'Hong Kong'
-} as const;
-
-export const PACK_META_SOY_2006_TW = {
-  id: 'soy-2006-tw',
-  title: '2006 台灣年選',
-  titleEn: 'Taiwan 2006',
-  description: '中華音樂人交流協會 年度十大單曲 (排名不分先後)',
-  free: true,
-  year: 2006,
-  country: 'Taiwan'
-} as const;
-
-export const PACK_META_SOY_2006_GE = {
-  id: 'soy-2006-ge',
-  title: '2006 Media Control 德國年終單曲榜',
-  titleEn: 'Germany 2006',
-  description: 'Media Control 德國年終單曲榜',
-  free: true,
-  year: 2006,
-  country: 'Germany'
-} as const;
-
-export const PACK_META_SOY_2006_IT = {
-  id: 'soy-2006-it',
-  title: '2006 FIMI 意大利年終單曲榜',
-  titleEn: 'Italy 2006',
-  description: 'FIMI 意大利年終單曲榜',
-  free: true,
-  year: 2006,
-  country: 'Italy'
-} as const;
-
 export const SOY_2006: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Daniel Powter", title: "Bad Day", note: "#1 Billboard 年終" },

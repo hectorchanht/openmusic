@@ -7,26 +7,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1986_US = {
-  id: 'soy-1986-us',
-  title: '1986 美國年選',
-  titleEn: 'United States 1986',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1986,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_1986_HK = {
-  id: 'soy-1986-hk',
-  title: '1986 香港年選',
-  titleEn: 'Hong Kong 1986',
-  description: '香港電台 十大中文金曲獎',
-  free: true,
-  year: 1986,
-  country: 'Hong Kong'
-} as const;
-
 export const SOY_1986: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Dionne、Friends (Dionne Warwick, Gladys Knight, Elton John、Stevie Wonder)", title: "That's What Friends Are For", note: "#1 Billboard 年終" },

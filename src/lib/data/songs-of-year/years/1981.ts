@@ -7,26 +7,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1981_US = {
-  id: 'soy-1981-us',
-  title: '1981 美國年選',
-  titleEn: 'United States 1981',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1981,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_1981_HK = {
-  id: 'soy-1981-hk',
-  title: '1981 香港年選',
-  titleEn: 'Hong Kong 1981',
-  description: '香港電台 十大中文金曲獎',
-  free: true,
-  year: 1981,
-  country: 'Hong Kong'
-} as const;
-
 export const SOY_1981: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Kim Carnes", title: "Bette Davis Eyes", note: "#1 Billboard 年終" },

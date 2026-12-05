@@ -23,15 +23,8 @@ import {
 	bustTrackRecord,
 	variantIsrcs
 } from '$lib/services/track-record';
-import {
-	pinArtistImage,
-	bustArtistRecord,
-	getArtistChosen,
-	getArtistPin
-} from '$lib/services/artist-record';
-import { removeCachedArtistCover } from '$lib/services/cover-cache';
+import { getArtistChosen } from '$lib/services/artist-record';
 import { resolveTrackRecord } from '$lib/services/track-resolve';
-import { resolveArtistImage } from '$lib/services/artist-image';
 import { hasHttpsScheme } from '$lib/services/url-safety';
 import { pinCover, unpinCover, removeCoverBoth, bumpCoverVersion } from './cover-version.svelte';
 import { pinLyrics, unpinLyrics } from './lyric-pins.svelte';
@@ -109,13 +102,6 @@ export function unpinRecordLyrics(track: Track): void {
 	bumpRecords();
 }
 
-/** Pin an artist's image at the record level (every surface, forever). */
-export function pinRecordArtistImage(name: string, url: string | null): void {
-	pinArtistImage(name, url);
-	bumpCoverVersion();
-	bumpRecords();
-}
-
 /**
  * Point-of-use FORCE REFRESH for one song (standing FORCE REFRESH rule, brief §2.5):
  * bust EXACTLY this song's record + its shared cover-cache entries, re-run the one
@@ -141,21 +127,6 @@ export async function refreshTrackRecord(track: Track, signal?: AbortSignal): Pr
 }
 
 /**
- * Point-of-use FORCE REFRESH for one artist's image: bust exactly that record + its shared
- * cache entry, then re-run the one resolver (force bypasses the negative memo).
- */
-export async function refreshArtistRecord(name: string, signal?: AbortSignal): Promise<string | null> {
-	const pin = getArtistPin(name); // user intent survives the bust (see refreshTrackRecord)
-	bustArtistRecord(name);
-	removeCachedArtistCover(name);
-	const url = await resolveArtistImage(name, signal, { force: true }).catch(() => null);
-	if (pin) pinArtistImage(name, pin);
-	bumpCoverVersion();
-	bumpRecords();
-	return pin ?? url;
-}
-
-/**
  * Download carry (Hector 2026-11-21): when a song finishes downloading, its canonical
  * record is marked downloaded — eviction-protected forever — and seeded with the art the
  * download resolved, so offline play/game renders the same cover/lyrics as online.
@@ -173,12 +144,6 @@ export function carryRecordWithDownload(track: Track, resolvedCover?: string | n
 	}
 	markTrackDownloaded(artist, title, track.uid || undefined);
 	bumpRecords();
-}
-
-/** The song's record (reactive read for components that need more than the cover). */
-export function readTrackRecord(artist: string, title: string) {
-	recordVersion();
-	return getTrackRecord(artist, title);
 }
 
 // --- Golden-record variants (Hector 2026-11-21): the sources modal's seams. ---

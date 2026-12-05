@@ -46,6 +46,7 @@
 		parseChart,
 		parseSongBeatSettings,
 		serializeSongBeatSettings,
+		SONGBEAT_SETTINGS_KEY,
 		APPROACH_OPTIONS,
 		type Chart,
 		type CharChart,
@@ -82,7 +83,7 @@
 	// quick-261130-sbpin: onLockChange — the sheet pins itself FULL while the game is locked.
 	let { onExit, onLockChange }: { onExit?: () => void; onLockChange?: (locked: boolean) => void } = $props();
 
-	// ---- persisted settings (§7: game keys under openmusic:songbeat:v1; instrument
+	// ---- persisted settings (§7: game keys under SONGBEAT_SETTINGS_KEY; instrument
 	// volume/intensity are Tap-Along's keys — read/written here, never duplicated) ----
 	function lsGet(key: string): string | null {
 		try {
@@ -99,10 +100,10 @@
 		}
 	}
 
-	let beat = $state(parseSongBeatSettings(lsGet('openmusic:songbeat:v1')));
+	let beat = $state(parseSongBeatSettings(lsGet(SONGBEAT_SETTINGS_KEY)));
 	let tapCfg = $state<TapAlongSettings>(parseTapAlongSettings(lsGet('openmusic:tapalong:v1')));
 	$effect(() => {
-		lsSet('openmusic:songbeat:v1', serializeSongBeatSettings(beat));
+		lsSet(SONGBEAT_SETTINGS_KEY, serializeSongBeatSettings(beat));
 	});
 	$effect(() => {
 		lsSet('openmusic:tapalong:v1', serializeTapAlongSettings(tapCfg));

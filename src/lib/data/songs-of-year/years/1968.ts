@@ -5,16 +5,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1968_US = {
-  id: 'soy-1968-us',
-  title: '1968 美國年選',
-  titleEn: 'United States 1968',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1968,
-  country: 'United States'
-} as const;
-
 export const SOY_1968: Record<string, PackSong[]> = {
   'United States': [
     { artist: "The Beatles", title: "Hey Jude", note: "#1 Billboard 年終" },

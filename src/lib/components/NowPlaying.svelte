@@ -15,6 +15,7 @@
 	import { overlays } from '$lib/stores/overlays.svelte';
 	// quick-260926-qat: the lyrics timing row's "bring into view" counter (see the effect below).
 	import { lyricSyncRequest } from '$lib/stores/lyric-offset.svelte';
+	import { npTabRequest, npTabTarget } from '$lib/stores/np-tab.svelte';
 	import { t, tMaybeKey } from '$lib/i18n';
 	// Gap 4 (26-10): the LAZY on-demand cross-source variant fetch (26-08) fed to the per-row
 	// version picker — fired ONLY on a trigger tap, never on list render (T-26-10-02).
@@ -101,6 +102,8 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	// this component was unmounted (menu opened from the Nowbar / a list row) is not replayed on the
 	// next expand; `tab` already defaults to 'lyrics' on mount, so the row is on screen anyway.
 	let seenSyncReq = lyricSyncRequest();
+	// quick-261006-44u: same mount snapshot for the track menu's View comments / View related request.
+	let seenTabReq = npTabRequest();
 
 	// quick-260919-np3 — the desktop three-up breakpoint.
 	//
@@ -786,6 +789,19 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 		if (n === seenSyncReq) return;
 		seenSyncReq = n;
 		untrack(() => { if (!wide) selectTab('lyrics'); });
+	});
+	// quick-261006-44u: the track menu's View comments / View related shortcuts (np-tab store).
+	// Same shape as the lyric-timing request above: depends on the counter alone; the target
+	// and selectTab run untracked. Not skipped on wide — there `tab` IS the Comments | Related
+	// column toggle, and selectTab leaves the sheet alone when split.
+	$effect(() => {
+		const n = npTabRequest();
+		if (n === seenTabReq) return;
+		seenTabReq = n;
+		untrack(() => {
+			const target = npTabTarget();
+			if (target) selectTab(target);
+		});
 	});
 	// The uid guard hides the previous song's count between a background track change and its load.
 	const commentBadge = $derived(

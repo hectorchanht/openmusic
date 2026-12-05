@@ -6,16 +6,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1976_US = {
-  id: 'soy-1976-us',
-  title: '1976 美國年選',
-  titleEn: 'United States 1976',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1976,
-  country: 'United States'
-} as const;
-
 export const SOY_1976: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Wings", title: "Silly Love Songs", note: "#1 Billboard 年終" },

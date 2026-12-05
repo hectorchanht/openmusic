@@ -5,16 +5,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1947_US = {
-  id: 'soy-1947-us',
-  title: '1947 美國年選',
-  titleEn: 'United States 1947',
-  description: 'Billboard 年終 Top 47',
-  free: true,
-  year: 1947,
-  country: 'United States'
-} as const;
-
 export const SOY_1947: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Francis Craig", title: "Near You", note: "#1 Billboard 年終" },

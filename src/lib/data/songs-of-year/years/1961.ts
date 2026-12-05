@@ -5,16 +5,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1961_US = {
-  id: 'soy-1961-us',
-  title: '1961 美國年選',
-  titleEn: 'United States 1961',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1961,
-  country: 'United States'
-} as const;
-
 export const SOY_1961: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Bobby Lewis", title: "Tossin' and Turnin'", note: "#1 Billboard 年終" },

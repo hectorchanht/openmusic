@@ -1,7 +1,6 @@
 // Discography pack service — dynamic discography for ANY artist (Hector 2026-10-10:
 // "Dynamic discography"). Reuses the artist page's loadDiscography (MusicBrainz for CJK),
 // then fetches each album's tracklist for the pack view and the tip-jar-gated bulk download.
-import { loadDiscography } from '$lib/services/discography-source';
 import type { DiscographyEntry } from '$lib/services/discography';
 import { resolveStub } from '$lib/services/discovery';
 import { getAlbumTracklist } from '$lib/services/lastfm';
@@ -9,25 +8,9 @@ import { deezerAlbumTracks } from '$lib/services/deezer';
 import { mbTracks } from '$lib/services/musicbrainz';
 import type { Track } from '$lib/sources/types';
 
-export interface PackAlbum extends DiscographyEntry {
-	/** Fetched tracklist (artist/title stubs); null until loaded. */
-	tracks: { artist: string; title: string }[] | null;
-}
-
-/** Load the full discography for the pack view (albums + EPs, newest first). */
-export async function getDiscographyPack(artistName: string): Promise<PackAlbum[]> {
-	const load = await loadDiscography(artistName);
-	// Filter to albums/EPs (the artist page's shelf rule), newest first.
-	const albums = load.entries.filter((e: DiscographyEntry) => {
-		const t = (e.type ?? '').toLowerCase();
-		return t.includes('album') || t.includes('ep') || !t;
-	});
-	return albums.map((e: DiscographyEntry) => ({ ...e, tracks: null }));
-}
-
 /** Fetch the tracklist for one album (MusicBrainz → Deezer id → Last.fm, like the album page). */
-// quick-261023-discmerge: the param is the base DiscographyEntry (not PackAlbum) — the merged
-// discography page passes entries straight from loadDiscography without wrapping them.
+// quick-261023-discmerge: the param is the base DiscographyEntry — the merged discography
+// page passes entries straight from loadDiscography without wrapping them.
 export async function fetchAlbumTracklist(
 	album: DiscographyEntry,
 	artistName: string

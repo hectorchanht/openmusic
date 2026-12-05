@@ -5,16 +5,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1963_US = {
-  id: 'soy-1963-us',
-  title: '1963 美國年選',
-  titleEn: 'United States 1963',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1963,
-  country: 'United States'
-} as const;
-
 export const SOY_1963: Record<string, PackSong[]> = {
   'United States': [
     { artist: "The Beach Boys", title: "Surfin' U.S.A.", note: "#1 Billboard 年終" },

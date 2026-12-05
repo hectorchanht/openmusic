@@ -6,16 +6,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1973_US = {
-  id: 'soy-1973-us',
-  title: '1973 美國年選',
-  titleEn: 'United States 1973',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1973,
-  country: 'United States'
-} as const;
-
 export const SOY_1973: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Tony Orlando、Dawn", title: "Tie a Yellow Ribbon Round the Ole Oak Tree", note: "#1 Billboard 年終" },

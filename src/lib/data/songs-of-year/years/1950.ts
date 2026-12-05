@@ -5,16 +5,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1950_US = {
-  id: 'soy-1950-us',
-  title: '1950 美國年選',
-  titleEn: 'United States 1950',
-  description: 'Billboard 年終 Top 30',
-  free: true,
-  year: 1950,
-  country: 'United States'
-} as const;
-
 export const SOY_1950: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Gordon Jenkins、The Weavers", title: "Goodnight Irene", note: "#1 Billboard 年終" },

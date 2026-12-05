@@ -5,16 +5,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1959_US = {
-  id: 'soy-1959-us',
-  title: '1959 美國年選',
-  titleEn: 'United States 1959',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1959,
-  country: 'United States'
-} as const;
-
 export const SOY_1959: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Johnny Horton", title: "The Battle of New Orleans", note: "#1 Billboard 年終" },

@@ -5,16 +5,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1957_US = {
-  id: 'soy-1957-us',
-  title: '1957 美國年選',
-  titleEn: 'United States 1957',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1957,
-  country: 'United States'
-} as const;
-
 export const SOY_1957: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Elvis Presley", title: "All Shook Up", note: "#1 Billboard 年終" },

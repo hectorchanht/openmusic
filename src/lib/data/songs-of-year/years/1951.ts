@@ -5,16 +5,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1951_US = {
-  id: 'soy-1951-us',
-  title: '1951 美國年選',
-  titleEn: 'United States 1951',
-  description: 'Billboard 年終 Top 30',
-  free: true,
-  year: 1951,
-  country: 'United States'
-} as const;
-
 export const SOY_1951: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Nat King Cole、Les Baxter", title: "Too Young", note: "#1 Billboard 年終" },

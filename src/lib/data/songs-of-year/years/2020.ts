@@ -11,56 +11,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_2020_US = {
-  id: 'soy-2020-us',
-  title: '2020 美國年選',
-  titleEn: 'United States 2020',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 2020,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_2020_HK = {
-  id: 'soy-2020-hk',
-  title: '2020 香港年選',
-  titleEn: 'Hong Kong 2020',
-  description: '叱咤樂壇流行榜 專業推介．叱咤十大',
-  free: true,
-  year: 2020,
-  country: 'Hong Kong'
-} as const;
-
-export const PACK_META_SOY_2020_TW = {
-  id: 'soy-2020-tw',
-  title: '2020 台灣年選',
-  titleEn: 'Taiwan 2020',
-  description: '中華音樂人交流協會 年度十大單曲 (排名不分先後)',
-  free: true,
-  year: 2020,
-  country: 'Taiwan'
-} as const;
-
-export const PACK_META_SOY_2020_FR = {
-  id: 'soy-2020-fr',
-  title: '2020 SNEP 法國年終單曲榜',
-  titleEn: 'France 2020',
-  description: 'SNEP 法國年終單曲榜',
-  free: true,
-  year: 2020,
-  country: 'France'
-} as const;
-
-export const PACK_META_SOY_2020_IT = {
-  id: 'soy-2020-it',
-  title: '2020 FIMI 意大利年終單曲榜',
-  titleEn: 'Italy 2020',
-  description: 'FIMI 意大利年終單曲榜',
-  free: true,
-  year: 2020,
-  country: 'Italy'
-} as const;
-
 export const SOY_2020: Record<string, PackSong[]> = {
   'United States': [
     { artist: "The Weeknd", title: "Blinding Lights", note: "#1 Billboard 年終" },

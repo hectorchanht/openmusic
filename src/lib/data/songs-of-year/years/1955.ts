@@ -5,16 +5,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1955_US = {
-  id: 'soy-1955-us',
-  title: '1955 美國年選',
-  titleEn: 'United States 1955',
-  description: 'Billboard 年終 Top 30',
-  free: true,
-  year: 1955,
-  country: 'United States'
-} as const;
-
 export const SOY_1955: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Perez Prado", title: "Cherry Pink And Apple Blossom White", note: "#1 Billboard 年終" },

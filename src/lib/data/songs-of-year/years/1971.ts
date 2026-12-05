@@ -6,16 +6,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1971_US = {
-  id: 'soy-1971-us',
-  title: '1971 美國年選',
-  titleEn: 'United States 1971',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1971,
-  country: 'United States'
-} as const;
-
 export const SOY_1971: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Three Dog Night", title: "Joy to the World", note: "#1 Billboard 年終" },

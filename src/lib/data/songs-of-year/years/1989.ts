@@ -9,26 +9,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1989_US = {
-  id: 'soy-1989-us',
-  title: '1989 美國年選',
-  titleEn: 'United States 1989',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1989,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_1989_HK = {
-  id: 'soy-1989-hk',
-  title: '1989 香港年選',
-  titleEn: 'Hong Kong 1989',
-  description: '香港電台 十大中文金曲獎',
-  free: true,
-  year: 1989,
-  country: 'Hong Kong'
-} as const;
-
 export const SOY_1989: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Chicago", title: "Look Away", note: "#1 Billboard 年終" },

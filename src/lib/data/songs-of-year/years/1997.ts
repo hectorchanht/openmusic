@@ -10,36 +10,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1997_US = {
-  id: 'soy-1997-us',
-  title: '1997 美國年選',
-  titleEn: 'United States 1997',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1997,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_1997_HK = {
-  id: 'soy-1997-hk',
-  title: '1997 香港年選',
-  titleEn: 'Hong Kong 1997',
-  description: '香港電台 十大中文金曲獎',
-  free: true,
-  year: 1997,
-  country: 'Hong Kong'
-} as const;
-
-export const PACK_META_SOY_1997_TW = {
-  id: 'soy-1997-tw',
-  title: '1997 台灣年選',
-  titleEn: 'Taiwan 1997',
-  description: '中華音樂人交流協會 年度十大單曲 (排名不分先後)',
-  free: true,
-  year: 1997,
-  country: 'Taiwan'
-} as const;
-
 export const SOY_1997: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Elton John", title: "Candle in the Wind 1997\" / \"Something About the Way You Look Tonight", note: "#1 Billboard 年終" },
