@@ -7,6 +7,7 @@
 	import "@dawn-studio/astryx-svelte/themes/dawn.css";
 	import { onMount, untrack } from "svelte";
 	import { dismissSplash } from "$lib/services/splash";
+	import { installOutroRelease } from "$lib/services/outro-release";
 	import { browser } from "$app/environment";
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
@@ -130,6 +131,9 @@
 	onMount(() => {
 		dismissSplash();
 	});
+	// openmusic-pilot-fixes-2026-11-30 #5: a node in its outro (NowPlaying's 320ms fly-out, every
+	// sheet + scrim) stops catching taps, so the first tap after Back lands on what is underneath.
+	onMount(() => installOutroRelease());
 	onMount(() => {
 		if (!Capacitor.isNativePlatform()) return; // web build: no-op, behaviour byte-identical
 		let off: (() => void) | undefined;
