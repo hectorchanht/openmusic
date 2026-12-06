@@ -2,6 +2,7 @@
 	import { onDestroy, onMount, tick } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { searchAll } from '$lib/services/catalog';
+	import { searchView, hasExactMatch, EMPTY_DEADLINE_MS } from '$lib/services/search-view';
 	import { trackSearchMiss } from '$lib/analytics';
 	import { prewarmTrack } from '$lib/services/prewarm';
 	import { dedupeBest } from '$lib/services/dedupe';
@@ -98,6 +99,13 @@
 	const SKELETON_MIN_MS = 280;
 	let showFirstSkeleton = $state(false); // first-load skeleton visibility (dwell-floored)
 	let showMoreSkeleton = $state(false); // load-more skeleton visibility (dwell-floored)
+	// openmusic-pilot-fixes-2026-11-30 #4: EMPTY_DEADLINE_MS after a query starts, a zero-result
+	// search says "no results" (+ "still checking" while slow sources are out) instead of holding
+	// the skeleton until the slowest proxy gives up. searchView() is the one decision.
+	let pastEmptyDeadline = $state(false);
+	// the settled query whose results hold no exact match ('' = none / matched): hasExactMatch().
+	let exactMissQ = $state('');
+	let emptyDeadlineTimer: ReturnType<typeof setTimeout> | undefined;
 
 	// Resolve after the remainder of the dwell floor (0 if the floor already elapsed). A
 	// near-instant cache hit gets the full floor; a slow search (elapsed ≥ floor) resolves
@@ -386,6 +394,9 @@
 	// quick-261102-s0k: announce the count on every successful search (was silent when hasMore,
 	// and said "No more results." first when results fit one page). search.noMore stays on the
 	// visible end note only.
+	let view = $derived(
+		searchView({ searched, loading, showSkeleton: showFirstSkeleton, count: results.length, pastDeadline: pastEmptyDeadline })
+	);
 	let statusMsg = $derived(
 		showFirstSkeleton || loading
 			? t('search.searching')
@@ -513,6 +524,12 @@
 		showFirstSkeleton = true;
 		const startedAt = Date.now();
 		searched = true;
+		pastEmptyDeadline = false;
+		exactMissQ = '';
+		clearTimeout(emptyDeadlineTimer);
+		emptyDeadlineTimer = setTimeout(() => {
+			if (myAc === ac) pastEmptyDeadline = true;
+		}, EMPTY_DEADLINE_MS);
 		try {
 			// D-06: stream partials so results render as each source settles. The first-load
 			// skeleton (showFirstSkeleton) yields to results once the dwell floor elapses.
@@ -541,6 +558,7 @@
 				// quick-261122-pseudo: a settled ZERO-result search is a search_miss (the 包羅萬有
 				// gap list). A thrown/aborted search never reports — only a genuine empty answer.
 				if (results.length === 0) trackSearchMiss(kw);
+				exactMissQ = results.length > 0 && !hasExactMatch(results, kw) ? kw : '';
 				const top = results[0];
 				if (top && top.uid !== lastPrewarmedUid) {
 					lastPrewarmedUid = top.uid;
@@ -909,15 +927,26 @@
 	</li>
 {/snippet}
 
-{#if showFirstSkeleton}
+{#if view === 'skeleton'}
 	<!-- D-01: first-load skeleton. Gated on a dwell-floored flag (NOT raw `loading`/empty)
-	     so a D-04 cache HIT / fast settle can't collapse it below one paint frame. -->
+	     so a D-04 cache HIT / fast settle can't collapse it below one paint frame.
+	     openmusic-pilot-fixes #4: only while NOTHING has streamed in yet, and only until the
+	     empty deadline (searchView). -->
 	<ul class="list">
 		{@render skeletonRows(6)}
 	</ul>
-{:else if searched && !loading && results.length === 0}
-	<p class="muted">{t('search.empty')}</p>
+{:else if view === 'empty' || view === 'empty-pending'}
+	<div class="no-results">
+		<p class="no-results-title">{t('search.empty')}</p>
+		{#if view === 'empty-pending'}
+			<p class="muted still-checking"><span class="spin motion-always" aria-hidden="true"><LoaderCircle size={14} /></span>{t('search.stillChecking')}</p>
+		{/if}
+	</div>
 {:else}
+	{#if exactMissQ && !loading && results.length > 0}
+		<!-- openmusic-pilot-fixes #4: a nonsense query comes back as fuzzy near-misses; say so. -->
+		<p class="muted no-exact">{t('search.noExact', { q: exactMissQ })}</p>
+	{/if}
 	{#if artistTiles.length}
 		<div class="artist-row">
 			<h2 class="artist-row-h">{t('search.artists')}</h2>
@@ -1059,6 +1088,11 @@
 	.spin { display: inline-flex; animation: spin 0.7s linear infinite; }
 	@keyframes spin { to { transform: rotate(360deg); } }
 	.muted { color: var(--color-text-muted); font-size: 0.875rem; }
+	/* openmusic-pilot-fixes #4: the empty state reads as an answer, not a stray hint line. */
+	.no-results { padding: 32px 8px; text-align: center; }
+	.no-results-title { margin: 0 0 8px; font-size: 1rem; font-weight: 600; color: var(--color-text); }
+	.still-checking { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+	.no-exact { margin: 4px 0 8px; }
 	.end-note { list-style: none; text-align: center; color: var(--color-text-muted); font-size: 0.75rem; padding: 16px 0 4px; }
 	/* kyf + ljl-followup: artist tiles row — round avatars above the song list. Every unique
 	   artist in the result set gets a tile; the row scrolls HORIZONTALLY (use:dragScroll on
