@@ -6,6 +6,7 @@
 	// app is restyled until a subtree opts into a scope.
 	import "@dawn-studio/astryx-svelte/themes/dawn.css";
 	import { onMount, untrack } from "svelte";
+	import { dismissSplash } from "$lib/services/splash";
 	import { browser } from "$app/environment";
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
@@ -124,6 +125,11 @@
 	// IDEMPOTENCY: getLaunchUrl() returns the same intentUri for the whole activity lifetime — it is
 	// never cleared — so a re-mount (HMR in dev) re-fires the deep link. D-03's no-op guard in the
 	// arrival path (already current uid → return) absorbs that.
+	// openmusic-pilot-fixes-2026-11-30 #3: the app shell is on screen — retire the app.html boot
+	// splash that covered the cold start (fade, then remove).
+	onMount(() => {
+		dismissSplash();
+	});
 	onMount(() => {
 		if (!Capacitor.isNativePlatform()) return; // web build: no-op, behaviour byte-identical
 		let off: (() => void) | undefined;
