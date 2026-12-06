@@ -38,6 +38,15 @@ describe('#1 Android 48dp touch floor — the element BOX meets it (a11y node bo
 		}
 	}
 
+	it('visual size stays: background-clip comes AFTER any background shorthand (which resets it)', () => {
+		for (const [file, sel] of [['src/lib/components/SponsoredStrip.svelte', '.tip-btn'], ['src/routes/(app)/+page.svelte', '.gear'], ['src/routes/(app)/+page.svelte', '.more']]) {
+			const b = block(read(file), sel);
+			const clip = b.lastIndexOf('background-clip: padding-box');
+			expect(clip, `${sel} keeps background-clip`).toBeGreaterThan(-1);
+			expect(b.lastIndexOf('background:'), `${sel}: background shorthand after background-clip`).toBeLessThan(clip);
+		}
+	});
+
 	it('no ::after halo stands in for the hit box on the fixed Home targets any more', () => {
 		const home = read('src/routes/(app)/+page.svelte');
 		expect(home).not.toMatch(/\.gear::after/);

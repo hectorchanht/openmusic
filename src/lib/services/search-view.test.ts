@@ -46,7 +46,7 @@ describe('the search page is wired to searchView', () => {
 		expect(page).toMatch(/view === 'empty-pending'/);
 		expect(page).toMatch(/t\('search\.stillChecking'\)/);
 		expect(page).toMatch(/t\('search\.noExact'/);
-		expect(page).toMatch(/hasExactMatch\(results, kw\)/);
+		expect(page).toMatch(/let exactMissQ = \$derived\(activeQ && results\.length > 0 && !hasExactMatch\(results, activeQ\)/);
 		expect(page).toMatch(/EMPTY_DEADLINE_MS/);
 	});
 	it('the old gate that hid streamed results behind the skeleton is gone', () => {

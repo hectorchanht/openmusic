@@ -103,8 +103,11 @@
 	// search says "no results" (+ "still checking" while slow sources are out) instead of holding
 	// the skeleton until the slowest proxy gives up. searchView() is the one decision.
 	let pastEmptyDeadline = $state(false);
-	// the settled query whose results hold no exact match ('' = none / matched): hasExactMatch().
-	let exactMissQ = $state('');
+	// the query whose results are on screen; the "no exact match" note is derived from it LIVE, so
+	// it shows as soon as the streamed partials are all near-misses (not only after the slowest
+	// source settles) and goes away if an exact hit streams in later.
+	let activeQ = $state('');
+	let exactMissQ = $derived(activeQ && results.length > 0 && !hasExactMatch(results, activeQ) ? activeQ : '');
 	let emptyDeadlineTimer: ReturnType<typeof setTimeout> | undefined;
 
 	// Resolve after the remainder of the dwell floor (0 if the floor already elapsed). A
@@ -266,6 +269,7 @@
 		// back to empty (onSuggestInput) — strip ?q= so the address bar stops naming a search that
 		// is no longer on screen. An empty value DELETES the param (the url-tab D-5 default rule).
 		committedQ = '';
+		activeQ = '';
 		syncTabUrl('q', '', '');
 	}
 
@@ -525,7 +529,7 @@
 		const startedAt = Date.now();
 		searched = true;
 		pastEmptyDeadline = false;
-		exactMissQ = '';
+		activeQ = kw;
 		clearTimeout(emptyDeadlineTimer);
 		emptyDeadlineTimer = setTimeout(() => {
 			if (myAc === ac) pastEmptyDeadline = true;
@@ -558,7 +562,6 @@
 				// quick-261122-pseudo: a settled ZERO-result search is a search_miss (the 包羅萬有
 				// gap list). A thrown/aborted search never reports — only a genuine empty answer.
 				if (results.length === 0) trackSearchMiss(kw);
-				exactMissQ = results.length > 0 && !hasExactMatch(results, kw) ? kw : '';
 				const top = results[0];
 				if (top && top.uid !== lastPrewarmedUid) {
 					lastPrewarmedUid = top.uid;
@@ -643,6 +646,7 @@
 			// put its ?q= back here too — the address bar names the query on screen and a reload
 			// re-runs it. On a matching ?q= link this re-writes the same value (harmless).
 			committedQ = searchSession.q;
+			activeQ = searchSession.q;
 			syncTabUrl('q', searchSession.q, '');
 			// quick-261122-rules: re-pin on tab-return — a song liked/downloaded since the search
 			// ran must sit on top of the restored list too (rank order otherwise untouched).
@@ -943,7 +947,7 @@
 		{/if}
 	</div>
 {:else}
-	{#if exactMissQ && !loading && results.length > 0}
+	{#if exactMissQ}
 		<!-- openmusic-pilot-fixes #4: a nonsense query comes back as fuzzy near-misses; say so. -->
 		<p class="muted no-exact">{t('search.noExact', { q: exactMissQ })}</p>
 	{/if}

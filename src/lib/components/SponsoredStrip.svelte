@@ -62,9 +62,10 @@
 		padding: 7px 11px;
 		border: 11px solid transparent;
 		border-inline-width: 0;
-		background-clip: padding-box;
 		border-radius: 999px;
 		background: #F0A832;
+		/* AFTER the background shorthand, which would reset it to border-box. */
+		background-clip: padding-box;
 		color: #000000;
 		text-decoration: none;
 		white-space: nowrap;
