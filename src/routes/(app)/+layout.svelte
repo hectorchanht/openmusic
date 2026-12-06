@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, tick, untrack, type Component } from 'svelte';
+	import { watchKeyboard } from '$lib/services/keyboard-open';
 	import { shouldEnterTv, TV_OPTOUT_KEY } from '$lib/services/tv-nav';
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
 	import { page } from '$app/state';
@@ -266,6 +267,11 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		host?.action?.();
 		host = null;
 	}
+
+	// openmusic-pilot-fixes-2026-11-30 #8: while the on-screen keyboard is up, the floating
+	// mini-player + tab bar step aside so the list above the keyboard gets the room.
+	let kbdOpen = $state(false);
+	onMount(() => watchKeyboard((open) => (kbdOpen = open)));
 
 	onMount(() => {
 		library.load();
@@ -572,7 +578,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 
 </script>
 
-<div class="app">
+<div class="app" class:kbd-open={kbdOpen}>
 	<!-- OFFL-03 / D-09: global offline indicator — a thin unobtrusive banner shown whenever the
 	     app is offline (driven by the online store). Purely ADDITIVE to the shell; it never forces
 	     a navigation or redirect (D-09 — the user is never yanked between tabs). "Don't bloat" (D-10). -->
@@ -916,6 +922,13 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	   fills edge to edge, which is the ask, while a 3440px ultrawide does not stretch a CompactRow
 	   to 3400px (that reads as broken, not generous).
 	   ponytail: hard cap. Revisit only if someone actually runs this on an ultrawide. */
+	/* openmusic-pilot-fixes #8: keyboard up (phone / tablet layouts only — the desktop rail is not
+	   floating chrome): no mini-player, no tab bar, no space reserved for them. */
+	@media (max-width: 1023.98px) {
+		.app.kbd-open { padding-bottom: 0; }
+		.app.kbd-open > .tabbar,
+		.app.kbd-open > :global(.nowbar) { display: none; }
+	}
 	@media (min-width: 1024px) {
 		.content {
 			max-width: 1920px;
