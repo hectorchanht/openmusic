@@ -70,6 +70,9 @@
 					{#if o.locked}<span class="lock"><Lock size={15} /></span>{/if}
 				</span>
 				<span class="cap">{o.label}</span>
+				<!-- openmusic-pilot-fixes-2026-11-30 #7: a locked option SAYS how it unlocks (the
+				     pilot saw a bare lock glyph); tapping it still opens the support sheet. -->
+				{#if o.locked && o.lockLabel}<span class="lock-hint">{o.lockLabel}</span>{/if}
 			</button>
 		{/each}
 	</div>
@@ -193,6 +196,13 @@
 	}
 	.card.locked .mock {
 		position: relative;
+	}
+	.lock-hint {
+		display: block;
+		font-size: 0.6875rem;
+		line-height: 1.25;
+		color: var(--color-text-muted);
+		text-align: center;
 	}
 	.lock {
 		position: absolute;

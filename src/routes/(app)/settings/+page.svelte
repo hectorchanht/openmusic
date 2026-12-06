@@ -189,8 +189,8 @@
 			options={[
 				{ v: 'dark' as Theme, label: t('settings.themeDark'), preview: darkCard },
 				{ v: 'light' as Theme, label: t('settings.themeLight'), preview: lightCard },
-				{ v: 'gold' as Theme, label: t('settings.themeGold'), preview: goldCard, locked: !supporter, lockLabel: t('settings.themeLocked') },
-				{ v: 'sakura' as Theme, label: t('settings.themeSakura'), preview: sakuraCard, locked: !supporter, lockLabel: t('settings.themeLocked') }
+				{ v: 'gold' as Theme, label: t('settings.themeGold'), preview: goldCard, locked: !supporter, lockLabel: t('settings.themeUnlockHint') },
+				{ v: 'sakura' as Theme, label: t('settings.themeSakura'), preview: sakuraCard, locked: !supporter, lockLabel: t('settings.themeUnlockHint') }
 			]}
 		/>
 		</div>
