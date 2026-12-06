@@ -11,6 +11,7 @@ import { sleep } from '$lib/proxy/http';
 import { cached, evictCached, __clearSearchCache } from './ttl-cache';
 import { matchKey, cjkSearchQuery } from './dedupe';
 import { scoreMatch } from './score-match';
+import { lyricsOvhLrc } from './lyrics-ovh';
 import { walkSource } from './fallback';
 import { readResolveCache, registerServedResolve } from './resolve-cache-client';
 import { logAction } from '$lib/stores/actionLog.svelte';
@@ -619,7 +620,7 @@ async function resolveTrackDetails(
  * (never a fan-out), AbortSignal-honoring, and never-throws (returns null on any failure).
  */
 async function crossSourceLyric(track: Track, signal: AbortSignal): Promise<string | null> {
-	return lyricWalk(track.artist || '', track.title || '', track.source, signal);
+	return lyricWalk(track.artist || '', track.title || '', track.source, signal, track.duration);
 }
 
 /**
@@ -631,7 +632,8 @@ async function lyricWalk(
 	artist: string,
 	title: string,
 	skipSource: SourceId | null,
-	signal: AbortSignal
+	signal: AbortSignal,
+	durationSec = 0
 ): Promise<string | null> {
 	try {
 		if (!artist && !title) return null;
@@ -647,7 +649,12 @@ async function lyricWalk(
 			if (lrc) return lrc;
 			// dry / lyric-less — advance to the next lyric-capable source (bounded walk).
 		}
-		return null;
+		// quick-261206-lovh (top-picks API #1): LAST rung — Lyrics.ovh, METADATA ONLY (a bare
+		// string, never an audioUrl). Reached only after every CN/JOOX source came back dry, so the
+		// main lyric path is untouched; it returns unsynced text shaped into an estimated LRC.
+		// Never throws, honours `signal`, and play() reaches it only via the deferred backfill.
+		if (signal.aborted) return null;
+		return await lyricsOvhLrc(artist, title, durationSec, signal);
 	} catch {
 		// Best-effort — any failure (abort, source throw, drift) leaves the primary track lyric-less.
 		return null;
@@ -712,9 +719,10 @@ async function lyricFromSource(
 export async function lyricByName(
 	artist: string,
 	title: string,
-	signal: AbortSignal
+	signal: AbortSignal,
+	durationSec = 0
 ): Promise<string | null> {
-	return lyricWalk(artist, title, null, signal);
+	return lyricWalk(artist, title, null, signal, durationSec);
 }
 
 /** One offered LRC: the text plus the source that produced it (the picker row's label). */

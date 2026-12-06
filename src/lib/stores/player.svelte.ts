@@ -1397,7 +1397,7 @@ class Player {
 		// returns a bare `string | null`, so there is no shape here that could hand a device track an
 		// audioUrl. Same two guards, same best-effort catch, same lrc-only patch.
 		if (isDeviceUid(uid)) {
-			void lyricByName(track.artist, track.title, combinedSignal(Player.LYRIC_WALK_TIMEOUT_MS))
+			void lyricByName(track.artist, track.title, combinedSignal(Player.LYRIC_WALK_TIMEOUT_MS), track.duration)
 				.then((lrc) => {
 					if (myGen !== this.playGen) return; // track changed mid-walk — discard
 					if (this.current?.uid !== uid) return; // current moved on — discard

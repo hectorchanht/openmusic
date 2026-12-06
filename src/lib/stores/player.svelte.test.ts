@@ -9506,11 +9506,10 @@ describe('player.play — offline-served enrichment (Phase 37, 37-D-01..07)', ()
 		await flush();
 		await flush();
 
-		expect(mockLyricByName).toHaveBeenCalledExactlyOnceWith(
-			'Adele',
-			'Hello',
-			expect.any(AbortSignal)
-		);
+		// quick-261206-lovh: a 4th arg (track.duration) now rides along for the Lyrics.ovh rung's
+		// estimated timing — pin the first three exactly, as before.
+		expect(mockLyricByName).toHaveBeenCalledOnce();
+		expect(mockLyricByName.mock.calls[0].slice(0, 3)).toEqual(['Adele', 'Hello', expect.any(AbortSignal)]);
 		expect(mockResolveCover).toHaveBeenCalledTimes(1);
 		expect(mockEnsure).not.toHaveBeenCalled(); // 34-D-01 holds on the fallback path too
 		expect(player.current?.lrc).toBe('[00:05]by-name');
@@ -9569,11 +9568,10 @@ describe('player.play — offline-served enrichment (Phase 37, 37-D-01..07)', ()
 		await flush();
 		await flush();
 
-		expect(mockLyricByName).toHaveBeenCalledExactlyOnceWith(
-			'Recovered',
-			'Name',
-			expect.any(AbortSignal)
-		);
+		// quick-261206-lovh: a 4th arg (track.duration) now rides along for the Lyrics.ovh rung's
+		// estimated timing — pin the first three exactly, as before.
+		expect(mockLyricByName).toHaveBeenCalledOnce();
+		expect(mockLyricByName.mock.calls[0].slice(0, 3)).toEqual(['Recovered', 'Name', expect.any(AbortSignal)]);
 		expect(mockResolveCover).toHaveBeenCalledWith(
 			expect.objectContaining({ artist: 'Recovered', title: 'Name' })
 		);
