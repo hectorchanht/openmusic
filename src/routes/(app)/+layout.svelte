@@ -638,12 +638,9 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	     expanded now-playing. Driven by the shared sleepTimer.sheetOpen flag (TIMER-01). -->
 	<SleepTimerSheet />
 
-	<!-- quick-261122-voice: the AI voice button floats above the now-bar on every tab (default
-	     ON — the elderly design target must find it untaught). Hidden under NowPlaying, Car Mode
-	     and while its own sheet is open; the sheet is mounted once, driven by voice.open. -->
-	{#if settings.showVoiceButton && !player.expanded && !carMode.active && !voice.open}
-		<VoiceButton />
-	{/if}
+	<!-- quick-261122-voice: the AI voice sheet is mounted once, driven by voice.open. The button
+	     itself is DOCKED in the tab bar below (openmusic-pilot-fixes-2026-11-30 #2): a floating
+	     button over the page covered row kebabs, result rows and the text-size slider. -->
 	<VoiceSheet />
 
 	<!-- Donor wall (2026-10-14 donor-wall-ui): mounted ONCE, UNGATED — opened from the
@@ -737,6 +734,13 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 				<span class="ic"><Icon size={20} fill={active ? 'currentColor' : 'none'} strokeWidth={active ? 1.5 : 2} /></span>
 			</a>
 		{/each}
+		<!-- openmusic-pilot-fixes-2026-11-30 #2: the AI voice button lives IN the nav (default ON,
+		     still on every tab, still the biggest target in the bar) instead of floating over the
+		     page, so it can never sit on top of another control. The nav is already absent under
+		     NowPlaying, Car Mode and an open keyboard, which is exactly when the button hid before. -->
+		{#if settings.showVoiceButton}
+			<VoiceButton />
+		{/if}
 	</nav>
 	<!-- audio element lives in the ROOT layout (persists across navigation) -->
 </div>
@@ -782,9 +786,10 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		align-items: center;
 		background: var(--color-bg);
 		border-top: 1px solid var(--color-border);
-		padding-bottom: env(safe-area-inset-bottom);
 		z-index: 21;
-		padding: 8px;
+		/* openmusic-pilot-fixes #1: 4px block padding leaves each tab a 48px-tall box (was 8px →
+		   40px tabs, under the Android touch floor). */
+		padding: 4px 8px;
 	}
 	/* quick-260919-oc6 — the npfix gate, as a class instead of an `{#if}`. Identical effect below
 	   1024px: display:none generates no box, paints nothing, and removes the nav from the tab
@@ -796,6 +801,9 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		display: flex;
 		flex-direction: column;
 		align-items: center;
+		justify-content: center;
+		align-self: stretch;
+		min-height: var(--tap-min);
 		gap: 2px;
 		font-size: 0.6875rem; /* quick-261103-pga: was 0.625rem (10px) — too small for Indic/CJK labels */
 		color: var(--color-text-muted);

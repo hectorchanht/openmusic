@@ -54,15 +54,19 @@
 		font-size: 0.6875rem; /* 11px; quick-261102-sfc: rem-only font sizes */
 		font-weight: 700;
 		line-height: 1;
+		/* openmusic-pilot-fixes #1: the <a> box itself meets the 48px floor (a11y node bounds);
+		   the gold pill stays ~26px tall as the padding box inside an 11px transparent border. */
+		display: inline-flex;
+		align-items: center;
+		min-height: var(--tap-min);
 		padding: 7px 11px;
+		border: 11px solid transparent;
+		border-inline-width: 0;
+		background-clip: padding-box;
 		border-radius: 999px;
 		background: #F0A832;
 		color: #000000;
 		text-decoration: none;
 		white-space: nowrap;
 	}
-	/* quick-261102-sfc: Android 48dp touch floor. The pill is ~25px tall (11px × line-height 1 +
-	   7px × 2); a 12px vertical extension gives a 49px hit band that the <a> owns for hit-testing.
-	   x stays 0 so the neighbouring gear's own hit box is never overlapped. */
-	.tip-btn::after { content: ''; position: absolute; inset: -12px 0; }
 </style>

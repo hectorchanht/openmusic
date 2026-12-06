@@ -24,6 +24,10 @@
   --radius-lg: 18px;
   --radius-full: 9999px;
 
+  /* openmusic-pilot-fixes-2026-11-30 #1: the Android 48dp touch floor as ONE token. Interactive
+     boxes size to it themselves (not via a ::after halo) because accessibility scanners and
+     TalkBack read the element box, never a pseudo-element. Pinned by tap-floor.test.ts. */
+  --tap-min: 48px;
   --nowbar-h: 64px;
   --tabbar-h: 56px;
   /* quick-260919-et3 (D-1, D-3): width of the DESKTOP left rail — the same `<nav class="tabbar">`

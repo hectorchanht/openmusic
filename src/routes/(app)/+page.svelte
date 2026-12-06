@@ -1874,10 +1874,11 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 	.top-actions { display: flex; align-items: center; gap: 8px; }
 	.brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1.35rem; }
 	.brand-music { color: var(--color-primary); }
-	.gear { position: relative; background: none; border: none; color: var(--color-text); cursor: pointer; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; transition: opacity 0.15s ease; }
+	/* openmusic-pilot-fixes #1: the BOX is the 48px floor (a11y node bounds), the visible 38px
+	   hover circle is the padding box inside a 5px transparent border. */
+	.gear { position: relative; background: none; border: 5px solid transparent; background-clip: padding-box; color: var(--color-text); cursor: pointer; width: var(--tap-min); height: var(--tap-min); display: grid; place-items: center; border-radius: 50%; transition: opacity 0.15s ease; }
 	/* quick-261102-sfc: Android 48dp touch floor (PRODUCT.md: APK is first-class); hit box only,
 	   glyph/circle unchanged — the ::after belongs to the button for hit-testing. 38 + 2×5 = 48. */
-	.gear::after { content: ''; position: absolute; inset: -5px; }
 	.gear:hover { background: var(--color-surface-2); }
 	.searchpill {
 		width: 100%; text-align: start; background: var(--color-surface-2);
@@ -1903,8 +1904,8 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		min-height: 44px;
-		margin: 14px 16px 14px 0;
+		min-height: var(--tap-min);
+		margin: 12px 16px 12px 0;
 		padding: 0;
 		padding-inline-end: 6px;
 		background: none;
@@ -1947,9 +1948,11 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 	.ph-cell { aspect-ratio: 1 / 1; border-radius: var(--radius-md); }
 	/* quick-261006-ico: icon-only ghost circles (40px targets) — the Randomize / Retry labels
 	   now live in aria-label + title. The Randomize glyph spins while a refresh is in flight. */
+	/* openmusic-pilot-fixes #1: 48px box (a11y node bounds); the visible 40px ring is an inset
+	   shadow on the padding box inside a 4px transparent border — same look, real hit box. */
 	.more, .retry {
-		background: none; border: 1px solid var(--color-border); color: var(--color-text-muted);
-		width: 40px; height: 40px; padding: 0; border-radius: 50%; cursor: pointer;
+		background: none; border: 4px solid transparent; background-clip: padding-box; box-shadow: inset 0 0 0 1px var(--color-border); color: var(--color-text-muted);
+		width: var(--tap-min); height: var(--tap-min); padding: 0; border-radius: 50%; cursor: pointer;
 		display: inline-grid; place-items: center; transition: opacity 0.15s ease;
 		vertical-align: middle;
 		position: relative;
@@ -1959,7 +1962,6 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 	   quick-261102-syk: the old "40 + 2×4 = 48" was wrong — app.css sets `* { box-sizing:
 	   border-box }`, so the 40px box includes the 1px border and an absolute ::after resolves
 	   against the 38px PADDING box: 38 + 2×4 = 46. Now 38 + 2×5 = 48. */
-	.more::after, .retry::after { content: ''; position: absolute; inset: -5px; }
 	.more:disabled { opacity: 0.55; cursor: default; }
 	/* :global(svg) — the svg is rendered by the Lucide component, same idiom as
 	   `.subhead-nav :global(.subhead-chev)` below. */

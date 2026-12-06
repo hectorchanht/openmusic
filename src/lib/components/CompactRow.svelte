@@ -210,13 +210,13 @@ import { sizedCover, ROW_COVER_PX } from '$lib/services/cover-size';
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		min-height: 44px;
+		min-height: var(--tap-min);
 		/* quick-261116-perf: same rendering virtualization as SongRow — off-screen rows
 		   skip layout+paint in long lists (home shelves mount ~700 of these). 44px is
 		   the row's real height (min-height pins it; the 40px cover fits inside), and
 		   `auto` lets the browser substitute the measured height after first render. */
 		content-visibility: auto;
-		contain-intrinsic-size: auto 44px;
+		contain-intrinsic-size: auto 48px;
 	}
 	.crow {
 		flex: 1;
@@ -224,7 +224,7 @@ import { sizedCover, ROW_COVER_PX } from '$lib/services/cover-size';
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		min-height: 44px;
+		min-height: var(--tap-min);
 		padding: 0;
 		background: none;
 		border: none;
@@ -313,8 +313,8 @@ import { sizedCover, ROW_COVER_PX } from '$lib/services/cover-size';
 	}
 	.opt {
 		flex: none;
-		width: 44px;
-		height: 44px;
+		width: var(--tap-min);
+		height: var(--tap-min);
 		display: grid;
 		place-items: center;
 		background: none;
