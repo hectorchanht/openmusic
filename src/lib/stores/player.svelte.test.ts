@@ -11232,3 +11232,50 @@ describe('PLAYSTATE-ICON PLAY-TRUTH: ⏸ only while sound really comes out (Hect
 		expect(mockEnsure).toHaveBeenCalled(); // in-place re-resolve (same song, same position)
 	});
 });
+
+// openmusic-tubehaus-resolver (2026-12-06) — chain item (e): the downloaded copy is ALWAYS first,
+// ahead of every edge tier (TubeHaus included). TubeHaus lives behind /api/ytmusic/stream on the
+// edge, so "downloaded wins over TubeHaus" means: a downloaded ytmusic song never resolves a
+// stream URL and never touches /api/ytmusic/stream at all — it plays its local blob.
+describe('TUBEHAUS CHAIN (e) — a downloaded copy beats every edge resolver tier', () => {
+	let el: ReturnType<typeof makeFakeAudio>;
+	beforeEach(() => {
+		// the REAL play() (the top-level beforeEach mocks it), headless — same setup as the prefetch suites
+		(player.play as unknown as { mockRestore(): void }).mockRestore?.();
+		mockEnsure.mockReset();
+		player.current = null;
+		player.queue = [];
+		vi.stubGlobal('navigator', {
+			onLine: true,
+			mediaSession: { metadata: null, playbackState: 'none', setPositionState() {}, setActionHandler() {} }
+		});
+		vi.stubGlobal('MediaMetadata', FakeMediaMetadata);
+		vi.spyOn(library, 'adoptCover').mockImplementation(() => {});
+		el = makeFakeAudio();
+		player.attach(el as unknown as HTMLAudioElement);
+	});
+
+	it('a downloaded ytmusic track plays its blob: no ensureTrackDetails, no /api/ytmusic/stream fetch', async () => {
+		const fetchSpy = vi.fn(async (_u: unknown) => {
+			throw new Error('network must not be touched for a downloaded song');
+		});
+		vi.stubGlobal('fetch', fetchSpy);
+		const yt: Track = { ...stub('ytmusic', 'dQw4w9WgXcQ', 'Rick Astley', 'Never Gonna Give You Up') };
+		vi.spyOn(library, 'downloadUidFor').mockImplementation((t: Track) => (t.uid === yt.uid ? yt.uid : null));
+		mockBlobGet.mockResolvedValue(new Blob(['local-aac-bytes']));
+		player.queue = [yt];
+
+		await player.play(yt, { fresh: false });
+		await flush();
+
+		expect(mockBlobGet).toHaveBeenCalledWith(yt.uid);
+		// No PLAY-PATH resolve (the one that produces the stream URL → /api/ytmusic/stream → edge
+		// tiers). The only resolve allowed is the out-of-band lyrics backfill, which never sets src.
+		const streamResolves = mockEnsure.mock.calls.filter(
+			(c) => !(c[0] as Track & { lrcUnresolved?: boolean })?.lrcUnresolved
+		);
+		expect(streamResolves).toHaveLength(0);
+		expect(fetchSpy.mock.calls.some(([u]) => String(u).includes('/api/ytmusic/stream'))).toBe(false);
+		expect(String(el.src).startsWith('blob:')).toBe(true); // the local file, not a stream URL
+	});
+});

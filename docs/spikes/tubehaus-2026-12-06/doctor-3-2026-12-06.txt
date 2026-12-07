@@ -1,0 +1,12 @@
+[ok  ] WARP proxy             disabled (HT_YT_PROXY empty): YouTube is reached directly
+[ok  ] YouTube reachable      direct
+[ok  ] Search                 20 results
+[engine] video jNQXAC9IVRw via VISIONOS, 11 streams 950ms
+[ok  ] Video lookup           'Me at the zoo' -> 11 streams via VISIONOS
+[ok  ] Stream download        10000 of 10000 bytes
+[ok  ] yt-dlp (live streams)  /opt/homebrew/bin/yt-dlp
+[ok  ] ffmpeg (HD downloads)  /opt/homebrew/bin/ffmpeg
+[warn] whisper (live captions) not configured (HT_WHISPER_BIN / HT_WHISPER_MODEL)
+[ok  ] State directory        /Users/muse/tubehaus-spike/state
+
+All required checks passed.

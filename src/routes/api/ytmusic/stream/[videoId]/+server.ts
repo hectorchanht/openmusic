@@ -43,6 +43,17 @@ import {
 	playabilityInfo,
 	selectAudioFormat
 } from '$lib/proxy/ytmusic';
+// openmusic-tubehaus-resolver (2026-12-06): the TubeHaus tier — ONE module owns every TubeHaus call.
+// Chain: downloaded copy (client, always first) → edge full-audio cache → TUBEHAUS → VISIONOS edge
+// resolve (kept, never removed) → 503 → the client's Fallback Interlude + background retry.
+import {
+	fetchTubehausMedia,
+	logTier,
+	resolveViaTubehaus,
+	type TubehausEnv,
+	type TubehausSkip,
+	type YtStreamTier
+} from '$lib/proxy/tubehaus';
 
 // googlevideo 403s ~1 in 6 edge byte fetches (sampled on prod 2026-10-04) even though the player said
 // OK — the url is IP-locked and a Worker's subrequests do not always leave from the same IP. A fresh
@@ -136,7 +147,8 @@ async function serveFromAudioCache(
 			...corsHeaders(origin),
 			'content-type': 'audio/mp4',
 			'Accept-Ranges': 'bytes',
-			'x-ytmusic-cache': 'hit'
+			'x-ytmusic-cache': 'hit',
+			'x-ytmusic-tier': 'cache'
 		};
 		if (!range) {
 			headers['Content-Length'] = String(bytes.byteLength);
@@ -217,14 +229,37 @@ export const GET: RequestHandler = async ({ params, request, platform }) => {
 	const cache = edgeCache();
 	if (cache) {
 		const cached = await serveFromAudioCache(cache, videoId, range, origin);
-		if (cached) return cached;
+		if (cached) {
+			logTier(videoId, 'cache', null);
+			return cached;
+		}
 	}
 
 	let res: Response | null = null;
 	let urlCacheHit = false;
+	// TubeHaus tier — tried before VISIONOS. Unconfigured / health-down / ≤3 s timeout / non-AAC →
+	// thSkip records why and the VISIONOS flow below runs exactly as before (user never notices).
+	let tier: YtStreamTier = 'none';
+	let thSkip: TubehausSkip | 'served' = 'unconfigured';
+	const env = platform?.env as TubehausEnv | undefined;
+	const th = await resolveViaTubehaus(videoId, env, cache, platform?.ctx);
+	if (th.ok) {
+		const media = await fetchTubehausMedia(th.url, env, upstreamHeaders, cache);
+		if (media.ok) {
+			res = media.res;
+			tier = 'tubehaus';
+			thSkip = 'served';
+		} else thSkip = media.reason;
+	} else thSkip = th.reason;
+	// Every non-200 answer below still says which tiers were tried (the metric that shows whether
+	// TubeHaus is pulling its weight, and why it was skipped).
+	const tierHeaders = (t: YtStreamTier): Record<string, string> => {
+		logTier(videoId, t, thSkip);
+		return { 'x-ytmusic-tier': t, 'x-ytmusic-tubehaus': thSkip };
+	};
 	// quick-261024-ytu: a cached resolved URL lets this invocation skip the gated player call
 	// entirely. Any non-OK media answer invalidates the entry and falls through live.
-	if (cache && (range === null || SINGLE_RANGE_SHAPE.test(range.trim()))) {
+	if (tier !== 'tubehaus' && cache && (range === null || SINGLE_RANGE_SHAPE.test(range.trim()))) {
 		const cachedUrl = await readCachedStreamUrl(cache, videoId);
 		if (cachedUrl) {
 			try {
@@ -241,7 +276,8 @@ export const GET: RequestHandler = async ({ params, request, platform }) => {
 			}
 		}
 	}
-	for (let attempt = 0; attempt < URL_ATTEMPTS && !urlCacheHit; attempt++) {
+	if (urlCacheHit) tier = 'visionos-urlcache';
+	for (let attempt = 0; attempt < URL_ATTEMPTS && tier === 'none'; attempt++) {
 		// 1+2. VISIONOS player POST (cached anonymous visitorData), retried on the bot gate with a
 		// fresh token per retry (callPlayerGated, quick-261024-ytg). The visitorData promise goes
 		// IN — the await lives inside callPlayer's try, so a getVisitorData throw is a graceful
@@ -255,7 +291,7 @@ export const GET: RequestHandler = async ({ params, request, platform }) => {
 			// plain curl instead of a guess (they are upstream strings, header-sanitized in
 			// playabilityInfo; visitorData / the signed url are NEVER exposed, T-27-03-02).
 			const info = playabilityInfo(json);
-			const headers: Record<string, string> = { ...corsHeaders(origin) };
+			const headers: Record<string, string> = { ...corsHeaders(origin), ...tierHeaders('none') };
 			if (info.status) headers['x-ytmusic-playability'] = info.status;
 			if (info.reason) headers['x-ytmusic-reason'] = info.reason;
 			return new Response('ytmusic: player not OK', { status: 503, headers });
@@ -266,7 +302,7 @@ export const GET: RequestHandler = async ({ params, request, platform }) => {
 		if (!streamUrl) {
 			return new Response('ytmusic: no playable AAC format', {
 				status: 503,
-				headers: corsHeaders(origin)
+				headers: { ...corsHeaders(origin), ...tierHeaders('none') }
 			});
 		}
 
@@ -294,15 +330,30 @@ export const GET: RequestHandler = async ({ params, request, platform }) => {
 		try {
 			res = await fetchMedia(streamUrl, upstreamHeaders);
 		} catch {
-			return new Response('ytmusic: upstream error', { status: 503, headers: corsHeaders(origin) });
+			return new Response('ytmusic: upstream error', {
+				status: 503,
+				headers: { ...corsHeaders(origin), ...tierHeaders('none') }
+			});
 		}
-		if (res.status !== 403) break;
+		if (res.status !== 403) {
+			tier = 'visionos';
+			break;
+		}
 		await res.body?.cancel().catch(() => {});
 	}
-	if (!res) return new Response('ytmusic: upstream error', { status: 503, headers: corsHeaders(origin) });
+	if (!res)
+		return new Response('ytmusic: upstream error', {
+			status: 503,
+			headers: { ...corsHeaders(origin), ...tierHeaders('none') }
+		});
+	if (tier === 'none') tier = 'visionos'; // the last 403 attempt — reported (and mapped) below
 
 	// itag 140 is always AAC/mp4 — set the content-type explicitly (the download flow + <audio> rely on it).
-	const outHeaders: Record<string, string> = { ...corsHeaders(origin), 'content-type': 'audio/mp4' };
+	const outHeaders: Record<string, string> = {
+		...corsHeaders(origin),
+		'content-type': 'audio/mp4',
+		...tierHeaders(tier)
+	};
 	if (urlCacheHit) outHeaders['x-ytmusic-urlcache'] = 'hit';
 	if (!res.ok) {
 		// Upstream error bodies are DROPPED, never relayed: Workers decompress a gzip body but keep the
