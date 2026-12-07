@@ -16,9 +16,10 @@
 //
 // Run:  node scripts/yt-doctor.mjs [--tubehaus http://100.67.23.125:3010] [--config path.json]
 //       [--origin https://openmusic.lol] [--todos ~/agent-board/.planning/todos/pending]
-//       [--no-ticket] [--json out.json] [--samples id,id,id]
+//       [--no-ticket] [--json out.json] [--samples id,id,id] [--skip visionos,tubehaus]
 // Exit: 0 green · 1 yellow · 2 red.
-// Scheduled daily by ~/Library/LaunchAgents/lol.openmusic.yt-doctor.plist on Mac32.
+// Scheduled daily: the full leg-by-leg run on Mac32 (~/Library/LaunchAgents/lol.openmusic.yt-doctor.plist,
+// files board tickets) + the production-chain legs in CI (.github/workflows/yt-doctor.yml).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -41,6 +42,10 @@ const TODOS = arg('todos', path.join(os.homedir(), 'agent-board/.planning/todos/
 // Stable, everyday songs (label MV, Cantopop, a long-standing hit) — see docs/spikes/tubehaus-2026-12-06.md.
 const SAMPLES = arg('samples', 'JGwWNGJdvx8,bWxHgHLJlYw,kJQP7kiw5Fk').split(',');
 const PROBE_BYTES = 2 * 1024 * 1024;
+// --skip visionos,tubehaus — legs this host cannot judge fairly (CI: no tailnet to TubeHaus, and a
+// datacenter runner IP is not the edge's egress, so a direct VISIONOS miss there proves nothing).
+const SKIP = new Set((arg('skip', '') || '').split(',').filter(Boolean));
+const skipped = (leg) => ({ leg, probed: false, samples: [] });
 
 // Mirrors of ytmusic-innertube.ts (src/lib/services/yt-doctor.test.ts asserts they stay equal).
 const WEB_REMIX_KEY = 'AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30';
@@ -165,22 +170,34 @@ async function legTubehaus() {
 async function legEdge() {
 	const samples = [];
 	for (const id of SAMPLES) {
-		const t0 = now();
-		try {
-			const r = await fetch(`${ORIGIN}/api/ytmusic/stream/${id}`, { headers: { Range: `bytes=0-${PROBE_BYTES - 1}` }, signal: AbortSignal.timeout(30_000) });
-			const via = r.headers.get('x-ytmusic-tier') ?? (r.headers.get('x-ytmusic-cache') ? 'cache' : undefined);
-			if (!r.ok) {
-				await r.body?.cancel().catch(() => {});
-				samples.push({ videoId: id, ok: false, via, error: `HTTP ${r.status} ${r.headers.get('x-ytmusic-playability') ?? ''} ${r.headers.get('x-ytmusic-reason') ?? ''} tubehaus=${r.headers.get('x-ytmusic-tubehaus') ?? '-'}`.trim(), ms: now() - t0 });
-				continue;
-			}
-			const bytes = await readSome(r);
-			samples.push({ videoId: id, ok: bytes > 0, bytes, via, ms: now() - t0 });
-		} catch (e) {
-			samples.push({ videoId: id, ok: false, error: errText(e), ms: now() - t0 });
+		// The live chain sits behind a per-egress-IP bot gate that bursts (spike: ~27 % per click);
+		// the player's own background retry absorbs a burst, so a sample counts as failed only when
+		// a retry 3 s later fails too (otherwise the daily job is red on noise and gets ignored).
+		let s = await edgeSample(id);
+		if (!s.ok) {
+			await new Promise((r) => setTimeout(r, 3000));
+			const again = await edgeSample(id);
+			s = again.ok ? { ...again, via: `${again.via ?? '?'} (retry; 1st: ${s.error})` } : { ...again, error: `${again.error} (and 1st: ${s.error})` };
 		}
+		samples.push(s);
 	}
 	return { leg: 'edge', probed: true, samples };
+}
+
+async function edgeSample(id) {
+	const t0 = now();
+	try {
+		const r = await fetch(`${ORIGIN}/api/ytmusic/stream/${id}`, { headers: { Range: `bytes=0-${PROBE_BYTES - 1}` }, signal: AbortSignal.timeout(30_000) });
+		const via = r.headers.get('x-ytmusic-tier') ?? (r.headers.get('x-ytmusic-cache') ? 'cache' : undefined);
+		if (!r.ok) {
+			await r.body?.cancel().catch(() => {});
+			return { videoId: id, ok: false, via, error: `HTTP ${r.status} ${r.headers.get('x-ytmusic-playability') ?? ''} ${r.headers.get('x-ytmusic-reason') ?? ''} tubehaus=${r.headers.get('x-ytmusic-tubehaus') ?? '-'}`.replace(/\s+/g, ' ').trim(), ms: now() - t0 };
+		}
+		const bytes = await readSome(r);
+		return { videoId: id, ok: bytes > 0, bytes, via, ms: now() - t0 };
+	} catch (e) {
+		return { videoId: id, ok: false, error: errText(e), ms: now() - t0 };
+	}
 }
 
 async function legSearch() {
@@ -214,7 +231,12 @@ async function repairProbe() {
 }
 
 const at = new Date().toISOString();
-const legs = await Promise.all([legSearch(), legVisionos(), legTubehaus(), legEdge()]);
+const legs = await Promise.all([
+	SKIP.has('search') ? skipped('search') : legSearch(),
+	SKIP.has('visionos') ? skipped('visionos') : legVisionos(),
+	SKIP.has('tubehaus') ? skipped('tubehaus') : legTubehaus(),
+	SKIP.has('edge') ? skipped('edge') : legEdge()
+]);
 const verdict = classify(legs);
 const repair = verdict.states.visionos === 'dead' ? await repairProbe() : null;
 const report = { at, config: CONFIG, verdict, legs, repair };

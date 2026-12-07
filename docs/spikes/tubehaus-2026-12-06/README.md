@@ -27,6 +27,10 @@ WARP or a residential egress to keep these numbers.
 Off-device note: the playback check fetched the proxied stream through the tailnet interface from
 Mac32 itself; ssh to another tailnet machine was refused by the session's permission layer.
 
+Post-deploy re-run (same 30 songs, after this change went live with the tier unconfigured):
+TubeHaus 30/30 again, live edge 26/30 (13.3 % fail, URL cache warm) — no regression from the
+change (`spike-30-postdeploy.jsonl`).
+
 Verdict: spike items 2 and 3 pass → integration done. The data supports TubeHaus **first** in the chain
 (as the brief defaulted), with the egress confound above.
 
@@ -49,6 +53,10 @@ Verdict: spike items 2 and 3 pass → integration done. The data supports TubeHa
   direct VISIONOS, TubeHaus and the live edge probed **leg by leg** with 2 MB of real bytes;
   GREEN / YELLOW (one foot gone) / RED (whole chain); yellow/red files a board ticket with the leg,
   sample and upstream error; a dead VISIONOS leg triggers the repair probe over `playerCandidates`.
+- Schedules: the full leg-by-leg run on Mac32 (`~/Library/LaunchAgents/lol.openmusic.yt-doctor.plist`,
+  09:17 daily, runs latest `main` from a detached worktree, files board tickets) and the
+  production-chain legs in CI (`.github/workflows/yt-doctor.yml`, 07:41 UTC daily; VISIONOS-direct and
+  TubeHaus skipped there). A failed live-edge sample is retried once after 3 s before it counts.
 - Drill (f): `player.clientVersion` set to `0.0.1` in a copy of the table → doctor YELLOW,
   `visionos dead (player HTTP 404)`, TubeHaus 3/3 still streaming, repair probe proposes the working
   row — `drill-f-ticket.txt`.

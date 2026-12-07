@@ -81,7 +81,9 @@ export function classify(legs: LegResult[]): DoctorVerdict {
 			', but one foot is gone';
 	} else {
 		level = 'green';
-		headline = 'GREEN — every leg answered every sample';
+		const skipped = legs.filter((l) => states[l.leg] === 'skipped').map((l) => l.leg);
+		headline =
+			'GREEN — every probed leg answered every sample' + (skipped.length ? ` (not probed here: ${skipped.join(', ')})` : '');
 	}
 	return { level, states, dead, flaky, headline };
 }
