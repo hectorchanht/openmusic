@@ -51,7 +51,7 @@ Verdict: spike items 2 and 3 pass → integration done. The data supports TubeHa
   sample and upstream error; a dead VISIONOS leg triggers the repair probe over `playerCandidates`.
 - Drill (f): `player.clientVersion` set to `0.0.1` in a copy of the table → doctor YELLOW,
   `visionos dead (player HTTP 404)`, TubeHaus 3/3 still streaming, repair probe proposes the working
-  row — `drill-f-ticket.md`.
+  row — `drill-f-ticket.txt`.
 
 ## Production — not switched on (Hector's call)
 
