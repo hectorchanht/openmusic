@@ -21,6 +21,7 @@
     } from "@lucide/svelte";
     import { fade } from "$lib/motion"; // quick-261102-u4t: reduce-motion aware
     import { player, fmtTime } from "$lib/stores/player.svelte";
+    import { openIntent, settleDeferredOpen } from "$lib/services/open-intent";
     import { names } from "$lib/stores/names.svelte";
     import { settings, effectiveTarget } from "$lib/stores/settings.svelte";
     // quick-261116-lyrux (Fix 2): the generated-translation publication (NpLyrics
@@ -324,10 +325,23 @@
     // quick-260920-nyq: computed ONCE — the truthiness test and the url() previously restated the
     // same expression twice (the same defect quick-260915-w4f fixed in NowPlaying's cellBg).
     const npCover = $derived(player.displayCover ?? np?.cover);
+    // openmusic-pilot-fixes-2026-11-30 #5: a tap while the first track is still resolving is
+    // KEPT (deferred), not dropped by a disabled button — it opens Now Playing the moment the
+    // track becomes current, and is forgotten if the resolve fails (open-intent.ts).
+    let wantOpen = $state(false);
     function handleOpen() {
-        if (onOpen) onOpen();
-        else player.expand();
+        if (onOpen) return onOpen();
+        const intent = openIntent(!!player.current, !!player.pendingTrack);
+        if (intent === "open") player.expand();
+        else if (intent === "defer") wantOpen = true;
     }
+    $effect(() => {
+        if (!wantOpen) return;
+        const next = settleDeferredOpen(!!player.current, !!player.pendingTrack);
+        if (next === "wait") return;
+        wantOpen = false;
+        if (next === "open") player.expand();
+    });
 
     // quick-261116-dtap: the cover double-tap dive. Feedback = the haptic tick (the
     // settings-gated leaf — the toggle reaches it via the settings store seam), the
@@ -434,7 +448,7 @@
         <button
             class="np-open"
             aria-label={t("nowbar.openNowPlaying")}
-            disabled={resolving}
+            aria-busy={resolving}
             onclick={handleOpen}
             oncontextmenu={openBarMenu}
             use:longpress
@@ -721,8 +735,8 @@
     /* quick-260809-mvz: no reduced-motion slowdown. The rail ran at 2.2s instead of 1.1s under the
        OS pref, which is the same "still working" signal moving at half speed for no benefit — it
        runs at one speed everywhere now, like the spinner it sits next to. */
-    .np-open[disabled] {
-        cursor: default;
+    .np-open[aria-busy="true"] {
+        cursor: progress;
     }
     /* quick-260809-mvz: the rotation moved OFF the inner <svg> onto .np-spin itself. app.css's
        reduce-motion escape hatch is a `.motion-always` CLASS, and we cannot put a class on the

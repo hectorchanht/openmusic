@@ -24,6 +24,10 @@
   --radius-lg: 18px;
   --radius-full: 9999px;
 
+  /* openmusic-pilot-fixes-2026-11-30 #1: the Android 48dp touch floor as ONE token. Interactive
+     boxes size to it themselves (not via a ::after halo) because accessibility scanners and
+     TalkBack read the element box, never a pseudo-element. Pinned by tap-floor.test.ts. */
+  --tap-min: 48px;
   --nowbar-h: 64px;
   --tabbar-h: 56px;
   /* quick-260919-et3 (D-1, D-3): width of the DESKTOP left rail — the same `<nav class="tabbar">`
@@ -161,6 +165,30 @@ button, a, [role="button"] { -webkit-tap-highlight-color: transparent; }
 	0%, 25% { transform: translateX(0); } /* ~2s hold at the start */
 	75%, 100% { transform: translateX(calc(var(--marquee-sign, -1) * var(--marquee-dx, 0px))); } /* reveal + hold end */
 }
+/* openmusic-pilot-fixes-2026-11-30 #6 — NO STRETCH: a moving title never shows a hard-cut glyph.
+   Pilot run 4 (malik, Pixel 7) caught "棠棣賦 (電視劇《兩京十五日》…" with the first glyph half cut at
+   the left edge and no ellipsis at the right: once the inner span is an inline-block the clip's
+   text-overflow:ellipsis cannot apply, so every still frame was a raw clip. The clip element now
+   masks its edges, and the fade follows the scroll: while holding at the start only the TRAILING
+   edge fades (the "…more" cue an ellipsis would give), while moving both edges fade, at the end
+   only the LEADING edge. Same duration/direction as marquee-scroll, so the two stay in step.
+   Pinned by src/lib/actions/marquee-edge.test.ts. */
+@property --mq-fade-l { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --mq-fade-r { syntax: '<length>'; inherits: false; initial-value: 16px; }
+.marquee-on {
+	--mq-mask: linear-gradient(to right, transparent 0, #000 var(--mq-fade-l), #000 calc(100% - var(--mq-fade-r)), transparent 100%);
+	-webkit-mask-image: var(--mq-mask);
+	mask-image: var(--mq-mask);
+	animation: marquee-fade var(--marquee-dur, 8s) linear infinite alternate;
+}
+:root[dir='rtl'] .marquee-on {
+	--mq-mask: linear-gradient(to left, transparent 0, #000 var(--mq-fade-l), #000 calc(100% - var(--mq-fade-r)), transparent 100%);
+}
+@keyframes marquee-fade {
+	0%, 25% { --mq-fade-l: 0px; --mq-fade-r: 16px; }
+	30%, 70% { --mq-fade-l: 16px; --mq-fade-r: 16px; }
+	75%, 100% { --mq-fade-l: 16px; --mq-fade-r: 0px; }
+}
 /* quick-260809-mvz: the marquee is deliberately NOT gated by @media (prefers-reduced-motion:
    reduce) any more. A clipped title is UNREADABLE while static, so the scroll carries information
    rather than polish — same call as .tap-bouncing below. It also survives the app's own
@@ -194,6 +222,11 @@ button, a, [role="button"] { -webkit-tap-highlight-color: transparent; }
    both are !important. quick-260809-mvz. */
 :root[data-reduce-motion] .marquee-on .marquee-inner {
 	animation: marquee-scroll var(--marquee-dur, 8s) linear infinite alternate !important;
+}
+/* openmusic-pilot-fixes #6: the edge fade moves with the scroll, so it survives too (0,3,0), after
+   the blanket rule's equal (0,3,0) — later wins. */
+:root[data-reduce-motion] .marquee-on {
+	animation: marquee-fade var(--marquee-dur, 8s) linear infinite alternate !important;
 }
 
 /* Global loading-skeleton placeholder. Add `.sk` to any element (sized to match the real
