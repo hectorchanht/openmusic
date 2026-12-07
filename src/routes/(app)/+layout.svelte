@@ -16,6 +16,7 @@
 	import { online } from '$lib/stores/online.svelte';
 	import { swUpdate } from '$lib/stores/swUpdate.svelte';
 	import { LANDING_PATHS } from '$lib/services/home-layout';
+	import { parseGameLink } from '$lib/services/game-deep-link';
 	// quick-260919-oc6: the nav's active-match rule, shared with the library page's allowlist.
 	import { navActive, navRetapAction, shouldInterceptNavClick } from '$lib/services/library-tabs';
 import { navSignals } from '$lib/stores/nav-signals.svelte';
@@ -344,8 +345,11 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		} catch {
 			/* storage blocked — the query param alone decides this visit */
 		}
+		// quick-261207-sblink: a `?game=` deep link is a deep link like `?play=` — no TV/landing hop.
+		const gameLink = parseGameLink(location.search) !== null;
 		const enterTv =
 			!new URLSearchParams(location.search).get('play') &&
+			!gameLink &&
 			shouldEnterTv({ ua: navigator.userAgent, pathname: location.pathname, optedOut: tvOptedOut, query: tvQuery });
 		if (enterTv) goto('/tv', { replaceState: true });
 
@@ -353,6 +357,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 			!enterTv &&
 			location.pathname === '/' &&
 			!new URLSearchParams(location.search).get('play') &&
+			!gameLink &&
 			settings.homeLandingTab !== 'home'
 		) {
 			// CR-01 defense-in-depth: only redirect when the lookup resolves to a real path.

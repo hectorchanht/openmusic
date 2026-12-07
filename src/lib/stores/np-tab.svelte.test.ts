@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { npTabRequest, npTabTarget, requestNpTab } from './np-tab.svelte';
+import { npTabRequest, npTabTarget, requestNpTab, takePendingNpTab } from './np-tab.svelte';
 
 // quick-261006-44u seam: TrackMenu's View comments / View related → np-tab store → NowPlaying tab.
 // gapfinder 2026-12-05 found npTabRequest/npTabTarget read by NOTHING: the menu bumped a counter no
@@ -18,6 +18,18 @@ describe('np-tab store', () => {
 		requestNpTab('related');
 		expect(npTabRequest()).toBe(n0 + 2);
 		expect(npTabTarget()).toBe('related');
+	});
+});
+
+describe('SONGBEAT-LINK np-tab pending request (quick-261207-sblink)', () => {
+	it('a request is pending once: the next mount takes it, a later mount does not replay it', () => {
+		requestNpTab('game');
+		expect(takePendingNpTab()).toBe('game');
+		expect(takePendingNpTab()).toBeNull();
+	});
+	it('nothing pending without a request', () => {
+		takePendingNpTab();
+		expect(takePendingNpTab()).toBeNull();
 	});
 });
 

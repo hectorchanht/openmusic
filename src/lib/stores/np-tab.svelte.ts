@@ -9,9 +9,14 @@
 // A LEAF store (no imports): the caller passes everything, so it stays node-testable
 // and cannot form an import cycle.
 
-export type NpTabTarget = 'comments' | 'related';
+// quick-261207-sblink: 'game' — the `?game=songbeat` deep link opens Now Playing on Song Beat.
+export type NpTabTarget = 'comments' | 'related' | 'game';
 
-const _req = $state({ tab: null as NpTabTarget | null, n: 0 });
+// `pending`: a request NowPlaying has not consumed yet. The menu shortcuts fire while the sheet is
+// open (the effect consumes them at once), but the deep link fires BEFORE NowPlaying mounts — and a
+// fresh mount seeds its seen-counter from the current value, so a bare counter bump would be lost.
+// NowPlaying takes a pending request as its initial tab instead (takePendingNpTab).
+const _req = $state({ tab: null as NpTabTarget | null, n: 0, pending: false });
 
 /** Bumped on every request. CALL inside a $effect to react to "show me the tab". */
 export function npTabRequest(): number {
@@ -26,5 +31,13 @@ export function npTabTarget(): NpTabTarget | null {
 /** Ask NowPlaying to switch to `tab` (selectTab also opens the sheet when closed). */
 export function requestNpTab(tab: NpTabTarget): void {
 	_req.tab = tab;
+	_req.pending = true;
 	_req.n++;
+}
+
+/** Consume the unconsumed request, if any: its target once, then null until the next request. */
+export function takePendingNpTab(): NpTabTarget | null {
+	if (!_req.pending) return null;
+	_req.pending = false;
+	return _req.tab;
 }

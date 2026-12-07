@@ -15,7 +15,7 @@
 	import { overlays } from '$lib/stores/overlays.svelte';
 	// quick-260926-qat: the lyrics timing row's "bring into view" counter (see the effect below).
 	import { lyricSyncRequest } from '$lib/stores/lyric-offset.svelte';
-	import { npTabRequest, npTabTarget } from '$lib/stores/np-tab.svelte';
+	import { npTabRequest, npTabTarget, takePendingNpTab } from '$lib/stores/np-tab.svelte';
 	import { t, tMaybeKey } from '$lib/i18n';
 	// Gap 4 (26-10): the LAZY on-demand cross-source variant fetch (26-08) fed to the per-row
 	// version picker — fired ONLY on a trigger tap, never on list render (T-26-10-02).
@@ -97,7 +97,10 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	import { upNextPaneOpen } from '$lib/services/upnext-scroll';
 
 	type Tab = 'queue' | 'lyrics' | 'comments' | 'related' | 'about' | 'game';
-	let tab = $state<Tab>('lyrics');
+	// quick-261207-sblink: a request raised before this mount (the `?game=songbeat` deep link) is the
+	// opening tab; otherwise lyrics as before.
+	const openedOn = untrack(() => takePendingNpTab());
+	let tab = $state<Tab>(openedOn ?? 'lyrics');
 	// quick-260926-qat: PLAIN field (nothing renders it). Snapshot at mount so a request raised while
 	// this component was unmounted (menu opened from the Nowbar / a list row) is not replayed on the
 	// next expand; `tab` already defaults to 'lyrics' on mount, so the row is on screen anyway.
@@ -758,7 +761,9 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	// resting peek height). The grip AND the subnav row both drive this via the same
 	// gripDown/gripMove/gripUp pointer handlers. Mirrors the old live-drag idiom.
 	type SheetState = 'closed' | 'half' | 'full';
-	let sheetState = $state<SheetState>('closed');
+	// quick-261207-sblink: opened on a requested tab → its pane is on screen (half), the same move
+	// selectTab makes from closed; on split layouts the columns are already visible.
+	let sheetState = $state<SheetState>(untrack(() => (openedOn && !split ? 'half' : 'closed')));
 	const sheetPinned = $derived(sheetPinnedByGame(gameLocked, tab === 'game', split));
 	$effect(() => {
 		if (sheetPinned && sheetState !== 'full') sheetState = 'full';
@@ -799,6 +804,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 		if (n === seenTabReq) return;
 		seenTabReq = n;
 		untrack(() => {
+			takePendingNpTab(); // consumed here, so a later open does not replay it (quick-261207-sblink)
 			const target = npTabTarget();
 			if (target) selectTab(target);
 		});

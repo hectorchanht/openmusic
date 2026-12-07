@@ -16,6 +16,7 @@
 	import { names } from "$lib/stores/names.svelte";
 	import { deepLinkPath } from "$lib/services/share-arrival";
 	import { isResumeUrl } from "$lib/services/native-resume";
+	import { parseGameLink, stripGameParam } from "$lib/services/game-deep-link";
 	import { flushLyricOffsetVote } from "$lib/stores/lyric-offset.svelte";
 	// quick-261023-syncmerge-review: the first-sync review modal — mounted ONCE here (root,
 	// ungated) so it opens wherever sign-in completes (/auth/magic, settings, APK handoff).
@@ -53,6 +54,24 @@
 				// Restore the last played track + queue + progress + shuffle/repeat from localStorage so a
 				// reload resumes mid-session. Doesn't autoplay (browser policy); user taps play. Fire-and-forget.
 				restoring = player.restore();
+				// quick-261207-sblink: `?game=songbeat` (the Dawn Games hub card) — once the restore has
+				// seated the last-played song, seat one if needed and open Now Playing on Song Beat. The
+				// param is read here and stripped only AFTER the await, so the (app) layout's landing/TV
+				// redirect guards (which run on mount) still see it and leave the visit on this page.
+				const game = parseGameLink(location.search);
+				if (game) {
+					void restoring
+						.catch(() => {})
+						.then(async () => {
+							window.history.replaceState(
+								window.history.state,
+								"",
+								location.pathname + stripGameParam(location.search) + location.hash
+							);
+							const { arriveGame } = await import("$lib/services/game-arrival");
+							await arriveGame(game);
+						});
+				}
 				// quick-260926-wdv: a song that ENDS is the end of its listen even when the uid does not
 				// change (repeat-one, the last track of the queue) — send its lyric-offset vote now.
 				audioEl.addEventListener("ended", () => void flushLyricOffsetVote());
