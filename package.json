@@ -8,7 +8,7 @@
 	},
 	"scripts": {
 		"dev": "BUILD_TARGET=native vite dev",
-		"build": "vite build",
+		"build": "vite build && node scripts/deploy-gate.mjs",
 		"build:native": "BUILD_TARGET=native VITE_API_BASE=https://openmusic.lol vite build",
 		"preview": "wrangler pages dev .svelte-kit/cloudflare --port 4173",
 		"prepare": "svelte-kit sync || echo ''",
@@ -21,7 +21,7 @@
 		"health": "node scripts/upstream-health.mjs",
 		"cap:sync": "npx cap sync android",
 		"apk": "pnpm build:native && npx cap sync android && cd android && ./gradlew assembleDebug",
-		"deploy": "pnpm test:gate && pnpm build && wrangler pages deploy .svelte-kit/cloudflare --project-name openmusic"
+		"deploy": "pnpm test:gate && DEPLOY_GATE=1 pnpm build && wrangler pages deploy .svelte-kit/cloudflare --project-name openmusic"
 	},
 	"devDependencies": {
 		"@capacitor/android": "8.5.2",

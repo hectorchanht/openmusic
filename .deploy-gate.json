@@ -1,0 +1,5 @@
+{
+  "allow_md": [],
+  "allow_dot": [".well-known/assetlinks.json"],
+  "exclude": []
+}
