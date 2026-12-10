@@ -6,7 +6,7 @@
 //  - lyrics + audio              → the same engine, lyric line starts become snapped anchors
 import { describe, it, expect } from 'vitest';
 import { analyzeSamples, loudnessAt, parseFeatures, ANALYSIS_RATE, type AudioFeatures } from './songbeat-audio';
-import { generateChart, createRun, tapDown, tapUp, advanceRun, runStats, parseChart, serializeChart } from './songbeat';
+import { generateChart, createRun, tapDown, tapUp, advanceRun, runStats, parseChart, serializeChart, CHART_VERSION } from './songbeat';
 
 const SR = ANALYSIS_RATE;
 
@@ -76,7 +76,7 @@ function verseChorus(): AudioFeatures {
 
 describe('audio analysis + loudness-driven chart (verse vs chorus fixture)', { timeout: 30_000 }, () => {
 	const f = verseChorus();
-	const chart = generateChart([], 40, 'standard', 'ab12cd34', 1, f);
+	const chart = generateChart([], 40, 'standard', 'ab12cd34', CHART_VERSION, f);
 	const inRange = (a: number, b: number) => chart.notes.filter((n) => n.t >= a && n.t < b);
 
 	it('measures the chorus louder than the verse', () => {
@@ -139,7 +139,7 @@ describe('audio analysis + loudness-driven chart (verse vs chorus fixture)', { t
 	});
 
 	it('is deterministic and survives the chart cache round-trip', () => {
-		const again = generateChart([], 40, 'standard', 'ab12cd34', 1, verseChorus());
+		const again = generateChart([], 40, 'standard', 'ab12cd34', CHART_VERSION, verseChorus());
 		expect(serializeChart(again)).toBe(serializeChart(chart));
 		expect(parseChart(serializeChart(chart))?.source).toBe('audio');
 		expect(parseFeatures(JSON.parse(JSON.stringify(f)))).not.toBeNull();
@@ -147,8 +147,8 @@ describe('audio analysis + loudness-driven chart (verse vs chorus fixture)', { t
 	});
 
 	it('harder difficulty → denser chart from the same music', () => {
-		const relaxed = generateChart([], 40, 'relaxed', 'ab12cd34', 1, f).notes.length;
-		const hell = generateChart([], 40, 'hell', 'ab12cd34', 1, f).notes.length;
+		const relaxed = generateChart([], 40, 'relaxed', 'ab12cd34', CHART_VERSION, f).notes.length;
+		const hell = generateChart([], 40, 'hell', 'ab12cd34', CHART_VERSION, f).notes.length;
 		expect(hell).toBeGreaterThan(relaxed);
 	});
 });
@@ -159,7 +159,7 @@ describe('pitch mapping: a rising melody climbs', { timeout: 30_000 }, () => {
 	for (let k = 0; k <= 24; k++) m.tone(0.5 + k * 0.4, 55 + k, 0.4);
 	for (let k = 0; k <= 24; k++) m.tone(11 + k * 0.4, 79 - k, 0.4);
 	const f = analyzeSamples(m.x, SR);
-	const chart = generateChart([], 22, 'fever', 'feedbeef', 1, f);
+	const chart = generateChart([], 22, 'fever', 'feedbeef', CHART_VERSION, f);
 
 	it('reads the right pitch at each onset (±0.5 semitone)', () => {
 		const pitched = f.onsets.filter((o) => o.t < 10.4 && o.pitch !== null);
@@ -203,7 +203,7 @@ describe('music-only mode: an instrumental with no lyrics plays start to finish'
 		else m.snare(t, 0.4, Math.round(t * 100));
 	}
 	const f = analyzeSamples(m.x, SR);
-	const chart = generateChart([], 60, 'standard', '0badc0de', 1, f);
+	const chart = generateChart([], 60, 'standard', '0badc0de', CHART_VERSION, f);
 
 	it('charts the whole song from audio alone', () => {
 		expect(chart.source).toBe('audio');
@@ -239,7 +239,7 @@ describe('ONE ENGINE: lyrics are an input dimension, not a second game', { timeo
 		{ time: 5.48, text: '丙丁戊己庚辛壬癸子丑寅卯' },
 		{ time: 10.03, text: '長音' , end: 13.5 }
 	];
-	const chart = generateChart(lines, 20, 'standard', 'c0ffee00', 1, f);
+	const chart = generateChart(lines, 20, 'standard', 'c0ffee00', CHART_VERSION, f);
 
 	it('uses the audio engine with lyrics and labels it lyric-audio', () => {
 		expect(chart.source).toBe('lyric-audio');
@@ -254,7 +254,7 @@ describe('ONE ENGINE: lyrics are an input dimension, not a second game', { timeo
 	});
 
 	it('without features, the lyric path is byte-identical to before (no regression)', () => {
-		expect(serializeChart(generateChart(lines, 20, 'standard', 'c0ffee00', 1, null))).toBe(
+		expect(serializeChart(generateChart(lines, 20, 'standard', 'c0ffee00', CHART_VERSION, null))).toBe(
 			serializeChart(generateChart(lines, 20, 'standard', 'c0ffee00'))
 		);
 		expect(generateChart(lines, 20, 'standard', 'c0ffee00').source).toBe('lyric-est');

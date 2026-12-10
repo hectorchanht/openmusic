@@ -10,7 +10,7 @@
 // price of entry. Estimation is a first-class class, honestly labelled, and any hand adjustment
 // promotes the draft out of it.
 
-import { parseLRC, serializeLRC, lineEndAt, blankStampTime, type LyricLine } from './lrc';
+import { parseLRC, serializeLRC, lineEndAt, blankStampTime, sungEndAt, lyricSongRate, type LyricLine } from './lrc';
 import { charSpansFor, explicitCharsMatch, parseCharStamps, retimeChars, type TimedChar } from './lyric-chars';
 
 /** One editable lyric line: explicit START and END (brief §2.4 line layer). */
@@ -607,6 +607,21 @@ export function interludeSegmentsFromSpans(
 	if (Number.isFinite(durationSec) && durationSec > cursor + JOINT_EPS)
 		out.push({ start: snapTenth(cursor), end: snapTenth(durationSec) });
 	return out;
+}
+
+/**
+ * quick-261210-sbtime — THE playback segments of a song's lyric lines: interludeSegmentsFromSpans
+ * over each line's SUNG window (lrc sungEndAt). Explicit [end] tags give exact segments (as
+ * before); legacy LRC with no ends now also yields a segment where a line's singing clearly
+ * stops long before the next line (an inferred instrumental break) — "呢句完咗 ≠ 即刻有下一句".
+ * NpLyrics and the Song Beat strip both read this one derivation, so they can never disagree.
+ */
+export function lyricInterludes(lines: readonly LyricLine[], durationSec = 0): InterludeSegment[] {
+	const rate = lyricSongRate(lines, durationSec);
+	return interludeSegmentsFromSpans(
+		lines.map((l, i) => ({ start: l.time, end: sungEndAt(lines, i, durationSec, rate) })),
+		durationSec
+	);
 }
 
 /** Segments of an editor draft, derived from its lines (see header: one model). */

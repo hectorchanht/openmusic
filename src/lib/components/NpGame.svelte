@@ -20,8 +20,8 @@
 	import { readLyrics } from '$lib/stores/lyric-pins.svelte';
 	import { parseLyrics } from '$lib/stores/lyric-script.svelte';
 	import { getEffectiveLyricOffset } from '$lib/stores/lyric-offset.svelte';
-	import { reorderPairs, splitParenLines, activeLineAt, lineEndAt, type LyricLine } from '$lib/services/lrc';
-	import { interludeSegmentsFromSpans, activeInterludeAt } from '$lib/services/lyrics-editor';
+	import { reorderPairs, splitParenLines, shiftLyricLines, type LyricLine } from '$lib/services/lrc';
+	import { lyricInterludes } from '$lib/services/lyrics-editor';
 	import InterludeRing from '$lib/components/InterludeRing.svelte';
 	import { commentThreadKey } from '$lib/services/comments';
 	import {
@@ -32,6 +32,7 @@
 		charChartToNoteChart,
 		visibleChars,
 		charChartCacheKey,
+		stripStateAt,
 		serializeCharChart,
 		parseCharChart,
 		tapDown,
@@ -148,6 +149,11 @@
 		})()
 	);
 	const lyricOffset = $derived(getEffectiveLyricOffset(player.current?.uid));
+	// quick-261210-sbtime: ONE game clock = the AUDIO clock (player.liveTime()). Lyric lines live on
+	// the lyric clock (audio − offset), so the chart is built from the lines moved onto the audio
+	// clock: a lyric note and an audio onset then sit on the same time axis, and the judge never
+	// reads a hit off by the user's lyric offset. The strip below reads the lyric clock (now − offset).
+	const chartLines = $derived(shiftLyricLines(gameLines, lyricOffset));
 
 	let songHash = $state('');
 	$effect(() => {
@@ -250,7 +256,10 @@
 		if (phase === 'analyzing' || phase === 'idle') return;
 		// The chart's INPUTS ride at the end of the park key (settleParked's indices hold):
 		// m = music-only, a = audio features present; then the game mode (part 8).
-		const fullKey = `${key}|${challenge}|${family}|${musicOnly ? 'm' : 'l'}${feats ? 'a' : 'n'}|${mode}`;
+		const off = lyricOffset;
+		// sbtime: the lyric offset rides inside part 7 (the chart-input flags) — the chart is on
+		// the audio clock, so a new offset is a new chart; settleParked's indices (5, 8) hold.
+		const fullKey = `${key}|${challenge}|${family}|${musicOnly ? 'm' : 'l'}${feats ? 'a' : 'n'}o${Math.round(off * 100)}|${mode}`;
 		untrack(() => {
 			if (fullKey === runKey) return;
 			// Park the outgoing run before replacing it (tab switches unmount instead —
@@ -271,18 +280,18 @@
 				// Skin D: the char chart under its own cache key (addendum §3); the
 				// run plays the derived target-note chart, so every core rule —
 				// judgment, scoring, HP, bests — is the shared path, never a fork.
-				const ck = charChartCacheKey(songHash, beat.difficulty);
+				const ck = charChartCacheKey(songHash, beat.difficulty, off);
 				let cc = parseCharChart(lsGet(ck));
 				if (!cc) {
-					cc = generateCharChart(gameLines, player.duration, beat.difficulty, songHash);
+					cc = generateCharChart(chartLines, player.duration, beat.difficulty, songHash);
 					lsSet(ck, serializeCharChart(cc));
 				}
 				charChart = cc;
 				ch = charChartToNoteChart(cc);
 			} else {
 				charChart = null;
-				const ck = chartCacheKey(songHash, beat.difficulty);
-				const lines = musicOnly ? [] : gameLines;
+				const ck = chartCacheKey(songHash, beat.difficulty, off);
+				const lines = musicOnly ? [] : chartLines;
 				let nch = parseChart(lsGet(ck));
 				// A cached GRID chart is only valid while the song still shows no lyric
 				// lines: lyrics load async, so a grid generated inside the load window
@@ -523,18 +532,11 @@
 	// per section, only on music-driven charts.
 	const audioChart = $derived(chart?.source === 'audio' || chart?.source === 'lyric-audio');
 	const phase = $derived(audioChart && features ? sectionAt(features, now) : 0);
-	const activeLine = $derived(activeLineAt(gameLines, now, lyricOffset));
-	const activeLineText = $derived(activeLine.idx >= 0 ? gameLines[activeLine.idx]?.text ?? '' : '');
-	// quick-261201-lyinterlude: the interlude playing now — same derivation as NpLyrics.
-	const gameInterlude = $derived(
-		activeInterludeAt(
-			interludeSegmentsFromSpans(
-				gameLines.map((l, i) => ({ start: l.time, end: lineEndAt(gameLines, i, player.duration) })),
-				player.duration
-			),
-			now - lyricOffset
-		)
-	);
+	// quick-261210-sbtime: line → interlude ring → next line, on the LYRIC clock (now − offset),
+	// from the SAME segments NpLyrics shows (lyricInterludes over the sung windows — legacy LRC
+	// breaks included). No text during pure music; the next line enters at its own time.
+	const segments = $derived(lyricInterludes(gameLines, player.duration));
+	const strip = $derived(stripStateAt(gameLines, segments, now - lyricOffset));
 
 	/** The next unresolved note per lane inside the approach window. Carries the
 	 *  GROW-OUT geometry inputs (Hector 2026-11-23 22:09): signedDt = now − note.t
@@ -617,7 +619,7 @@
 	<!-- quick-261201-lyinterlude: during an interlude the lyric strip shows the SAME
 	     InterludeRing as NpLyrics (one segment model, one countdown flag) instead of a
 	     stale line; hit generation inside interludes stays the songbeat-interlude item's. -->
-	<div class="lyric-strip" aria-hidden="true">{#if gameInterlude}<InterludeRing progress={gameInterlude.progress} remaining={gameInterlude.remaining} />{:else}{activeLineText}{/if}</div>
+	<div class="lyric-strip" aria-hidden="true" data-strip={strip.kind}>{#if strip.kind === 'interlude'}<InterludeRing progress={strip.progress} remaining={strip.remaining} />{:else if strip.kind === 'line'}{strip.text}{/if}</div>
 
 	{#if !track}
 		<p class="ready">{t('songbeat.ready')}</p>

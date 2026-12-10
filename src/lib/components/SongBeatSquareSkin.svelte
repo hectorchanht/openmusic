@@ -8,7 +8,7 @@
 	// Workstream H: pads render the SHARED icon glyph (SongBeatPadIcon) — the word
 	// survives only as aria-label below (Icon Status Mapping, Hector 2026-11-23).
 	import SongBeatPadIcon from '$lib/components/SongBeatPadIcon.svelte';
-	import { growOut } from '$lib/services/songbeat';
+	import { growOut, HIT_SHAPE_INSET } from '$lib/services/songbeat';
 	import type { Judgment } from '$lib/services/songbeat';
 	import type { PadId } from '$lib/services/tapalong';
 
@@ -46,7 +46,7 @@
 		>
 			{#if next && !next.hold}
 				{@const g = growOut(next.signedDt, approachSec)}
-				<span class="note-shape" class:low={next.voice === 'low'} style:border-width={next.strength !== undefined ? `${2 + 3 * next.strength}px` : undefined} style:transform={`scale(${Math.max(0, g.scale)})`} style:opacity={next.signedDt <= 0 ? 0.3 + 0.7 * next.progress : 1}></span>
+				<span class="note-shape" style:inset={HIT_SHAPE_INSET} class:low={next.voice === 'low'} style:border-width={next.strength !== undefined ? `${2 + 3 * next.strength}px` : undefined} style:transform={`scale(${Math.max(0, g.scale)})`} style:opacity={next.signedDt <= 0 ? 0.3 + 0.7 * next.progress : 1}></span>
 			{/if}
 			{#if next?.hold}
 				<span class="holdclip"><span class="holdfill" style:height={`${next.holdProgress * 100}%`}></span></span>
@@ -61,9 +61,9 @@
 
 <style>
 	.deck { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-	.pad { position: relative; height: 104px; display: grid; place-items: center; border-radius: 14px; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); background: var(--color-surface-2); color: var(--color-text); overflow: visible; touch-action: none; cursor: pointer; }
+	.pad { position: relative; height: 104px; display: grid; place-items: center; border-radius: 14px; --hit-border: 1px; border: var(--hit-border) solid var(--color-border, rgba(255,255,255,0.14)); background: var(--color-surface-2); color: var(--color-text); overflow: visible; touch-action: none; cursor: pointer; }
 	.pad:active { background: var(--color-surface-3, var(--color-surface-2)); }
-	.note-shape { position: absolute; inset: 6px; border: 2px solid var(--color-accent, #00c2b8); border-radius: 10px; pointer-events: none; z-index: 1; }
+	.note-shape { position: absolute; border: 2px solid var(--color-accent, #00c2b8); border-radius: 15px; pointer-events: none; z-index: 1; }
 	/* quick-261130-audiogen: music dimensions — border weight = hit strength, warm = low band (drums/bass). */
 	.note-shape.low { border-color: #f5a524; }
 	.holdclip { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; z-index: 0; }

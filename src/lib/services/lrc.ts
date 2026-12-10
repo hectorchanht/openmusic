@@ -242,6 +242,54 @@ export function lyricSongRate(lines: readonly LyricLine[], durationSec = 0): num
 	return songSyllableRate(sung);
 }
 
+// quick-261210-sbtime (Hector 2026-11-23 02:15 — "呢句完咗 ≠ 即刻有下一句"): legacy LRC has no line
+// ends, so lineEndAt runs every line up to the next one — straight THROUGH an instrumental break.
+// An interlude is the NORM, not the exception, so where SINGING stops is inferred with the ONE
+// sung-end estimator (lyric-chars displayLineEnd over the song's own syllable rate, quick-261130-
+// sungend — never a second estimator). Only a gap of at least INTERLUDE_INFER_MIN_SEC past that
+// estimate is declared pure music: a line that merely breathes keeps its full window (a wrong
+// interlude would cut a sung note), real breaks are caught. An explicit [end] tag or hand-set
+// character stamps are human timing and always win.
+export const INTERLUDE_INFER_MIN_SEC = 6;
+
+/**
+ * THE sung end of a line: lineEndAt when the line carries human timing or the gap is ordinary;
+ * the estimated sung end when the rest of the gap is long enough to be pure music. Never before
+ * the line's start, never past lineEndAt. Every consumer that must know where SINGING stops —
+ * interlude segments (lyrics-editor lyricInterludes) and the Song Beat timetable — reads this;
+ * lineEndAt stays "where does the next thing start". Pass `songRate` (lyricSongRate) in a loop.
+ */
+export function sungEndAt(
+	lines: readonly LyricLine[],
+	i: number,
+	durationSec = 0,
+	songRate: number = lyricSongRate(lines, durationSec)
+): number {
+	const l = lines[i];
+	if (!l) return 0;
+	const implied = lineEndAt(lines, i, durationSec);
+	const sung = Math.max(l.time, displayLineEnd(l, implied, songRate));
+	return implied - sung >= INTERLUDE_INFER_MIN_SEC ? sung : implied;
+}
+
+/**
+ * quick-261210-sbtime — lines moved from the LYRIC clock onto the AUDIO clock (lyric + offset, the
+ * inverse of activeLineAt's `now − offsetSec`). Start, explicit end and hand-set character stamps
+ * move together, so relative timing is untouched. Song Beat charts are built from these so a
+ * note's time and the audio clock that judges it are ONE clock. Pure; offset 0 → the same array.
+ */
+export function shiftLyricLines(lines: readonly LyricLine[], offsetSec: number): LyricLine[] {
+	if (!offsetSec || !Number.isFinite(offsetSec)) return lines as LyricLine[];
+	return lines.map((l) => ({
+		...l,
+		time: l.time + offsetSec,
+		...(typeof l.end === 'number' ? { end: l.end + offsetSec } : {}),
+		...(l.chars
+			? { chars: l.chars.map((c) => ({ ...c, start: c.start + offsetSec, ...(typeof c.end === 'number' ? { end: c.end + offsetSec } : {}) })) }
+			: {})
+	}));
+}
+
 /**
  * quick-261122-ugcb1 — THE Nowbar underline maths (brief §2.6): progress through the line being
  * sung, `(clock − start) / (end − start)` clamped to [0, 1], where `clock = now − offsetSec` (the
