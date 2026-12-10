@@ -11,7 +11,8 @@
 //    point; the conductor treats the soft cap as full. Named bulkheads on purpose — do not
 //    "simplify" them into one global pool, that is exactly how one choking source took 8 of 10
 //    rows down on the Billy Choi page.
-//  - PLAYBACK RESERVE (#8): playback may use the whole cap; downloads only cap − 1. Queue priority
+//  - PLAYBACK RESERVE (#8): playback may use the whole cap; downloads only up to cap − 1 TOTAL
+//    in-flight calls (plays included), so a playing provider always keeps a free slot. Queue priority
 //    alone is not a guarantee, a partition is. An AGED download (waited ≥ 5 min, #9) may take the
 //    reserve slot — never preempting an in-flight play, because admission only counts free slots.
 //  - DUAL EWMA (#1): latency EWMA and error-rate EWMA kept SEPARATE (α 0.2). Errors never feed the
@@ -231,7 +232,10 @@ export function createLedger(o: LedgerOptions = {}): Ledger {
 		// otherwise nothing would ever probe it while nobody plays from it. A CLOSED provider whose AIMD
 		// cap fell to 1 keeps that one slot for playback; downloads go elsewhere (or wait to age).
 		const allowance = opts.aged ? cap : Math.max(cap - PLAYBACK_RESERVE, s.breaker === 'closed' ? 0 : 1);
-		return s.active.download < allowance;
+		// Count ALL in-flight calls, not just downloads: the reserve must stay FREE for the next play
+		// (addendum 3 "spare capacity in reserve at all times"), so a play in flight makes downloads
+		// yield that provider rather than eat the slot a second play would need.
+		return total < allowance;
 	}
 
 	return {

@@ -62,6 +62,12 @@ import {
 	type PoolMeasure
 } from '$lib/services/never-stop';
 import { shouldAdoptDownloaded } from '$lib/services/download-upgrade';
+import { withProviderSlot } from '$lib/services/traffic/shared';
+import type { Outcome } from '$lib/services/traffic/ledger';
+
+/** openmusic-download-centre: a resolve that found audio is a healthy provider call; one that found
+ *  none is content absence (no health penalty); a throw/abort is recorded as a failure by the slot. */
+const playbackOutcome = (t: Track): Outcome => (t?.audioUrl ? { ok: true } : { ok: false, notFound: true });
 import { dedupeBest, sameSongKey, matchKey, songKey } from '$lib/services/dedupe';
 import { overPrebufferCeiling } from '$lib/services/prebuffer-ceiling';
 // PLAY-TRUTH (Hector 2026-11-30 20:51): the ONE pure derivation of "sound is really coming out".
@@ -978,7 +984,12 @@ class Player {
 			}
 			if (!offlineBlob) {
 				// quick-261201-ytfp: deferLyrics — the backfill below fills lyrics off the critical path.
-				resolved = await ensureTrackDetails(target, undefined, undefined, { deferLyrics: true });
+				resolved = await withProviderSlot(
+					target.source,
+					'playback',
+					() => ensureTrackDetails(target, undefined, undefined, { deferLyrics: true }),
+					playbackOutcome
+				); // openmusic-download-centre: playback lane of the one ledger
 				if (gen !== this.playGen) {
 					superseded = true;
 					return;
@@ -5321,7 +5332,16 @@ class Player {
 			// try/catch below (routed as a failed resolve).
 			// quick-261201-ytfp: deferLyrics — only a playable url may race RESOLVE_WATCHDOG_MS; lyrics
 			// arrive via backfillLyrics (below, on the lrcUnresolved marker) off the critical path.
-			const resolveP = ensureTrackDetails(track, ac.signal, undefined, { deferLyrics: true });
+			// openmusic-download-centre (addendum 3): the play's resolve runs in a PLAYBACK slot of THE
+			// shared provider ledger — never queued (playback outranks downloads), but it counts against
+			// the same per-provider capacity, so downloads yield the reserve slot to it, and its outcome
+			// (incl. a watchdog abort = a slow provider) feeds the same health memory.
+			const resolveP = withProviderSlot(
+				track.source,
+				'playback',
+				() => ensureTrackDetails(track, ac.signal, undefined, { deferLyrics: true }),
+				playbackOutcome
+			);
 			resolveP.catch(() => {});
 			let resolveTimer: ReturnType<typeof setTimeout> | undefined;
 			const timeoutP = new Promise<Track>((resolve) => {
