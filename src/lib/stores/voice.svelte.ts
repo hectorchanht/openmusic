@@ -30,7 +30,8 @@ import { history } from '$lib/stores/history.svelte';
 import { settings } from '$lib/stores/settings.svelte';
 import { logAction } from '$lib/stores/actionLog.svelte';
 import { searchAll } from '$lib/services/catalog';
-import { dedupeBest, dedupeShelfList } from '$lib/services/dedupe';
+import { dedupeShelfList } from '$lib/services/dedupe';
+import { rankSearchResults } from '$lib/services/search-rank';
 import { apiFetch } from '$lib/services/api-base';
 import {
 	normalizeIntent,
@@ -173,7 +174,9 @@ class Voice {
 			})
 			.catch(() => {});
 		await Promise.race([done, new Promise((r) => setTimeout(r, SEARCH_TIMEOUT_MS))]);
-		return dedupeBest(latest, settings.preferredSource);
+		// quick-261210-fame (spec #4): voice plays its top-1 WITHOUT confirmation, so it ranks through
+		// THE search ranker — the same order the search page shows (was: unranked dedupe order).
+		return rankSearchResults(latest, query, settings.preferredSource).tracks;
 	}
 
 	private async propose(intent: VoiceIntent, signal: AbortSignal): Promise<VoiceProposal> {

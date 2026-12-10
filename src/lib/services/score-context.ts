@@ -15,6 +15,8 @@
 // PURE + import-light (only matchKey + the SourceId/Track types): no $state, no $app/*, no I/O.
 // node-Vitest-testable exactly like score-match.ts / dedupe.ts matchKey.
 import { matchKey, titleKey } from '$lib/services/dedupe';
+import { foldScript } from '$lib/services/zh-convert';
+import { buildFameIndex, type FameIndex } from '$lib/services/fame';
 import type { SourceId, Track } from '$lib/sources/types';
 
 export interface SetContext {
@@ -50,6 +52,20 @@ export interface SetContext {
 	 * distinction the term's Han-exact rule relies on.
 	 */
 	queryTokens: string[];
+	/**
+	 * quick-261210-fame: popularity read off the RAW (pre-dedupe) search pool — distinct-source
+	 * presence weighted by each source's own position (see fame.ts). Present only when the
+	 * caller passes the pool (the search path, rankSearchResults); absent, every fame-aware term
+	 * is inert, so callers without a pool score exactly as before.
+	 */
+	fame?: FameIndex;
+	/**
+	 * quick-261210-fame: the most distinct sources carrying a song whose TITLE covers every query
+	 * token ("god plan" → Drake's God's Plan on 4 sources). ≥ 2 means the query reads as a known
+	 * song title, so a low-fame act NAMED like the query is a namesake, not the artist the user
+	 * means (spec #2 red flag). 0 without a pool.
+	 */
+	queryTitleSources: number;
 }
 
 /** quick-261006-lyr LYRIC-01: Han-char count at/above which a query is lyric-like, not title-like. */
@@ -111,7 +127,7 @@ export function tokenizeQuery(query: string): string[] {
  * Fold a result set + query into the cheap summary scoreMatch reads for set-relative boosts.
  * Pure: no I/O, no mutation of inputs. Deterministic.
  */
-export function computeSetContext(rows: Track[], query: string): SetContext {
+export function computeSetContext(rows: Track[], query: string, pool?: readonly Track[]): SetContext {
 	const artistSources = new Map<string, Set<SourceId>>();
 	for (const r of rows) {
 		const key = matchKey(r.artist, ''); // artist-only key (D-05): titles must not split it
@@ -129,7 +145,20 @@ export function computeSetContext(rows: Track[], query: string): SetContext {
 	// quick-261024-cig: tokenizeQuery — the same split scoreMatch's token helpers use
 	// (non letter/digit runs), so query and candidate artist tokenize identically.
 	const queryTokens = tokenizeQuery(trimmed);
+	// quick-261210-fame: fame + the query-as-song-title reading, only when the raw pool is given.
+	const fame = pool ? buildFameIndex(pool) : undefined;
+	let queryTitleSources = 0;
+	if (fame && queryTokens.length) {
+		const want = tokenizeQuery(foldScript(trimmed));
+		for (const s of fame.songs()) {
+			if (s.sources <= queryTitleSources) continue;
+			const have = new Set(tokenizeQuery(foldScript(s.title)));
+			if (want.every((tk) => have.has(tk))) queryTitleSources = s.sources;
+		}
+	}
 	return {
+		fame,
+		queryTitleSources,
 		artistSources,
 		// quick-261116-srchrank: multi-token → longest token (see the field doc); a lyric
 		// line is ONE token here (no spaces), so lyric mode keeps the full-length ruler.

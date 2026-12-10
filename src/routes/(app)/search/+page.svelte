@@ -5,13 +5,12 @@
 	import { searchView, hasExactMatch, EMPTY_DEADLINE_MS } from '$lib/services/search-view';
 	import { trackSearchMiss } from '$lib/analytics';
 	import { prewarmTrack } from '$lib/services/prewarm';
-	import { dedupeBest } from '$lib/services/dedupe';
-	import { rankPool } from '$lib/services/song-variant';
 	import { pinOwned } from '$lib/services/search-pin';
 	import { getInputDraft, setInputDraft, SEARCH_DRAFT } from '$lib/services/input-drafts';
 	import { library } from '$lib/stores/library.svelte';
-	import { scoreMatch } from '$lib/services/score-match';
-	import { computeSetContext, tokenizeQuery } from '$lib/services/score-context';
+	import { tokenizeQuery } from '$lib/services/score-context';
+	import { rankSearchResults } from '$lib/services/search-rank';
+	import type { FameIndex } from '$lib/services/fame';
 	// quick-260910-qwt: the shared row cover read (resolved → track.cover → the shared cache).
 	import { enrichArtist } from '$lib/services/lastfm';
 	import { deezerSearchTopN, type DeezerHit } from '$lib/services/deezer';
@@ -32,6 +31,7 @@
 	import {
 		mergeArtistTiles,
 		prioritizeArtistIntent,
+		deriveArtistTiles,
 		type ArtistTile
 	} from '$lib/services/artist-tiles';
 	import { player } from '$lib/stores/player.svelte';
@@ -316,37 +316,12 @@
 	let artistTiles = $state<ArtistTile[]>([]);
 	let artistTilesFor = '';
 
-	function deriveArtistTiles(rows: Track[], query: string): ArtistTile[] {
-		if (!query.trim() || rows.length === 0) return [];
-		// Group by case-insensitive artist key; preserve the FIRST seen casing as the display
-		// name (the case the source actually returned).
-		const groups = new Map<string, { name: string; count: number; firstIdx: number }>();
-		rows.forEach((row, idx) => {
-			const display = (row.artist ?? '').trim();
-			if (!display) return;
-			const key = display.toLowerCase();
-			const existing = groups.get(key);
-			if (existing) existing.count++;
-			else groups.set(key, { name: display, count: 1, firstIdx: idx });
-		});
-		// Sort: track count desc (most-represented first); tie-break on first-seen order so the
-		// row mirrors the song-list relevance ranking when counts are equal.
-		const sorted = [...groups.values()].sort((a, b) =>
-			b.count - a.count || a.firstIdx - b.firstIdx
-		);
-		const tiles = sorted.map((g) => ({
-			name: g.name,
-			image: null,
-			trackCount: g.count,
-			canonical: null
-		}));
-		// quick-261024-cig: count alone put the queried artist's tile fifth behind
-		// high-row-count uploaders — the artist the query NAMES leads the row.
-		return prioritizeArtistIntent(tiles, tokenizeQuery(query));
-	}
+	// quick-261210-fame: the ARTISTS row derivation lives in artist-tiles.ts (deriveArtistTiles) —
+	// same fame signal as the song ranker (lastFame, set by rankList from the raw pool).
+	let lastFame: FameIndex | undefined;
 
 	async function refreshArtistTiles(query: string, rows: Track[]) {
-		const tiles = deriveArtistTiles(rows, query);
+		const tiles = deriveArtistTiles(rows, query, lastFame);
 		const tag = query.trim().toLowerCase();
 		artistTilesFor = tag;
 		artistTiles = tiles; // immediate paint with name + gradient fallback (zero-network)
@@ -441,15 +416,17 @@
 	// quick-261102-t7i (DECISIONS.md §4): THE pool ranker (song-variant rankPool) — official before
 	// variant, full length before clips, THEN scoreMatch with the set context — the same order the
 	// auto-pick and the VersionPicker consume. The page only truncates it.
-	function rankList(rows: Track[], query: string): Track[] {
-		const ctx = computeSetContext(rows, query);
-		const qObj = { artist: query, title: query };
+	// quick-261210-fame: rankList now takes the RAW interleaved pool — rankSearchResults (THE one
+	// search ranker, shared with voice) dedupes it and reads its cross-source fame for the tie-break.
+	function rankList(raw: Track[], query: string): Track[] {
+		const ranked = rankSearchResults(raw, query, settings.preferredSource);
+		lastFame = ranked.fame;
 		// STANDING RULE (Hector 2026-11-21, quick-261122-rules): downloaded / liked songs pin to the
 		// TOP of the results. Applied HERE — the one funnel every commit path (each streamed partial,
 		// the final merge, loadMore) runs through — so the pin holds from the first paint on. Song-
 		// level identity (likedUidFor / downloadUidFor), so another source's copy of an owned song
 		// pins too. Guarded by search-pin.test.ts + search-pin-wiring.test.ts.
-		return pinOwned(rankPool(rows, query, { score: (c) => scoreMatch(qObj, c, ctx) }), isOwnedSong);
+		return pinOwned(ranked.tracks, isOwnedSong);
 	}
 	function isOwnedSong(t: Track): boolean {
 		return library.isLikedTrack(t) || library.downloadUidFor(t) !== null;
@@ -543,10 +520,10 @@
 				if (myAc.signal.aborted || kw !== q.trim()) return;
 				// SRCH-01/D-02: re-sort by score INSIDE the race guard (Pitfall 3 — a superseded
 				// partial returns above before ever reaching here).
-				results = rankList(dedupeBest(partial.interleaved, settings.preferredSource), kw);
+				results = rankList(partial.interleaved, kw);
 			});
 			// Final value is authoritative — re-derive from the complete superset, then re-sort.
-			results = rankList(dedupeBest(interleaved, settings.preferredSource), kw);
+			results = rankList(interleaved, kw);
 			// kyf: derive artist tiles from the settled result set (race-guarded inside).
 			void refreshArtistTiles(kw, results);
 			// Reset pagination: assume more may exist whenever page 1 returned anything;
@@ -602,7 +579,7 @@
 			const { interleaved } = await searchAll(kw, next, {}, moreAc.signal);
 			// SRCH-01/D-02: re-sort the cumulative superset by score. rankList is pure; the
 			// race guard below still prevents a superseded batch from assigning to `results`.
-			const merged = rankList(dedupeBest(interleaved, settings.preferredSource), kw);
+			const merged = rankList(interleaved, kw);
 			// Race guard: user searched something else mid-fetch — bail without touching state.
 			if (kw !== q.trim()) return;
 			if (merged.length <= results.length) {
