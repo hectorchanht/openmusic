@@ -14,7 +14,7 @@
 	import { tapBounce } from '$lib/actions/tapBounce';
 	// quick-261122-npfix: Song Beat scroll LOCK — auto-pin on round start, a visible top-corner
 	// toggle as its face + manual override (rules: services/songbeat-scroll-lock.ts).
-	import { Lock, LockOpen, Crosshair, Volume2, Swords, Square, Circle, Columns4, WholeWord, HeartPulse, CloudRain, RotateCcw, Headphones, MicVocal, AudioWaveform, Grid2x2, CircleDot, ScanLine } from '@lucide/svelte';
+	import { Lock, LockOpen, Crosshair, Volume2, Swords, Square, Circle, Columns4, WholeWord, HeartPulse, CloudRain, RotateCcw, Headphones, MicVocal, AudioWaveform, Grid2x2, CircleDot, ScanLine, Drum, Piano, Move } from '@lucide/svelte';
 	import { pinScroll } from '$lib/actions/pinScroll';
 	import { nextScrollLock } from '$lib/services/songbeat-scroll-lock';
 	import { readLyrics } from '$lib/stores/lyric-pins.svelte';
@@ -39,7 +39,6 @@
 		tapUp,
 		advanceRun,
 		seekRun,
-		runStats,
 		lanePad,
 		bestKey,
 		parseBest,
@@ -95,10 +94,23 @@
 		circleLayout,
 		scanLayout,
 		scanAccepts,
+		isLaneMode,
+		laneModeLayout,
+		laneTarget,
+		laneKeyLabels,
+		keyLane,
+		padButtonLane,
+		modeRunStats,
+		taikoNorma,
 		type GameModeId
 	} from '$lib/services/songbeat-modes';
 	import SongBeatCircleMode from '$lib/components/SongBeatCircleMode.svelte';
 	import SongBeatScanMode from '$lib/components/SongBeatScanMode.svelte';
+	// openmusic-songbeat-game-modes-batch2: the lane family (Taiko / Lane / Arrow) — one shared
+	// lane layout (laneModeLayout) + the laneTarget seam; judgment stays the core's.
+	import SongBeatTaikoMode from '$lib/components/SongBeatTaikoMode.svelte';
+	import SongBeatLaneMode from '$lib/components/SongBeatLaneMode.svelte';
+	import SongBeatArrowMode from '$lib/components/SongBeatArrowMode.svelte';
 
 	// The pane's only parent seam: the results card's "back to lyrics" (the tab itself
 	// is NowPlaying state). Everything else the game reads straight from the stores.
@@ -242,6 +254,8 @@
 	// (deterministic per song+difficulty), so a mode never re-analyses the song.
 	const circleL = $derived(gameMode === 'circle' && chart && songHash ? circleLayout(chart, beat.difficulty, songHash) : null);
 	const scanL = $derived(gameMode === 'scan' && chart && songHash ? scanLayout(chart, beat.difficulty, songHash) : null);
+	const laneL = $derived(isLaneMode(gameMode) && chart && songHash ? laneModeLayout(gameMode, chart, beat.difficulty, songHash) : null);
+	const laneKeys = $derived(laneL ? laneKeyLabels(laneL) : []);
 
 	$effect(() => {
 		const key = chartKey;
@@ -321,7 +335,7 @@
 			// quick-261122-npfix: AUTO-PIN — a live round (fresh, or re-entered mid-round) starts
 			// locked; re-entering a finished round's results card leaves the panel scrollable.
 			scrollLocked = nextScrollLock(scrollLocked, endState ? 'roundEnd' : 'roundStart');
-			stats = runStats(run);
+			stats = modeRunStats(gameMode, run);
 			const bm = challenge ? 'challenge' : 'casual';
 			best = parseBest(lsGet(bestKey(modeBestHash(songHash, mode), beat.difficulty, bm)));
 		});
@@ -346,9 +360,9 @@
 	 *  uid|difficulty|songHash|lines|duration|challenge. Idempotent — the loop's
 	 *  own settleBest may already have banked the same run. */
 	function settleParked(key: string, r: Run): void {
-		const st = runStats(r);
-		if (!bestEligible(st)) return;
 		const parts = key.split('|');
+		const st = modeRunStats(parseGameMode(parts[8] ?? null), r);
+		if (!bestEligible(st)) return;
 		const diff = parts[1] as Difficulty;
 		const hash = parts[2];
 		if (!hash || !diff) return;
@@ -371,6 +385,7 @@
 			now = tNow;
 			const r = run;
 			if (!r) return;
+			pollPads();
 			if (lastT >= 0 && Math.abs(tNow - lastT) > 0.4) {
 				// Seek (or a track loop): re-derive from note states (§6). A seek back
 				// before the end reopens a finished run.
@@ -385,10 +400,11 @@
 			lastT = tNow;
 			if (player.playing && !endState) {
 				for (const ev of advanceRun(r, tNow)) {
-					if (ev.kind === 'miss') showPop(r.chart.notes[ev.index].lane, 'miss', 0);
+					// Lane modes pop per mode lane (the column / arrow / drum), others per judged lane.
+					if (ev.kind === 'miss') showPop(laneL ? (laneL.objects[ev.index]?.lane ?? 0) : r.chart.notes[ev.index].lane, 'miss', 0);
 				}
 			}
-			const st = runStats(r);
+			const st = modeRunStats(gameMode, r);
 			stats = st;
 			if (!endState && st.failed) {
 				endState = 'failed';
@@ -455,7 +471,7 @@
 			if (out.kind === 'hit' && out.judgment) {
 				weight = out.judgment === 'perfect' ? 1 : out.judgment === 'great' ? 0.7 : 0.4;
 				showPop(lane, out.judgment, out.dt);
-				stats = runStats(run);
+				stats = modeRunStats(gameMode, run);
 			}
 		}
 		if (weight < 0) {
@@ -499,7 +515,7 @@
 				if (out.kind === 'hit' && out.judgment) {
 					weight = out.judgment === 'perfect' ? 1 : out.judgment === 'great' ? 0.7 : 0.4;
 					showPop(index, out.judgment, out.dt);
-					stats = runStats(run);
+					stats = modeRunStats(gameMode, run);
 				}
 			}
 		}
@@ -511,10 +527,102 @@
 		hapticsFor[pad](INTENSITY_SCALES[tapCfg.intensity], 0.8);
 	}
 
+	// openmusic-songbeat-game-modes-batch2: lane-family input. A press names a MODE lane (drum
+	// side / column / arrow) from a source (pointer, key or pad button); laneTarget picks the
+	// note it takes (nearest pending in that lane, inside the family window) and the core
+	// tapDown judges it. No target → ghost, note stays pending. The source remembers the held
+	// note so its release resolves exactly that hold through the core tapUp.
+	const laneHeld = new Map<string, number>();
+	function laneDown(lane: number, source: string, e?: PointerEvent): void {
+		if (e) {
+			e.preventDefault();
+			(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+		}
+		unlockSynth();
+		let weight = -1;
+		let idx = -1;
+		if (run && laneL && player.playing && !endState) {
+			const cal = beat.calibrationMs / 1000;
+			const tNow = player.liveTime();
+			idx = laneTarget(laneL, run, lane, tNow + cal);
+			if (idx >= 0) {
+				const out = tapDown(run, idx, tNow, cal);
+				if (out.kind === 'hit' && out.judgment) {
+					weight = out.judgment === 'perfect' ? 1 : out.judgment === 'great' ? 0.7 : 0.4;
+					showPop(lane, out.judgment, out.dt);
+					if (run.notes[idx].state === 'holding') laneHeld.set(source, idx);
+					stats = modeRunStats(gameMode, run);
+				}
+			}
+		}
+		if (weight < 0) {
+			seq++;
+			flash = { ...flash, [lane]: { j: 'ghost', seq } };
+		}
+		// The sound is the taken note's instrument; a ghost sounds the lane's own voice.
+		const pad = lanePad(idx >= 0 ? (chart?.notes[idx]?.lane ?? 0) : gameMode === 'taiko' ? (lane === 0 ? 0 : 1) : lane % 4);
+		soundPad(pad, 0.8, weight);
+		hapticsFor[pad](INTENSITY_SCALES[tapCfg.intensity], 0.8);
+	}
+
+	function laneUp(source: string): void {
+		const idx = laneHeld.get(source);
+		laneHeld.delete(source);
+		if (idx === undefined) return;
+		if (run && player.playing && !endState) {
+			tapUp(run, idx, player.liveTime(), beat.calibrationMs / 1000);
+			stats = modeRunStats(gameMode, run);
+		}
+	}
+
+	// Keyboard: the family's keys (keyLane) while a lane mode is on screen. Typing in a field,
+	// modified keys and auto-repeat never play; the game keys don't scroll the page.
+	$effect(() => {
+		if (!laneL || typeof window === 'undefined') return;
+		const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+		const onDown = (e: KeyboardEvent) => {
+			if (!laneL || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+			const lane = keyLane(laneL, e.code);
+			if (lane < 0) return;
+			e.preventDefault();
+			laneDown(lane, `key:${e.code}`);
+		};
+		const onUp = (e: KeyboardEvent) => {
+			if (laneHeld.has(`key:${e.code}`)) laneUp(`key:${e.code}`);
+		};
+		window.addEventListener('keydown', onDown);
+		window.addEventListener('keyup', onUp);
+		return () => {
+			window.removeEventListener('keydown', onDown);
+			window.removeEventListener('keyup', onUp);
+		};
+	});
+
+	// Gamepad / dance pad: polled once per frame (the Gamepad API has no button events);
+	// a button's rising edge is a press, its falling edge a release.
+	const padPrev = new Set<string>();
+	function pollPads(): void {
+		if (!laneL || typeof navigator === 'undefined' || !navigator.getGamepads) return;
+		for (const gp of navigator.getGamepads()) {
+			if (!gp) continue;
+			gp.buttons.forEach((btn, b) => {
+				const id = `pad:${gp.index}:${b}`;
+				if (btn.pressed && !padPrev.has(id)) {
+					padPrev.add(id);
+					const lane = laneL ? padButtonLane(laneL, b) : -1;
+					if (lane >= 0) laneDown(lane, id);
+				} else if (!btn.pressed && padPrev.has(id)) {
+					padPrev.delete(id);
+					laneUp(id);
+				}
+			});
+		}
+	}
+
 	function padUp(lane: number): void {
 		if (run && player.playing && !endState) {
 			tapUp(run, lane, player.liveTime(), beat.calibrationMs / 1000);
-			stats = runStats(run);
+			stats = modeRunStats(gameMode, run);
 		}
 	}
 
@@ -581,11 +689,12 @@
 	function restartRun(): void {
 		if (!chart) return;
 		run = createRun(runChart ?? chart, beat.difficulty, beat.challenge);
+		laneHeld.clear();
 		endState = null;
 		cardClosed = false;
 		newBest = false;
 		scrollLocked = nextScrollLock(scrollLocked, 'roundStart'); // quick-261122-npfix: AUTO-PIN
-		stats = runStats(run);
+		stats = modeRunStats(gameMode, run);
 		runPark.delete(runKey);
 	}
 
@@ -613,7 +722,8 @@
 		<span class="hud-score">{(stats?.score ?? 0).toLocaleString()}</span>
 	</div>
 	{#if beat.challenge}
-		<div class="hp" aria-hidden="true"><div class="hp-fill" style:width={`${stats?.hp ?? 100}%`}></div></div>
+		<!-- Taiko: the bar is the soul gauge (fills from 0; clears at the norma tick at the song's end). -->
+		<div class="hp" class:soul={gameMode === 'taiko'} aria-hidden="true"><div class="hp-fill" style:width={`${stats?.hp ?? 100}%`}></div>{#if gameMode === 'taiko'}<span class="norma" style:left={`${taikoNorma(beat.difficulty) * 100}%`}></span>{/if}</div>
 	{/if}
 
 	<!-- quick-261201-lyinterlude: during an interlude the lyric strip shows the SAME
@@ -635,6 +745,12 @@
 			<SongBeatCircleMode layout={circleL} {run} {now} approachSec={beat.approachSec} {pops} {flash} onObjDown={objDown} onObjUp={padUp} groupLabel={t('nowplaying.game')} />
 		{:else if gameMode === 'scan' && scanL && run}
 			<SongBeatScanMode layout={scanL} {run} {now} {pops} {flash} onObjDown={objDown} onObjUp={padUp} groupLabel={t('nowplaying.game')} />
+		{:else if gameMode === 'taiko' && laneL && run}
+			<SongBeatTaikoMode layout={laneL} {run} {now} approachSec={beat.approachSec} {pops} {flash} keyLabels={laneKeys} donLabel={t('songbeat.taiko.don')} kaLabel={t('songbeat.taiko.ka')} onLaneDown={laneDown} onLaneUp={laneUp} groupLabel={t('nowplaying.game')} />
+		{:else if gameMode === 'lane' && laneL && run}
+			<SongBeatLaneMode layout={laneL} {run} {now} approachSec={beat.approachSec} {pops} {flash} keyLabels={laneKeys} onLaneDown={laneDown} onLaneUp={laneUp} groupLabel={t('songbeat.mode.lane')} />
+		{:else if gameMode === 'arrow' && laneL && run}
+			<SongBeatArrowMode layout={laneL} {run} {now} approachSec={beat.approachSec} {pops} {flash} keyLabels={laneKeys} dirLabels={[t('songbeat.arrow.left'), t('songbeat.arrow.down'), t('songbeat.arrow.up'), t('songbeat.arrow.right')]} onLaneDown={laneDown} onLaneUp={laneUp} groupLabel={t('nowplaying.game')} />
 		{:else if effectiveSkin === 'character-catch'}
 			<SongBeatCharCatchSkin chars={fallingChars} lanes={displayLanes} {pops} {flash} approachSec={beat.approachSec} onPadDown={padDown} onPadUp={padUp} groupLabel={t('nowplaying.game')} />
 		{:else if beat.skin === 'rain'}
@@ -664,7 +780,7 @@
 			{#each GAME_MODES as m (m.id)}
 				<button type="button" class="icon-btn" class:active={gameMode === m.id} aria-pressed={gameMode === m.id}
 					aria-label={t(m.labelKey)} title={t(m.labelKey)} data-mode={m.id}
-					onclick={() => { gameMode = m.id; }}>{#if m.id === 'circle'}<CircleDot size={16} aria-hidden="true" />{:else if m.id === 'scan'}<ScanLine size={16} aria-hidden="true" />{:else}<Grid2x2 size={16} aria-hidden="true" />{/if}</button>
+					onclick={() => { gameMode = m.id; }}>{#if m.id === 'circle'}<CircleDot size={16} aria-hidden="true" />{:else if m.id === 'scan'}<ScanLine size={16} aria-hidden="true" />{:else if m.id === 'taiko'}<Drum size={16} aria-hidden="true" />{:else if m.id === 'lane'}<Piano size={16} aria-hidden="true" />{:else if m.id === 'arrow'}<Move size={16} aria-hidden="true" />{:else}<Grid2x2 size={16} aria-hidden="true" />{/if}</button>
 			{/each}
 		</div>
 		{#if gameMode === 'classic'}
@@ -760,6 +876,9 @@
 	.hud-combo { font-size: 14px; font-weight: 700; color: var(--color-accent, #00c2b8); }
 	.hud-score { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
 	.hp { height: 5px; border-radius: 3px; background: var(--color-surface-2); overflow: hidden; }
+	.hp.soul { position: relative; height: 7px; overflow: visible; }
+	.hp.soul .hp-fill { background: #f5b301; }
+	.norma { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--color-text); border-radius: 1px; }
 	.hp-fill { height: 100%; background: var(--color-accent, #00c2b8); border-radius: 3px; transition: width 0.18s linear; }
 	.lyric-strip { min-height: 20px; text-align: center; font-size: 14px; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.skin-wrap { transition: filter 0.6s ease; }

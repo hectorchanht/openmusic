@@ -22,8 +22,14 @@
 //   · 'scan'   — Cytus-family: a scan line sweeps up and down the page; each note sits
 //     where the line will BE at its hit moment, and a tap counts only while the line
 //     is on the note (judged by the line, not the touch point — scanAccepts).
-// Later batches (Taiko / lanes / arrows / moving judge lines / rings) slot in the same
-// way. 'classic' = the existing 2×2 pads + skins family, and stays the default.
+// Second batch (todo openmusic-songbeat-game-modes-batch2-2026-12-10) — the LANE family,
+// one shared lane layout + laneTarget seam:
+//   · 'taiko' — one track, red (inner, don) / blue (outer, ka) drum hits from the note's
+//     instrument lane; holds are drumrolls. The entry mode (fewest decisions).
+//   · 'lane'  — DJMax/Beatmania-family: 4–6 falling lanes (by difficulty) + holds.
+//   · 'arrow' — DDR-family: four direction arrows rising to the receptors + freezes.
+// Later: moving judge line (Arcaea/Phigros), ring (Maimai). 'classic' = the existing 2×2
+// pads + skins family, and stays the default.
 //
 // Judgment windows: every mode uses the core's windows (±70/130/200ms), which sit
 // between osu! OD4 and OD5 and match Cytus's ±70ms perfect band, so the shared score
@@ -36,15 +42,17 @@ import {
 	growOut,
 	MISS_AFTER,
 	WINDOW_GOOD,
+	runStats,
 	type Chart,
 	type Difficulty,
 	type GrowOutState,
-	type Run
+	type Run,
+	type RunStats
 } from '$lib/services/songbeat';
 
 // ---- registry ----
 
-export type GameModeId = 'classic' | 'circle' | 'scan';
+export type GameModeId = 'classic' | 'circle' | 'scan' | 'taiko' | 'lane' | 'arrow';
 
 export interface GameModeDef {
 	id: GameModeId;
@@ -56,7 +64,10 @@ export interface GameModeDef {
 export const GAME_MODES: readonly GameModeDef[] = [
 	{ id: 'classic', labelKey: 'songbeat.mode.classic' },
 	{ id: 'circle', labelKey: 'songbeat.mode.circle' },
-	{ id: 'scan', labelKey: 'songbeat.mode.scan' }
+	{ id: 'scan', labelKey: 'songbeat.mode.scan' },
+	{ id: 'taiko', labelKey: 'songbeat.mode.taiko' },
+	{ id: 'lane', labelKey: 'songbeat.mode.lane' },
+	{ id: 'arrow', labelKey: 'songbeat.mode.arrow' }
 ];
 
 export const DEFAULT_GAME_MODE: GameModeId = 'classic';
@@ -373,4 +384,252 @@ export function scanVisible(layout: ScanLayout, run: Run, now: number): VisibleS
 		out.push({ obj: o, signedDt: sd, ring: growOut(Math.max(sd, -layout.period), layout.period), holding: false, holdProgress: 0 });
 	}
 	return out;
+}
+
+// ---- Lane family (batch 2): Taiko, Lane (DJMax/Beatmania), Arrow (DDR) ----
+//
+// A lane mode presses a LANE (a drum side, a column, an arrow), not a note — but the run
+// still plays judgeChart(chart) (one target per note), so the core judges exactly the
+// note the mode picked. laneTarget is the seam: the nearest pending note in the pressed
+// mode lane, inside the mode's accept window; the caller then calls the core tapDown on
+// that index. A press with no target is a ghost and the note stays pending (it misses
+// through the core). Hold release goes through the core tapUp on the held index.
+
+export type LaneModeId = 'taiko' | 'lane' | 'arrow';
+
+export const LANE_MODE_IDS: readonly LaneModeId[] = ['taiko', 'lane', 'arrow'];
+
+export function isLaneMode(m: GameModeId): m is LaneModeId {
+	return (LANE_MODE_IDS as readonly string[]).includes(m);
+}
+
+export interface LaneObject {
+	index: number;
+	t: number;
+	dur: number;
+	kind: 'tap' | 'hold';
+	/** Mode lane: Taiko 0 = don (red, inner) / 1 = ka (blue, outer); Lane 0..n−1 left→right;
+	 *  Arrow 0 ← · 1 ↓ · 2 ↑ · 3 → (the DDR order). */
+	lane: number;
+}
+
+export interface LaneLayout {
+	mode: LaneModeId;
+	lanes: number;
+	/** Seconds either side of the note time inside which a press can take it. Never wider
+	 *  than the core GOOD window, so a press laneTarget accepts is always a core hit. */
+	acceptWindow: number;
+	objects: LaneObject[];
+}
+
+/** Taiko colour from the note's instrument lane: kick / snare (the drum skins) → don
+ *  (red, the drum face); pluck / shaker (the bright sounds) → ka (blue, the rim). */
+export function taikoColor(instrumentLane: number): 0 | 1 {
+	return instrumentLane % 4 < 2 ? 0 : 1;
+}
+
+/** Taiko's 不可 (bad) bound, the family's outer window: かんたん/ふつう ≈ ±125ms,
+ *  むずかしい/おに ≈ ±108ms. Inside it the core grades 良 = PERFECT (±70) / 可 = GREAT; a
+ *  press outside it is refused, like a drum hit between notes. */
+export function taikoWindow(difficulty: Difficulty): number {
+	return difficulty === 'fever' || difficulty === 'hell' ? 0.108 : 0.125;
+}
+
+/** Lane count for the Lane mode: 4 keys on relaxed / standard, 5 on fever, 6 on hell
+ *  (the 4K → 5K → 6K ladder of DJMax). */
+export function laneCount(difficulty: Difficulty): number {
+	return difficulty === 'hell' ? 6 : difficulty === 'fever' ? 5 : 4;
+}
+
+/** A hold keeps its lane busy until its tail plus this gap (time to lift the finger). */
+export const LANE_RELEASE_GAP = 0.08;
+
+/**
+ * Collision-free lane assignment: each note asks for `prefer(i)`; if that lane is busy
+ * (a simultaneous note, or a hold still running) it takes the nearest free lane. With
+ * one key per lane, a busy lane would be unplayable (the key is already down). Only if
+ * every lane is busy does it fall back to the lane that frees first — never drops a note
+ * (hit times stay the core chart's, 1:1).
+ */
+function assignLanes(chart: Chart, lanes: number, prefer: (i: number) => number): number[] {
+	const busyUntil = new Array<number>(lanes).fill(-Infinity);
+	const out: number[] = [];
+	for (let i = 0; i < chart.notes.length; i++) {
+		const n = chart.notes[i];
+		const want = ((prefer(i) % lanes) + lanes) % lanes;
+		let lane = -1;
+		for (let d = 0; d < lanes && lane < 0; d++) {
+			for (const c of d === 0 ? [want] : [want + d, want - d]) {
+				if (c >= 0 && c < lanes && busyUntil[c] < n.t - 1e-6) {
+					lane = c;
+					break;
+				}
+			}
+		}
+		if (lane < 0) lane = busyUntil.indexOf(Math.min(...busyUntil));
+		busyUntil[lane] = n.type === 'hold' ? n.t + n.dur + LANE_RELEASE_GAP : n.t;
+		out.push(lane);
+	}
+	return out;
+}
+
+function toObjects(chart: Chart, lanes: number[]): LaneObject[] {
+	return chart.notes.map((n, i) => ({ index: i, t: n.t, dur: n.dur, kind: n.type, lane: lanes[i] }));
+}
+
+/** Taiko: one track, two colours. No collision avoidance — each colour has two keys
+ *  (F/J don, D/K ka) and the drum takes two hands, so a double is a two-hand hit. */
+export function taikoLayout(chart: Chart, difficulty: Difficulty): LaneLayout {
+	return {
+		mode: 'taiko',
+		lanes: 2,
+		acceptWindow: taikoWindow(difficulty),
+		objects: toObjects(chart, chart.notes.map((n) => taikoColor(n.lane)))
+	};
+}
+
+/** Lane (DJMax/Beatmania): the instrument lane picks a band of columns, a seeded jitter
+ *  picks inside it, collisions move to the nearest free column. */
+export function laneLayout(chart: Chart, difficulty: Difficulty, songHash: string): LaneLayout {
+	const lanes = laneCount(difficulty);
+	const rand = mulberry32(chartSeed(songHash, difficulty) ^ 0x1a4e5);
+	const prefer = chart.notes.map((n) => Math.floor(((n.lane % 4) + rand()) * (lanes / 4)));
+	return { mode: 'lane', lanes, acceptWindow: WINDOW_GOOD, objects: toObjects(chart, assignLanes(chart, lanes, (i) => prefer[i])) };
+}
+
+/** Arrow (DDR): four arrows. The instrument lane picks the arrow through a rotation that
+ *  turns at every line anchor (seeded), so a phrase keeps its own footwork and the next
+ *  phrase moves; jumps (doubles) land on two different arrows. */
+export function arrowLayout(chart: Chart, difficulty: Difficulty, songHash: string): LaneLayout {
+	const rand = mulberry32(chartSeed(songHash, difficulty) ^ 0xa770);
+	let rot = Math.floor(rand() * 4);
+	const prefer = chart.notes.map((n, i) => {
+		if (n.anchor && i > 0) rot = (rot + 1 + Math.floor(rand() * 3)) % 4;
+		return (n.lane % 4) + rot;
+	});
+	return { mode: 'arrow', lanes: 4, acceptWindow: WINDOW_GOOD, objects: toObjects(chart, assignLanes(chart, 4, (i) => prefer[i])) };
+}
+
+export function laneModeLayout(mode: LaneModeId, chart: Chart, difficulty: Difficulty, songHash: string): LaneLayout {
+	return mode === 'taiko' ? taikoLayout(chart, difficulty) : mode === 'lane' ? laneLayout(chart, difficulty, songHash) : arrowLayout(chart, difficulty, songHash);
+}
+
+/**
+ * THE lane seam: the note a press in `lane` at `tapT` (song time incl. calibration)
+ * takes — the nearest PENDING note in that mode lane inside the accept window — or −1
+ * (a ghost: the note stays pending and later misses through the core). The caller
+ * passes the index to the core tapDown, which judges it with the core windows.
+ */
+export function laneTarget(layout: LaneLayout, run: Run, lane: number, tapT: number): number {
+	let best = -1;
+	let bestAbs = Infinity;
+	for (const o of layout.objects) {
+		if (o.lane !== lane || run.notes[o.index]?.state !== 'pending') continue;
+		const a = Math.abs(tapT - o.t);
+		if (a <= layout.acceptWindow + 1e-9 && a < bestAbs) {
+			best = o.index;
+			bestAbs = a;
+		}
+	}
+	return best;
+}
+
+export interface VisibleLaneNote {
+	obj: LaneObject;
+	/** Travel progress of the head: 0 = just entered, 1 = ON the judge line (hit moment),
+	 *  >1 = past it (late). */
+	head: number;
+	/** Hold tail progress (same scale); equals head for taps. */
+	tail: number;
+	holding: boolean;
+}
+
+/** Notes to draw at `now`: pending ones within the approach window (until MISS_AFTER
+ *  past the line) and held ones (head pinned to the line, tail still travelling). */
+export function laneVisible(layout: LaneLayout, run: Run, now: number, approachSec: number): VisibleLaneNote[] {
+	const win = approachSec > 0 ? approachSec : 1.6;
+	const prog = (t: number) => 1 - (t - now) / win;
+	const out: VisibleLaneNote[] = [];
+	for (const o of layout.objects) {
+		const st = run.notes[o.index]?.state;
+		const tailT = o.t + (o.kind === 'hold' ? o.dur : 0);
+		if (st === 'holding') {
+			out.push({ obj: o, head: 1, tail: Math.min(1, prog(tailT)), holding: true });
+		} else if (st === 'pending' && o.t - now <= win && now - o.t <= MISS_AFTER) {
+			out.push({ obj: o, head: prog(o.t), tail: prog(tailT), holding: false });
+		}
+	}
+	return out;
+}
+
+// ---- keyboard / pad input maps (pure; NpGame owns the listeners) ----
+
+const LANE_KEYS: Record<number, readonly string[]> = {
+	4: ['KeyD', 'KeyF', 'KeyJ', 'KeyK'],
+	5: ['KeyD', 'KeyF', 'Space', 'KeyJ', 'KeyK'],
+	6: ['KeyS', 'KeyD', 'KeyF', 'KeyJ', 'KeyK', 'KeyL']
+};
+
+/** The key labels per lane (for the on-screen hints), in lane order. */
+export function laneKeyLabels(layout: LaneLayout): string[] {
+	if (layout.mode === 'taiko') return ['F J', 'D K'];
+	if (layout.mode === 'arrow') return ['A', 'S', 'W', 'D'];
+	return (LANE_KEYS[layout.lanes] ?? LANE_KEYS[4]).map((c) => (c === 'Space' ? 'Space' : c.slice(3)));
+}
+
+/** KeyboardEvent.code → mode lane, or −1. Taiko: F/J don (inner), D/K ka (outer) — the
+ *  standard two-hand drum layout. Lane: the DJMax home-row keys. Arrow: arrow keys + WASD. */
+export function keyLane(layout: LaneLayout, code: string): number {
+	if (layout.mode === 'taiko') return code === 'KeyF' || code === 'KeyJ' ? 0 : code === 'KeyD' || code === 'KeyK' ? 1 : -1;
+	if (layout.mode === 'arrow') {
+		const m: Record<string, number> = { ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3, KeyA: 0, KeyS: 1, KeyW: 2, KeyD: 3 };
+		return m[code] ?? -1;
+	}
+	return (LANE_KEYS[layout.lanes] ?? LANE_KEYS[4]).indexOf(code);
+}
+
+/** Gamepad (standard mapping) button → mode lane, or −1. Arrow: the d-pad (12 ↑ 13 ↓
+ *  14 ← 15 →) — dance pads present as a d-pad. Taiko: face A/B = don, shoulders LB/RB =
+ *  ka. Lane: d-pad ← ↓ ↑ → then face X/A (the first `lanes` of them). */
+export function padButtonLane(layout: LaneLayout, button: number): number {
+	if (layout.mode === 'arrow') return button === 14 ? 0 : button === 13 ? 1 : button === 12 ? 2 : button === 15 ? 3 : -1;
+	if (layout.mode === 'taiko') return button === 0 || button === 1 ? 0 : button === 4 || button === 5 ? 1 : -1;
+	const order = [14, 13, 12, 15, 2, 0, 1, 3];
+	const k = order.indexOf(button);
+	return k >= 0 && k < layout.lanes ? k : -1;
+}
+
+// ---- family fail semantics ----
+//
+// Classic / Circle / Scan / Lane / Arrow keep the core HP: in a challenge run, HP 0 ends
+// the round mid-song — DDR's life bar and Beatmania's HARD gauge work the same way.
+// Taiko's soul gauge (魂ゲージ) is different: it never stops the song; it fills with good
+// hits, drains on misses, and the round CLEARS only if the gauge stands at the norma
+// line when the song ends. That is a reading of the core stats, not a core change.
+
+/** Norma line per difficulty (the gauge share needed to clear). */
+export function taikoNorma(difficulty: Difficulty): number {
+	return difficulty === 'relaxed' ? 0.5 : difficulty === 'standard' ? 0.6 : difficulty === 'fever' ? 0.7 : 0.8;
+}
+
+/** Soul gauge 0..1 from the core stats: 良 (perfect) +1, 可 (great/good) +½, 不可 (miss)
+ *  −1, over the playable notes (seek-skipped ones excluded), scaled so ~80% 良 fills it. */
+export function soulGauge(st: RunStats): number {
+	const playable = st.total - (st.settled - st.resolved);
+	if (playable <= 0) return 0;
+	const raw = (st.counts.perfect + 0.5 * (st.counts.great + st.counts.good) - st.counts.miss) / playable;
+	return Math.min(1, Math.max(0, raw * 1.25));
+}
+
+/** The run stats a mode reports: the core's, except Taiko's fail = end-of-song norma and
+ *  its gauge rides in `hp` (0..100) so the HUD bar shows the soul gauge. */
+export function modeRunStats(mode: GameModeId, run: Run): RunStats {
+	const st = runStats(run);
+	if (mode !== 'taiko') return st;
+	const soul = soulGauge(st);
+	return {
+		...st,
+		hp: run.challenge ? Math.round(soul * 100) : 100,
+		failed: run.challenge && st.complete && soul < taikoNorma(run.difficulty)
+	};
 }

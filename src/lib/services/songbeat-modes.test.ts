@@ -36,7 +36,23 @@ import {
 	scanPage,
 	FIELD_MIN,
 	FIELD_MAX,
-	SPINNER_MIN_DUR
+	SPINNER_MIN_DUR,
+	LANE_MODE_IDS,
+	isLaneMode,
+	laneModeLayout,
+	laneTarget,
+	laneVisible,
+	laneCount,
+	taikoColor,
+	taikoWindow,
+	taikoNorma,
+	soulGauge,
+	modeRunStats,
+	keyLane,
+	padButtonLane,
+	laneKeyLabels,
+	LANE_RELEASE_GAP,
+	type LaneLayout
 } from './songbeat-modes';
 import { analyzeSamples, ANALYSIS_RATE } from './songbeat-audio';
 
@@ -75,7 +91,10 @@ describe('mode registry (simple default, opt-in detail)', () => {
 		expect(parseGameMode(null)).toBe('classic');
 		expect(parseGameMode('nonsense')).toBe('classic');
 		expect(parseGameMode('scan')).toBe('scan');
-		expect(GAME_MODES.map((m) => m.id)).toEqual(['classic', 'circle', 'scan']);
+		expect(GAME_MODES.map((m) => m.id)).toEqual(['classic', 'circle', 'scan', 'taiko', 'lane', 'arrow']);
+		expect(parseGameMode('taiko')).toBe('taiko');
+		expect(LANE_MODE_IDS.every((m) => isLaneMode(m))).toBe(true);
+		expect(isLaneMode('scan') || isLaneMode('classic') || isLaneMode('circle')).toBe(false);
 	});
 	it('bests stay per mode; classic keeps the bare hash (existing bests survive)', () => {
 		expect(modeBestHash(HASH, 'classic')).toBe(HASH);
@@ -346,5 +365,273 @@ describe('SONGBEAT-MODES NpGame wiring', () => {
 		expect(src).toMatch(/modeBestHash\(songHash, gameMode\)/);
 		expect(src).toMatch(/\|\$\{mode\}`/);
 		expect(src).toMatch(/parseGameMode\(parts\[8\]/);
+	});
+});
+
+
+// ================= batch 2: the lane family (Taiko / Lane / Arrow) =================
+// Same pins as batch 1, per mode: hit times == the core chart; the fixture song and the
+// instrumental music-only chart play head-to-tail through laneTarget + the core run API;
+// the family's judgment window and fail semantics; NpGame wiring.
+
+/** Play a lane-mode run head-to-tail with perfect input: every press goes through THE seam
+ *  (laneTarget) and then the core tapDown on the index it returns. Holds release at the tail. */
+function playLanes(chart: Chart, lay: LaneLayout, challenge = true) {
+	const run = createRun(judgeChart(chart), 'standard', challenge);
+	const order = lay.objects.toSorted((a, b) => a.t - b.t || a.index - b.index);
+	for (const o of order) {
+		advanceRun(run, o.t - 0.001);
+		const idx = laneTarget(lay, run, o.lane, o.t);
+		expect(idx).toBeGreaterThan(-1);
+		expect(lay.objects[idx].lane).toBe(o.lane);
+		expect(lay.objects[idx].t).toBe(o.t);
+		const out = tapDown(run, idx, o.t);
+		expect(out.kind).toBe('hit');
+		expect(out.index).toBe(idx);
+	}
+	for (const o of lay.objects) if (o.kind === 'hold') tapUp(run, o.index, o.t + o.dur);
+	advanceRun(run, DURATION);
+	return run;
+}
+
+/** One key per lane: no lane may hold two notes at the same instant or a note inside a
+ *  running hold (+ release gap) — that note would be unplayable. */
+function collisions(lay: LaneLayout): number {
+	let bad = 0;
+	const by = new Map<number, typeof lay.objects>();
+	for (const o of lay.objects) by.set(o.lane, [...(by.get(o.lane) ?? []), o]);
+	for (const list of by.values()) {
+		const s = list.toSorted((a, b) => a.t - b.t);
+		for (let i = 1; i < s.length; i++) {
+			const p = s[i - 1];
+			const busy = p.kind === 'hold' ? p.t + p.dur + LANE_RELEASE_GAP : p.t;
+			if (s[i].t <= busy + 1e-6 && !(p.kind === 'tap' && s[i].t > p.t)) bad++;
+		}
+	}
+	return bad;
+}
+
+describe('SONGBEAT-MODES lane family: hit times == the core chart', () => {
+	for (const mode of LANE_MODE_IDS) {
+		for (const d of DIFFICULTIES) {
+			it(`${mode} maps every core note 1:1 (${d})`, () => {
+				const chart = fixtureChart(d);
+				const lay = laneModeLayout(mode, chart, d, HASH);
+				expect(lay.objects.length).toBe(chart.notes.length);
+				chart.notes.forEach((n, i) => {
+					expect(lay.objects[i].index).toBe(i);
+					expect(lay.objects[i].t).toBe(n.t);
+					expect(lay.objects[i].dur).toBe(n.dur);
+					expect(lay.objects[i].kind).toBe(n.type);
+					expect(lay.objects[i].lane).toBeGreaterThanOrEqual(0);
+					expect(lay.objects[i].lane).toBeLessThan(lay.lanes);
+				});
+				expect(laneModeLayout(mode, chart, d, HASH)).toEqual(lay); // deterministic
+				expect(lay.acceptWindow).toBeLessThanOrEqual(0.2 + 1e-9); // never wider than core GOOD
+			});
+		}
+	}
+	it('lane counts follow the 4K → 5K → 6K ladder; arrow is 4, taiko is 2 colours', () => {
+		expect(DIFFICULTIES.map(laneCount)).toEqual([4, 4, 5, 6]);
+		const c = fixtureChart('hell');
+		expect(laneModeLayout('lane', c, 'hell', HASH).lanes).toBe(6);
+		expect(new Set(laneModeLayout('lane', c, 'hell', HASH).objects.map((o) => o.lane)).size).toBeGreaterThanOrEqual(5);
+		expect(laneModeLayout('arrow', c, 'hell', HASH).lanes).toBe(4);
+		expect(laneModeLayout('taiko', c, 'hell', HASH).lanes).toBe(2);
+	});
+	it('taiko colour comes from the instrument lane (kick/snare = don red, pluck/shaker = ka blue)', () => {
+		expect([0, 1, 2, 3].map(taikoColor)).toEqual([0, 0, 1, 1]);
+		const chart = fixtureChart('fever');
+		const lay = laneModeLayout('taiko', chart, 'fever', HASH);
+		chart.notes.forEach((n, i) => expect(lay.objects[i].lane).toBe(taikoColor(n.lane)));
+		expect(new Set(lay.objects.map((o) => o.lane)).size).toBe(2);
+	});
+	it('lane + arrow layouts are collision-free (one key per lane stays playable)', () => {
+		for (const d of DIFFICULTIES) {
+			const chart = fixtureChart(d);
+			expect(collisions(laneModeLayout('lane', chart, d, HASH))).toBe(0);
+			expect(collisions(laneModeLayout('arrow', chart, d, HASH))).toBe(0);
+		}
+	});
+});
+
+describe('SONGBEAT-MODES lane family head-to-tail on the same fixture song', () => {
+	for (const mode of LANE_MODE_IDS) {
+		it(`${mode}: every note judged through laneTarget + core, complete, all perfect, full combo`, () => {
+			const chart = fixtureChart();
+			const run = playLanes(chart, laneModeLayout(mode, chart, 'standard', HASH));
+			const st = modeRunStats(mode, run);
+			expect(st.complete).toBe(true);
+			expect(st.counts.perfect).toBe(chart.notes.length);
+			expect(st.maxCombo).toBe(chart.notes.length);
+			expect(st.failed).toBe(false);
+		});
+	}
+	it('every lane mode scores the song exactly like Circle mode (one score language)', () => {
+		const chart = fixtureChart();
+		const circle = playThrough(chart, () => true).score;
+		for (const mode of LANE_MODE_IDS) expect(runStats(playLanes(chart, laneModeLayout(mode, chart, 'standard', HASH))).score).toBe(circle);
+	});
+	it('an instrumental music-only chart plays head-to-tail in Taiko, Lane and Arrow', { timeout: 30_000 }, () => {
+		const chart = instrumentalChart();
+		expect(chart.notes.length).toBeGreaterThan(10);
+		for (const mode of LANE_MODE_IDS) {
+			const lay = laneModeLayout(mode, chart, 'standard', HASH);
+			expect(lay.objects.map((o) => o.t)).toEqual(chart.notes.map((n) => n.t));
+			const st = modeRunStats(mode, playLanes(chart, lay));
+			expect(st.complete).toBe(true);
+			expect(st.counts.perfect).toBe(chart.notes.length);
+		}
+	});
+});
+
+describe('SONGBEAT-MODES lane family judgment: the lane, the window, the hold', () => {
+	const chart = fixtureChart();
+	it('a press in the WRONG lane is a ghost; the note stays pending, then misses through the core', () => {
+		for (const mode of LANE_MODE_IDS) {
+			const lay = laneModeLayout(mode, chart, 'standard', HASH);
+			const run = createRun(judgeChart(chart), 'standard', false);
+			const o = lay.objects.find((x) => x.kind === 'tap' && !lay.objects.some((y) => y !== x && Math.abs(y.t - x.t) < 0.25))!;
+			const wrong = (o.lane + 1) % lay.lanes;
+			expect(laneTarget(lay, run, wrong, o.t)).toBe(-1);
+			expect(laneTarget(lay, run, o.lane, o.t)).toBe(o.index);
+			advanceRun(run, o.t + 0.3);
+			expect(run.notes[o.index].state).toBe('missed');
+		}
+	});
+	it('Taiko refuses a press outside the 不可 window (±125ms easy / ±108ms hard); Lane/Arrow use the core GOOD window', () => {
+		expect(taikoWindow('relaxed')).toBe(0.125);
+		expect(taikoWindow('hell')).toBe(0.108);
+		const tk = laneModeLayout('taiko', chart, 'standard', HASH);
+		const ln = laneModeLayout('lane', chart, 'standard', HASH);
+		const run = createRun(judgeChart(chart), 'standard', false);
+		const o = tk.objects.find((x) => x.kind === 'tap' && !tk.objects.some((y) => y !== x && Math.abs(y.t - x.t) < 0.4))!;
+		expect(laneTarget(tk, run, o.lane, o.t + 0.12)).toBe(o.index);
+		expect(laneTarget(tk, run, o.lane, o.t + 0.16)).toBe(-1);
+		const lo = ln.objects[o.index];
+		expect(laneTarget(ln, run, lo.lane, lo.t + 0.16)).toBe(o.index);
+		expect(laneTarget(ln, run, lo.lane, lo.t + 0.25)).toBe(-1);
+	});
+	it('a taken note is never taken twice (resolved notes leave the seam)', () => {
+		const lay = laneModeLayout('lane', chart, 'standard', HASH);
+		const run = createRun(judgeChart(chart), 'standard', false);
+		const o = lay.objects.find((x) => x.kind === 'tap' && !lay.objects.some((y) => y !== x && y.lane === x.lane && Math.abs(y.t - x.t) < 0.4))!;
+		tapDown(run, laneTarget(lay, run, o.lane, o.t), o.t);
+		expect(laneTarget(lay, run, o.lane, o.t + 0.01)).toBe(-1);
+	});
+	it('a hold (drumroll / long note / freeze) released early breaks through the core', () => {
+		const lay = laneModeLayout('arrow', chart, 'standard', HASH);
+		const run = createRun(judgeChart(chart), 'standard', false);
+		const h = lay.objects.find((x) => x.kind === 'hold')!;
+		advanceRun(run, h.t - 0.001);
+		tapDown(run, laneTarget(lay, run, h.lane, h.t), h.t);
+		expect(run.notes[h.index].state).toBe('holding');
+		expect(laneVisible(lay, run, h.t + 0.1, 1.6).find((v) => v.obj.index === h.index)?.holding).toBe(true);
+		tapUp(run, h.index, h.t + h.dur * 0.2);
+		expect(run.notes[h.index].broke).toBe(true);
+	});
+	it('laneVisible: the head reaches the judge line (progress 1) exactly at the hit moment', () => {
+		const lay = laneModeLayout('lane', chart, 'standard', HASH);
+		const run = createRun(judgeChart(chart), 'standard', false);
+		const o = lay.objects.find((x) => x.kind === 'tap')!;
+		const v = laneVisible(lay, run, o.t, 1.6).find((x) => x.obj.index === o.index)!;
+		expect(v.head).toBe(1);
+		expect(laneVisible(lay, run, o.t - 1.6, 1.6).find((x) => x.obj.index === o.index)?.head).toBeCloseTo(0, 9);
+		expect(laneVisible(lay, run, o.t - 1.7, 1.6).some((x) => x.obj.index === o.index)).toBe(false);
+	});
+});
+
+describe('SONGBEAT-MODES lane family fail semantics follow the family', () => {
+	it('Lane / Arrow keep the core life bar: a challenge run of misses fails MID-song', () => {
+		const chart = fixtureChart();
+		const run = createRun(judgeChart(chart), 'standard', true);
+		const mid = chart.notes[Math.floor(chart.notes.length * 0.6)].t;
+		advanceRun(run, mid);
+		expect(modeRunStats('lane', run).failed).toBe(true);
+		expect(modeRunStats('arrow', run).failed).toBe(true);
+	});
+	it('Taiko never stops mid-song: the soul gauge decides at the end against the norma', () => {
+		const chart = fixtureChart();
+		const run = createRun(judgeChart(chart), 'standard', true);
+		const mid = chart.notes[Math.floor(chart.notes.length * 0.6)].t;
+		advanceRun(run, mid);
+		expect(runStats(run).failed).toBe(true); // the core alone would have failed it
+		expect(modeRunStats('taiko', run).failed).toBe(false); // Taiko plays on
+		advanceRun(run, DURATION);
+		const end = modeRunStats('taiko', run);
+		expect(end.complete).toBe(true);
+		expect(end.failed).toBe(true); // all misses: below the norma at the end
+		expect(end.hp).toBe(0);
+	});
+	it('Taiko clears a good run; the gauge rides in hp; casual never fails', () => {
+		const chart = fixtureChart();
+		const lay = laneModeLayout('taiko', chart, 'standard', HASH);
+		const st = modeRunStats('taiko', playLanes(chart, lay, true));
+		expect(st.failed).toBe(false);
+		expect(st.hp).toBe(100);
+		const casual = createRun(judgeChart(chart), 'standard', false);
+		advanceRun(casual, DURATION);
+		expect(modeRunStats('taiko', casual).failed).toBe(false);
+		expect(DIFFICULTIES.map(taikoNorma)).toEqual([0.5, 0.6, 0.7, 0.8]);
+	});
+	it('soul gauge: 良 fills, 可 half, 不可 drains; 80% 良 + 20% 不可 sits below the standard norma', () => {
+		const st = (p: number, g: number, m: number) => soulGauge({ total: p + g + m, resolved: p + g + m, settled: p + g + m, counts: { perfect: p, great: g, good: 0, miss: m } } as never);
+		expect(st(10, 0, 0)).toBe(1);
+		expect(st(8, 0, 2)).toBeCloseTo(0.75, 9);
+		expect(st(8, 0, 2)).toBeGreaterThan(taikoNorma('standard'));
+		expect(st(6, 0, 4)).toBeLessThan(taikoNorma('standard'));
+		expect(st(0, 10, 0)).toBeCloseTo(0.625, 9);
+		expect(st(0, 0, 10)).toBe(0);
+	});
+});
+
+describe('SONGBEAT-MODES lane family input maps (keyboard, touch, pad)', () => {
+	const chart = fixtureChart('hell');
+	const tk = laneModeLayout('taiko', chart, 'hell', HASH);
+	const ar = laneModeLayout('arrow', chart, 'hell', HASH);
+	it('Taiko: F/J don, D/K ka; Arrow: arrow keys + WASD in DDR order; Lane: home-row per lane count', () => {
+		expect(['KeyF', 'KeyJ', 'KeyD', 'KeyK', 'KeyA'].map((c) => keyLane(tk, c))).toEqual([0, 0, 1, 1, -1]);
+		expect(['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight', 'KeyW', 'KeyQ'].map((c) => keyLane(ar, c))).toEqual([0, 1, 2, 3, 2, -1]);
+		for (const d of DIFFICULTIES) {
+			const ln = laneModeLayout('lane', fixtureChart(d), d, HASH);
+			const labels = laneKeyLabels(ln);
+			expect(labels.length).toBe(ln.lanes);
+			const hits = ['KeyS', 'KeyD', 'KeyF', 'Space', 'KeyJ', 'KeyK', 'KeyL'].map((c) => keyLane(ln, c)).filter((x) => x >= 0);
+			expect(hits.toSorted()).toEqual([...Array(ln.lanes).keys()]);
+		}
+	});
+	it('gamepad: the d-pad drives Arrow (dance pads), every lane mode reaches every lane', () => {
+		expect([14, 13, 12, 15, 0].map((b) => padButtonLane(ar, b))).toEqual([0, 1, 2, 3, -1]);
+		for (const lay of [tk, ar, laneModeLayout('lane', chart, 'hell', HASH)]) {
+			const reach = new Set([...Array(17).keys()].map((b) => padButtonLane(lay, b)).filter((x) => x >= 0));
+			expect(reach.size).toBe(lay.lanes);
+		}
+	});
+});
+
+describe('SONGBEAT-MODES lane family NpGame wiring', () => {
+	const src = readFileSync(new URL('../components/NpGame.svelte', import.meta.url), 'utf8');
+	it('renders the three lane-family modes from one shared layout', () => {
+		expect(src).toMatch(/SongBeatTaikoMode/);
+		expect(src).toMatch(/SongBeatLaneMode/);
+		expect(src).toMatch(/SongBeatArrowMode/);
+		expect(src).toMatch(/laneModeLayout\(gameMode, chart, beat\.difficulty, songHash\)/);
+	});
+	it('a lane press goes through laneTarget BEFORE the core tapDown; release through tapUp on the held index', () => {
+		const body = src.slice(src.indexOf('function laneDown'));
+		const seam = body.indexOf('laneTarget(');
+		const judge = body.indexOf('tapDown(run, idx');
+		expect(seam).toBeGreaterThan(-1);
+		expect(judge).toBeGreaterThan(seam);
+		const up = src.slice(src.indexOf('function laneUp'));
+		expect(up.slice(0, 400)).toMatch(/tapUp\(run, idx/);
+	});
+	it('keyboard and gamepad feed the same seam', () => {
+		expect(src).toMatch(/keyLane\(laneL, e\.code\)/);
+		expect(src).toMatch(/padButtonLane\(laneL, b\)/);
+	});
+	it('the family fail semantics are the stats the page reads (Taiko soul gauge)', () => {
+		expect(src).toMatch(/modeRunStats\(gameMode, /);
+		expect(src).not.toMatch(/stats = runStats\(/);
 	});
 });
