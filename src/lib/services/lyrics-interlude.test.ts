@@ -179,8 +179,10 @@ describe('one ring, one flag — every interlude surface (source pins, no jsdom)
 		for (const src of [pane, editor, game]) {
 			expect(src).toContain("import InterludeRing from '$lib/components/InterludeRing.svelte'");
 			expect(src).toMatch(/<InterludeRing progress=\{\w+\.progress\} remaining=\{\w+\.remaining\} \/>/);
-			expect(src).toContain('activeInterludeAt');
+			// The game strip reads it through songbeat stripStateAt (quick-261210-sbtime).
+			expect(src).toMatch(src === game ? /stripStateAt\(/ : /activeInterludeAt/);
 		}
+		expect(read('src/lib/services/songbeat.ts')).toContain('activeInterludeAt(segments, clock)');
 	});
 
 	it('the editor row keeps the static spinner as the inserted-segment placeholder (no text row)', () => {

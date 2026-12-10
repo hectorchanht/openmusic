@@ -345,14 +345,15 @@ describe('settings persistence round-trip — lyricsAnchor (quick-260926-m72)', 
 		expect(JSON.parse(localStorage.getItem(KEY) as string).lyricsAnchor).toBe(20);
 	});
 
-	it('an out-of-range value clamps to LYRICS_ANCHOR_MAX, and resetAppearance() returns it to 50', async () => {
+	// quick-261201-pou: the lyrics-display fields reset with the lyrics group (resetTranslation) now.
+	it('an out-of-range value clamps to LYRICS_ANCHOR_MAX, and resetTranslation() returns it to 50', async () => {
 		memStore.set(KEY, JSON.stringify({ appLang: 'en', lyricsAnchor: 150 }));
 		const settings = await freshSettings();
 		const { LYRICS_ANCHOR_MAX } = await import('./settings.svelte');
 		settings.load();
 		expect(settings.lyricsAnchor).toBe(LYRICS_ANCHOR_MAX);
 		expect(LYRICS_ANCHOR_MAX).toBe(100);
-		settings.resetAppearance();
+		settings.resetTranslation();
 		expect(settings.lyricsAnchor).toBe(50);
 		expect(JSON.parse(localStorage.getItem(KEY) as string).lyricsAnchor).toBe(50);
 	});

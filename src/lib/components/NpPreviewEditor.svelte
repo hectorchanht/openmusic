@@ -22,7 +22,8 @@
 	/** Demo text from the page (D-12): the current/last-played track, or the static fallback. */
 	let { title, artist }: { title: string; artist: string } = $props();
 
-	type NpTarget = 'npTitle' | 'npArtist' | 'lyrics';
+	// quick-261201-pou (C3): the lyrics wing left — lyrics text size lives in the NP lyrics sheet.
+	type NpTarget = 'npTitle' | 'npArtist';
 
 	let target = $state<NpTarget>('npTitle');
 
@@ -31,8 +32,7 @@
 	 *  mock and the real Now Playing view. */
 	function onInput(v: number) {
 		if (target === 'npTitle') settings.fontScaleNpTitle = v;
-		else if (target === 'npArtist') settings.fontScaleNpArtist = v;
-		else settings.fontScaleLyrics = v;
+		else settings.fontScaleNpArtist = v;
 		settings.save();
 	}
 
@@ -42,9 +42,7 @@
 	const wing = (k: NpTarget) =>
 		k === 'npTitle'
 			? { name: t('settings.fontSizeNpTitle'), value: settings.fontScaleNpTitle }
-			: k === 'npArtist'
-				? { name: t('settings.fontSizeNpArtist'), value: settings.fontScaleNpArtist }
-				: { name: t('settings.fontSizeLyrics'), value: settings.fontScaleLyrics };
+			: { name: t('settings.fontSizeNpArtist'), value: settings.fontScaleNpArtist };
 	const wingLabel = (k: NpTarget) =>
 		t(target === k ? 'settings.wingPicked' : 'settings.wingPick', wing(k));
 	const current = $derived(wing(target));
@@ -73,20 +71,6 @@
 		aria-label={wingLabel('npArtist')}
 		onclick={() => (target = 'npArtist')}>{artist}</button
 	>
-	<!-- Three lines with the middle one active, mirroring NpLyrics' muted/current split. The
-	     demo text is the D-12 track name and artist — a lyric mock needs no strings of its own. -->
-	<button
-		type="button"
-		class="wing np-lyrics"
-		class:sel={target === 'lyrics'}
-		aria-pressed={target === 'lyrics'}
-		aria-label={wingLabel('lyrics')}
-		onclick={() => (target = 'lyrics')}
-	>
-		<span class="ly">{artist}</span>
-		<span class="ly active">{title}</span>
-		<span class="ly">{artist}</span>
-	</button>
 </div>
 
 <div class="lab editor-lab">
@@ -167,29 +151,6 @@
 	/* NowPlaying.svelte `.artist`. */
 	.np-artist {
 		font-size: calc(1rem * var(--fs-np-artist, 1));
-	}
-	/* CENTRED, and full-width to centre against — NpLyrics.svelte's `.lyrics` is
-	   `text-align: center; line-height: 1.3`, so a left-aligned replica was simply wrong about the
-	   surface it mocks (quick-260920-kxz). `.wing`'s `text-align: start` reset is declared above, so
-	   this wins the same-specificity tie on source order — see the ORDER IS LOAD-BEARING note. */
-	.np-lyrics {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		align-self: stretch;
-		align-items: center;
-		text-align: center;
-		line-height: 1.3;
-		max-width: 100%;
-	}
-	/* NpLyrics.svelte `.lyrics p` + `p.active`. */
-	.ly {
-		font-size: calc(1rem * var(--fs-lyrics, 1));
-		color: var(--color-text-muted);
-	}
-	.ly.active {
-		color: var(--color-text);
-		font-weight: 700;
 	}
 	/* Matches the appearance page's own `.editor-lab` — the readout is the mock's caption. */
 	.editor-lab {

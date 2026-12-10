@@ -6,7 +6,7 @@
 	import { cubicOut } from 'svelte/easing';
 	import { goto } from '$app/navigation';
 	import BoostButton from '$lib/components/BoostButton.svelte';
-	import { ChevronDown, MoreVertical, Heart, Clapperboard, Info, SkipBack, SkipForward, Play, Pause, Moon, ListMusic, MicVocal, MessageCircle, Sparkles, VolumeX, Volume1, Volume2, SlidersHorizontal, Gamepad2 } from '@lucide/svelte';
+	import { ChevronDown, MoreVertical, Heart, Clapperboard, Info, SkipBack, SkipForward, Play, Pause, Moon, ListMusic, MicVocal, MessageCircle, Sparkles, VolumeX, Volume1, Volume2, SlidersHorizontal, Gamepad2, BookOpenText } from '@lucide/svelte';
 	import { player, fmtTime } from '$lib/stores/player.svelte';
 	import { sleepTimer } from '$lib/stores/sleepTimer.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
@@ -81,6 +81,8 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	// resolved-cover map, the sheet state, and the two shared overlay openers).
 	import NpUpNext from '$lib/components/NpUpNext.svelte';
 	import NpLyrics from '$lib/components/NpLyrics.svelte';
+	// openmusic-genius-annotations: the lyrics MEANING layer, swapped in place of the synced pane.
+	import NpMeanings from '$lib/components/NpMeanings.svelte';
 	import NpGame from '$lib/components/NpGame.svelte';
 	import { sheetPinnedByGame } from '$lib/services/songbeat-scroll-lock';
 	import NpRelated from '$lib/components/NpRelated.svelte';
@@ -202,6 +204,17 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	let menuOpen = $state(false);
 	// quick-261120-lsheet: the lyrics settings sheet (lyrics tab's sliders button).
 	let lyricsSheetOpen = $state(false);
+	// openmusic-genius-annotations: Meanings mode. In place (no new tab/route): the lyrics pane
+	// swaps to NpMeanings and, on a phone, the sheet opens to `full` so the cover collapses to the
+	// pinned top Nowbar and the long lyrics+meanings get the room. A second tap returns to synced lyrics.
+	let meanings = $state(false);
+	function toggleMeanings() {
+		meanings = !meanings;
+		if (!meanings || split) return;
+		tab = 'lyrics';
+		sheetState = 'full';
+		sheetDragY = offsetFor('full');
+	}
 	function openMenu(t: Track | null) {
 		menuTrack = t;
 		menuOpen = !!t;
@@ -1547,7 +1560,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 			<div class="subnav heads" role="group"
 				onpointerdown={gripDown} onpointermove={gripMove} onpointerup={gripUp} onpointercancel={gripUp}>
 				<button aria-hidden="true" tabindex="-1" title={t('nowplaying.upNext')}><ListMusic size={20} /></button>
-				<span class="head-cell"><button aria-hidden="true" tabindex="-1" title={t('nowplaying.lyrics')}><MicVocal size={20} /></button><button class="lyr-set" aria-label={t('lyricsSettings.title')} title={t('lyricsSettings.title')} onclick={() => (lyricsSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button></span>
+				<span class="head-cell"><button aria-hidden="true" tabindex="-1" title={t('nowplaying.lyrics')}><MicVocal size={20} /></button><button class="lyr-set" class:on={meanings} aria-pressed={meanings} aria-label={t('meanings.toggle')} title={t('meanings.toggle')} onclick={toggleMeanings} use:tapBounce><BookOpenText size={20} /></button><button class="lyr-set" aria-label={t('lyricsSettings.title')} title={t('lyricsSettings.title')} onclick={() => (lyricsSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button></span>
 				<span class="pair">
 					<!-- quick-261102-s5t: the active column was class-only (visual); aria-pressed exposes it. -->
 					<button data-tab="comments" aria-label={t('nowplaying.comments')} title={t('nowplaying.comments')} class:active={tab === 'comments'} aria-pressed={tab === 'comments'} onclick={() => selectTab('comments')} use:tapBounce><MessageCircle size={20} />{#if commentBadge}<span class="count">{commentBadge}</span>{/if}</button>
@@ -1574,7 +1587,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 						<button data-tab="about" aria-label={t('nowplaying.about')} title={t('nowplaying.about')} class:active={tab === 'about'} aria-pressed={tab === 'about'} onclick={() => selectTab('about')} use:tapBounce><Info size={20} /></button>
 					{/if}
 					{#if tab === 'lyrics' || tab === 'queue'}
-						<button class="lyr-set" aria-label={t('lyricsSettings.title')} title={t('lyricsSettings.title')} onclick={() => (lyricsSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button>
+						<button class="lyr-set" class:on={meanings} aria-pressed={meanings} aria-label={t('meanings.toggle')} title={t('meanings.toggle')} onclick={toggleMeanings} use:tapBounce><BookOpenText size={20} /></button><button class="lyr-set" aria-label={t('lyricsSettings.title')} title={t('lyricsSettings.title')} onclick={() => (lyricsSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button>
 					{/if}
 				</span>
 			</div>
@@ -1592,7 +1605,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 					<button role="tab" id="np-tab-about" aria-selected={tab === 'about'} tabindex={tab === 'about' ? 0 : -1} data-tab="about" aria-label={t('nowplaying.about')} title={t('nowplaying.about')} class:active={tab === 'about'} onclick={() => selectTab('about')} use:tapBounce><Info size={20} /></button>
 				{/if}
 				{#if tab === 'lyrics'}
-					<button class="lyr-set" aria-label={t('lyricsSettings.title')} title={t('lyricsSettings.title')} onclick={() => (lyricsSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button>
+					<button class="lyr-set" class:on={meanings} aria-pressed={meanings} aria-label={t('meanings.toggle')} title={t('meanings.toggle')} onclick={toggleMeanings} use:tapBounce><BookOpenText size={20} /></button><button class="lyr-set" aria-label={t('lyricsSettings.title')} title={t('lyricsSettings.title')} onclick={() => (lyricsSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button>
 				{/if}
 			</div>
 		{/if}
@@ -1617,7 +1630,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 		{#snippet lyricsPane()}
 			<!-- quick-260926-m72: `wide` is no longer passed — the lyrics anchor is the same
 			     settings.lyricsAnchor percent in every sheet state on phone and desktop. -->
-			<NpLyrics {sheetState} />
+			{#if meanings}<NpMeanings />{:else}<NpLyrics {sheetState} />{/if}
 		{/snippet}
 		{#snippet relatedPane()}
 			<NpRelated {resolvedCovers} onMenu={openMenu} />
@@ -1980,6 +1993,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	   heads grid it sits beside the inert lyrics heading, over the lyrics column. */
 	.subnav .head-cell { display: flex; align-items: center; justify-content: center; gap: 2px; }
 	.subnav button.lyr-set { color: var(--color-text-muted); }
+	.subnav button.lyr-set.on { color: var(--color-primary); }
 	.subnav button { position: relative; display: inline-flex; align-items: center; justify-content: center; background: none; border: none; color: var(--color-text-muted); font-size: 0.8125rem; min-height: 44px; padding: 8px 12px; /* quick-261102-t5k: 40 -> 44 */ cursor: pointer; border-bottom: 2px solid transparent; }
 	.subnav button.active { color: var(--color-text); border-bottom-color: var(--color-primary); }
 	.subnav .count { position: absolute; top: 2px; inset-inline-end: 0; line-height: 1.2; padding: 1px 6px; border-radius: 999px; background: var(--color-surface); color: var(--color-text-muted); font-size: 0.6875rem; font-variant-numeric: tabular-nums; }

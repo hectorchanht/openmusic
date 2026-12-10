@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { Music, Radio, Maximize2, Download, Sliders, ListMusic, SquareActivity, RotateCcw, Clapperboard, MonitorPlay, History, ArrowLeftRight, SkipForward, SkipBack, Heart, ListStart, ListEnd, Ban } from '@lucide/svelte';
+	import { Music, Radio, Maximize2, Download, Sliders, ListMusic, SquareActivity, RotateCcw, Clapperboard, History, ArrowLeftRight, SkipForward, SkipBack, Heart, ListStart, ListEnd, Ban } from '@lucide/svelte';
 	import { settings, type DefaultQuality, type DefaultSource } from '$lib/stores/settings.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SettingPicker from '$lib/components/SettingPicker.svelte';
 	import SettingHint from '$lib/components/SettingHint.svelte';
-	import { PACK_CONTEXTS, VIDEO_QUALITIES, SWIPE_ACTS } from '$lib/config/defaults';
-	import type { UpnextMode, TapUpnextMode, UpnextSettingKey, VideoQuality, SwipeAct } from '$lib/config/defaults';
+	import { PACK_CONTEXTS, SWIPE_ACTS } from '$lib/config/defaults';
+	import type { UpnextMode, TapUpnextMode, UpnextSettingKey, SwipeAct } from '$lib/config/defaults';
 	import { SOURCES } from '$lib/sources/registry';
 	import type { SourceId } from '$lib/sources/types';
 	import { names } from '$lib/stores/names.svelte';
@@ -42,13 +42,10 @@
 	function setQuality(v: DefaultQuality) { settings.defaultQuality = v; settings.save(); }
 	function setDownloadQuality(v: DefaultQuality) { settings.downloadQuality = v; settings.save(); }
 	function setSource(v: DefaultSource) { settings.defaultSource = v; settings.save(); }
-	// quick-261024-vid1: the MV layer — master switch + height cap. The NP quality menu
-	// writes settings.videoQuality too (one setting, two surfaces).
+	// quick-261024-vid1: the MV layer master switch. quick-261201-pou (point-of-use audit B11,
+	// DUP): the video height cap lives ONLY in the VideoStage quality menu (v-qbtn) now — it was
+	// a second copy here writing the same field. ONE FUNCTION ONE PATH.
 	function toggleVideos(v: 'off' | 'on') { settings.videoEnabled = v === 'on'; settings.save(); }
-	function setVideoQuality(v: string) {
-		const n = Number(v);
-		if ((VIDEO_QUALITIES as readonly number[]).includes(n)) { settings.videoQuality = n as VideoQuality; settings.save(); }
-	}
 	// quick-260919-ebi: the preview picker hands back the PICKED state ('off'|'on'), so tapping the
 	// card that is already selected must be a no-op — a bare `!x` flip would toggle it off again.
 	function toggleExpand(v: 'off' | 'on') { settings.autoExpandOnPlay = v === 'on'; settings.save(); }
@@ -154,8 +151,6 @@
 	]);
 	/** A boolean setting rendered as a two-card preview picker: 'off' | 'on' <-> false | true. */
 	const boolValue = (b: boolean) => (b ? 'on' : 'off');
-	// quick-261024-vid1: MV height caps — numerals need no i18n.
-	const videoQualityOptions = VIDEO_QUALITIES.map((q) => ({ v: String(q), label: `${q}p` }));
 </script>
 
 <svelte:head><title>{t('settings.title')}</title></svelte:head>
@@ -349,13 +344,8 @@
 	<SettingPicker label={t('settings.musicVideos')} options={offOn} value={boolValue(settings.videoEnabled)} onpick={toggleVideos} />
 </section>
 
-<!-- quick-261103-stg: video quality only matters while music videos are on. -->
-{#if settings.videoEnabled}
-<section>
-	<h2><MonitorPlay size={15} /> {t('settings.videoQuality')}</h2>
-	<SettingPicker label={t('settings.videoQuality')} options={videoQualityOptions} value={String(settings.videoQuality)} onpick={setVideoQuality} />
-</section>
-{/if}
+<!-- quick-261201-pou (B11): the video quality picker that sat here was a duplicate of the
+     VideoStage quality menu, its point of use — removed. -->
 
 <style>
 	/* quick-261006-ico: icon-only reset — 40px ghost circle. */

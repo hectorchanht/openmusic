@@ -20,7 +20,7 @@
 	// SongBeatPadIcon glyphs; words survive only as aria-labels (PAD_LABEL).
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { PAD_LABEL } from '$lib/services/songbeat-skins';
-	import { growOut, type Judgment } from '$lib/services/songbeat';
+	import { growOut, HIT_SHAPE_INSET, type Judgment } from '$lib/services/songbeat';
 	import type { PadId } from '$lib/services/tapalong';
 	import SongBeatPadIcon from '$lib/components/SongBeatPadIcon.svelte';
 
@@ -68,7 +68,7 @@
 			<span class="holdclip"><span class="holdfill" style:height={`${stage.holdProgress * 100}%`}></span></span>
 		{/if}
 		{#if stageGrow && stage}
-			<span class="pulse-ring" style:transform={`scale(${Math.max(0, stageGrow.scale)})`} style:opacity={stage.signedDt <= 0 ? 0.3 + 0.7 * stage.progress : 1}></span>
+			<span class="pulse-ring" style:inset={HIT_SHAPE_INSET} style:transform={`scale(${Math.max(0, stageGrow.scale)})`} style:opacity={stage.signedDt <= 0 ? 0.3 + 0.7 * stage.progress : 1}></span>
 		{/if}
 		{#if stage}
 			<span class="stage-icon"><SongBeatPadIcon pad={stage.pad} size={44} /></span>
@@ -105,8 +105,8 @@
 	.pulse-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 	/* The stage: a fixed 200px circle; its border is the perfect line. overflow
 	   visible so a late ring can grow PAST the border (grow-out overshoot). */
-	.pulse-stage { position: relative; width: 200px; height: 200px; border-radius: 50%; border: 2px solid var(--color-border, rgba(255,255,255,0.14)); background: var(--color-surface-2); overflow: visible; }
-	.pulse-ring { position: absolute; inset: 10px; border: 2px solid var(--color-accent, #00c2b8); border-radius: 50%; pointer-events: none; }
+	.pulse-stage { position: relative; width: 200px; height: 200px; border-radius: 50%; --hit-border: 2px; border: var(--hit-border) solid var(--color-border, rgba(255,255,255,0.14)); background: var(--color-surface-2); overflow: visible; }
+	.pulse-ring { position: absolute; border: 2px solid var(--color-accent, #00c2b8); border-radius: 50%; pointer-events: none; }
 	.stage-icon { position: absolute; inset: 0; display: grid; place-items: center; color: var(--color-text); pointer-events: none; }
 	.holdclip { position: absolute; inset: 0; overflow: hidden; border-radius: 50%; pointer-events: none; }
 	.holdfill { position: absolute; left: 0; right: 0; bottom: 0; background: var(--color-accent, #00c2b8); opacity: 0.35; pointer-events: none; }

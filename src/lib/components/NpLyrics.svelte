@@ -32,7 +32,7 @@
 	import { displayCharSpansFor, charFillAt, groupCharSpansBySurfaces, type TimedChar } from '$lib/services/lyric-chars';
 	// quick-261125-cascade: interlude (blank-time) segments — the SAME derivation the
 	// LyricsEditor uses (services/lyrics-editor), never a second interlude model.
-	import { interludeSegmentsFromSpans, activeInterludeAt } from '$lib/services/lyrics-editor';
+	import { lyricInterludes, activeInterludeAt } from '$lib/services/lyrics-editor';
 	import InterludeRing from '$lib/components/InterludeRing.svelte';
 	// quick-261116-lyrux (Fix 2): the publication seam the Nowbar reads for replace mode.
 	import { lyricsTranslation, translationDuplicatesOriginal } from '$lib/stores/lyrics-translation.svelte';
@@ -171,12 +171,10 @@
 	// convention. While a segment plays, the template renders the InterludeRing
 	// (quick-261201-lyinterlude; was a plain bar) before the following line — no text, and it unmounts the moment the
 	// segment ends, so it can never overlap the next line.
-	const interludes = $derived(
-		interludeSegmentsFromSpans(
-			lines.map((l, i) => ({ start: l.time, end: lineEndAt(lines, i, player.duration) })),
-			player.duration
-		)
-	);
+	// quick-261210-sbtime: segments now come from each line's SUNG window (lyricInterludes over
+	// lrc sungEndAt): explicit ends exactly as before, and legacy LRC also gets a ring where the
+	// singing clearly stops long before the next line — the interlude is the norm, not the exception.
+	const interludes = $derived(lyricInterludes(lines, player.duration));
 	const activeInterlude = $derived(activeInterludeAt(interludes, player.currentTime - lyricOffset));
 	let lyricsEl = $state<HTMLElement | null>(null);
 	$effect(() => {
