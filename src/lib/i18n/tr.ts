@@ -1114,6 +1114,7 @@ const tr: Dict = {
 	"lyricsSettings.dedupe": "Çeviri orijinalle aynıysa tek satır göster",
 	"lyricsSettings.furigana": "Japonca okunuşlar (furigana)",
 	"lyricsSettings.toolbar": "Şarkı sözü araç çubuğu (zamanlama)",
+	"lyricsSettings.interludeCountdown": "Ara müzik halkasında geri sayım",
 	"lyrics.furiganaChoose": "Bir okunuş seç",
 	"lyrics.furiganaHint": "Seçimin bu şarkı için sabitlenir",
 	"lyrics.furiganaEstimated": "Tahmini",

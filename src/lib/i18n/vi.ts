@@ -1114,6 +1114,7 @@ const vi: Dict = {
 	"lyricsSettings.dedupe": "Nếu bản dịch giống bản gốc, chỉ hiển thị một dòng",
 	"lyricsSettings.furigana": "Cách đọc tiếng Nhật (furigana)",
 	"lyricsSettings.toolbar": "Thanh công cụ lời bài hát (thời gian)",
+	"lyricsSettings.interludeCountdown": "Đếm ngược trong vòng nhạc dạo",
 	"lyrics.furiganaChoose": "Chọn cách đọc",
 	"lyrics.furiganaHint": "Lựa chọn của bạn được ghim cho bài hát này",
 	"lyrics.furiganaEstimated": "Ước tính",

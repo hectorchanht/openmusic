@@ -1146,6 +1146,7 @@ const zhHans: Dict = {
 	"lyricsSettings.dedupe": "与原文相同时只显示一行",
 	"lyricsSettings.furigana": "日文读音",
 	"lyricsSettings.toolbar": "歌词工具栏（时间校正）",
+	"lyricsSettings.interludeCountdown": "间奏圆环内显示倒数",
 	"lyrics.furiganaChoose": "选读音",
 	"lyrics.furiganaHint": "你的选择会为这首歌钉住",
 	"lyrics.furiganaEstimated": "估算",

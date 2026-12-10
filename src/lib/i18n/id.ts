@@ -1114,6 +1114,7 @@ const id: Dict = {
 	"lyricsSettings.dedupe": "Jika terjemahan sama dengan aslinya, tampilkan satu baris saja",
 	"lyricsSettings.furigana": "Bacaan Jepang (furigana)",
 	"lyricsSettings.toolbar": "Bilah alat lirik (waktu)",
+	"lyricsSettings.interludeCountdown": "Hitung mundur di cincin interlude",
 	"lyrics.furiganaChoose": "Pilih bacaan",
 	"lyrics.furiganaHint": "Pilihanmu disematkan untuk lagu ini",
 	"lyrics.furiganaEstimated": "Perkiraan",

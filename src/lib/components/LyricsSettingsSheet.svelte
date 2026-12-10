@@ -345,6 +345,14 @@
 				checked={lyricSyncOpen()}
 				onchange={() => setLyricSyncOpen(!lyricSyncOpen())}
 			/>
+			<!-- quick-261201-lyinterlude (Hector 2026-11-23 17:19 CST): the interlude ring's
+			     countdown number — default OFF (ring only), opt-in detail. The ONE flag every
+			     interlude surface reads through InterludeRing. -->
+			<SettingToggle
+				label={t('lyricsSettings.interludeCountdown')}
+				checked={settings.lyricsInterludeCountdown}
+				onchange={() => { settings.lyricsInterludeCountdown = !settings.lyricsInterludeCountdown; settings.save(); }}
+			/>
 			<SettingToggle
 				label={t('settings.embeddedTranslations')}
 				checked={settings.lyricsHideParenLines}
