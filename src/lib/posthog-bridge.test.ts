@@ -1,7 +1,7 @@
 // posthog-bridge — OpenMusic runs on the ONE Dawn fleet analytics module
 // (dawn-pseudonymous-analytics-rollout, 2026-12-10). Failing-if-broken seams:
 //   1. src/app.html inlines the canonical module byte-for-byte (MD5 pinned to
-//      github.com/hectorchanht/dawn-analytics browser/dawn-analytics.js v1.2.0;
+//      github.com/hectorchanht/dawn-analytics browser/dawn-analytics.js v1.3.0;
 //      refresh with `node <dawn-analytics>/scripts/check-inline.mjs src/app.html`).
 //   2. posthog-js is gone: no second PostHog client, no second anonymous ID.
 //   3. $lib/posthog track() reaches the wire through that module, so every
@@ -18,8 +18,8 @@ vi.mock('$app/environment', () => ({ browser: true }));
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
 
-// Canonical v1.2.0 — dawn-analytics commit 6c342fc.
-const CANONICAL_MD5 = 'f61d1262c02d3900ba40eb2a0e4f62f3';
+// Canonical v1.3.0 — dawn-analytics commit 131f875.
+const CANONICAL_MD5 = 'c0c2b2e5f584631c3879eff2564a98f0';
 const START = '/* Dawn Game Analytics — shared fleet module';
 
 function inlineModule(): string {
@@ -33,10 +33,10 @@ function inlineModule(): string {
 }
 
 describe('DAWN-ANALYTICS: OpenMusic on the fleet analytics module', () => {
-	it('app.html carries the canonical module v1.2.0 byte-for-byte', () => {
+	it('app.html carries the canonical module v1.3.0 byte-for-byte', () => {
 		const mod = inlineModule();
 		expect(createHash('md5').update(mod).digest('hex')).toBe(CANONICAL_MD5);
-		expect(mod).toContain("$lib_version: '1.2.0'");
+		expect(mod).toContain("$lib_version: '1.3.0'");
 	});
 
 	it('no second PostHog client: posthog-js is neither a dependency nor imported', () => {
