@@ -22,6 +22,8 @@ jobs:
       # deploy, not only in the unit suite. The manifest is package.json `test:gate` — add a check
       # there and both this workflow and `pnpm deploy` pick it up. Currently: PLAYSTATE-ICON
       # (play/pause glyph == real <audio> state; NowPlaying/Nowbar wiring).
+      # MENU-GATE (quick-261201-sharegate): every TrackMenu action x state answers a tap —
+      # no silent no-op, no `disabled` dead cell, menu->sheet handoffs via overlays.replace().
       - name: Deploy gate (pnpm test:gate)
         run: pnpm test:gate
       - name: Set version
