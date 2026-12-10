@@ -422,7 +422,7 @@ describe('SONGBEAT-MODES lane family: hit times == the core chart', () => {
 					expect(lay.objects[i].index).toBe(i);
 					expect(lay.objects[i].t).toBe(n.t);
 					expect(lay.objects[i].dur).toBe(n.dur);
-					expect(lay.objects[i].kind).toBe(n.type);
+					expect(lay.objects[i].kind).toBe(n.type === 'drag' ? 'hold' : n.type);
 					expect(lay.objects[i].lane).toBeGreaterThanOrEqual(0);
 					expect(lay.objects[i].lane).toBeLessThan(lay.lanes);
 				});

@@ -1172,6 +1172,8 @@ const th: Dict = {
 	"songbeat.skin.characterCatch": "จับตัวอักษร",
 	"songbeat.skin.pulse": "ชีพจร",
 	"songbeat.skin.rain": "สายฝน",
+	"songbeat.skin.trace": "ลากตาม",
+	"songbeat.traceEst": "เส้นทางโดยประมาณ (ไม่มีเสียง)",
 	"songbeat.mode": "โหมดเกม",
 	"songbeat.mode.classic": "แพดคลาสสิก",
 	"songbeat.mode.circle": "วงกลม",

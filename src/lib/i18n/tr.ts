@@ -1172,6 +1172,8 @@ const tr: Dict = {
 	"songbeat.skin.characterCatch": "Karakter Yakala",
 	"songbeat.skin.pulse": "Nabız",
 	"songbeat.skin.rain": "Yağmur",
+	"songbeat.skin.trace": "İz",
+	"songbeat.traceEst": "Tahmini iz (ses kullanılamıyor)",
 	"songbeat.mode": "Oyun modu",
 	"songbeat.mode.classic": "Klasik pedler",
 	"songbeat.mode.circle": "Daireler",

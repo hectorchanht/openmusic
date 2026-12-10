@@ -1172,6 +1172,8 @@ const vi: Dict = {
 	"songbeat.skin.characterCatch": "Bắt Chữ",
 	"songbeat.skin.pulse": "Nhịp Đập",
 	"songbeat.skin.rain": "Mưa Rơi",
+	"songbeat.skin.trace": "Vẽ theo",
+	"songbeat.traceEst": "Đường ước lượng (không có âm thanh)",
 	"songbeat.mode": "Chế độ chơi",
 	"songbeat.mode.classic": "Pad cổ điển",
 	"songbeat.mode.circle": "Vòng tròn",

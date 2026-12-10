@@ -1220,6 +1220,8 @@ const en = {
 	"songbeat.skin.characterCatch": "Character-Catch",
 	"songbeat.skin.pulse": "Pulse",
 	"songbeat.skin.rain": "Rain",
+	"songbeat.skin.trace": "Trace",
+	"songbeat.traceEst": "Estimated track (audio unavailable)",
 	"songbeat.mode": "Game mode",
 	"songbeat.mode.classic": "Classic pads",
 	"songbeat.mode.circle": "Circles",

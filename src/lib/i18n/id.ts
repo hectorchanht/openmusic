@@ -1172,6 +1172,8 @@ const id: Dict = {
 	"songbeat.skin.characterCatch": "Tangkap Karakter",
 	"songbeat.skin.pulse": "Denyut",
 	"songbeat.skin.rain": "Hujan",
+	"songbeat.skin.trace": "Jejak",
+	"songbeat.traceEst": "Lintasan perkiraan (audio tidak tersedia)",
 	"songbeat.mode": "Mode permainan",
 	"songbeat.mode.classic": "Pad klasik",
 	"songbeat.mode.circle": "Lingkaran",

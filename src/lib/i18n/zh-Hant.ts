@@ -1204,6 +1204,8 @@ const zhHant: Dict = {
 	"songbeat.skin.characterCatch": "接字",
 	"songbeat.skin.pulse": "脈衝",
 	"songbeat.skin.rain": "落雨",
+	"songbeat.skin.trace": "拖動",
+	"songbeat.traceEst": "估算軌道（讀唔到音訊）",
 	"songbeat.mode": "遊戲模式",
 	"songbeat.mode.classic": "經典鼓墊",
 	"songbeat.mode.circle": "圓圈",

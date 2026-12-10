@@ -53,9 +53,11 @@ export const CHART_VERSION = 2;
 // Pulse → Rain): SONGBEAT_SKIN_IDS grows by exactly one entry per shipped skin, in that
 // order, and the selector (services/songbeat-skins.ts) is driven by this list — an
 // unshipped skin is never selectable and a shipped one never reorders.
-export type SongBeatSkinId = 'square' | 'round' | 'highway' | 'character-catch' | 'pulse' | 'rain';
+// quick-261130-drag: 'trace' (Drag/Trace, Hector 2026-11-23 17:21) appended — the locked six
+// keep their order; the new skin only grows the list at its end.
+export type SongBeatSkinId = 'square' | 'round' | 'highway' | 'character-catch' | 'pulse' | 'rain' | 'trace';
 
-export const SONGBEAT_SKIN_IDS: readonly SongBeatSkinId[] = ['square', 'round', 'highway', 'character-catch', 'pulse', 'rain'];
+export const SONGBEAT_SKIN_IDS: readonly SongBeatSkinId[] = ['square', 'round', 'highway', 'character-catch', 'pulse', 'rain', 'trace'];
 
 export function isSongBeatSkinId(v: unknown): v is SongBeatSkinId {
 	return typeof v === 'string' && (SONGBEAT_SKIN_IDS as readonly string[]).includes(v);
@@ -68,8 +70,11 @@ export interface ChartNote {
 	 *  the caller's activeLineAt convention — notes use raw line times). */
 	t: number;
 	lane: number;
-	type: 'tap' | 'hold';
-	/** Hold duration in seconds (0 for taps). */
+	/** quick-261130-drag: 'drag' = the Drag/Trace action (services/songbeat-trace.ts) —
+	 *  the finger follows `path` (the song's pitch contour) inside a corridor for `dur`
+	 *  seconds. Only the Trace skin's chart carries drags; lane skins never see one. */
+	type: 'tap' | 'hold' | 'drag';
+	/** Hold/drag duration in seconds (0 for taps). */
 	dur: number;
 	/** True for line-start anchors (priority 0 — never thinned, §4.1.1). */
 	anchor: boolean;
@@ -83,6 +88,12 @@ export interface ChartNote {
 	y?: number;
 	/** Section index (verse→chorus phase); skins re-theme on change. */
 	section?: number;
+	/** quick-261130-drag: Trace-field SCREEN position 0 (top) → 1 (bottom) — where a tap/hold
+	 *  sits on the song's pitch shape (high pitch = high on screen). Deliberately NOT `y`
+	 *  (the audio engine's song-relative pitch height, 0 = low). Absent off the Trace chart. */
+	fy?: number;
+	/** quick-261130-drag: a drag's track — time-ordered points (t seconds, y = screen 0 top → 1 bottom). */
+	path?: { t: number; y: number }[];
 }
 
 /** 'lyric-est' / 'grid' = the text-only path; 'audio' = music-only generation (no lyrics
@@ -687,6 +698,9 @@ export interface Run {
 	difficulty: Difficulty;
 	challenge: boolean;
 	notes: NoteRun[];
+	/** quick-261130-drag: per-drag corridor progress, keyed by note index — owned and
+	 *  re-derived by services/songbeat-trace.ts; absent on charts without drags. */
+	trace?: Record<number, import('$lib/services/songbeat-trace').TraceProgress>;
 }
 
 export function createRun(chart: Chart, difficulty: Difficulty, challenge: boolean): Run {
@@ -719,7 +733,7 @@ export function tapDown(run: Run, lane: number, songTime: number, calibrationSec
 	let bestAbs = Infinity;
 	for (let i = 0; i < run.chart.notes.length; i++) {
 		const note = run.chart.notes[i];
-		if (note.lane !== lane || run.notes[i].state !== 'pending') continue;
+		if (note.lane !== lane || note.type === 'drag' || run.notes[i].state !== 'pending') continue;
 		const dt = tapT - note.t;
 		const a = Math.abs(dt);
 		if (a <= WINDOW_GOOD && a < bestAbs) {
@@ -729,13 +743,22 @@ export function tapDown(run: Run, lane: number, songTime: number, calibrationSec
 		}
 	}
 	if (best < 0) return { kind: 'ghost', index: -1, judgment: null, dt: 0 };
+	return judgeNoteAt(run, best, bestDt);
+}
+
+/**
+ * quick-261130-drag: judge ONE chosen pending tap/hold note at signed delta `dt` — the
+ * tail of tapDown, shared so the Trace skin (which picks its note by field position,
+ * not by lane) runs the identical judgment path (ONE FUNCTION ONE PATH).
+ */
+export function judgeNoteAt(run: Run, best: number, bestDt: number): TapOutcome {
 	const note = run.chart.notes[best];
 	const nr = run.notes[best];
 	const judgment = judgeDelta(bestDt);
 	nr.judgment = judgment;
 	if (note.type === 'hold') {
 		nr.state = 'holding';
-		nr.holdStart = tapT;
+		nr.holdStart = note.t + bestDt; // = the press time (tap − note = bestDt)
 		nr.weight = weightOf(judgment ?? 'miss');
 	} else {
 		nr.state = 'hit';
@@ -753,7 +776,7 @@ export function tapUp(run: Run, lane: number, songTime: number, calibrationSec =
 	const tapT = songTime + calibrationSec;
 	for (let i = 0; i < run.chart.notes.length; i++) {
 		const note = run.chart.notes[i];
-		if (note.lane !== lane || run.notes[i].state !== 'holding') continue;
+		if (note.lane !== lane || note.type === 'drag' || run.notes[i].state !== 'holding') continue;
 		const nr = run.notes[i];
 		const tail = note.t + note.dur;
 		nr.state = 'hit';
@@ -791,6 +814,9 @@ export function advanceRun(run: Run, songTime: number): AdvanceEvent[] {
 	for (let i = 0; i < run.chart.notes.length; i++) {
 		const note = run.chart.notes[i];
 		const nr = run.notes[i];
+		// quick-261130-drag: drags resolve by the corridor (songbeat-trace advanceTrace),
+		// never by the head-miss / hold-tail rules below.
+		if (note.type === 'drag') continue;
 		if (nr.state === 'pending' && songTime > note.t + MISS_AFTER) {
 			nr.state = 'missed';
 			nr.judgment = 'miss';

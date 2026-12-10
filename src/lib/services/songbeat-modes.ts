@@ -334,8 +334,10 @@ export function scanLayout(chart: Chart, difficulty: Difficulty, songHash: strin
 		// x: the note's instrument lane picks a column band; jitter inside it.
 		const x = FIELD_MIN + ((n.lane % 4) + 0.2 + rand() * 0.6) * ((FIELD_MAX - FIELD_MIN) / 4);
 		const pageEnd = (page + 1) * period - 1e-6;
-		const endY = n.type === 'hold' ? scanLineY(Math.min(n.t + n.dur, pageEnd), period) : y;
-		return { index: i, t: n.t, dur: n.dur, kind: n.type, x, y, page, endY };
+		const endY = n.type !== 'tap' ? scanLineY(Math.min(n.t + n.dur, pageEnd), period) : y;
+		// quick-261130-drag: Trace is a classic-mode skin, so a drag never reaches a positional
+		// layout — if one ever did, it plays as the hold it degrades to (never a type hole).
+		return { index: i, t: n.t, dur: n.dur, kind: n.type === 'drag' ? 'hold' : n.type, x, y, page, endY };
 	});
 	return { period, objects };
 }
@@ -474,7 +476,9 @@ function assignLanes(chart: Chart, lanes: number, prefer: (i: number) => number)
 }
 
 function toObjects(chart: Chart, lanes: number[]): LaneObject[] {
-	return chart.notes.map((n, i) => ({ index: i, t: n.t, dur: n.dur, kind: n.type, lane: lanes[i] }));
+	// Trace is a classic-mode skin, so a drag never reaches a lane mode; if one ever did it
+	// plays as a hold (same rule as scanLayout).
+	return chart.notes.map((n, i) => ({ index: i, t: n.t, dur: n.dur, kind: n.type === 'drag' ? 'hold' : n.type, lane: lanes[i] }));
 }
 
 /** Taiko: one track, two colours. No collision avoidance — each colour has two keys

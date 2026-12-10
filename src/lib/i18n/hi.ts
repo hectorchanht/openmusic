@@ -1172,6 +1172,8 @@ const hi: Dict = {
 	"songbeat.skin.characterCatch": "अक्षर पकड़ें",
 	"songbeat.skin.pulse": "नाड़ी",
 	"songbeat.skin.rain": "बारिश",
+	"songbeat.skin.trace": "ट्रेस",
+	"songbeat.traceEst": "अनुमानित ट्रैक (ऑडियो उपलब्ध नहीं)",
 	"songbeat.mode": "गेम मोड",
 	"songbeat.mode.classic": "क्लासिक पैड",
 	"songbeat.mode.circle": "वृत्त",

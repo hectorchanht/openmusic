@@ -1172,6 +1172,8 @@ const fr: Dict = {
 	"songbeat.skin.characterCatch": "Attrape-caractères",
 	"songbeat.skin.pulse": "Pouls",
 	"songbeat.skin.rain": "Pluie",
+	"songbeat.skin.trace": "Tracé",
+	"songbeat.traceEst": "Piste estimée (audio indisponible)",
 	"songbeat.mode": "Mode de jeu",
 	"songbeat.mode.classic": "Pads classiques",
 	"songbeat.mode.circle": "Cercles",

@@ -1172,6 +1172,8 @@ const ar: Dict = {
 	"songbeat.skin.characterCatch": "التقاط الأحرف",
 	"songbeat.skin.pulse": "نبض",
 	"songbeat.skin.rain": "مطر",
+	"songbeat.skin.trace": "تتبّع",
+	"songbeat.traceEst": "مسار تقديري (الصوت غير متاح)",
 	"songbeat.mode": "وضع اللعب",
 	"songbeat.mode.classic": "الوسادات الكلاسيكية",
 	"songbeat.mode.circle": "الدوائر",

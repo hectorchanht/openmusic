@@ -1172,6 +1172,8 @@ const de: Dict = {
 	"songbeat.skin.characterCatch": "Zeichen fangen",
 	"songbeat.skin.pulse": "Puls",
 	"songbeat.skin.rain": "Regen",
+	"songbeat.skin.trace": "Spur",
+	"songbeat.traceEst": "Geschätzte Spur (Audio nicht verfügbar)",
 	"songbeat.mode": "Spielmodus",
 	"songbeat.mode.classic": "Klassische Pads",
 	"songbeat.mode.circle": "Kreise",
