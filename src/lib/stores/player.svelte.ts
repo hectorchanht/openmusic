@@ -62,8 +62,16 @@ import {
 	type PoolMeasure
 } from '$lib/services/never-stop';
 import { shouldAdoptDownloaded } from '$lib/services/download-upgrade';
+import { withProviderSlot } from '$lib/services/traffic/shared';
+import type { Outcome } from '$lib/services/traffic/ledger';
+
+/** openmusic-download-centre: a resolve that found audio is a healthy provider call; one that found
+ *  none is content absence (no health penalty); a throw/abort is recorded as a failure by the slot. */
+const playbackOutcome = (t: Track): Outcome => (t?.audioUrl ? { ok: true } : { ok: false, notFound: true });
 import { dedupeBest, sameSongKey, matchKey, songKey } from '$lib/services/dedupe';
 import { overPrebufferCeiling } from '$lib/services/prebuffer-ceiling';
+// PLAY-TRUTH (Hector 2026-11-30 20:51): the ONE pure derivation of "sound is really coming out".
+import { isAudiblyPlaying, PLAY_TRUTH_STALL_MS } from '$lib/services/play-truth';
 import {
 	buildArtwork,
 	makeMetadata,
@@ -81,6 +89,7 @@ import { getCachedCoverByUid, getCachedCover, getPinnedCover, getCrowdCover } fr
 // only READS the crowd (D-15: the TrackMenu picker tap is the only voter).
 import { coverPickKeys, fetchCoverPick } from '$lib/services/cover-pick-shared';
 import { resolveCoverForTrack, collectCoverCandidates } from '$lib/services/cover-backfill';
+import { probeCoverImage } from '$lib/services/cover-probe';
 import { markCoverUrlDead, unmarkCoverUrlDead, isCoverUrlDead } from '$lib/services/dead-cover-urls';
 import { itunesSongCover, DISPLAY_ARTWORK_SIZE } from '$lib/services/itunes-cover';
 
@@ -279,6 +288,14 @@ export function fmtTime(s: number): string {
 	return `${m}:${sec.toString().padStart(2, '0')}`;
 }
 
+/** quick-261116-nstop: the streaming queue an interlude saved (restored by the revival probe). */
+interface NsSavedQueue {
+	queue: Track[];
+	anchorUid: string | null;
+	context: QueueContext;
+	resumeIndex: number;
+}
+
 class Player {
 	current = $state<Track | null>(null);
 	/**
@@ -371,12 +388,9 @@ class Player {
 	private nsCooldowns = new SourceCooldowns();
 	private nsProbeBudget = new ProbeBudget();
 	private nsInterlude: { startedAt: number; plays: number; markedSources: SourceId[] } | null = null;
-	private nsSavedQueue: {
-		queue: Track[];
-		anchorUid: string | null;
-		context: QueueContext;
-		resumeIndex: number;
-	} | null = null;
+	private nsSavedQueue: NsSavedQueue | null = null;
+	/** NO-STOP-EVER: single-flight flag for the exhausted-queue background grow (probeGrowSaved). */
+	private nsGrowing = false;
 	private nsPoolTracks: Track[] = [];
 	private nsPlayedCycle = new Set<string>();
 	private nsProbeUid: string | null = null;
@@ -490,6 +504,10 @@ class Player {
 	private setSrcKind(kind: SrcKind): void {
 		this.lastSrcKind = kind;
 		this.currentLocal = kind === 'download-blob' || kind === 'prebuffer-blob';
+		// PLAY-TRUTH: every src attach goes through here (restore / armTrack / driveSrc / the
+		// offline-blob branch) — a NEW src has produced no sound yet, so ⏸ waits for its `playing`.
+		this.audibleSinceSrc = false;
+		this.holdDeadStreak = 0;
 	}
 	/** debug-share-card-play-dead-replay: the uid the element is ARMED for — written at every
 	 *  `audio.src` assignment (restore / armTrack / driveSrc / the offline-blob play branch), next to
@@ -905,6 +923,10 @@ class Player {
 			getCachedCover(target.artist, target.title) ??
 			(target.uid ? getCachedCoverByUid(target.uid) : null) ??
 			null;
+		// quick-261130-heal TUNNEL: the restored seed goes through the ONE shared channel (both cache
+		// layers + bump) exactly like play()'s Site A, so the current song's Up Next row — and every
+		// other surface — paints the hero's art on a reopen instead of "?" (Hector 2026-11-21 06:42).
+		this.tunnelSeedCover(target);
 		this.syncMetadata();
 		// quick-261021-cov4 (user): proactive cover self-heal BEFORE first render.
 		// The fallback's winning source (e.g. Migu) may carry a wrong cover; the parallel
@@ -921,6 +943,10 @@ class Player {
 					if (this.playGen !== healGen || !this.current || this.current.uid !== healUid) return;
 					if (better && hasHttpsScheme(better) && better !== this.resolvedCover) {
 						this.resolvedCover = better;
+						// quick-261130-heal TUNNEL: resolveCoverForTrack wrote both cache layers but
+						// never bumps — without this the hero repainted (its own $state changed) while
+						// every row for the song kept its stale read until some unrelated bump.
+						bumpCoverVersion();
 						// quick-261114-fsync: a committed auto-layer cover change syncs into the
 						// downloaded file's tags too (bounded — see syncCoverToDownloadedFile).
 						this.syncCoverToDownloadedFile(healUid, better);
@@ -957,7 +983,13 @@ class Player {
 				}
 			}
 			if (!offlineBlob) {
-				resolved = await ensureTrackDetails(target);
+				// quick-261201-ytfp: deferLyrics — the backfill below fills lyrics off the critical path.
+				resolved = await withProviderSlot(
+					target.source,
+					'playback',
+					() => ensureTrackDetails(target, undefined, undefined, { deferLyrics: true }),
+					playbackOutcome
+				); // openmusic-download-centre: playback lane of the one ledger
 				if (gen !== this.playGen) {
 					superseded = true;
 					return;
@@ -1076,6 +1108,7 @@ class Player {
 			getCachedCover(track.artist, track.title) ??
 			(track.uid ? getCachedCoverByUid(track.uid) : null) ??
 			null;
+		this.tunnelSeedCover(track); // quick-261130-heal TUNNEL — same channel as play()/restore()
 		this.syncMetadata();
 		this.loading = true;
 		this.persist();
@@ -1098,7 +1131,8 @@ class Player {
 				}
 			}
 			if (!offlineBlob) {
-				resolved = await ensureTrackDetails(track);
+				// quick-261201-ytfp: deferLyrics — the backfill below fills lyrics off the critical path.
+				resolved = await ensureTrackDetails(track, undefined, undefined, { deferLyrics: true });
 				if (gen !== this.armGen || playGenAtStart !== this.playGen) {
 					superseded = true;
 					return null;
@@ -1177,7 +1211,9 @@ class Player {
 		// download fetch saturating the shared CDN), and the best-effort re-fetch could fail.
 		const stub: Track = { ...current, detailsLoaded: false, audioUrl: null, proxyUrl: null };
 		try {
-			const resolved = await ensureTrackDetails(stub);
+			// quick-261201-ytfp: deferLyrics — this re-attach needs only a fresh url (ytmusic's load
+			// retry lands here); `lrc` is preserved on the stub and the play's own backfill owns lyrics.
+			const resolved = await ensureTrackDetails(stub, undefined, undefined, { deferLyrics: true });
 			if (myGen !== this.playGen) return; // newer play() superseded
 			if (!resolved.audioUrl) return;
 			this.current = resolved;
@@ -1373,7 +1409,7 @@ class Player {
 		// returns a bare `string | null`, so there is no shape here that could hand a device track an
 		// audioUrl. Same two guards, same best-effort catch, same lrc-only patch.
 		if (isDeviceUid(uid)) {
-			void lyricByName(track.artist, track.title, combinedSignal(Player.LYRIC_WALK_TIMEOUT_MS))
+			void lyricByName(track.artist, track.title, combinedSignal(Player.LYRIC_WALK_TIMEOUT_MS), track.duration)
 				.then((lrc) => {
 					if (myGen !== this.playGen) return; // track changed mid-walk — discard
 					if (this.current?.uid !== uid) return; // current moved on — discard
@@ -2394,6 +2430,16 @@ class Player {
 		return this.audio ? this.audio.currentTime || 0 : this.currentTime;
 	}
 
+	/**
+	 * quick-261130-audiogen: the URL the audio element is CURRENTLY playing (a `blob:` for an
+	 * offline copy, else the network URL) — Song Beat's music analysis fetches the same bytes
+	 * the user hears. Read-only: never touches src, never seeks. null before attach.
+	 */
+	analysisSrc(): string | null {
+		const a = this.audio;
+		return a ? a.currentSrc || a.src || null : null;
+	}
+
 	/** Push the current finite, in-range position to the OS media UI (guarded, MS-04). */
 	private syncPosition(el: HTMLAudioElement) {
 		const ms = this.ms;
@@ -2411,9 +2457,68 @@ class Player {
 	 */
 	private syncPlaying() {
 		const el = this.audio;
-		const next = !!el && !el.paused && !el.ended;
+		const now = Date.now();
+		// PLAY-TRUTH (Hector 2026-11-30 20:51): progress is measured by READING the playhead here,
+		// not by counting events — a starved/dead src fires nothing, which is exactly when the old
+		// `!paused && !ended` read kept a stopped song under ⏸. A jump (seek / src swap) counts as
+		// movement too, so it earns the same short grace a resume does.
+		if (el) {
+			const pos = el.currentTime || 0;
+			if (pos !== this.truthPos) {
+				this.truthPos = pos;
+				this.truthProgressAt = now;
+			}
+		}
+		const next = isAudiblyPlaying({
+			hasElement: !!el,
+			paused: !el || el.paused,
+			ended: !!el?.ended,
+			audibleSinceSrc: this.audibleSinceSrc,
+			msSinceProgress: now - this.truthProgressAt
+		});
 		if (next !== this.playing) this.playing = next;
+		this.armTruthWatch();
 	}
+
+	/**
+	 * PLAY-TRUTH watch: while the element is unpaused, re-derive the truth every
+	 * PLAY_TRUTH_STALL_MS even when NO media event arrives (a stalled or dead src is silent on the
+	 * event bus too), so the glyph AND the lock-screen card flip to ▶ within one window of the sound
+	 * stopping. At most one pending timer; it stops itself once the element pauses/ends.
+	 */
+	private armTruthWatch() {
+		const el = this.audio;
+		if (!el || el.paused || el.ended) {
+			if (this.truthTimer) {
+				clearTimeout(this.truthTimer);
+				this.truthTimer = null;
+			}
+			return;
+		}
+		if (this.truthTimer) return;
+		this.truthTimer = setTimeout(() => {
+			this.truthTimer = null;
+			const was = this.playing;
+			this.syncPlaying();
+			if (was !== this.playing) {
+				logAction('playstate.truth', { playing: this.playing, uid: this.current?.uid });
+				this.syncPlaybackState();
+			}
+		}, PLAY_TRUTH_STALL_MS);
+	}
+
+	/** PLAY-TRUTH: re-derive the glyph AND the Media Session state together (the stop paths'
+	 *  mandatory last step — the element's final state is the truth). */
+	private syncTruth() {
+		this.syncPlaying();
+		this.syncPlaybackState();
+	}
+
+	/** PLAY-TRUTH inputs (plain fields — `playing` is the one reactive output). */
+	private audibleSinceSrc = false;
+	private truthPos = -1;
+	private truthProgressAt = 0;
+	private truthTimer: ReturnType<typeof setTimeout> | null = null;
 
 	/** Keep the OS media UI play/pause/none state synced with real playback (MS-02). */
 	private syncPlaybackState() {
@@ -2609,6 +2714,11 @@ class Player {
 	 * was playing, and any sanctioned pause during the hold cancels it
 	 * (pauseAudio clears stallHold). Fast sources and blob kinds never hold.
 	 */
+	/** NO-STOP-EVER: consecutive zero-gain buffer holds on the current src (reset by a new src / a
+	 *  hold that gained data / real `playing`). HOLD_DEAD_CAP of them = a dead stream. */
+	private holdDeadStreak = 0;
+	private static HOLD_DEAD_CAP = 2;
+
 	private onMidSongStall() {
 		if (this.stallHold) return; // already holding — one hold per stall
 		if (!this.hasPlayedSinceSrc) return; // initial load — gate + watchdog own it
@@ -2651,6 +2761,25 @@ class Player {
 		}
 		if (gen !== this.playGen || this.current?.uid !== uid) return; // superseded — newer play owns the element
 		if (outcome === 'superseded') return; // cancelled in place (sanctioned pause) — a human's pause outranks the resume
+		// NO-STOP-EVER (found replaying the 2026-11-30 screenshot in a real browser): a stream that
+		// DIED mid-song never refills, so hold → timeout → resume → `waiting` → hold looped forever —
+		// the song never ended, the never-stop chain never got control, and the user sat in silence
+		// with no notice at all. A hold that gains NOTHING, twice in a row on the same src, is a dead
+		// stream: hand it to the cross-source walk (its exhaustion is the total-failure policy →
+		// skip → Fallback Interlude / retrying).
+		const cur = this.current;
+		if (outcome !== 'ready' && bufferedAheadSec(el) < 0.5 && cur) {
+			if (++this.holdDeadStreak >= Player.HOLD_DEAD_CAP) {
+				this.holdDeadStreak = 0;
+				logAction('buffer.dead', { uid, outcome });
+				this.audibleSinceSrc = false;
+				this.syncTruth();
+				void this.runFallback(cur);
+				return;
+			}
+		} else {
+			this.holdDeadStreak = 0;
+		}
 		logAction('buffer.resume', { uid, outcome, ahead: Math.round(bufferedAheadSec(el) * 10) / 10 });
 		// Resume on EVERY outcome (ready / timeout / error): ready is the
 		// hysteresis win; timeout/error hand the element back to the existing
@@ -3078,6 +3207,11 @@ class Player {
 	/** Bind the single long-lived <audio> element (called once from the layout). */
 	attach(el: HTMLAudioElement) {
 		this.audio = el;
+		// PLAY-TRUTH: a new element starts with no proof of sound and no watch of the old one.
+		if (this.truthTimer) clearTimeout(this.truthTimer);
+		this.truthTimer = null;
+		this.audibleSinceSrc = false;
+		this.truthPos = -1;
 		el.setAttribute('referrerpolicy', 'no-referrer');
 		// quick-260919-et3: restore the persisted level and push it onto the fresh element. The
 		// element is created per page load with volume=1/muted=false, so without this the saved
@@ -3151,6 +3285,7 @@ class Player {
 				if (!e.persisted || !this.audio) return; // only a bfcache restore needs the re-sync
 				logAction('bfcache.restore');
 				this.currentTime = this.audio.currentTime || 0;
+				this.truthProgressAt = Date.now(); // PLAY-TRUTH: the freeze was not a stall — one window of grace
 				this.syncPlaying();
 			});
 		}
@@ -3173,6 +3308,9 @@ class Player {
 			this.syncPlaybackState();
 		});
 		el.addEventListener('play', () => {
+			// PLAY-TRUTH: a resume of a src that already produced sound gets one stall window of
+			// grace (the playhead stood still while paused — that is not a stall).
+			this.truthProgressAt = Date.now();
 			// `play` fires the instant `paused` flips false (inside audio.play(), at
 			// readyState HAVE_NOTHING — before a single byte loads). It is a UI-STATE signal
 			// only ("the user/transport intends to play"), NOT proof that audio started. The
@@ -3191,6 +3329,9 @@ class Player {
 		el.addEventListener('playing', () => {
 			// PLAYSTATE-ICON (quick-261122-npicon): real output ⇒ the glyph says playing, even when no
 			// `play` event preceded it (src swap on an element whose paused never flipped true).
+			// PLAY-TRUTH: `playing` is the ONLY event that proves sound for the current src.
+			this.audibleSinceSrc = true;
+			this.truthProgressAt = Date.now();
 			this.syncPlaying();
 			this.syncPlaybackState();
 			logAction('playing', { uid: this.current?.uid, ms: this.srcSetAt ? Date.now() - this.srcSetAt : -1 });
@@ -3301,6 +3442,7 @@ class Player {
 			this.disarmResume();
 		});
 		el.addEventListener('waiting', () => {
+			this.syncTruth(); // PLAY-TRUTH: a starvation event re-derives (the watch flips it after the window)
 			// NEVER-STOP resume hysteresis (Hector 2026-11-19): a mid-song starvation
 			// stall on a slow source holds its own resume until the buffer is healthy
 			// again — see onMidSongStall. (logMedia's one-shot `waiting` line above is
@@ -3331,6 +3473,7 @@ class Player {
 		// so here `stalled` is observability only (logMedia above). It stays the trigger while hidden,
 		// where recoverLoadStall's PARK / audibleThisHide guards discriminate.
 		el.addEventListener('stalled', () => {
+			this.syncTruth(); // PLAY-TRUTH: re-derive on every stall, foreground or not
 			if (typeof document === 'undefined' || !document.hidden) return;
 			if (!this.hasPlayedSinceSrc) this.recoverLoadStall();
 		});
@@ -3450,6 +3593,10 @@ class Player {
 				reresolve: willReresolve
 			});
 			this.disarmStall(); // an error event is the failure signal — the watchdog is redundant now
+			// PLAY-TRUTH: an errored src is producing nothing — ▶ on the glyph AND the lock screen NOW,
+			// whatever recovery follows (a recovery's own `playing` flips it back).
+			this.audibleSinceSrc = false;
+			this.syncTruth();
 
 			// ─── RAPID-FIRE BRAKE + ABSOLUTE CEILING (debug-nowbar-freeze-reresolve-loop) ───────────────
 			// Every recovery action below (reresolveCurrent, runFallback→play) re-attaches audio.src; a
@@ -3586,11 +3733,12 @@ class Player {
 					}
 					if (!isDeviceUid(uid) && !this.redownloadQueued.has(uid)) {
 						this.redownloadQueued.add(uid);
-						// Dynamic import: download-track imports the player singleton, so a static import
-						// here would close a module cycle. Fire-and-forget + never-throw; `save:false` keeps
-						// the repair silent (no save dialog mid-playback).
-						void import('$lib/services/download-track')
-							.then((m) => m.downloadTrack({ ...track }, { save: false }))
+						// Dynamic import: the downloads store reaches the player singleton through
+						// download-track, so a static import here would close a module cycle.
+						// openmusic-download-centre: the silent repair is a 'bulk' replace job on THE
+						// Download Conductor (background-only — it never saves to disk, never toasts).
+						void import('$lib/stores/downloads.svelte')
+							.then((m) => m.downloads.enqueue({ ...track }, { priority: 'bulk', replace: true }))
 							.catch(() => {});
 					}
 					// The download record is gone, so this re-resolves over the NETWORK — that is the whole
@@ -3753,8 +3901,10 @@ class Player {
 			this.syncPlaying(); // PLAYSTATE-ICON: element truth, never a bare `false` (quick-261122-npicon)
 			const failed = this.current;
 			if (!failed) {
-				this.error = 'toast.playbackStopped';
-				this.clearMedia();
+				// NO-STOP-EVER (Hector 2026-11-30): an error with no current used to set the sticky
+				// stop and clear the media card. Nothing to skip — so straight to the never-stop
+				// divert: the local pool plays, or the retrying state probes the queue.
+				this.neverStopDivert('error-no-current');
 				return;
 			}
 			// CR-03 note: the dominant region-lock mode is "URL resolves, the <audio> 403s" — the `error`
@@ -4989,12 +5139,7 @@ class Player {
 		// uid (covers, live versions, other sources) — the exact leak the separate pin store exists to
 		// prevent. The pin store IS the persistence; nothing else needs to learn it.
 		// Phase 40 D-14: same for a crowd-chosen seed — chosen art must not leak into the auto name layer.
-		if (
-			hasHttpsScheme(this.resolvedCover) &&
-			!getPinnedCover(track.uid) &&
-			!getCrowdCover(track.uid, track.artist, track.title)
-		)
-			writeCoverBoth(track.uid, track.artist, track.title, this.resolvedCover);
+		this.tunnelSeedCover(track);
 		// cover-hero-mediacard-missing (Issue 2): populate the OS media card title/artist IMMEDIATELY
 		// from the stub — BEFORE the async ensureTrackDetails resolve — so the card never shows the bare
 		// app name during the resolve gap or when a track goes through the runFallback early-return
@@ -5185,7 +5330,19 @@ class Player {
 			// resolve rejects LATE (apiFetch caller-abort) and the race has already settled — this prevents
 			// that late rejection surfacing as an unhandled rejection. A PRE-timeout reject is caught by the
 			// try/catch below (routed as a failed resolve).
-			const resolveP = ensureTrackDetails(track, ac.signal);
+			// quick-261201-ytfp: deferLyrics — only a playable url may race RESOLVE_WATCHDOG_MS; lyrics
+			// arrive via backfillLyrics (below, on the lrcUnresolved marker) off the critical path.
+			// openmusic-download-centre (addendum 3): the play's resolve runs in a PLAYBACK slot of THE
+			// shared provider ledger — never queued (playback outranks downloads), but it counts against
+			// the same per-provider capacity, so downloads yield the reserve slot to it, and its outcome
+			// (incl. a watchdog abort = a slow provider) feeds the same health memory.
+			const resolveP = withProviderSlot(
+				track.source,
+				'playback',
+				() => ensureTrackDetails(track, ac.signal, undefined, { deferLyrics: true }),
+				playbackOutcome,
+				() => ac.signal.aborted && !timedOut // only the watchdog's abort is the provider's fault
+			);
 			resolveP.catch(() => {});
 			let resolveTimer: ReturnType<typeof setTimeout> | undefined;
 			const timeoutP = new Promise<Track>((resolve) => {
@@ -5446,7 +5603,16 @@ class Player {
 			// quick-261102-ty6 (DECISIONS.md §13): the failure VOCABULARY is TranslationKeys — a raw
 			// exception message is untranslatable store→UI text. The cause goes to the Activity log.
 			logAction('play.throw', { uid: track.uid, msg: e instanceof Error ? e.message : String(e) });
-			this.error = 'toast.playbackStopped';
+			// NO-STOP-EVER (Hector 2026-11-30 20:23): a throwing resolve is a TOTAL FAILURE of this
+			// song, not a terminal state. It used to set the sticky 'playback stopped' error and
+			// return — no skip, no interlude, no background retry, and the element was left as-is
+			// under whatever glyph it had. Now: re-derive the truth (▶), then the existing
+			// total-failure policy — count + skip below the systemic cap, Fallback Interlude (local
+			// pool, or the retrying state with zero local assets) at it, probe failure if this was
+			// the revival probe. A superseded play is owned by the newer play — never act for it.
+			this.loading = false;
+			this.syncTruth();
+			if (myGen === this.playGen) this.handleTotalFailure(track);
 		} finally {
 			this.loading = false;
 		}
@@ -5725,28 +5891,6 @@ class Player {
 	}
 
 	/**
-	 * Probe a cover URL with new Image() — resolve true if it LOADS (keep it), false on error (treat
-	 * as broken → repair). SSR guard: when Image is undefined resolve false. Never rejects. Private
-	 * 12-line twin of lazyCover's probeImage (quick-260704-20e) so the heal does NOT cross the action
-	 * boundary; mirrors the exact idiom preloadNextCover already uses (decoding/referrerPolicy).
-	 */
-	private probeCover(url: string): Promise<boolean> {
-		if (typeof Image === 'undefined') return Promise.resolve(false);
-		return new Promise<boolean>((resolve) => {
-			try {
-				const img = new Image();
-				img.decoding = 'async';
-				img.referrerPolicy = 'no-referrer';
-				img.onload = () => resolve(true);
-				img.onerror = () => resolve(false);
-				img.src = url;
-			} catch {
-				resolve(false);
-			}
-		});
-	}
-
-	/**
 	 * quick-260809-38i: the ONE seam through which a surface that has VERIFIED a better cover hands it
 	 * to the shared authority (COVER-01 / D-09). NowPlaying's Last.fm hi-res swap used to assign a
 	 * COMPONENT-LOCAL `$state`, so it won on the hero ONLY: Nowbar reads `resolvedCover ?? np.cover`
@@ -5767,6 +5911,21 @@ class Player {
 	 * bumpCoverVersion, that is the Site C double-write), and re-fire a FRESH MediaMetadata (never an
 	 * in-place artwork mutate, A2/Pitfall 4). Never throws — it is called from an <img> onload handler.
 	 */
+	/**
+	 * quick-261130-heal — THE TUNNEL for a seeded current-track cover (Hector 2026-11-21, MIRROR ·
+	 * TUNNEL · SYMBOLIC LINK). Every path that seeds `resolvedCover` for the current song (play()'s
+	 * Site A, restore(), armTrack()) writes it through the ONE shared channel — writeCoverBoth (uid +
+	 * name layers + bump) — so the song's queue row and every other surface read the SAME url the
+	 * hero paints, with no row-side knowledge of resolvedCover. Chosen art (pin / crowd) is never
+	 * written to the auto layers (D-14), and a url already proven dead is never re-committed.
+	 */
+	private tunnelSeedCover(track: Track): void {
+		const url = this.resolvedCover;
+		if (!hasHttpsScheme(url) || isCoverUrlDead(url)) return;
+		if (getPinnedCover(track.uid) || getCrowdCover(track.uid, track.artist, track.title)) return;
+		writeCoverBoth(track.uid, track.artist, track.title, url as string);
+	}
+
 	adoptCover(uid: string, url: string): void {
 		try {
 			const cur = this.current;
@@ -5894,7 +6053,7 @@ class Player {
 			// (5) Probe the painted cover. TRUE (loads fine) → unmark any stale dead flag
 			//     (quick-261020-dcvr: a flaky URL that proves alive is unmarked) and stop — the
 			//     zero-network fast path.
-			const alive = await this.probeCover(url);
+			const alive = await probeCoverImage(url);
 			if (alive) {
 				unmarkCoverUrlDead(url);
 				return;
@@ -5929,7 +6088,7 @@ class Player {
 			//     library push + repaint bump as before (the chain already wrote both cache layers;
 			//     do NOT double-write, mirror resolveCoverAsync Site C).
 			if (hasHttpsScheme(fresh) && fresh !== url) {
-				const freshAlive = await this.probeCover(fresh);
+				const freshAlive = await probeCoverImage(fresh);
 				if (myGen !== this.playGen) return;
 				if (freshAlive) {
 					this.healProbed.add(`${uid}|${fresh}`); // verified alive — never re-probe this pair
@@ -5957,7 +6116,7 @@ class Player {
 			);
 			const pool = ordered.filter((c) => hasHttpsScheme(c.url) && c.url !== url && !isCoverUrlDead(c.url));
 			if (pool.length) {
-				const results = await Promise.all(pool.map((c) => this.probeCover(c.url)));
+				const results = await Promise.all(pool.map((c) => probeCoverImage(c.url)));
 				if (myGen !== this.playGen) return;
 				const winIdx = results.findIndex(Boolean);
 				if (winIdx >= 0) {
@@ -6179,6 +6338,13 @@ class Player {
 		// EXTERNAL-PAUSE SELF-HEAL: a user tap is INTENTIONAL — pausing routes through pauseAudio()
 		// so the `pause` listener does not immediately re-play the track the user just paused.
 		if (!this.audio.paused) {
+			// PLAY-TRUTH: the glyph shows ▶ on an element that is unpaused but has produced no
+			// sound for a whole stall window (dead / starved src). The user is tapping PLAY — a
+			// pause there would "succeed" silently and leave them on a dead song.
+			if (this.isStuckUnpaused()) {
+				this.kickStuck();
+				return;
+			}
 			this.pauseAudio();
 			return;
 		}
@@ -6204,12 +6370,42 @@ class Player {
 	 * toggle()'s guard was written for. Media keys / headset buttons must get the same guard.
 	 */
 	private resumeAudio() {
-		if (!this.audio || !this.audio.paused) return;
+		if (!this.audio) return;
+		if (!this.audio.paused) {
+			// PLAY-TRUTH: the lock screen shows ▶ for a stuck unpaused element — its play key
+			// must revive it, not no-op.
+			if (this.isStuckUnpaused()) this.kickStuck();
+			return;
+		}
 		if (this.current && this.armedUid !== this.current.uid) {
 			void this.play(this.current, { fresh: false });
 			return;
 		}
 		this.audio.play().catch(() => {});
+	}
+
+	/** PLAY-TRUTH: unpaused, not audibly playing, not inside a load we started < one window ago. */
+	private isStuckUnpaused(): boolean {
+		const el = this.audio;
+		if (!el || el.paused || el.ended || this.playing || this.loading) return false;
+		return Date.now() - this.srcSetAt >= PLAY_TRUTH_STALL_MS;
+	}
+
+	/** PLAY-TRUTH: revive a stuck unpaused element in place — same song, same position (the
+	 *  in-place re-resolve), or play() for a seated-but-unarmed current. */
+	private kickStuck() {
+		const cur = this.current;
+		if (!cur) return;
+		logAction('playstate.kick', { uid: cur.uid });
+		if (this.armedUid !== cur.uid) {
+			void this.play(cur, { fresh: false });
+			return;
+		}
+		if (this.lastSrcKind === 'download-blob') {
+			void this.redriveDownloadBlob(); // local bytes — no network needed to revive
+			return;
+		}
+		void this.reresolveCurrent();
 	}
 
 	/**
@@ -6275,8 +6471,13 @@ class Player {
 	 * "next 3 are dead → silent stop": those 3 are now retried in order instead of skipped to nothing.
 	 */
 	private nextAdvanceIndex(from: number): number {
-		for (let k = from + 1; k < this.queue.length; k++) {
-			const uid = this.queue[k].uid;
+		return this.nextAdvanceIndexIn(this.queue, from);
+	}
+
+	/** nextAdvanceIndex over an arbitrary queue (the Never-Stop saved queue, read before restore). */
+	private nextAdvanceIndexIn(queue: Track[], from: number): number {
+		for (let k = from + 1; k < queue.length; k++) {
+			const uid = queue[k].uid;
 			if (!this.unplayableUids.has(uid)) return k; // playable
 			if (!this.retriedDeadUids.has(uid)) return k; // dead, but owed its one retry
 		}
@@ -6400,19 +6601,16 @@ class Player {
 			}, Player.DRY_GROW_RETRY_MS);
 			return;
 		}
-		logAction('grow.dry-stop', { attempts: this.dryGrowRetries });
+		// NO-STOP-EVER (Hector 2026-11-30): the retry budget is spent, but "stopped" is not a legal
+		// state — the user's Downloads/cached tracks play (Fallback Interlude) while the revival
+		// probe keeps trying to GROW the saved queue in the background (attemptRevivalProbe's
+		// grow branch); with zero local assets it is the quiet retrying state. Never a pause,
+		// never a sticky notice that waits for a tap.
+		logAction('grow.dry-exhausted', { attempts: this.dryGrowRetries });
 		this.dryGrowRetries = 0;
 		this.loading = false;
 		this.disarmStall();
-		this.pauseAudio(); // intentional pause — the `pause` listener must not fight it
-		this.syncPlaying(); // PLAYSTATE-ICON: re-read AFTER the pause (quick-261122-npicon)
-		this.error = 'toast.playbackStopped';
-		this.notice = {
-			kind: 'stopped',
-			reason: 'up-next-dry',
-			msg: 'toast.playbackStopped',
-			action: () => this.recoverFromStop()
-		};
+		this.neverStopDivert('up-next-dry');
 	}
 
 	/** Cancel a pending dry-grow retry (a user action or a real stop supersedes it). */
@@ -6617,6 +6815,7 @@ class Player {
 			this.persist();
 		}
 		this.consecutiveFailures++;
+		this.syncTruth(); // PLAY-TRUTH: a song that failed every source is not sounding — ▶ until the next `playing`
 		// quick-261122-pseudo: play_failure (song + source + failure stage) feeds the traffic
 		// conductor's health ledger. Fire-and-forget; no-op until PSEUDO_ANALYTICS_LIVE.
 		trackPlayFailure(failed, reason);
@@ -6632,6 +6831,16 @@ class Player {
 		if (this.nsProbeUid !== null && failed.uid === this.nsProbeUid) {
 			this.recordSkip(failed.uid, reason);
 			this.handleProbeFailure();
+			return;
+		}
+		// NO-STOP-EVER: a LOCAL POOL track that cannot play is not pool material — drop it and play
+		// the next one (an empty pool is the retrying state). This bounds the interlude: a pool of
+		// unplayable tracks can never spin the cap→re-trip→wrap cycle forever.
+		if (this.nsInterlude && this.nsPoolTracks.some((t) => t.uid === failed.uid)) {
+			this.recordSkip(failed.uid, reason);
+			this.nsPoolTracks = this.nsPoolTracks.filter((t) => t.uid !== failed.uid);
+			logAction('neverstop.pool.drop', { uid: failed.uid, left: this.nsPoolTracks.length });
+			this.continueInterludePool();
 			return;
 		}
 		// SYSTEMIC-FAILURE CEILING (debug-nowbar-frozen-audius-spam): a total failover (EVERY source
@@ -6679,16 +6888,37 @@ class Player {
 		this.cancelAllRetryResolves();
 		this.clearDryGrowTimer(); // a queued dry-grow retry would re-arm the churn this STOP just cut
 		this.disarmStall();
-		this.pauseAudio(); // intentional pause — the `pause` listener will not re-play it
-		this.syncPlaying(); // PLAYSTATE-ICON: re-read AFTER the pause (quick-261122-npicon)
-		this.clearMedia();
-		this.error = 'toast.playbackStopped';
-		this.notice = {
-			kind: 'stopped',
-			reason: 'loop-guard',
-			msg: 'toast.playbackStopped',
-			action: () => this.recoverFromStop()
-		};
+		// NO-STOP-EVER (Hector 2026-11-30): this exists to stop the /api FLOOD, not the music. The
+		// cuts above stay verbatim; the ending is the never-stop divert (local pool / retrying)
+		// instead of pause + sticky Retry. Deferred one microtask: the brake fires INSIDE driveSrc,
+		// whose caller (a play()/re-resolve mid-flight) must finish bailing before the interlude
+		// starts its own play().
+		const gen = this.playGen;
+		const uid = this.lastDriveUid ?? this.current?.uid;
+		void Promise.resolve().then(() => {
+			if (gen !== this.playGen) return; // a newer play already owns playback
+			this.neverStopDivert('redrive-brake', uid ?? undefined);
+		});
+	}
+
+	/**
+	 * NO-STOP-EVER divert (Hector 2026-11-30 20:23, "no stops anymore"): the ONE destination for
+	 * every path that used to end in the sticky 'playback stopped' notice. Local pool present →
+	 * Fallback Interlude (saved queue + cooldown marks + car-buffer top-up + revival probe);
+	 * zero local assets → the retrying state (60s background probe). The failing revival probe
+	 * goes back to the pool through its own budgeted path. Ends by re-deriving the play/pause
+	 * truth so nothing shows ⏸ over silence.
+	 */
+	private neverStopDivert(trigger: string, failedUid?: string) {
+		logAction('neverstop.divert', { trigger, uid: failedUid ?? this.current?.uid });
+		if (this.error === 'toast.playbackStopped') this.error = null;
+		if (this.notice?.kind === 'stopped' && this.notice.reason !== 'offline') this.notice = null;
+		if (this.nsInterlude && this.nsProbeUid !== null && failedUid === this.nsProbeUid) {
+			this.handleProbeFailure();
+		} else {
+			this.enterFallbackInterlude();
+		}
+		this.syncTruth();
 	}
 
 	/**
@@ -7200,20 +7430,21 @@ class Player {
 	private attemptRevivalProbe() {
 		const saved = this.nsSavedQueue;
 		if (!saved || !this.nsInterlude) return;
+		const j = this.nextAdvanceIndexIn(saved.queue, saved.resumeIndex);
+		if (j < 0) {
+			// NO-STOP-EVER (Hector 2026-11-30): nothing left to resume — the saved queue is
+			// exhausted (a dry up-next grow, or a systemic outage on the last track). This used to
+			// exit the interlude into next()'s grow, which on a still-dry upstream meant silence
+			// and then the sticky stop. Now the probe GROWS the saved queue in the background
+			// while the local pool keeps playing; a grown tail is probed at the next boundary.
+			this.probeGrowSaved(saved);
+			return;
+		}
 		this.clearNsRetry();
 		this.nsRetrying = false;
 		this.queue = [...saved.queue];
 		this.upNextAnchorUid = saved.anchorUid;
 		this.queueContext = saved.context;
-		const j = this.nextAdvanceIndex(saved.resumeIndex);
-		if (j < 0) {
-			// Nothing left to resume — the saved queue is exhausted. Exit the interlude and
-			// let the normal chain grow a fresh tail from here.
-			logAction('neverstop.interlude.exit', { reason: 'queue-exhausted' });
-			this.clearInterludeState();
-			this.next();
-			return;
-		}
 		this.nsProbeUid = this.queue[j].uid;
 		logAction('neverstop.probe.start', { uid: this.nsProbeUid });
 		this.advanceTo(j);
@@ -7225,13 +7456,51 @@ class Player {
 	 * separately and must not burn it), and return to the local pool — or, with no pool,
 	 * back to the zero-asset retrying state.
 	 */
-	private handleProbeFailure() {
-		logAction('neverstop.probe.failed', { uid: this.nsProbeUid });
-		this.nsProbeUid = null;
-		const now = Date.now();
-		if (this.nsInterlude)
-			for (const s of this.nsInterlude.markedSources) this.nsCooldowns.markFailed(s, now);
-		this.failoverSkips = 0;
+	/**
+	 * NO-STOP-EVER background grow (Hector 2026-11-30 "our app is trying to get songs in the
+	 * back too"): the revival probe for an EXHAUSTED saved queue. The pool keeps playing (or the
+	 * retrying state keeps waiting); in the background the generators (similar → diverse, the
+	 * same pair ensureAhead uses) are asked for a continuation seeded from the saved tail. Grown
+	 * → the tracks join the saved queue and the marked sources are cleared so the very next
+	 * boundary (or, with no pool, right now) probes them; dry → the marked sources' cooldown is
+	 * extended (exponential — the existing SourceCooldowns), so the retry rate falls off.
+	 * Single-flight; superseded (interlude ended / replaced) results are discarded.
+	 */
+	private probeGrowSaved(saved: NsSavedQueue) {
+		if (!this.nsRetrying) this.continueInterludePool(); // a boundary: the pool must not go quiet
+		if (this.nsGrowing) return;
+		this.nsGrowing = true;
+		logAction('neverstop.probe.grow', { from: saved.queue.length });
+		const seed =
+			saved.queue[saved.resumeIndex] ?? saved.queue[saved.queue.length - 1] ?? this.current;
+		const have = new Set([...saved.queue.map((t) => t.uid), ...this.removedUids]);
+		void (async () => {
+			let more: Track[] = [];
+			try {
+				if (seed) more = await buildSimilarQueue(seed, have);
+				if (!more.length) more = await buildDiversePicks(8, have);
+			} catch {
+				more = [];
+			} finally {
+				this.nsGrowing = false;
+			}
+			if (this.nsSavedQueue !== saved || !this.nsInterlude) return; // superseded
+			const now = Date.now();
+			if (!more.length) {
+				logAction('neverstop.probe.grow-dry', {});
+				for (const s of this.nsInterlude.markedSources) this.nsCooldowns.markFailed(s, now);
+				if (this.nsRetrying) this.scheduleNsRetry();
+				return;
+			}
+			saved.queue = [...saved.queue, ...more];
+			logAction('neverstop.probe.grew', { count: more.length });
+			for (const s of this.nsInterlude.markedSources) this.nsCooldowns.markOk(s);
+			if (this.nsRetrying) this.attemptRevivalProbe(); // nothing local is playing — probe now
+		})();
+	}
+
+	/** Keep the local pool playing after a probe that did not start a streaming track. */
+	private continueInterludePool() {
 		if (this.nsPoolTracks.length === 0) {
 			this.enterRetryingState();
 			return;
@@ -7250,6 +7519,16 @@ class Player {
 		this.wrapInterludePool();
 	}
 
+	private handleProbeFailure() {
+		logAction('neverstop.probe.failed', { uid: this.nsProbeUid });
+		this.nsProbeUid = null;
+		const now = Date.now();
+		if (this.nsInterlude)
+			for (const s of this.nsInterlude.markedSources) this.nsCooldowns.markFailed(s, now);
+		this.failoverSkips = 0;
+		this.continueInterludePool();
+	}
+
 	/**
 	 * Zero-asset state (Q14): no Downloads, no Cached, no byte-buffered track — nothing
 	 * local exists to play. Surface ONE quiet, auto-dismissing notice and arm the 60s
@@ -7259,6 +7538,7 @@ class Player {
 	private enterRetryingState() {
 		this.nsRetrying = true;
 		logAction('neverstop.retrying.start', {});
+		this.syncTruth(); // PLAY-TRUTH: nothing is sounding while we wait — ▶ everywhere
 		this.notice = { kind: 'never-stop', msg: 'toast.playbackRetrying' };
 		setTimeout(() => {
 			if (this.notice?.kind === 'never-stop' && this.notice.msg === 'toast.playbackRetrying')

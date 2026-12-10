@@ -6,6 +6,8 @@
 	// app is restyled until a subtree opts into a scope.
 	import "@dawn-studio/astryx-svelte/themes/dawn.css";
 	import { onMount, untrack } from "svelte";
+	import { dismissSplash } from "$lib/services/splash";
+	import { installOutroRelease } from "$lib/services/outro-release";
 	import { browser } from "$app/environment";
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
@@ -14,6 +16,7 @@
 	import { names } from "$lib/stores/names.svelte";
 	import { deepLinkPath } from "$lib/services/share-arrival";
 	import { isResumeUrl } from "$lib/services/native-resume";
+	import { parseGameLink, stripGameParam } from "$lib/services/game-deep-link";
 	import { flushLyricOffsetVote } from "$lib/stores/lyric-offset.svelte";
 	// quick-261023-syncmerge-review: the first-sync review modal — mounted ONCE here (root,
 	// ungated) so it opens wherever sign-in completes (/auth/magic, settings, APK handoff).
@@ -51,6 +54,24 @@
 				// Restore the last played track + queue + progress + shuffle/repeat from localStorage so a
 				// reload resumes mid-session. Doesn't autoplay (browser policy); user taps play. Fire-and-forget.
 				restoring = player.restore();
+				// quick-261207-sblink: `?game=songbeat` (the Dawn Games hub card) — once the restore has
+				// seated the last-played song, seat one if needed and open Now Playing on Song Beat. The
+				// param is read here and stripped only AFTER the await, so the (app) layout's landing/TV
+				// redirect guards (which run on mount) still see it and leave the visit on this page.
+				const game = parseGameLink(location.search);
+				if (game) {
+					void restoring
+						.catch(() => {})
+						.then(async () => {
+							window.history.replaceState(
+								window.history.state,
+								"",
+								location.pathname + stripGameParam(location.search) + location.hash
+							);
+							const { arriveGame } = await import("$lib/services/game-arrival");
+							await arriveGame(game);
+						});
+				}
 				// quick-260926-wdv: a song that ENDS is the end of its listen even when the uid does not
 				// change (repeat-one, the last track of the queue) — send its lyric-offset vote now.
 				audioEl.addEventListener("ended", () => void flushLyricOffsetVote());
@@ -124,6 +145,14 @@
 	// IDEMPOTENCY: getLaunchUrl() returns the same intentUri for the whole activity lifetime — it is
 	// never cleared — so a re-mount (HMR in dev) re-fires the deep link. D-03's no-op guard in the
 	// arrival path (already current uid → return) absorbs that.
+	// openmusic-pilot-fixes-2026-11-30 #3: the app shell is on screen — retire the app.html boot
+	// splash that covered the cold start (fade, then remove).
+	onMount(() => {
+		dismissSplash();
+	});
+	// openmusic-pilot-fixes-2026-11-30 #5: a node in its outro (NowPlaying's 320ms fly-out, every
+	// sheet + scrim) stops catching taps, so the first tap after Back lands on what is underneath.
+	onMount(() => installOutroRelease());
 	onMount(() => {
 		if (!Capacitor.isNativePlatform()) return; // web build: no-op, behaviour byte-identical
 		let off: (() => void) | undefined;

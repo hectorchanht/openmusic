@@ -39,9 +39,6 @@ export const PAD_PATTERNS: Record<PadId, readonly number[]> = {
 /** The guide pulse: barely-there phrase heartbeat on lyric line starts (brief §3.2). */
 export const GUIDE_PATTERN: readonly number[] = [7];
 
-/** Chorus/resonance tail (brief §3.2) — exported for v2's chorus swell; v1 does not fire it. */
-export const RESONANCE_TAIL_MS = 26;
-
 /** A scaled pattern never exceeds this total duration. */
 export const PATTERN_TOTAL_MAX_MS = 120;
 

@@ -32,7 +32,7 @@ import { isSupporter } from '$lib/config/sponsored';
 // Pure util (no DOM/browser/store imports) — settings stays a LEAF store. Used by
 // applyTheme() to derive --color-primary-hover from the chosen accent (UX-07 root-cause fix).
 import { darken, onColor, focusColor } from '$lib/services/color';
-import { CHART_REGIONS, HOME_LAYOUT_VERSION, clampShelfSize, migrateDensity, migrateHomeLayout, type ChartRegion, type HomeDensity, type HomeLandingTab, type HomeSectionId } from '$lib/services/home-layout';
+import { CHART_REGIONS, HOME_LAYOUT_VERSION, clampShelfSize, migrateDensity, migrateHomeLayout, migrateRegionShelves, type ChartRegion, type HomeDensity, type HomeLandingTab, type HomeSectionId } from '$lib/services/home-layout';
 // quick-261006-mnu: pure catalog + order normalizer for the customizable TrackMenu grid.
 // PURE (imports nothing from stores) — the LEAF invariant holds, same as home-layout above.
 import { MENU_ACTIONS, normalizeMenuOrder, type MenuActionId } from '$lib/services/track-menu-order';
@@ -225,6 +225,8 @@ class Settings {
 	/** quick-261130-lytbar: lyrics-tab toolbar (timing row) shown — see TRANSLATION_DEFAULTS.
 	 *  Read/written ONLY through lyric-offset's lyricSyncOpen/setLyricSyncOpen (one flag). */
 	lyricsToolbar = $state<boolean>(TRANSLATION_DEFAULTS.lyricsToolbar);
+	/** quick-261201-lyinterlude: countdown number inside the interlude ring (default OFF). */
+	lyricsInterludeCountdown = $state<boolean>(TRANSLATION_DEFAULTS.lyricsInterludeCountdown);
 
 	// --- appearance / per-part sizing (quick-260607-fnp) -----------------------------------
 	// Percent scales (100 = today's size). Applied app-wide as CSS custom properties in
@@ -508,6 +510,10 @@ class Settings {
 					typeof v.lyricsFurigana === 'boolean' ? v.lyricsFurigana : TRANSLATION_DEFAULTS.lyricsFurigana;
 				this.lyricsToolbar =
 					typeof v.lyricsToolbar === 'boolean' ? v.lyricsToolbar : TRANSLATION_DEFAULTS.lyricsToolbar;
+				this.lyricsInterludeCountdown =
+					typeof v.lyricsInterludeCountdown === 'boolean'
+						? v.lyricsInterludeCountdown
+						: TRANSLATION_DEFAULTS.lyricsInterludeCountdown;
 				this.defaultQuality = (v.defaultQuality as DefaultQuality) ?? PLAYBACK_DEFAULTS.defaultQuality;
 				this.downloadQuality = (v.downloadQuality as DefaultQuality) ?? PLAYBACK_DEFAULTS.downloadQuality;
 				this.defaultSource = (v.defaultSource as DefaultSource) ?? PLAYBACK_DEFAULTS.defaultSource;
@@ -629,11 +635,20 @@ class Settings {
 				// the density coercion above, so migrateHomeLayout only ever sees arrays and valid
 				// densities (T-39-37).
 				const ver = typeof v.homeLayoutVersion === 'number' ? v.homeLayoutVersion : 1;
-				if (ver < HOME_LAYOUT_VERSION) {
+				if (ver < 2) {
 					const m = migrateHomeLayout(this.homeSectionOrder, this.homeHidden, this.homeSectionDensity);
 					this.homeSectionOrder = m.order;
 					this.homeHidden = m.hidden;
 					this.homeSectionDensity = m.density;
+					migrated = true;
+				}
+				// quick-261130-hkusauk — v3: the HK → USA → UK region-shelf default. Only a field still
+				// holding the v2 default moves (order / extra regions, each on its own); a personalised
+				// value is untouched. Runs after the type guards above, so it only ever sees arrays.
+				if (ver < 3) {
+					const r = migrateRegionShelves(this.homeSectionOrder, this.homeExtraRegions);
+					this.homeSectionOrder = r.order;
+					this.homeExtraRegions = r.extraRegions;
 					migrated = true;
 				}
 				this.homeLayoutVersion = HOME_LAYOUT_VERSION;
@@ -723,6 +738,7 @@ class Settings {
 					lyricsDedupeIdentical: this.lyricsDedupeIdentical,
 					lyricsFurigana: this.lyricsFurigana,
 					lyricsToolbar: this.lyricsToolbar,
+					lyricsInterludeCountdown: this.lyricsInterludeCountdown,
 					defaultQuality: this.defaultQuality,
 					downloadQuality: this.downloadQuality,
 					defaultSource: this.defaultSource,
@@ -824,8 +840,8 @@ class Settings {
 		const p = DEFAULTS.playback;
 		this.fontScaleTitle = d.fontScaleTitle;
 		this.fontScaleArtist = d.fontScaleArtist;
-		this.fontScaleLyrics = d.fontScaleLyrics;
-		this.lyricsAnchor = d.lyricsAnchor;
+		// quick-261201-pou: fontScaleLyrics / lyricsAnchor / nowbarLyrics left this page for the NP
+		// lyrics sheet, so they reset with the lyrics group (resetTranslation) now.
 		this.fontScaleNpTitle = d.fontScaleNpTitle;
 		this.fontScaleNpArtist = d.fontScaleNpArtist;
 		this.coverScale = d.coverScale;
@@ -833,7 +849,6 @@ class Settings {
 		this.showRowMenu = d.showRowMenu;
 		this.showQualityTag = p.showQualityTag;
 		this.showSourceTag = p.showSourceTag;
-		this.nowbarLyrics = p.nowbarLyrics;
 		this.save();
 	}
 
@@ -888,6 +903,11 @@ class Settings {
 		this.lyricsDedupeIdentical = d.lyricsDedupeIdentical;
 		this.lyricsFurigana = d.lyricsFurigana;
 		this.lyricsToolbar = d.lyricsToolbar;
+		this.lyricsInterludeCountdown = d.lyricsInterludeCountdown;
+		// quick-261201-pou: the lyrics sheet's Display group (moved in from Appearance).
+		this.fontScaleLyrics = DEFAULTS.appearance.fontScaleLyrics;
+		this.lyricsAnchor = DEFAULTS.appearance.lyricsAnchor;
+		this.nowbarLyrics = DEFAULTS.playback.nowbarLyrics;
 		this.save();
 	}
 

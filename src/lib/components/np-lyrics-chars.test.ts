@@ -3,16 +3,21 @@
 // the NowPlaying pane sweeps character by character; the Nowbar keeps one simple underline.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { reflowCharText, groupCharSpansBySurfaces, allocateChars } from '$lib/services/lyric-chars';
+import { reflowCharText, groupCharSpansBySurfaces, allocateChars, displayCharSpansFor, charSpansFor, charFillAt, songSyllableRate } from '$lib/services/lyric-chars';
+import { lineEndAt, lineProgressAt, activeLineAt, parseLRC, lyricSongRate } from '$lib/services/lrc';
 
 const np = readFileSync('src/lib/components/NpLyrics.svelte', 'utf-8');
 const bar = readFileSync('src/lib/components/Nowbar.svelte', 'utf-8');
 const script = readFileSync('src/lib/stores/lyric-script.svelte.ts', 'utf-8');
 
 describe('NpLyrics per-character sweep', () => {
-	it('reads characters through the ONE charSpansFor (hand-set, else pre-allocated)', () => {
-		expect(np).toContain("import { charSpansFor, charFillAt, groupCharSpansBySurfaces, type TimedChar } from '$lib/services/lyric-chars'");
-		expect(np).toContain('charSpansFor(l, lineEndAt(lines, i, player.duration))');
+	it('reads characters through displayCharSpansFor (charSpansFor + sung-end estimation, quick-261130-sungend)', () => {
+		expect(np).toContain("import { displayCharSpansFor, charFillAt, groupCharSpansBySurfaces, type TimedChar } from '$lib/services/lyric-chars'");
+		expect(np).toContain('displayCharSpansFor(l, lineEndAt(lines, i, player.duration), songRate)');
+	});
+	it('sungend: both surfaces derive the song rate per LYRICS through the ONE lyricSongRate', () => {
+		expect(np).toContain('const songRate = $derived(lyricSongRate(lines, player.duration));');
+		expect(bar).toContain('const lyricRate = $derived(lyricSongRate(lyricLines, player.duration));');
 	});
 	it('only sung lines of the active group sweep (translations keep the plain line)', () => {
 		expect(np).toContain('if (l.time !== activeTime || l.fromParen || l.isTranslation) continue;');
@@ -83,5 +88,62 @@ describe('script lock keeps hand-set character timing', () => {
 			{ text: '国', start: 2, end: 3 }
 		]);
 		expect(reflowCharText(spans, '爱')).toBeNull();
+	});
+});
+
+// quick-261130-sungend — the NpLyrics render path end-to-end over a parsed LRC: the exact maths the
+// component runs (songRate over sung lines → displayCharSpansFor per active line).
+describe('sungend — NpLyrics render path', () => {
+	const lrc = [
+		'[00:00.00]一二三四五六七八',
+		'[00:03.00]一二三四五六七八',
+		'[00:06.00]一二三四五六七八',
+		'[00:09.00]我愛你',
+		'[00:21.00]<00:21.00>我<00:24.00>愛<00:28.00>你',
+		'[00:33.00]完'
+	].join('\n');
+	const lines = parseLRC(lrc);
+	const dur = 40;
+	const rate = songSyllableRate(lines.map((l, i) => ({ text: l.text, start: l.time, end: lineEndAt(lines, i, dur) })));
+	const spansAt = (i: number) => displayCharSpansFor(lines[i], lineEndAt(lines, i, dur), rate);
+
+	it('calibrates from the normal-density lines (3s / 8 = 0.375 s/syllable)', () => {
+		expect(rate).toBeCloseTo(0.375, 6);
+		expect(lyricSongRate(lines, dur)).toBe(rate);
+	});
+	it('lyricSongRate skips translations / paren clauses (they never calibrate the sung rate)', () => {
+		const withTr = [...lines.slice(0, 3).map((l) => ({ ...l, isTranslation: true })), ...lines.slice(3)];
+		expect(lyricSongRate(withTr, dur)).not.toBe(rate);
+	});
+	it('gate 5: explicit-stamp lines render with their own spans untouched', () => {
+		expect(spansAt(4)).toEqual(charSpansFor(lines[4], lineEndAt(lines, 4, dur)));
+		expect(spansAt(4).map((c) => [c.start, c.end])).toEqual([[21, 24], [24, 28], [28, 33]]);
+	});
+	it('the long-gap short line finishes its sweep early, normal lines are untouched', () => {
+		const sw = spansAt(3);
+		expect(sw[sw.length - 1].end).toBeLessThan(12);
+		expect(spansAt(0)).toEqual(charSpansFor(lines[0], 3));
+	});
+	it('gate 6: after the display end all --p = 1 AND the line is still the active line until the next', () => {
+		const sw = spansAt(3);
+		for (const t of [13, 17, 20.9]) {
+			expect(activeLineAt(lines, t).idx).toBe(3);
+			expect(sw.map((c) => charFillAt(c, t))).toEqual([1, 1, 1]);
+		}
+		expect(activeLineAt(lines, 21).idx).toBe(4);
+	});
+	it('sibling: the Nowbar underline (lineProgressAt + songRate) fills by the same display end', () => {
+		const sw = spansAt(3);
+		const doneAt = sw[sw.length - 1].end;
+		expect(lineProgressAt(lines, doneAt + 0.01, 0, dur, rate).frac).toBe(1);
+		expect(lineProgressAt(lines, doneAt + 0.01, 0, dur).frac).toBeLessThan(0.5); // no rate → legacy maths
+		expect(lineProgressAt(lines, 22, 0, dur, rate)).toEqual(lineProgressAt(lines, 22, 0, dur)); // explicit stamps
+		expect(bar).toContain('lineProgressAt(lines, player.liveTime(), off, dur, rate)');
+	});
+	it('display only: LRC serialization and the editor keep the true lineEndAt', () => {
+		const ser = readFileSync('src/lib/services/lrc.ts', 'utf-8');
+		expect(ser).toContain('serializeCharSpans(charSpansFor(lines[i], lineEndAt(lines, i)), lineEndAt(lines, i))');
+		const ed = readFileSync('src/lib/components/LyricsEditor.svelte', 'utf-8');
+		expect(ed).not.toMatch(/displayCharSpansFor|sungDisplayEnd|songSyllableRate/);
 	});
 });

@@ -4,7 +4,7 @@
 // The legacy neteaseQualityToTag / kuwoQualityToTag helpers are intentionally NOT
 // ported (marked 暂时保留不再使用 / "kept but unused" in the monolith).
 
-import { parseCharStamps, serializeCharSpans, charSpansFor, explicitCharsMatch, type CharSpan } from './lyric-chars';
+import { parseCharStamps, serializeCharSpans, charSpansFor, explicitCharsMatch, displayLineEnd, songSyllableRate, type CharSpan } from './lyric-chars';
 
 export interface LyricLine {
 	time: number;
@@ -47,6 +47,7 @@ export function parseLRC(txt: string): LyricLine[] {
 	const lines = txt.split(/\r?\n/);
 	const reg = /\[(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?\]/;
 	const out: LyricLine[] = [];
+	const blanks: number[] = [];
 	for (const line of lines) {
 		const m = reg.exec(line);
 		if (!m) continue;
@@ -74,13 +75,95 @@ export function parseLRC(txt: string): LyricLine[] {
 		// quick-261122-ugcb4: enhanced-LRC character stamps are timing data, never display text.
 		const cs = parseCharStamps(rest);
 		const text = cs ? cs.text : rest.trim();
-		if (!text) continue;
+		if (!text) {
+			// quick-261201-lyinterlude: a timed BLANK line is the industry's LRC encoding of
+			// "singing stopped here" (pure-music interlude). It is never a lyric line (still
+			// dropped), but its time becomes the preceding line's END below, so the gap is
+			// recovered as a real interlude segment (interludeSegmentsFromSpans) on re-import.
+			blanks.push(time);
+			continue;
+		}
 		const parsed: LyricLine = end !== undefined ? { time, text, end } : { time, text };
 		if (cs && cs.chars.length) parsed.chars = cs.chars;
 		out.push(parsed);
 	}
 	out.sort((a, b) => a.time - b.time);
+	if (blanks.length) applyBlankEnds(out, blanks);
 	return out;
+}
+
+/**
+ * quick-261201-lyinterlude — a timed blank at `b` ends the latest line group that starts
+ * strictly before `b`, unless that group already carries an explicit end (the explicit
+ * [start][end] tag always wins). The earliest blank after a group wins. Mutates `sorted`.
+ */
+function applyBlankEnds(sorted: LyricLine[], blanks: number[]): void {
+	for (const b of blanks.toSorted((x, y) => x - y)) {
+		let t = -1;
+		for (const l of sorted) {
+			if (l.time < b - 1e-6) t = l.time;
+			else break;
+		}
+		if (t < 0) continue;
+		for (const l of sorted) if (l.time === t && l.end === undefined) l.end = b;
+	}
+}
+
+/** quick-261201-lyinterlude: the time of a TAG-ONLY (blank) timed LRC row, else null. */
+export function blankStampTime(raw: string): number | null {
+	const m = /^\s*\[(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?\](?:\s*\[\d{1,2}:\d{1,2}(?:\.\d{1,3})?\])?\s*$/.exec(raw ?? '');
+	if (!m) return null;
+	return (parseInt(m[1], 10) || 0) * 60 + (parseInt(m[2], 10) || 0) + (m[3] ? parseInt(m[3].padEnd(3, '0'), 10) / 1000 : 0);
+}
+
+/**
+ * quick-261201-lyinterlude — THE export form for lyrics leaving the app (embedded into an
+ * audio file's LYRICS tag, read by Poweramp / foobar2000 / Plex …). The app's saved form
+ * carries a line's explicit end as a SECOND tag (`[start][end]text`, quick-261120-ugcb2);
+ * standard players read a multi-tag row as the SAME text repeated at each tag, so the line
+ * would re-appear at its own end and linger through the interlude. Portable LRC has no
+ * interlude concept; the industry encoding is a timed BLANK row. So each double-tag row
+ * becomes `[start]text`, followed by a blank `[end]` row ONLY when blank time really follows
+ * (the next later row starts after the end, or it is the last row). A chained end (== next
+ * start) needs no row — the next start implies it. parseLRC / editorLinesFromLrc read the
+ * blank row back as that end (re-import → the same interlude segment).
+ * Input without any double-tag row is returned byte-identical (quick-260915-062: raw LRC
+ * passes through untouched), so source lyrics are never rewritten.
+ */
+export function toPortableLrc(lrc: string): string {
+	if (!lrc) return lrc;
+	const stamp = /^\s*\[(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?\]/;
+	const dbl = /^(\s*\[(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?\])\s*(\[(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?\])(.*)$/;
+	const sec = (m: string, s: string, f: string | undefined) =>
+		(parseInt(m, 10) || 0) * 60 + (parseInt(s, 10) || 0) + (f ? parseInt(f.padEnd(3, '0'), 10) / 1000 : 0);
+	const rows = lrc.split(/\r?\n/);
+	const starts = rows.map((r) => {
+		const m = stamp.exec(r);
+		return m ? sec(m[1], m[2], m[3]) : null;
+	});
+	let changed = false;
+	const out: string[] = [];
+	for (let i = 0; i < rows.length; i++) {
+		const m = dbl.exec(rows[i]);
+		const st = m ? sec(m[2], m[3], m[4]) : 0;
+		const en = m ? sec(m[6], m[7], m[8]) : 0;
+		if (!m || !(en > st) || !m[9].trim()) {
+			out.push(rows[i]);
+			continue;
+		}
+		changed = true;
+		out.push(m[1] + m[9]);
+		let next: number | null = null;
+		for (let j = i + 1; j < rows.length; j++) {
+			const sj = starts[j];
+			if (sj !== null && sj > st) {
+				next = sj;
+				break;
+			}
+		}
+		if (next === null || next > en + 0.005) out.push(m[5]);
+	}
+	return changed ? out.join('\n') : lrc;
 }
 
 /**
@@ -144,6 +227,70 @@ export function lineEndAt(lines: readonly LyricLine[], i: number, durationSec = 
 }
 
 /**
+ * quick-261130-sungend — the song's singing rate (seconds per syllable) for sung-end estimation:
+ * songSyllableRate over the SUNG lines (no paren clauses, no translations) against the TRUE
+ * lineEndAt windows. The ONE derivation both NowPlaying surfaces read (the NpLyrics sweep and the
+ * Nowbar underline), so the two can never calibrate differently. Pure; call per lyrics, not per tick.
+ */
+export function lyricSongRate(lines: readonly LyricLine[], durationSec = 0): number {
+	const sung: { text: string; start: number; end: number }[] = [];
+	for (let i = 0; i < lines.length; i++) {
+		const l = lines[i];
+		if (l.fromParen || l.isTranslation) continue;
+		sung.push({ text: l.text, start: l.time, end: lineEndAt(lines, i, durationSec) });
+	}
+	return songSyllableRate(sung);
+}
+
+// quick-261210-sbtime (Hector 2026-11-23 02:15 — "呢句完咗 ≠ 即刻有下一句"): legacy LRC has no line
+// ends, so lineEndAt runs every line up to the next one — straight THROUGH an instrumental break.
+// An interlude is the NORM, not the exception, so where SINGING stops is inferred with the ONE
+// sung-end estimator (lyric-chars displayLineEnd over the song's own syllable rate, quick-261130-
+// sungend — never a second estimator). Only a gap of at least INTERLUDE_INFER_MIN_SEC past that
+// estimate is declared pure music: a line that merely breathes keeps its full window (a wrong
+// interlude would cut a sung note), real breaks are caught. An explicit [end] tag or hand-set
+// character stamps are human timing and always win.
+export const INTERLUDE_INFER_MIN_SEC = 6;
+
+/**
+ * THE sung end of a line: lineEndAt when the line carries human timing or the gap is ordinary;
+ * the estimated sung end when the rest of the gap is long enough to be pure music. Never before
+ * the line's start, never past lineEndAt. Every consumer that must know where SINGING stops —
+ * interlude segments (lyrics-editor lyricInterludes) and the Song Beat timetable — reads this;
+ * lineEndAt stays "where does the next thing start". Pass `songRate` (lyricSongRate) in a loop.
+ */
+export function sungEndAt(
+	lines: readonly LyricLine[],
+	i: number,
+	durationSec = 0,
+	songRate: number = lyricSongRate(lines, durationSec)
+): number {
+	const l = lines[i];
+	if (!l) return 0;
+	const implied = lineEndAt(lines, i, durationSec);
+	const sung = Math.max(l.time, displayLineEnd(l, implied, songRate));
+	return implied - sung >= INTERLUDE_INFER_MIN_SEC ? sung : implied;
+}
+
+/**
+ * quick-261210-sbtime — lines moved from the LYRIC clock onto the AUDIO clock (lyric + offset, the
+ * inverse of activeLineAt's `now − offsetSec`). Start, explicit end and hand-set character stamps
+ * move together, so relative timing is untouched. Song Beat charts are built from these so a
+ * note's time and the audio clock that judges it are ONE clock. Pure; offset 0 → the same array.
+ */
+export function shiftLyricLines(lines: readonly LyricLine[], offsetSec: number): LyricLine[] {
+	if (!offsetSec || !Number.isFinite(offsetSec)) return lines as LyricLine[];
+	return lines.map((l) => ({
+		...l,
+		time: l.time + offsetSec,
+		...(typeof l.end === 'number' ? { end: l.end + offsetSec } : {}),
+		...(l.chars
+			? { chars: l.chars.map((c) => ({ ...c, start: c.start + offsetSec, ...(typeof c.end === 'number' ? { end: c.end + offsetSec } : {}) })) }
+			: {})
+	}));
+}
+
+/**
  * quick-261122-ugcb1 — THE Nowbar underline maths (brief §2.6): progress through the line being
  * sung, `(clock − start) / (end − start)` clamped to [0, 1], where `clock = now − offsetSec` (the
  * LYRIC_OFFSET_MAX sign convention) and `end` comes from lineEndAt (explicit §2.4 end, else the
@@ -157,15 +304,23 @@ export function lineProgressAt(
 	lines: LyricLine[],
 	now: number,
 	offsetSec = 0,
-	durationSec = 0
+	durationSec = 0,
+	songRate?: number
 ): { idx: number; frac: number; start: number; end: number } {
 	const { idx, time } = activeLineAt(lines, now, offsetSec);
 	if (idx < 0) return { idx, frac: 0, start: 0, end: 0 };
 	let end = lineEndAt(lines, idx, durationSec);
+	let explicitEnd = typeof lines[idx].end === 'number' && Number.isFinite(lines[idx].end) && lines[idx].end! > time;
 	for (let j = idx + 1; j < lines.length && lines[j].time === time; j++) {
 		const e = lines[j].end;
+		if (typeof e === 'number' && Number.isFinite(e) && e > time) explicitEnd = true;
 		if (typeof e === 'number' && Number.isFinite(e) && e > end) end = e;
 	}
+	// quick-261130-sungend — the sibling of the NpLyrics sweep: with a songRate, a short line before
+	// a long gap fills its underline over the estimated SUNG window (same displayLineEnd), then sits
+	// full until the next line. An explicit end anywhere in the group, or hand-set char stamps on the
+	// anchor, is human timing → untouched. Without songRate (every pre-existing caller) → unchanged.
+	if (songRate !== undefined && !explicitEnd) end = displayLineEnd(lines[idx], end, songRate);
 	const clock = now - offsetSec;
 	const span = end - time;
 	const frac = span > 0 ? Math.min(1, Math.max(0, (clock - time) / span)) : 1;

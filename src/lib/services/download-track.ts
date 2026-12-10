@@ -103,10 +103,10 @@ const YTMUSIC_FETCH_ATTEMPTS = 3;
  * fetch() REJECTS instead of answering non-ok — is rethrown only on the last attempt.
  * `attempts === 1` is exactly a single `fetch(url)`.
  */
-async function fetchRetrying(url: string, attempts: number): Promise<Response> {
+async function fetchRetrying(url: string, attempts: number, signal?: AbortSignal): Promise<Response> {
 	for (let i = 1; ; i++) {
 		try {
-			const resp = await fetch(url);
+			const resp = signal ? await fetch(url, { signal }) : await fetch(url);
 			if (resp.ok || i >= attempts) return resp;
 		} catch (e) {
 			if (i >= attempts) throw e;
@@ -154,7 +154,7 @@ export function donorMatchesTier(p: DonorFile, want: DefaultQuality): boolean {
 /** quick-260930-vjp: acquire a pipeline slot; resolves with its release fn. */
 export type StageGate = () => Promise<() => void>;
 
-type DownloadOpts = {
+export type DownloadOpts = {
 	persist?: boolean;
 	save?: boolean;
 	trackNumber?: string;
@@ -168,6 +168,11 @@ type DownloadOpts = {
 	// released before a transfer slot is requested (no hold-and-wait, so the two gates cannot
 	// deadlock), and the transfer slot is released in the `finally`. Omitted = no gating, unchanged.
 	stages?: { resolve: StageGate; transfer: StageGate };
+	// openmusic-download-centre (Phase A): the Download Conductor owns every in-flight fact. It
+	// hands each attempt an AbortSignal (per-item cancel in the centre) and an onProgress sink (the
+	// job's per-song %). Nothing here writes in-flight state into a store any more.
+	signal?: AbortSignal;
+	onProgress?: (fraction: number) => void;
 };
 
 /**
@@ -224,10 +229,9 @@ export async function downloadTrack(track: Track, opts?: DownloadOpts): Promise<
 			return 'saved';
 		}
 	}
-	// DL-STATE-01: bracket the per-uid spinner. beginDownload BEFORE the first await; endDownload in
-	// the `finally` so EVERY exit (saved / no-audio / failed / any throw) clears the spinner exactly once.
-	// Nested inside an album's outer bracket this is a refcount step (library.downloadDepth).
-	library.beginDownload(track.uid);
+	// openmusic-download-centre: the per-uid spinner bracket (library.beginDownload/endDownload,
+	// DL-STATE-01) is GONE — the conductor job that runs this attempt IS the in-flight state, and
+	// every surface reads it through downloads.stateFor (one owner, addendum 2).
 	// quick-261007-abq: snapshot BEFORE runDownload — a REPLACE (audioFrom on an already-downloaded
 	// uid, e.g. TrackMenu "Download from…" on a downloaded song) must refresh the record's quality
 	// metadata on success. addDownload inside runDownload is a no-op for existing uids (identity
@@ -254,7 +258,7 @@ export async function downloadTrack(track: Track, opts?: DownloadOpts): Promise<
 		// existing "entry without a file" mark (34-D-06 `unavailable`, the alert glyph) rather than the
 		// tick, and a save must lift it. Marked BEFORE endDownload so no render sees "downloaded, idle,
 		// unmarked". Guarded on isDownloaded: an exit that never reached addDownload marks nothing.
-		if (library.isDownloaded(track.uid)) {
+		if (library.isDownloaded(track.uid) && !opts?.signal?.aborted) {
 			if (res === 'saved') library.clearUnavailable(track.uid);
 			else library.markUnavailable(track.uid);
 		}
@@ -265,8 +269,12 @@ export async function downloadTrack(track: Track, opts?: DownloadOpts): Promise<
 		if (res === 'saved') {
 			carryRecordWithDownload(track, readCoverByUidOrName(track.uid, track.artist, track.title) ?? track.cover);
 		}
-		// DL-STATE-01: clear the per-uid spinner on every exit path.
-		library.endDownload(track.uid);
+		// openmusic-download-centre: a CANCELLED first-time download leaves no row behind — it never
+		// had a file, and a kept row would paint the failure glyph for something the user stopped on
+		// purpose (the centre shows 'cancelled'). A replace that was cancelled keeps the old file + row.
+		if (opts?.signal?.aborted && !wasDownloaded && library.isDownloaded(track.uid)) {
+			library.removeDownload(track.uid, { deleteFile: false });
+		}
 	}
 }
 
@@ -369,13 +377,13 @@ async function runDownload(track: Track, opts?: DownloadOpts): Promise<DownloadR
 			if (!b) return 'failed';
 			rawBlob = b;
 		} else {
-			const reportProgress = (fraction: number) => library.setDownloadProgress(track.uid, fraction);
+			const reportProgress = (fraction: number) => opts?.onProgress?.(fraction);
 			// 43-D-09: a playlist URL saved as-is would be a text file, so the browser stitches the
 			// init segment + every media segment (all parts ACAO *) into one audio/mp4 Blob. Detected
 			// by URL shape — no source is named here (registry-driven sources rule).
 			if (isHlsUrl(dlUrl)) {
 				try {
-					rawBlob = await stitchHls(dlUrl, { onProgress: reportProgress });
+					rawBlob = await stitchHls(dlUrl, opts?.signal ? { onProgress: reportProgress, signal: opts.signal } : { onProgress: reportProgress });
 				} catch {
 					return 'failed';
 				}
@@ -398,7 +406,7 @@ async function runDownload(track: Track, opts?: DownloadOpts): Promise<DownloadR
 				let directBlob: Blob | null = null;
 				if (directUrl) {
 					try {
-						const directResp = await fetch(directUrl);
+						const directResp = opts?.signal ? await fetch(directUrl, { signal: opts.signal }) : await fetch(directUrl);
 						if (directResp.ok) {
 							const b = await readBlobWithProgress(directResp, reportProgress, {
 								type: audioMimeForUrl(directUrl, directResp.headers?.get?.('content-type'))
@@ -415,7 +423,8 @@ async function runDownload(track: Track, opts?: DownloadOpts): Promise<DownloadR
 					// this is a read of a dead URL, not player state — and the fallback chain below is
 					// unchanged.
 					if (directUrl) reportDeadDirectUrl(directUrl);
-					const resp = await fetchRetrying(dlUrl, ytKind ? YTMUSIC_FETCH_ATTEMPTS : 1);
+					if (opts?.signal?.aborted) return 'failed';
+					const resp = await fetchRetrying(dlUrl, ytKind ? YTMUSIC_FETCH_ATTEMPTS : 1, opts?.signal);
 					// 40-03 (album E2E): fetch() does not reject on an HTTP error, and the ytmusic stream proxy's
 					// googlevideo 403 has an EMPTY body typed audio/mp4 — so this used to persist + save a 0-byte
 					// file and report 'saved' (an album showed "Saved 10 of 10" with five empty entries). A non-2xx
@@ -441,6 +450,8 @@ async function runDownload(track: Track, opts?: DownloadOpts): Promise<DownloadR
 			}
 		}
 		if (!rawBlob.size) return 'failed';
+		// Cancelled while the body was in flight: persist nothing.
+		if (opts?.signal?.aborted) return 'failed';
 
 		// DL-FILE-01 (D-05/D-06/D-07): controlled, translated filename `{artist} - {song}.{ext}`. The
 		// caller-free display-name translation (names.dn*, synchronous cached-or-raw) is applied here;
@@ -644,44 +655,20 @@ export async function* donorProbes(
  * match saved, tried best-first by `donorRank` (stable on ties) so the album still finishes.
  * No donor → 'no-audio'; every donor failed → 'failed'. D-17 never-throws.
  */
-/**
- * quick-261105-heal (Hector 2026-11-05): the user-initiated single-song download WITH the
- * multi-source donor fallback. An album by 周杰倫 failed at ~60% because every song hammered
- * the SAME provider and the provider blocked/throttled the burst — a 'failed' (or 'no-audio'
- * / 'rate-limited') own-source attempt now walks the OTHER sources for the SAME song at the
- * SAME quality tier first (`prefer: 'tier'` — a FLAC tier takes a FLAC donor, not an mp3),
- * then the best remaining authentic donor (`downloadFromDonor`'s rank order), all saved under
- * the ORIGINAL uid. The donor identity comes from the shared variant grouping
- * (`fetchVariants` → `sameSongKey`), so a donor is the same credited recording, never a
- * same-title cover by another act.
- *
- * USER-INITIATED CALLERS ONLY (TrackMenu / DownloadControl / the heal-all sweep): the donor
- * walk costs one `searchAll` fan-out, so silent background paths (player repair, backup
- * restore) keep calling plain `downloadTrack`. An explicit `audioFrom` pick is exempt — the
- * user chose THAT source's measured file, so a failure is reported, never substituted.
- * Result mapping: donor 'saved' wins; otherwise a 'failed' on either leg reads 'failed'
- * (bytes were attempted and refused), else the own-source result stands. Never throws.
- */
-export async function downloadTrackWithDonor(track: Track, opts?: DownloadOpts): Promise<DownloadResult> {
-	if (opts?.audioFrom) return downloadTrack(track, opts);
-	const res = await downloadTrack(track, opts);
-	if (res === 'saved') return res;
-	const donor = await downloadFromDonor(track, opts, { exclude: [track.source], prefer: 'tier' });
-	if (donor === 'saved') return 'saved';
-	return res === 'failed' || donor === 'failed' ? 'failed' : res;
-}
-
+// openmusic-download-centre (Phase A, 2026-12-10): `downloadTrackWithDonor` (quick-261105-heal's
+// own-source-then-donor wrapper for user taps) was DELETED — THE Download Conductor's failover
+// ladder (services/traffic/conductor.ts) is the donor fallback for every entry now, with health-
+// ranked source spreading and jittered backoff. `downloadFromDonor` / `donorProbes` and the
+// `stages` gates below are no longer called by any production path (their only callers, the album
+// loop and heal-all, moved onto the conductor); they stay as tested primitives until a follow-up
+// removes them, and must NOT be re-wired as a second download path.
 export async function downloadFromDonor(
 	track: Track,
 	opts?: DownloadOpts,
 	o: { exclude?: SourceId[]; prefer?: 'tier' } = {}
 ): Promise<DownloadResult> {
 	try {
-		// DL-STATE-01: the row ring spins through the donor lookup too. debug album-row-tick-before-
-		// file-done: library.downloading is refcounted now, so each inner downloadTrack bracket nests
-		// inside this one — the old per-attempt re-arm is gone.
-		library.beginDownload(track.uid);
-		try {
+		{
 			let failed = false;
 			const attempt = async (donor: Track): Promise<boolean> => {
 				const res = await downloadTrack(track, { ...opts, audioFrom: donor });
@@ -705,8 +692,6 @@ export async function downloadFromDonor(
 			// Array#sort is stable, so equal ranks keep walk order.
 			for (const r of rest.sort((a, b) => b.rank - a.rank)) if (await attempt(r.donor)) return 'saved';
 			return failed ? 'failed' : 'no-audio';
-		} finally {
-			library.endDownload(track.uid);
 		}
 	} catch {
 		// D-17 NEVER-THROWS.

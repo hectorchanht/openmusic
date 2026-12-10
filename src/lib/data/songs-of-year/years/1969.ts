@@ -5,16 +5,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1969_US = {
-  id: 'soy-1969-us',
-  title: '1969 美國年選',
-  titleEn: 'United States 1969',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1969,
-  country: 'United States'
-} as const;
-
 export const SOY_1969: Record<string, PackSong[]> = {
   'United States': [
     { artist: "The Archies", title: "Sugar, Sugar", note: "#1 Billboard 年終" },

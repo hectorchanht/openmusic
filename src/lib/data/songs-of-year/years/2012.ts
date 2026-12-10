@@ -10,56 +10,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_2012_US = {
-  id: 'soy-2012-us',
-  title: '2012 美國年選',
-  titleEn: 'United States 2012',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 2012,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_2012_HK = {
-  id: 'soy-2012-hk',
-  title: '2012 香港年選',
-  titleEn: 'Hong Kong 2012',
-  description: '叱咤樂壇流行榜 專業推介．叱咤十大',
-  free: true,
-  year: 2012,
-  country: 'Hong Kong'
-} as const;
-
-export const PACK_META_SOY_2012_TW = {
-  id: 'soy-2012-tw',
-  title: '2012 台灣年選',
-  titleEn: 'Taiwan 2012',
-  description: '中華音樂人交流協會 年度十大單曲 (排名不分先後)',
-  free: true,
-  year: 2012,
-  country: 'Taiwan'
-} as const;
-
-export const PACK_META_SOY_2012_GE = {
-  id: 'soy-2012-ge',
-  title: '2012 Media Control 德國年終單曲榜',
-  titleEn: 'Germany 2012',
-  description: 'Media Control 德國年終單曲榜',
-  free: true,
-  year: 2012,
-  country: 'Germany'
-} as const;
-
-export const PACK_META_SOY_2012_IT = {
-  id: 'soy-2012-it',
-  title: '2012 FIMI 意大利年終單曲榜',
-  titleEn: 'Italy 2012',
-  description: 'FIMI 意大利年終單曲榜',
-  free: true,
-  year: 2012,
-  country: 'Italy'
-} as const;
-
 export const SOY_2012: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Gotye ft. Kimbra", title: "Somebody That I Used to Know", note: "#1 Billboard 年終" },

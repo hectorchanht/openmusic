@@ -6,7 +6,6 @@
 		RefreshCw,
 		Languages,
 		Image,
-		Search,
 		SlidersHorizontal,
 		Download,
 		Upload,
@@ -21,7 +20,6 @@
 	import { library } from '$lib/stores/library.svelte';
 	import { names } from '$lib/stores/names.svelte';
 	import { clearCoverCache } from '$lib/services/cover-cache';
-	import { SEARCH_HISTORY_KEY } from '$lib/search/search-history-logic';
 	import { HOME_CACHE_KEY, LEGACY_HOME_CACHE_KEYS } from '$lib/services/home-charts';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { t } from '$lib/i18n';
@@ -30,7 +28,7 @@
 	import { exportBackup } from '$lib/services/backup-io';
 	import { findMissing, sweepMissing } from '$lib/backup/sweep';
 	import { blobStore } from '$lib/services/blob-store';
-	import { downloadTrack } from '$lib/services/download-track';
+	import { downloads } from '$lib/stores/downloads.svelte';
 	import type { Track } from '$lib/sources/types';
 
 	const HOME_LIBRARY_KEY = 'openmusic:home-library:v1';
@@ -153,7 +151,7 @@
 		try {
 			const r = await sweepMissing(missing ?? library.downloads, {
 				has: blobStore.has,
-				download: (tr) => downloadTrack(tr, { save: false }),
+				download: (tr) => downloads.enqueueResult(tr, { priority: 'bulk', replace: true }), // openmusic-download-centre: THE conductor
 				signal: sweepCtl.signal,
 				onProgress: (done) => (sweepDone = done)
 			});
@@ -180,7 +178,6 @@
 	}
 	function clearNameCache() { names.clearCache(); flash(t('settings.nameCacheCleared')); }
 	function clearCovers() { clearCoverCache(); flash(t('settings.coverCacheCleared')); }
-	function clearSearchHistory() { try { localStorage.removeItem(SEARCH_HISTORY_KEY); } catch { /* */ } flash(t('settings.searchHistoryCleared')); }
 	function resetAppearance() {
 		// User call 2026-10-06: reset opens an in-app confirm modal (not the native
 		// window.confirm).
@@ -253,8 +250,9 @@
 	<p class="hint">{t('settings.clearNameCacheDesc')}</p>
 	<SettingRow icon={Image} label={t('settings.clearCoverCache')} onclick={clearCovers} />
 	<p class="hint">{t('settings.clearCoverCacheHint')}</p>
-	<SettingRow icon={Search} label={t('settings.clearSearchHistory')} onclick={clearSearchHistory} />
-	<p class="hint">{t('settings.clearSearchHistoryDesc')}</p>
+	<!-- quick-261201-pou (F4, DUP): "Clear search history" lived here AND on the Search page's
+	     recent-keywords header (suggest-clear → ConfirmModal → searchHistory.clear()). The Search
+	     page is its point of use; this copy (which also bypassed the store) is gone. -->
 	<SettingRow icon={SlidersHorizontal} label={t('settings.resetAppearance')} onclick={resetAppearance} />
 	<p class="hint">{t('settings.resetAppearanceDesc')}</p>
 	<SettingRow icon={Trash2} label={t('settings.clearLibrary')} onclick={clearLibrary} danger />

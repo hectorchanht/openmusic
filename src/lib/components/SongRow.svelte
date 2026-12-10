@@ -126,6 +126,7 @@ import { videoAvailability } from '$lib/services/video-availability.svelte';
 import CoverArt from '$lib/components/CoverArt.svelte';
 	import DownloadControl from '$lib/components/DownloadControl.svelte';
 	import DownloadRing from '$lib/components/DownloadRing.svelte';
+	import { downloads } from '$lib/stores/downloads.svelte';
 	import { splitArtists } from '$lib/util/artist-split';
 	import { resolveArtistNames } from '$lib/services/artist-names';
 
@@ -475,7 +476,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		use:lazyCover={{ track, enabled: lazy, onResolved: (_uid, url) => (resolvedCover = url) }}
 		style:background-image={coverGradient(gradientSeed)}
 	>
-		<CoverArt src={art} />
+		<CoverArt src={art} heal={track} />
 	</span>
 	<span class="meta">
 		<!-- D-8 line 1: the title ALONE — no control may share this line (the title-uncontested
@@ -489,8 +490,8 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		<span class="line l2">
 			<span class="txt r-artist">{artistLine}</span>
 			{#if settings.showRowMenu}
-				{@const showDlRing = !acts.includes('download') && track?.uid && library.downloading.has(track.uid)}
-				{@const dlFrac = track?.uid ? library.downloadProgress[track.uid] : undefined}
+				{@const showDlRing = !acts.includes('download') && track?.uid && downloads.isBusy(track)}
+				{@const dlFrac = track?.uid ? downloads.progressFor(track) : undefined}
 				<button class="ract menu" aria-label={t('menu.options')} aria-busy={!!showDlRing} onclick={onrequestmenu}>
 					{#if showDlRing}
 						<DownloadRing value={dlFrac}><MoreVertical size={18} /></DownloadRing>

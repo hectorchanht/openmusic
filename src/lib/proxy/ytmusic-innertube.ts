@@ -9,6 +9,24 @@
 // bridge. That is the whole point — none of those may be dragged into the client bundle.
 // Client code importing from $lib/proxy/* has precedent: src/lib/services/track-ready.ts imports
 // RESOLVE_URL_TTL_S from $lib/proxy/resolve-cache.
+// The ONE allowed import is the client CONFIG TABLE (./yt-clients.json): pure data, no secret, no
+// code — so a YouTube client move is a config-only edit both the edge and the native resolver read.
+import clientTable from './yt-clients.json';
+
+/** One InnerTube client row of the config table (InnerTube `context.client` fields + the UA header). */
+export interface YtClientRow {
+	clientName: string;
+	clientVersion: string;
+	userAgent?: string;
+	[field: string]: string | number | undefined;
+}
+interface YtClientTable {
+	player: YtClientRow & { userAgent: string };
+	playerCandidates: YtClientRow[];
+	webRemix: YtClientRow;
+	metadata: { WEB: YtClientRow; ANDROID: YtClientRow };
+}
+export const YT_CLIENTS: YtClientTable = clientTable;
 
 // --- Verified InnerTube constants (spikes 005/006/007) — SCREAMING_SNAKE, one rotation point. ---
 
@@ -36,7 +54,7 @@ export interface InnerTubeContext {
 /** Anonymous WEB_REMIX metadata context (spike 005). Metadata endpoints are NOT bot-gated, so
  *  search/lyrics need no visitorData at all — only the `player` call does. */
 export const WEB_REMIX_CONTEXT: InnerTubeContext = {
-	client: { clientName: 'WEB_REMIX', clientVersion: '1.20240101.01.00', hl: 'en', gl: 'US' }
+	client: { ...YT_CLIENTS.webRemix, hl: 'en', gl: 'US' }
 };
 
 /** quick-260925-wa7 — the ONLY search locales a client may ask for; `gl` FOLLOWS `hl` from this table,
@@ -86,23 +104,23 @@ export const INNERTUBE_HEADERS: Record<string, string> = {
 // the native resolver (src/lib/services/ytmusic-native.ts) both read it, so one edit fixes both.
 // THE FIX WHEN IT ROTS AGAIN: check yt-dlp's INNERTUBE_CLIENTS / _DEFAULT_JSLESS_CLIENTS
 // (yt_dlp/extractor/youtube/_base.py + _video.py) for the current no-PoToken, no-JS-player client.
-export const PLAYER_CLIENT_VERSION = '1.02';
-export const PLAYER_UA =
-	'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15';
+// openmusic-tubehaus-resolver (2026-12-06): the pin now lives in the client CONFIG TABLE
+// (yt-clients.json) — "assume breakage": a YouTube move is a config-only edit + doctor re-check.
+export const PLAYER_CLIENT_VERSION: string = YT_CLIENTS.player.clientVersion;
+export const PLAYER_UA: string = YT_CLIENTS.player.userAgent;
 
 /** Build the fixed VISIONOS player body. videoId goes ONLY here (no open relay). visitorData is
  *  omitted when null so we never send `"visitorData":null` (which the upstream would reject). */
 export function playerBody(videoId: string, visitorData: string | null) {
-	const client: Record<string, unknown> = {
-		clientName: 'VISIONOS',
-		clientVersion: PLAYER_CLIENT_VERSION,
-		deviceMake: 'Apple',
-		deviceModel: 'RealityDevice17,1',
-		osName: 'visionOS',
-		osVersion: '26.5.23O471',
-		hl: 'en',
-		gl: 'US'
-	};
+	return playerBodyFor(YT_CLIENTS.player, videoId, visitorData);
+}
+
+/** A player body for ANY client row of the config table (the doctor's repair probe tries
+ *  `playerCandidates` through this; playerBody is the live row). userAgent is a header, never
+ *  part of the InnerTube body. */
+export function playerBodyFor(row: YtClientRow, videoId: string, visitorData: string | null) {
+	const { userAgent: _ua, ...fields } = row;
+	const client: Record<string, unknown> = { ...fields, hl: 'en', gl: 'US' };
 	if (visitorData) client.visitorData = visitorData;
 	return { context: { client }, videoId, contentCheckOk: true, racyCheckOk: true };
 }
@@ -124,16 +142,7 @@ export function metadataPlayerBody(videoId: string, client: MetadataPlayerClient
 	const base: Record<string, unknown> =
 		client === 'WEB_REMIX'
 			? { clientName: 'WEB_REMIX', clientVersion: WEB_REMIX_CONTEXT.client.clientVersion, hl: 'en', gl: 'US' }
-			: client === 'WEB'
-				? { clientName: 'WEB', clientVersion: '2.20240726.00.00', hl: 'en', gl: 'US' }
-				: {
-						clientName: 'ANDROID',
-						clientVersion: '19.44.38',
-						androidSdkVersion: 30,
-						deviceModel: 'Pixel 8',
-						hl: 'en',
-						gl: 'US'
-					};
+			: { ...YT_CLIENTS.metadata[client], hl: 'en', gl: 'US' };
 	return { context: { client: base }, videoId, contentCheckOk: true, racyCheckOk: true };
 }
 

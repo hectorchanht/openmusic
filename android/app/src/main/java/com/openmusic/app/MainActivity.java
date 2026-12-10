@@ -1,8 +1,12 @@
 package com.openmusic.app;
 
+import android.app.UiModeManager;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
 
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -25,6 +29,29 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         ColdMediaLaunch.INSTANCE.setActivityAlive(true); // debug apk-cold-media-play
         applyStatusBarInset();
+        tagTelevisionUserAgent();
+    }
+
+    /**
+     * dawn-tv-big-screen (route 3): on Android TV / Google TV, append "OpenMusicTV" to the
+     * WebView user agent so the web app (services/tv-nav.ts isTvUserAgent) lands on the
+     * 10-foot /tv page. A TV WebView's own UA often carries no TV token (a Chromecast reads
+     * like a phone), so the OS's UI mode — the authoritative signal — is passed across here.
+     * The first document already started loading with the old UA, so it is reloaded once.
+     * Phones and tablets are untouched.
+     */
+    private void tagTelevisionUserAgent() {
+        UiModeManager ui = (UiModeManager) getSystemService(UI_MODE_SERVICE);
+        if (ui == null || ui.getCurrentModeType() != Configuration.UI_MODE_TYPE_TELEVISION) return;
+        if (bridge == null) return;
+        WebView web = bridge.getWebView();
+        if (web == null) return;
+        WebSettings settings = web.getSettings();
+        String ua = settings.getUserAgentString();
+        if (ua != null && ua.contains("OpenMusicTV")) return;
+        settings.setUserAgentString((ua == null ? "" : ua) + " OpenMusicTV");
+        Log.i("OpenMusicTV", "TV UI mode — WebView UA tagged, reloading into /tv");
+        web.reload();
     }
 
     @Override

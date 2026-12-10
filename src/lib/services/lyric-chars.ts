@@ -295,3 +295,177 @@ export function charFillAt(c: TimedChar, clock: number): number {
 	const span = c.end - c.start;
 	return span > 0 ? (clock - c.start) / span : 1;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+// quick-261130-sungend — SUNG-END ESTIMATION (Hector 2026-11-23 03:53: "make long time short
+// sentence to the end"). DISPLAY LAYER ONLY.
+//
+// The defect: a line with no hand-set timing pre-allocates its characters across the WHOLE window
+// to the next line (lineEndAt). A short line before a long gap (instrumental / breath) therefore
+// crawls — 「我愛你」 with 12s to the next line sweeps at 4s per character, long after the voice
+// stopped. LRC line stamps carry no end-of-vocal information, so we ESTIMATE when the line is done
+// being sung from its syllable weight and the song's own singing rate, and finish the sweep there.
+// The line stays the active, fully-lit line until the next one starts (charFillAt → 1 past the
+// end); only the fill completes early. Sweep-only rule kept (GOLD 2026-11-22): fill still starts
+// at 0 and runs left → right.
+//
+// Guardrails: hand-set char stamps and an explicit line end are human timing → NEVER compressed
+// (displayLineEnd returns lineEnd untouched). Editor windows and LRC serialization keep using the
+// true lineEndAt — nothing stored changes. Pure + deterministic.
+//
+// Known trade-off (stated, not hidden): a genuinely held long note on a short line finishes its
+// sweep early — indistinguishable from a gap in LRC. Bounded by the sustain terms below;
+// correctable per-line by explicit char stamps.
+
+/** Fallback seconds-per-syllable when no line of the song is of normal density. */
+export const SUNG_RATE_FALLBACK = 0.36;
+/** A line's D/W must fall in this band to calibrate the song's rate (normal-density lines). */
+export const SUNG_RATE_BAND: readonly [number, number] = [0.15, 0.8];
+const SUNG_SLACK = 1.25;
+const SUNG_GAP_FACTOR = 1.3;
+const SUNG_SINGLE_FLOOR = 2.5;
+
+const LATIN_WORD = /[\p{Script=Latin}']+/gu;
+const PUNCT_ONLY = /^[\p{P}\p{S}\s]+$/u;
+
+/** Vowel-group count of one Latin word (min 1): "I"=1, "love"=1 (silent e), "you"=1, "lady"=2. */
+function latinSyllables(word: string): number {
+	let w = word.toLowerCase().normalize('NFD').replace(/[̀-ͯ']/g, '');
+	if (w.length > 2 && w.endsWith('e') && !/[^aeiouy]le$/.test(w) && !/[aeiouy]e$/.test(w)) w = w.slice(0, -1);
+	const groups = w.match(/[aeiouy]+/g);
+	return Math.max(1, groups ? groups.length : 0);
+}
+
+/**
+ * Weighted syllable count W of a line: CJK / Hangul / Kana grapheme = 1; a Latin word = its
+ * vowel-group count (min 1); any other unit = 1, except pure punctuation / symbols (not sung) = 0.
+ * Never below 1 for a non-empty line.
+ */
+export function syllableWeight(text: string): number {
+	const s = text ?? '';
+	if (!s.trim()) return 0;
+	let w = 0;
+	// Latin words first (whole-word vowel groups), then blank them out so their letters don't count.
+	const rest = s.replace(LATIN_WORD, (m) => {
+		if (/\p{Script=Latin}/u.test(m)) w += latinSyllables(m);
+		return ' ';
+	});
+	for (const g of graphemes(rest)) {
+		if (/^\s+$/.test(g) || PUNCT_ONLY.test(g)) continue;
+		w += 1; // a CJK / Hangul / Kana grapheme, or any other unit (digit, Cyrillic, Thai cluster, …) = 1
+	}
+	return Math.max(1, w);
+}
+
+/**
+ * The song's singing rate r (seconds per syllable): the MEDIAN of D/W over the lines whose ratio
+ * sits in SUNG_RATE_BAND. Self-calibrating — a ballad and a rap track get different rates.
+ * Fallback SUNG_RATE_FALLBACK when no line qualifies.
+ */
+export function songSyllableRate(lines: readonly { text: string; start: number; end: number }[]): number {
+	const ratios: number[] = [];
+	for (const l of lines) {
+		const W = syllableWeight(l.text);
+		const D = l.end - l.start;
+		if (!W || !(D > 0) || !Number.isFinite(D)) continue;
+		const r = D / W;
+		if (r >= SUNG_RATE_BAND[0] && r <= SUNG_RATE_BAND[1]) ratios.push(r);
+	}
+	if (!ratios.length) return SUNG_RATE_FALLBACK;
+	ratios.sort((a, b) => a - b);
+	const m = ratios.length >> 1;
+	return ratios.length % 2 ? ratios[m] : (ratios[m - 1] + ratios[m]) / 2;
+}
+
+/**
+ * The display end of a pre-allocated line. T = W·r·1.25 + min(2r, 1); a single-syllable line gets
+ * a sustain floor T = max(T, min(D, 2.5)). Compress only on a CLEAR gap (D > 1.3·T) → start + T;
+ * otherwise lineEnd unchanged. Always within [start + one minimum char per unit, lineEnd].
+ */
+export function sungDisplayEnd(text: string, start: number, lineEnd: number, songRate: number): number {
+	const D = lineEnd - start;
+	const W = syllableWeight(text);
+	const r = Number.isFinite(songRate) && songRate > 0 ? songRate : SUNG_RATE_FALLBACK;
+	if (!(D > 0) || !W) return lineEnd;
+	let T = W * r * SUNG_SLACK + Math.min(2 * r, 1);
+	if (W <= 1) T = Math.max(T, Math.min(D, SUNG_SINGLE_FLOOR));
+	if (!(D > T * SUNG_GAP_FACTOR)) return lineEnd;
+	const floor = start + Math.max(1, splitLineChars(text).length) * MIN_CHAR_SEC;
+	return Math.min(lineEnd, Math.max(floor, start + T));
+}
+
+/** A line's display end: human timing (explicit end / matching char stamps) is truth, else estimate. */
+export function displayLineEnd(
+	line: { text: string; time: number; end?: number; chars?: readonly CharSpan[] },
+	lineEnd: number,
+	songRate: number
+): number {
+	if (typeof line.end === 'number' && Number.isFinite(line.end) && line.end > line.time) return lineEnd;
+	if (explicitCharsMatch(line)) return lineEnd;
+	return sungDisplayEnd(line.text, line.time, lineEnd, songRate);
+}
+
+/**
+ * THE NowPlaying sweep read: charSpansFor, but a pre-allocated line spreads over its estimated
+ * SUNG window instead of the whole gap. Explicit spans are returned exactly as charSpansFor gives.
+ */
+export function displayCharSpansFor(
+	line: { text: string; time: number; end?: number; chars?: CharSpan[] },
+	lineEnd: number,
+	songRate: number
+): TimedChar[] {
+	return charSpansFor(line, displayLineEnd(line, lineEnd, songRate));
+}
+
+// ---- quick-261210-sbtime: LANGUAGE-AWARE SUNG UNITS (Hector 2026-11-23 02:26 ruling 2) ----
+// The character layer above is grapheme-level on purpose (it is the karaoke SWEEP's paint unit,
+// and hand-set enhanced-LRC stamps live at that level). But a grapheme is not a PRONUNCIATION
+// unit in every script: an English letter is not a syllable (silent letters, digraphs — "liar's"
+// is one word, not six onsets), so timing a game hit per Latin letter is false precision. The
+// sung unit is therefore language-aware:
+//   - CJK (Han, kana, Hangul syllable blocks): one grapheme = one syllable = one unit.
+//   - spaced scripts (Latin, Cyrillic, Greek, …): one WORD = one unit; its onset is the onset of
+//     its first grapheme (so hand-set per-letter stamps still drive the word's time).
+//   - punctuation / symbols carry no sound: never a unit.
+// Syllable subdivision of long English words is NOT done here — it needs a real syllabifier (or
+// the onset engine) to be honest; a word stays one unit until one exists.
+// Derived from charSpansFor's output, so explicit stamps and the equal pre-allocation feed the
+// same grouping — ONE timing model, never a second allocation.
+
+const CJK_UNIT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}々ー]/u;
+const SOUNDING = /[\p{L}\p{N}]/u;
+const WORD_JOIN = /^['’-]$/u;
+
+/** Group a line's grapheme spans into its sung units (see the block comment above). Pure. */
+export function sungUnitSpans(chars: readonly TimedChar[]): TimedChar[] {
+	const out: TimedChar[] = [];
+	let word: TimedChar | null = null;
+	const flush = () => {
+		if (word) out.push(word);
+		word = null;
+	};
+	for (const c of chars) {
+		if (/^\s/.test(c.text)) flush();
+		const g = c.text.trim();
+		if (!g || (!SOUNDING.test(g) && !(word && WORD_JOIN.test(g)))) {
+			flush();
+			continue;
+		}
+		if (CJK_UNIT.test(g)) {
+			flush();
+			out.push({ text: g, start: c.start, end: c.end });
+			continue;
+		}
+		const w = word as TimedChar | null; // reassigned inside flush(): TS cannot see it
+		word = w ? { text: w.text + g, start: w.start, end: c.end } : { text: g, start: c.start, end: c.end };
+		if (/\s$/.test(c.text)) flush();
+	}
+	flush();
+	// A word ending in a joiner ("rock-") keeps its letters only.
+	return out.map((u) => ({ ...u, text: u.text.replace(/['’-]+$/u, '') })).filter((u) => SOUNDING.test(u.text));
+}
+
+/** The sung units of a text (allocation-independent): what the game times, in order. */
+export function sungUnitsOf(text: string): string[] {
+	return sungUnitSpans(allocateChars(text ?? '', 0, 1)).map((u) => u.text);
+}

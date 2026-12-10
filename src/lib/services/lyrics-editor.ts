@@ -10,7 +10,7 @@
 // price of entry. Estimation is a first-class class, honestly labelled, and any hand adjustment
 // promotes the draft out of it.
 
-import { parseLRC, serializeLRC, lineEndAt, type LyricLine } from './lrc';
+import { parseLRC, serializeLRC, lineEndAt, blankStampTime, sungEndAt, lyricSongRate, type LyricLine } from './lrc';
 import { charSpansFor, explicitCharsMatch, parseCharStamps, retimeChars, type TimedChar } from './lyric-chars';
 
 /** One editable lyric line: explicit START and END (brief §2.4 line layer). */
@@ -107,7 +107,15 @@ export function editorLinesFromLrc(lrc: string, durationSec = 0, untimedStartSec
 	for (const raw of (lrc ?? '').split(/\r?\n/)) {
 		if (tagRe.test(raw)) {
 			const parsed = parseLRC(raw);
-			if (!parsed.length) continue; // a tag with no text is not a line (parseLRC's own rule)
+			if (!parsed.length) {
+				// a tag with no text is not a line (parseLRC's own rule) — but quick-261201-lyinterlude:
+				// it IS the portable LRC encoding of an interlude start, i.e. the previous timed
+				// line's end (the explicit [start][end] tag still wins when present).
+				const b = blankStampTime(raw);
+				const prev = timedRaw[timedRaw.length - 1];
+				if (b !== null && prev && prev.end === undefined && b > prev.time) prev.end = b;
+				continue;
+			}
 			entries.push({ text: parsed[0].text, timed: parsed[0], timedIdx: timedRaw.length });
 			timedRaw.push(parsed[0]);
 		} else {
@@ -388,7 +396,9 @@ export type EditorTimingClass = 'empty' | 'estimated' | 'precise';
 //   · the editor renders a segment as a SPINNER row only (no word ever sits in
 //     a lyric position; duration appears only as editor-side info);
 //   · playback (NpLyrics) derives segments from the same spans via
-//     interludeSegmentsFromSpans and shows a plain progress bar.
+//     interludeSegmentsFromSpans and shows the interlude RING (InterludeRing —
+//     the DownloadRing family; quick-261201-lyinterlude superseded the 02:45
+//     bar per Hector 17:14), with an opt-in countdown number (17:19 toggle).
 // PERSISTENCE / LRC EXPORT: a segment needs no new syntax — it exports AS the
 // silence between the previous line's explicit [end] tag and the next line's
 // [start] tag (head segment = the first line's start; tail segment = last
@@ -481,6 +491,24 @@ export function rippleShiftLines(
  * after the shift point ride along; the segment that ENDS at the shift point
  * (the blank before the first shifted line) resizes — the gap absorbs the move.
  */
+/**
+ * quick-261210-iring — segments are bounded by the song exactly like lines: every op that
+ * moves a segment (ripple, insert, resize) ends here, so a TAIL segment (after the last line)
+ * can never ride past the duration (seen live: 24–40s rippled to 29–45s on a 40s song). The
+ * end clamps to the duration; a segment squeezed under the 0.1s minimum is dropped (its
+ * time is simply the song's end). Unknown duration (0/NaN) → unchanged.
+ */
+export function fitSegmentsToDuration(
+	segments: readonly InterludeSegment[],
+	durationSec = 0
+): InterludeSegment[] {
+	if (!(Number.isFinite(durationSec) && durationSec > 0)) return segments.slice();
+	const cap = snapTenth(durationSec);
+	return segments
+		.map((s) => (s.end > cap ? { start: s.start, end: cap } : s))
+		.filter((s) => s.end - s.start >= 0.1 - 1e-9);
+}
+
 export function rippleShiftDraft(
 	lines: readonly EditorLine[],
 	segments: readonly InterludeSegment[],
@@ -507,7 +535,7 @@ export function rippleShiftDraft(
 			return { start: s.start, end: snapTenth(s.end + applied) };
 		return { ...s };
 	});
-	return { lines: next, segments: segs };
+	return { lines: next, segments: fitSegmentsToDuration(segs, durationSec) };
 }
 
 /**
@@ -579,6 +607,21 @@ export function interludeSegmentsFromSpans(
 	if (Number.isFinite(durationSec) && durationSec > cursor + JOINT_EPS)
 		out.push({ start: snapTenth(cursor), end: snapTenth(durationSec) });
 	return out;
+}
+
+/**
+ * quick-261210-sbtime — THE playback segments of a song's lyric lines: interludeSegmentsFromSpans
+ * over each line's SUNG window (lrc sungEndAt). Explicit [end] tags give exact segments (as
+ * before); legacy LRC with no ends now also yields a segment where a line's singing clearly
+ * stops long before the next line (an inferred instrumental break) — "呢句完咗 ≠ 即刻有下一句".
+ * NpLyrics and the Song Beat strip both read this one derivation, so they can never disagree.
+ */
+export function lyricInterludes(lines: readonly LyricLine[], durationSec = 0): InterludeSegment[] {
+	const rate = lyricSongRate(lines, durationSec);
+	return interludeSegmentsFromSpans(
+		lines.map((l, i) => ({ start: l.time, end: sungEndAt(lines, i, durationSec, rate) })),
+		durationSec
+	);
 }
 
 /** Segments of an editor draft, derived from its lines (see header: one model). */
@@ -673,7 +716,7 @@ export function resizeInterlude(
 			return { start: snapTenth(s.start + delta), end: snapTenth(s.end + delta) };
 		return { ...s };
 	});
-	return { lines: outLines, segments: outSegs };
+	return { lines: outLines, segments: fitSegmentsToDuration(outSegs, durationSec) };
 }
 
 /**
@@ -702,15 +745,39 @@ export function deleteInterlude(
 	return { lines: outLines, segments: outSegs };
 }
 
-/** The segment playing at `now`, with its 0..1 progress — playback's bar maths. */
+/**
+ * quick-261201-lyinterlude (Hector 2026-11-23 17:14 CST) — THE countdown rule for the
+ * interlude ring's optional number: whole seconds remaining, ROUNDED UP —
+ * `ceil(segment.end − now)`. So 2.4s left reads "3", 0.2s left reads "1", and the
+ * number reaches 0 exactly AT the segment end — the same instant activeInterludeAt
+ * stops returning the segment, so the ring unmounts as the count hits zero and never
+ * shows a stale "0" over the next line. Clamped at 0 (a stale clock past the end).
+ * A 1e-6 tolerance absorbs float noise so 9.0000000001s before a whole-second end
+ * still reads as 9, not 10.
+ */
+export function interludeCountdown(segment: InterludeSegment, now: number): number {
+	const left = segment.end - now;
+	if (!(left > 0)) return 0;
+	return Math.max(0, Math.ceil(left - 1e-6));
+}
+
+/**
+ * The segment playing at `now`, with its 0..1 progress (the ring's fill) and its
+ * countdown (interludeCountdown) — every interlude surface's maths, one place.
+ * Half-open [start, end): at `end` exactly the segment is over (the next line owns it).
+ */
 export function activeInterludeAt(
 	segments: readonly InterludeSegment[],
 	now: number
-): { segment: InterludeSegment; progress: number } | null {
+): { segment: InterludeSegment; progress: number; remaining: number } | null {
 	for (const s of segments) {
 		if (now >= s.start && now < s.end) {
 			const span = s.end - s.start;
-			return { segment: s, progress: span > 0 ? Math.min(1, Math.max(0, (now - s.start) / span)) : 0 };
+			return {
+				segment: s,
+				progress: span > 0 ? Math.min(1, Math.max(0, (now - s.start) / span)) : 0,
+				remaining: interludeCountdown(s, now)
+			};
 		}
 	}
 	return null;

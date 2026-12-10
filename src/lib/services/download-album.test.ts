@@ -11,9 +11,6 @@ const mocks = vi.hoisted(() => ({
 	native: false,
 	library: {
 		downloads: [] as Track[],
-		// debug album-row-tick-before-file-done: the album holds ONE outer bracket per song.
-		beginDownload: vi.fn((_uid: string) => {}),
-		endDownload: vi.fn((_uid: string) => {}),
 		// quick-261102-trh: the album loop asks the library which record holds the song — the real
 		// rendition-aware identity, over the mocked downloads list.
 		downloadUidFor: (tr: Track): string | null =>
@@ -25,6 +22,7 @@ const mocks = vi.hoisted(() => ({
 	},
 	downloadTrack: vi.fn(),
 	downloadFromDonor: vi.fn(),
+	enqueue: vi.fn(),
 	blob: {
 		put: vi.fn(async () => true),
 		get: vi.fn(async (_uid: string): Promise<Blob | null> => null),
@@ -38,9 +36,17 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => mocks.native } }));
 vi.mock('$lib/stores/library.svelte', () => ({ library: mocks.library }));
 vi.mock('$lib/stores/names.svelte', () => ({ names: mocks.names }));
-vi.mock('$lib/services/download-track', () => ({
-	downloadTrack: mocks.downloadTrack,
-	downloadFromDonor: mocks.downloadFromDonor
+// openmusic-download-centre: the album hands every song to THE Download Conductor. The mock
+// conductor forwards to the downloadTrack stub with the conductor's fixed save:false, so the
+// album-side contracts (order, dir, numbering, zip, held singles) are tested unchanged.
+vi.mock('$lib/stores/downloads.svelte', () => ({
+	downloads: {
+		enqueue: (tr: Track, o: Record<string, unknown>) => {
+			mocks.enqueue(tr, o);
+			const { priority: _p, ...rest } = o;
+			return mocks.downloadTrack(tr, { ...rest, save: false });
+		}
+	}
 }));
 vi.mock('$lib/services/blob-store', () => ({ blobStore: mocks.blob }));
 vi.mock('$lib/services/download-save', () => ({ saveBlobToDisk: mocks.saveBlobToDisk }));
@@ -324,151 +330,6 @@ describe('downloadAlbum — album order + completion progress (quick-260930-uia)
 // rate limit) feeding TRANSFER (raw audio body + tag + persist, max 8). Fake timers drive the pacing.
 // The stub mimics downloadTrack's gate contract: acquire resolve → park → release → acquire transfer →
 // park → onSaved → release. Each park is a per-uid gate the test opens.
-describe('downloadAlbum — two-stage pipeline (quick-260930-vjp)', () => {
-	type Gate = () => Promise<() => void>;
-	type Opts = { stages: { resolve: Gate; transfer: Gate }; onSaved?: (u: string, f: string, b: Blob) => void };
-	function stagedImpl() {
-		const parks = new Map<string, { p: Promise<void>; open: () => void }>();
-		const park = (key: string) => {
-			let e = parks.get(key);
-			if (!e) {
-				let open!: () => void;
-				const p = new Promise<void>((r) => (open = r));
-				e = { p, open };
-				parks.set(key, e);
-			}
-			return e;
-		};
-		const state = { resolveGrants: 0, transferGrants: 0, resolving: 0, transferring: 0, maxResolve: 0, maxTransfer: 0 };
-		mocks.downloadTrack.mockImplementation(async (tr: Track, opts: Opts) => {
-			const free = await opts.stages.resolve();
-			state.resolveGrants++;
-			state.maxResolve = Math.max(state.maxResolve, ++state.resolving);
-			await park(`r:${tr.uid}`).p;
-			state.resolving--;
-			free();
-			const freeT = await opts.stages.transfer();
-			state.transferGrants++;
-			state.maxTransfer = Math.max(state.maxTransfer, ++state.transferring);
-			await park(`t:${tr.uid}`).p;
-			opts.onSaved?.(tr.uid, `${tr.artist} - ${tr.title}.m4a`, new Blob([tr.uid]));
-			state.transferring--;
-			freeT();
-			return 'saved';
-		});
-		const open = (stage: 'r' | 't', uids: string[]) => uids.forEach((u) => park(`${stage}:${u}`).open());
-		return { state, open };
-	}
-	beforeEach(() => vi.useFakeTimers());
-	afterEach(() => vi.useRealTimers());
-	/** Let `n` seconds of fake time pass, settling microtasks in between. */
-	const flush = (n = 5) => vi.advanceTimersByTimeAsync(n * 1000);
-	const songs = (n: number) => Array.from({ length: n }, (_, i) => mk(i + 1));
-	const uids = (tracks: Track[]) => tracks.map((t) => t.uid);
-
-	it('hands every song to downloadTrack up front, with stages gates beside the existing opts', async () => {
-		mocks.native = true;
-		const { open } = stagedImpl();
-		const tracks = songs(10);
-		const run = downloadAlbum(tracks, META);
-		await flush(1);
-		expect(mocks.downloadTrack).toHaveBeenCalledTimes(10);
-		expect(mocks.downloadTrack.mock.calls[0][1]).toMatchObject({
-			persist: true,
-			save: false,
-			trackNumber: '1',
-			stages: { resolve: expect.any(Function), transfer: expect.any(Function) }
-		});
-		open('r', uids(tracks));
-		open('t', uids(tracks));
-		await flush(60);
-		expect(await run).toEqual({ saved: 10, total: 10 });
-	});
-
-	it('grants at most 3 resolve slots; releasing one grants the 4th', async () => {
-		mocks.native = true;
-		const { state, open } = stagedImpl();
-		const tracks = songs(10);
-		const run = downloadAlbum(tracks, META);
-		await flush(30); // well past the pacing: the pool, not the spacing, holds it at 3
-		expect(state.resolveGrants).toBe(3);
-		open('r', ['qq:1']);
-		await flush();
-		expect(state.resolveGrants).toBe(4);
-		open('r', uids(tracks));
-		open('t', uids(tracks));
-		await flush(60);
-		expect(await run).toEqual({ saved: 10, total: 10 });
-		expect(state.maxResolve).toBe(3);
-	});
-
-	it('grants at most 8 transfer slots; releasing one grants the 9th', async () => {
-		mocks.native = true;
-		const { state, open } = stagedImpl();
-		const tracks = songs(10);
-		open('r', uids(tracks));
-		const run = downloadAlbum(tracks, META);
-		await flush(60);
-		expect(state.transferGrants).toBe(8);
-		open('t', ['qq:1']);
-		await flush();
-		expect(state.transferGrants).toBe(9);
-		open('t', uids(tracks));
-		await flush(60);
-		expect(await run).toEqual({ saved: 10, total: 10 });
-		expect(state.maxTransfer).toBe(8);
-	});
-
-	// quick-260930-x3q: the fixed 3.5 s grant spacing is gone — the rate limiter is handled adaptively.
-	it('starts resolves at full speed: 3 grants at once, the 4th only after a release', async () => {
-		mocks.native = true;
-		const tracks = songs(4);
-		const start = Date.now();
-		const grants: number[] = [];
-		const holds = new Map<string, () => void>();
-		mocks.downloadTrack.mockImplementation(async (tr: Track, opts: Opts) => {
-			const free = await opts.stages.resolve();
-			grants.push(Date.now() - start);
-			await new Promise<void>((r) => holds.set(tr.uid, r));
-			free();
-			return 'saved';
-		});
-		const run = downloadAlbum(tracks, META);
-		await flush(0);
-		expect(grants).toEqual([0, 0, 0]);
-		await flush(30); // no spacing timer either: nothing moves until a slot frees
-		expect(grants).toEqual([0, 0, 0]);
-		holds.get('qq:1')!();
-		await flush(0);
-		expect(grants).toEqual([0, 0, 0, 30000]);
-		for (const r of holds.values()) r();
-		await flush(1);
-		expect(await run).toEqual({ saved: 4, total: 4 });
-	});
-
-	it('a slow resolve does not block the rest of the album', async () => {
-		mocks.native = true;
-		const { open } = stagedImpl();
-		const tracks = songs(7);
-		const rest = uids(tracks).slice(1);
-		open('r', rest);
-		open('t', rest);
-		const progress: [number, number][] = [];
-		let settled = false;
-		const run = downloadAlbum(tracks, META, (n, t) => progress.push([n, t])).then((r) => {
-			settled = true;
-			return r;
-		});
-		await flush(60);
-		expect(progress.at(-1)).toEqual([6, 7]);
-		expect(settled).toBe(false);
-		open('r', ['qq:1']);
-		open('t', ['qq:1']);
-		await flush(60);
-		expect(await run).toEqual({ saved: 7, total: 7 });
-	});
-});
-
 describe('downloadAlbum — failure isolation (40-D-06)', () => {
 	it('skips a failed song, keeps going, and still advances progress', async () => {
 		mocks.native = true;
@@ -521,170 +382,16 @@ describe('downloadAlbum — identical audio identity is saved once (debug album-
 // quick-261001-0p9: tang's 请求过于频繁 → 'rate-limited'. A rate-limited song waits for qq FIRST
 // (3/6/9/12 s, 30 s cap — tang refills in ~3 s), and only then tries another non-ytmusic source
 // (same tier+format first, then best — ordered inside downloadFromDonor). A 'no-audio' song skips the wait.
-describe('downloadAlbum — wait for qq first, then donors (quick-261001-0p9)', () => {
-	beforeEach(() => vi.useFakeTimers());
-	afterEach(() => vi.useRealTimers());
-	const flush = (n = 5) => vi.advanceTimersByTimeAsync(n * 1000);
-	const DONOR_OPTS = { exclude: ['qq'], prefer: 'tier' };
-	const qq2Calls = () => mocks.downloadTrack.mock.calls.filter((c) => (c[0] as Track).uid === 'qq:2');
 
-	it('a rate-limited song retries qq after 3 s BEFORE any donor; saved there, no donor call', async () => {
-		mocks.native = true;
-		const start = Date.now();
-		const at: number[] = [];
-		mocks.downloadTrack.mockImplementation(async (tr: Track) => {
-			if (tr.uid !== 'qq:2') return 'saved';
-			at.push(Date.now() - start);
-			return at.length < 2 ? 'rate-limited' : 'saved';
-		});
-		const run = downloadAlbum([mk(1), mk(2), mk(3)], META);
-		await flush(40);
-		expect(await run).toEqual({ saved: 3, total: 3 });
-		expect(at).toEqual([0, 3000]);
-		expect(mocks.downloadFromDonor).not.toHaveBeenCalled();
-	});
-
-	it('still limited after the 30 s cap → ONE donor call with the same options; donor saves', async () => {
-		mocks.native = true;
-		const start = Date.now();
-		const at: number[] = [];
-		mocks.downloadTrack.mockImplementation(async (tr: Track) => {
-			if (tr.uid !== 'qq:2') return 'saved';
-			at.push(Date.now() - start);
-			return 'rate-limited';
-		});
-		mocks.downloadFromDonor.mockImplementation(async () => 'saved');
-		const run = downloadAlbum([mk(1), mk(2), mk(3)], META);
-		await flush(40);
-		expect(await run).toEqual({ saved: 3, total: 3 });
-		expect(at).toEqual([0, 3000, 9000, 18000, 30000]);
-		expect(mocks.downloadFromDonor).toHaveBeenCalledTimes(1);
-		const [tr, opts, o] = mocks.downloadFromDonor.mock.calls[0];
-		expect((tr as Track).uid).toBe('qq:2');
-		expect(opts).toMatchObject({
-			persist: true,
-			save: false,
-			trackNumber: '2',
-			stages: { resolve: expect.any(Function), transfer: expect.any(Function) }
-		});
-		expect(o).toEqual(DONOR_OPTS);
-		expect(opts).toBe(qq2Calls()[0][1]);
-	});
-
-	it('still limited and no donor → the song is skipped, the album completes', async () => {
-		mocks.native = true;
-		mocks.downloadTrack.mockImplementation(async (tr: Track) => (tr.uid === 'qq:2' ? 'rate-limited' : 'saved'));
-		mocks.downloadFromDonor.mockImplementation(async () => 'no-audio');
-		const run = downloadAlbum([mk(1), mk(2), mk(3)], META);
-		await flush(40);
-		expect(await run).toEqual({ saved: 2, total: 3 });
-		expect(qq2Calls()).toHaveLength(5);
-		expect(mocks.downloadFromDonor).toHaveBeenCalledTimes(1);
-	});
-
-	it("'no-audio' (not rate-limited) goes straight to the donor: no sleep, no qq retry", async () => {
-		mocks.native = true;
-		mocks.downloadTrack.mockImplementation(async (tr: Track) => (tr.uid === 'qq:2' ? 'no-audio' : 'saved'));
-		const run = downloadAlbum([mk(1), mk(2)], META);
-		await flush(0);
-		expect(await run).toEqual({ saved: 1, total: 2 });
-		expect(mocks.downloadFromDonor).toHaveBeenCalledTimes(1);
-		expect(mocks.downloadFromDonor.mock.calls[0][2]).toEqual(DONOR_OPTS);
-		expect(qq2Calls()).toHaveLength(1);
-	});
-
-	// quick-261105-heal: 'failed' used to take no donor pass (quick-261001-0p9) — reversed by
-	// Hector 2026-11-05 after whole single-provider albums failed at ~60%: a failed song now
-	// goes straight to ONE donor pass (same tier first), with NO same-source retry.
-	it("'failed' takes ONE donor pass and no same-source retry; a donor save heals the song", async () => {
-		mocks.native = true;
-		mocks.downloadTrack.mockImplementation(async (tr: Track) => (tr.uid === 'qq:2' ? 'failed' : 'saved'));
-		mocks.downloadFromDonor.mockImplementation(async () => 'saved');
-		expect(await downloadAlbum([mk(1), mk(2)], META)).toEqual({ saved: 2, total: 2 });
-		expect(mocks.downloadFromDonor).toHaveBeenCalledTimes(1);
-		expect(mocks.downloadFromDonor.mock.calls[0][2]).toEqual(DONOR_OPTS);
-		expect(qq2Calls()).toHaveLength(1);
-	});
-
-	it("'failed' with no donor available is still skipped, the album completes", async () => {
-		mocks.native = true;
-		mocks.downloadTrack.mockImplementation(async (tr: Track) => (tr.uid === 'qq:2' ? 'failed' : 'saved'));
-		mocks.downloadFromDonor.mockImplementation(async () => 'no-audio');
-		expect(await downloadAlbum([mk(1), mk(2)], META)).toEqual({ saved: 1, total: 2 });
-		expect(mocks.downloadFromDonor).toHaveBeenCalledTimes(1);
-	});
-
-	it('a backoff sleep holds no resolve slot — three other songs resolve meanwhile', async () => {
-		mocks.native = true;
-		type Gate = () => Promise<() => void>;
-		const holds = new Map<string, () => void>();
-		let resolving = 0;
-		let maxDuringSleep = 0;
-		let song2Calls = 0;
-		mocks.downloadTrack.mockImplementation(async (tr: Track, opts: { stages: { resolve: Gate } }) => {
-			const free = await opts.stages.resolve();
-			if (tr.uid === 'qq:2' && song2Calls++ === 0) {
-				free();
-				return 'rate-limited';
-			}
-			resolving++;
-			await new Promise<void>((r) => holds.set(tr.uid, r));
-			resolving--;
-			free();
-			return 'saved';
-		});
-		const run = downloadAlbum([mk(1), mk(2), mk(3), mk(4), mk(5)], META);
-		await flush(1); // song 2 is inside its 3 s sleep
-		maxDuringSleep = resolving;
-		expect(song2Calls).toBe(1);
-		expect(maxDuringSleep).toBe(3);
-		for (let k = 0; k < 6; k++) {
-			for (const r of holds.values()) r();
-			await flush(5);
+describe('downloadAlbum — every song goes through THE Download Conductor (openmusic-download-centre)', () => {
+	it("enqueues each song once as a 'bulk' job, with no private gates and no donor walk of its own", async () => {
+		await downloadAlbum([mk(1), mk(2)], META);
+		expect(mocks.enqueue).toHaveBeenCalledTimes(2);
+		for (const [, o] of mocks.enqueue.mock.calls) {
+			expect(o).toMatchObject({ priority: 'bulk', persist: true });
+			expect(o).not.toHaveProperty('stages');
+			expect(o).not.toHaveProperty('save'); // the conductor forces save:false (background-only)
 		}
-		expect(await run).toEqual({ saved: 5, total: 5 });
-	});
-});
-
-// debug album-row-tick-before-file-done: a row's tick is `isDownloaded && !downloading`, and
-// downloadTrack's `finally` closes its own bracket after EVERY attempt — so without an OUTER bracket the
-// qq backoff sleeps (3/6/9/12 s) and the hop into the donor walk showed a tick on a song with no
-// file yet. The loop now brackets each song from its start to its final outcome; library.downloading
-// is refcounted so the inner brackets nest inside it.
-describe('downloadAlbum — one outer bracket per song, start → final outcome (debug album-row-tick-before-file-done)', () => {
-	beforeEach(() => vi.useFakeTimers());
-	afterEach(() => vi.useRealTimers());
-	const flush = (n = 5) => vi.advanceTimersByTimeAsync(n * 1000);
-	const ends = (uid: string) => mocks.library.endDownload.mock.calls.filter((c) => c[0] === uid);
-
-	it('begins every song synchronously at start; a rate-limited song stays bracketed through its sleeps and donor walk', async () => {
-		mocks.native = true;
-		mocks.downloadTrack.mockImplementation(async (tr: Track) => (tr.uid === 'qq:2' ? 'rate-limited' : 'saved'));
-		let donorResolve!: (r: string) => void;
-		mocks.downloadFromDonor.mockImplementation(() => new Promise<string>((r) => (donorResolve = r)));
-		const run = downloadAlbum([mk(1), mk(2), mk(3)], META);
-		// synchronous: all three rows busy before any await settles
-		expect(mocks.library.beginDownload.mock.calls.map((c) => c[0])).toEqual(['qq:1', 'qq:2', 'qq:3']);
-		await flush(1); // song 2 inside its first 3 s sleep
-		expect(ends('qq:1')).toHaveLength(1);
-		expect(ends('qq:2')).toHaveLength(0);
-		await flush(40); // all retries spent → donor walk pending
-		expect(mocks.downloadFromDonor).toHaveBeenCalledTimes(1);
-		expect(ends('qq:2')).toHaveLength(0);
-		donorResolve('no-audio');
-		await flush(0);
-		expect(await run).toEqual({ saved: 2, total: 3 });
-		expect(ends('qq:2')).toHaveLength(1);
-		expect(mocks.library.beginDownload).toHaveBeenCalledTimes(3);
-		expect(mocks.library.endDownload).toHaveBeenCalledTimes(3);
-	});
-
-	it('a held single and a duplicate uid are balanced too (held: one bracket; duplicate: none)', async () => {
-		mocks.native = true;
-		mocks.library.downloads = [mk(1)];
-		mocks.blob.has.mockImplementation(async (uid: string) => uid === 'qq:1');
-		await downloadAlbum([mk(1), mk(2), mk(2)], META);
-		expect(mocks.library.beginDownload.mock.calls.map((c) => c[0])).toEqual(['qq:1', 'qq:2']);
-		expect(mocks.library.endDownload.mock.calls.map((c) => c[0]).sort()).toEqual(['qq:1', 'qq:2']);
+		expect(mocks.downloadFromDonor).not.toHaveBeenCalled();
 	});
 });

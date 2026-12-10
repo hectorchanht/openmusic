@@ -5,12 +5,13 @@
 // renderMiniSearchList, playFromList) are dropped — those are Phase 4.
 import { SOURCES, getEnabledAdapters, onlySource, isAutoResolveEligible } from '$lib/sources/registry';
 import { playbackRank } from '$lib/sources/source-order';
-import { makeUid, type SourceId, type Track, type SettledSourceResult } from '$lib/sources/types';
+import { makeUid, type ResolveOpts, type SourceId, type Track, type SettledSourceResult } from '$lib/sources/types';
 import type { DefaultQuality } from '$lib/stores/settings.svelte';
 import { sleep } from '$lib/proxy/http';
 import { cached, evictCached, __clearSearchCache } from './ttl-cache';
 import { matchKey, cjkSearchQuery } from './dedupe';
 import { scoreMatch } from './score-match';
+import { lyricsOvhLrc } from './lyrics-ovh';
 import { walkSource } from './fallback';
 import { readResolveCache, registerServedResolve } from './resolve-cache-client';
 import { logAction } from '$lib/stores/actionLog.svelte';
@@ -382,7 +383,8 @@ async function resolveFromCachedMid(
 export async function ensureTrackDetails(
 	track: Track,
 	signal?: AbortSignal,
-	quality?: DefaultQuality
+	quality?: DefaultQuality,
+	opts?: ResolveOpts
 ): Promise<Track> {
 	// 34-D-01 / RESEARCH bite #1: a `device:` uid is an IDENTITY namespace, not a registry source, so
 	// `track.source` on one is a PLACEHOLDER ('kuwo') exactly like the resolveByName stubs the RESOLVE-02
@@ -393,7 +395,7 @@ export async function ensureTrackDetails(
 	// refresh stamping — this codebase has been bitten by re-resolve loops three times).
 	if (isDeviceUid(track.uid)) return track;
 	if (isTrackReady(track)) return track;
-	const resolved = await resolveTrackDetails(track, signal, quality);
+	const resolved = await resolveTrackDetails(track, signal, quality, opts);
 	// Stamp ONLY when this call actually produced a url. A fall-through (abort, every source missed,
 	// an unresolved name stub) returns the input track untouched and must stay unstamped, or the next
 	// caller would trust a url this call never validated.
@@ -406,7 +408,8 @@ export async function ensureTrackDetails(
 async function resolveTrackDetails(
 	track: Track,
 	signal?: AbortSignal,
-	quality?: DefaultQuality
+	quality?: DefaultQuality,
+	opts?: ResolveOpts
 ): Promise<Track> {
 	const sig = signal ?? new AbortController().signal;
 
@@ -569,7 +572,15 @@ async function resolveTrackDetails(
 	// quick-261102-u4t (DECISIONS.md §14): adapters get the RESOLVED tier (effectiveQuality ran once
 	// above), never the raw pref — gdnetease tested `quality === 'lossless'` on an undefined/'auto'
 	// pref and always streamed 320, whatever the user's quality setting said.
-	const resolved = fromMid ?? (await SOURCES[track.source].resolve(track, sig, tier));
+	// quick-261201-ytfp: snapshot the marker BEFORE the dispatch — an adapter may mutate `track` in
+	// place (ytmusic does), so "did THIS call defer the lyrics?" must compare against the entry state.
+	const markedOnEntry = Boolean(track.lrcUnresolved);
+	const resolved = fromMid ?? (await SOURCES[track.source].resolve(track, sig, tier, opts));
+	// quick-261201-ytfp: the adapter honoured opts.deferLyrics and returned WITHOUT its lyrics hop.
+	// The serial crossSourceLyric below must not run on this critical path either — it is a searchAll
+	// plus a candidate resolve, seconds on a cold PoP, and the caller's backfillLyrics re-resolve
+	// (which carries the marker in, so it is NOT skipped there) performs it off the critical path.
+	const adapterDeferredLyrics = Boolean(opts?.deferLyrics && resolved.lrcUnresolved && !markedOnEntry);
 
 	// quick-260629-nyl Task 3: bounded cross-source lyric fallback. The readiness guard treats a
 	// track with no lrcUrl and no lrc as "complete with no lyrics" and never re-resolves it, so a
@@ -586,6 +597,7 @@ async function resolveTrackDetails(
 		resolved.audioUrl &&
 		!resolved.lrc &&
 		!LYRICLESS_SOURCES.has(resolved.source) &&
+		!adapterDeferredLyrics &&
 		!sig.aborted
 	) {
 		const lrc = await crossSourceLyric(resolved, sig);
@@ -608,7 +620,7 @@ async function resolveTrackDetails(
  * (never a fan-out), AbortSignal-honoring, and never-throws (returns null on any failure).
  */
 async function crossSourceLyric(track: Track, signal: AbortSignal): Promise<string | null> {
-	return lyricWalk(track.artist || '', track.title || '', track.source, signal);
+	return lyricWalk(track.artist || '', track.title || '', track.source, signal, track.duration);
 }
 
 /**
@@ -620,7 +632,8 @@ async function lyricWalk(
 	artist: string,
 	title: string,
 	skipSource: SourceId | null,
-	signal: AbortSignal
+	signal: AbortSignal,
+	durationSec = 0
 ): Promise<string | null> {
 	try {
 		if (!artist && !title) return null;
@@ -636,7 +649,12 @@ async function lyricWalk(
 			if (lrc) return lrc;
 			// dry / lyric-less — advance to the next lyric-capable source (bounded walk).
 		}
-		return null;
+		// quick-261206-lovh (top-picks API #1): LAST rung — Lyrics.ovh, METADATA ONLY (a bare
+		// string, never an audioUrl). Reached only after every CN/JOOX source came back dry, so the
+		// main lyric path is untouched; it returns unsynced text shaped into an estimated LRC.
+		// Never throws, honours `signal`, and play() reaches it only via the deferred backfill.
+		if (signal.aborted) return null;
+		return await lyricsOvhLrc(artist, title, durationSec, signal);
 	} catch {
 		// Best-effort — any failure (abort, source throw, drift) leaves the primary track lyric-less.
 		return null;
@@ -701,9 +719,10 @@ async function lyricFromSource(
 export async function lyricByName(
 	artist: string,
 	title: string,
-	signal: AbortSignal
+	signal: AbortSignal,
+	durationSec = 0
 ): Promise<string | null> {
-	return lyricWalk(artist, title, null, signal);
+	return lyricWalk(artist, title, null, signal, durationSec);
 }
 
 /** One offered LRC: the text plus the source that produced it (the picker row's label). */

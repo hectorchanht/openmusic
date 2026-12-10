@@ -6,16 +6,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1975_US = {
-  id: 'soy-1975-us',
-  title: '1975 美國年選',
-  titleEn: 'United States 1975',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1975,
-  country: 'United States'
-} as const;
-
 export const SOY_1975: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Captain、Tennille", title: "Love Will Keep Us Together", note: "#1 Billboard 年終" },

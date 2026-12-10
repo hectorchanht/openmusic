@@ -5,16 +5,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1949_US = {
-  id: 'soy-1949-us',
-  title: '1949 美國年選',
-  titleEn: 'United States 1949',
-  description: 'Billboard 年終 Top 30',
-  free: true,
-  year: 1949,
-  country: 'United States'
-} as const;
-
 export const SOY_1949: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Vaughn Monroe", title: "Riders in the Sky", note: "#1 Billboard 年終" },

@@ -5,16 +5,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1967_US = {
-  id: 'soy-1967-us',
-  title: '1967 美國年選',
-  titleEn: 'United States 1967',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1967,
-  country: 'United States'
-} as const;
-
 export const SOY_1967: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Lulu", title: "To Sir With Love", note: "#1 Billboard 年終" },

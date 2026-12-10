@@ -6,16 +6,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1977_US = {
-  id: 'soy-1977-us',
-  title: '1977 美國年選',
-  titleEn: 'United States 1977',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1977,
-  country: 'United States'
-} as const;
-
 export const SOY_1977: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Rod Stewart", title: "Tonight's the Night (Gonna Be Alright)", note: "#1 Billboard 年終" },

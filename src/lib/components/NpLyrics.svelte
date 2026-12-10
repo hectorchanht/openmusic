@@ -26,13 +26,14 @@
 	// quick-261121-trfix: + applyUniqueChunkFlags (the genuine-flag stitch).
 	import { chunkRanges, dedupeSendList, applyUniqueChunkResult, applyUniqueChunkFlags, initialPending, clearUniqueChunkPending, skeletonWidthPct, LYRICS_CHUNK_SIZE, LYRICS_CHUNK_CONCURRENCY } from '$lib/services/lyric-chunks';
 	import { shouldTranslate, majorityLang } from '$lib/i18n/detect';
-	import { reorderPairs, splitParenLines, serializeLRC, lineSeekFraction, activeLineAt, lineEndAt, lyricAnchorMetrics, formatLyricOffset, LYRIC_OFFSET_MAX, type LyricLine } from '$lib/services/lrc';
+	import { reorderPairs, splitParenLines, serializeLRC, lineSeekFraction, activeLineAt, lineEndAt, lyricSongRate, lyricAnchorMetrics, formatLyricOffset, LYRIC_OFFSET_MAX, type LyricLine } from '$lib/services/lrc';
 	// quick-261123-lyricspin: the pure middle-pin scroll-target maths (see lyric-center.ts).
 	import { centeredScrollTop } from '$lib/services/lyric-center';
-	import { charSpansFor, charFillAt, groupCharSpansBySurfaces, type TimedChar } from '$lib/services/lyric-chars';
+	import { displayCharSpansFor, charFillAt, groupCharSpansBySurfaces, type TimedChar } from '$lib/services/lyric-chars';
 	// quick-261125-cascade: interlude (blank-time) segments — the SAME derivation the
 	// LyricsEditor uses (services/lyrics-editor), never a second interlude model.
-	import { interludeSegmentsFromSpans, activeInterludeAt } from '$lib/services/lyrics-editor';
+	import { lyricInterludes, activeInterludeAt } from '$lib/services/lyrics-editor';
+	import InterludeRing from '$lib/components/InterludeRing.svelte';
 	// quick-261116-lyrux (Fix 2): the publication seam the Nowbar reads for replace mode.
 	import { lyricsTranslation, translationDuplicatesOriginal } from '$lib/stores/lyrics-translation.svelte';
 	// quick-260919-2jo: the Chinese script lock for lyric text. `parseLyrics` replaces `parseLRC`
@@ -147,13 +148,19 @@
 	// Cost discipline: this map changes per LINE (activeTime), never per tick; the per-frame fill
 	// is written straight onto the spans' `--p` by the rAF loop below (the Nowbar underline idiom),
 	// so nothing reactive runs at 60Hz and only the active line's handful of spans are touched.
+	// quick-261130-sungend — SUNG-END ESTIMATION: the song's own singing rate (seconds per syllable,
+	// median over its normal-density lines), derived per LYRICS (not per tick). A pre-allocated
+	// short line before a long gap sweeps over its estimated SUNG window, then rests fully lit until
+	// the next line — it no longer crawls across the instrumental. Hand-set stamps / explicit ends
+	// are never compressed; the editor and LRC serialization keep the true lineEndAt.
+	const songRate = $derived(lyricSongRate(lines, player.duration));
 	const activeChars = $derived.by(() => {
 		const m = new Map<number, TimedChar[]>();
 		if (activeTime < 0) return m;
 		for (let i = 0; i < lines.length; i++) {
 			const l = lines[i];
 			if (l.time !== activeTime || l.fromParen || l.isTranslation) continue;
-			m.set(i, charSpansFor(l, lineEndAt(lines, i, player.duration)));
+			m.set(i, displayCharSpansFor(l, lineEndAt(lines, i, player.duration), songRate));
 		}
 		return m;
 	});
@@ -161,15 +168,13 @@
 	// the lines' own spans (explicit end via lineEndAt, else the next line's start —
 	// so legacy LRC without explicit ends yields NO segments and zero behaviour
 	// change). The lyric clock is `currentTime - lyricOffset`, the activeLineAt
-	// convention. While a segment plays, the template renders a plain progress
-	// bar before the following line — no text, and it unmounts the moment the
+	// convention. While a segment plays, the template renders the InterludeRing
+	// (quick-261201-lyinterlude; was a plain bar) before the following line — no text, and it unmounts the moment the
 	// segment ends, so it can never overlap the next line.
-	const interludes = $derived(
-		interludeSegmentsFromSpans(
-			lines.map((l, i) => ({ start: l.time, end: lineEndAt(lines, i, player.duration) })),
-			player.duration
-		)
-	);
+	// quick-261210-sbtime: segments now come from each line's SUNG window (lyricInterludes over
+	// lrc sungEndAt): explicit ends exactly as before, and legacy LRC also gets a ring where the
+	// singing clearly stops long before the next line — the interlude is the norm, not the exception.
+	const interludes = $derived(lyricInterludes(lines, player.duration));
 	const activeInterlude = $derived(activeInterludeAt(interludes, player.currentTime - lyricOffset));
 	let lyricsEl = $state<HTMLElement | null>(null);
 	$effect(() => {
@@ -985,12 +990,14 @@
 			     when a translation sibling shares its timestamp. The translation line itself
 			     (isTr) always shows in Replace mode. -->
 			{@const hideForReplace = settings.translateMode === 'replace' && !isTr && lines.some((o, j) => j !== i && o.time === l.time && (o.fromParen || o.isTranslation))}
-			<!-- quick-261125-cascade: the playing interlude's progress bar, rendered in
+			<!-- quick-261201-lyinterlude: the bar became the InterludeRing (Hector 17:14 —
+			     download ring; countdown number opt-in, 17:19). Still a <div> slot. -->
+			<!-- quick-261125-cascade: the playing interlude's indicator, rendered in
 			     flow BEFORE the line it precedes (first entry of the timestamp group
 			     only). A <div>, never a <p>: the anchor pass counts <p>s by index.
 			     No text — blank time carries no words (2026-11-23 ruling). -->
 			{#if activeInterlude && Math.abs(activeInterlude.segment.end - l.time) < 0.05 && (i === 0 || lines[i - 1].time !== l.time)}
-				<div class="interlude-bar" aria-hidden="true"><span style="width:{(activeInterlude.progress * 100).toFixed(1)}%"></span></div>
+				<div class="interlude-slot"><InterludeRing progress={activeInterlude.progress} remaining={activeInterlude.remaining} /></div>
 			{/if}
 			{#if !isHiddenParen && !hideForReplace}
 				{@const hideTrForLine = isTr && settings.lyricsHideParenTranslation}
@@ -1051,9 +1058,10 @@
 				</p>
 			{/if}
 		{/each}
-		<!-- quick-261125-cascade: tail interlude (after the last line) — same bar. -->
+		<!-- quick-261125-cascade: tail interlude (after the last line) — same ring
+		     (quick-261201-lyinterlude). -->
 		{#if activeInterlude && lines.length && activeInterlude.segment.start >= lineEndAt(lines, lines.length - 1, player.duration) - 0.05}
-			<div class="interlude-bar" aria-hidden="true"><span style="width:{(activeInterlude.progress * 100).toFixed(1)}%"></span></div>
+			<div class="interlude-slot"><InterludeRing progress={activeInterlude.progress} remaining={activeInterlude.remaining} /></div>
 		{/if}
 	</div>
 {:else if lyricsPending}<LoadingState label={t('common.loading')} lines={6} />{:else}<div class="empty-wrap"><p class="empty">{t('nowplaying.noLyrics')}</p>{#if player.current?.uid}<button type="button" class="add-lyrics" aria-label={t('nowplaying.addLyrics')} title={t('nowplaying.addLyrics')} onclick={() => (editorOpen = true)} use:tapBounce><PenLine size={16} /></button>{/if}</div>{/if}
@@ -1094,9 +1102,9 @@
 	   (CJK with no spaces, or long URLs) to wrap inside the column instead of being clipped. */
 	.lyrics { text-align: center; line-height: 1.3; }
 	.lyrics p { font-size: calc(1rem * var(--fs-lyrics, 1)); color: var(--color-text-muted); transition: color 0.2s ease, text-shadow 0.2s ease, transform 0.2s ease; margin: 0; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
-	/* quick-261125-cascade: interlude progress bar — a thin track + fill, no text. */
-	.interlude-bar { height: 4px; border-radius: 999px; background: var(--color-border); margin: 10px 0; overflow: hidden; }
-	.interlude-bar span { display: block; height: 100%; border-radius: 999px; background: var(--color-primary); }
+	/* quick-261201-lyinterlude: the interlude slot (was the cascade bar) — holds the
+	   InterludeRing, centred, no text of its own. */
+	.interlude-slot { margin: 6px 0; }
 	.lyrics p.active { color: var(--color-text); text-shadow: 0 0 0.5px currentColor, 0 0 0.5px currentColor; }
 	/* quick-261122-sweepfix (Hector 2026-11-22): a line carrying the per-character sweep must
 	   NEVER flash fully white when it becomes active — the whole-line colour + faux-bold shadow

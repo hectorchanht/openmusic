@@ -59,7 +59,7 @@ const TTL_ARTIST = 7 * 24 * 60 * 60 * 1000;
  *  the internal annotations below need the matching `import type` (svelte-check baseline fix). */
 import type { DeezerCover, DeezerHit } from '$lib/proxy/deezer-cover';
 import { isCoverOf } from '$lib/services/song-variant';
-import { matchKey } from '$lib/services/dedupe';
+import { matchKey, versionedMatchKey } from '$lib/services/dedupe';
 
 /** quick-261102-tdc: how many hits a song-cover lookup scans through the identity gate. */
 const COVER_CANDIDATES = 5;
@@ -200,6 +200,34 @@ export async function deezerSongCover(
 		const song = { artist: artist ?? '', title: title ?? '' };
 		const cover = (result?.results ?? []).find((h) => h.cover && isCoverOf(song, h))?.cover ?? null;
 		return prefer === 'big' ? downsizeDeezerCover(cover) : cover;
+	}).catch(() => null);
+}
+
+/**
+ * quick-261130-isrc HARVEST — the Deezer ISRC for `${artist} ${title}`, or null. Deezer is the
+ * one current source whose SEARCH hits carry an ISRC (live probe 2026-11-30). Identity gate is
+ * STRICTER than the cover gate: the hit must pass isCoverOf (same artist credit) AND have the
+ * same version-aware title key — a cover may borrow a remaster's art, but an identity code may
+ * only come from the same recording title ("(Live)" never donates its ISRC to the studio cut).
+ * No passing hit → null (absence; never a guess). Never throws; transient failures are not
+ * cached (WR-03), and the call shares the edge-cached search the cover lookup already makes.
+ */
+export async function deezerSongIsrc(
+	artist: string,
+	title: string,
+	signal?: AbortSignal
+): Promise<string | null> {
+	if (signal?.aborted) return null;
+	const term = `${artist ?? ''} ${title ?? ''}`.trim();
+	if (!term || !(title ?? '').trim()) return null;
+	return cached(`dz:isrc:song:${term}`, TTL_COVER, async () => {
+		const result = await fetchDeezerOrThrow(term, signal, COVER_CANDIDATES);
+		const song = { artist: artist ?? '', title: title ?? '' };
+		const wantTitle = versionedMatchKey('', song.title);
+		const hit = (result?.results ?? []).find(
+			(h) => h.isrc && isCoverOf(song, h) && versionedMatchKey('', h.title) === wantTitle
+		);
+		return hit?.isrc ?? null;
 	}).catch(() => null);
 }
 

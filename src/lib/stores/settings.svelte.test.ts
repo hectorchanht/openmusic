@@ -382,14 +382,25 @@ describe('reset groups follow their rows (quick-260919-ebi)', () => {
 	// quick-261103-stg: theme/accent/reduceMotion/fontScaleApp moved to the /settings General card.
 	it('resetAppearance() restores coverScale and the display badges, NOT theme/accent/reduceMotion', () => {
 		settings.showSourceTag = !DEFAULTS.playback.showSourceTag;
-		settings.nowbarLyrics = !DEFAULTS.playback.nowbarLyrics;
 		settings.resetAppearance();
 		expect(settings.coverScale).toBe(DEFAULTS.appearance.coverScale);
 		expect(settings.showSourceTag).toBe(DEFAULTS.playback.showSourceTag);
-		expect(settings.nowbarLyrics).toBe(DEFAULTS.playback.nowbarLyrics);
 		expect(settings.theme).toBe('light');
 		expect(settings.accent).toBe('#ff0033');
 		expect(settings.reduceMotion).toBe(true);
+	});
+
+	// quick-261201-pou (batch 1): the lyrics-display rows moved to the NP lyrics sheet, so they
+	// reset with the lyrics group and Appearance's reset leaves them alone.
+	it('resetTranslation() restores the lyrics-display rows; resetAppearance() leaves them (quick-261201-pou)', () => {
+		settings.nowbarLyrics = !DEFAULTS.playback.nowbarLyrics;
+		settings.fontScaleLyrics = 140;
+		settings.resetAppearance();
+		expect(settings.nowbarLyrics).toBe(!DEFAULTS.playback.nowbarLyrics);
+		expect(settings.fontScaleLyrics).toBe(140);
+		settings.resetTranslation();
+		expect(settings.nowbarLyrics).toBe(DEFAULTS.playback.nowbarLyrics);
+		expect(settings.fontScaleLyrics).toBe(DEFAULTS.appearance.fontScaleLyrics);
 	});
 
 	it('resetAppearance() does NOT touch homeGridCols (it moved to Home)', () => {

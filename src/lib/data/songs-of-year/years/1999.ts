@@ -9,36 +9,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1999_US = {
-  id: 'soy-1999-us',
-  title: '1999 美國年選',
-  titleEn: 'United States 1999',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1999,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_1999_HK = {
-  id: 'soy-1999-hk',
-  title: '1999 香港年選',
-  titleEn: 'Hong Kong 1999',
-  description: '叱咤樂壇流行榜 專業推介．叱咤十大',
-  free: true,
-  year: 1999,
-  country: 'Hong Kong'
-} as const;
-
-export const PACK_META_SOY_1999_TW = {
-  id: 'soy-1999-tw',
-  title: '1999 台灣年選',
-  titleEn: 'Taiwan 1999',
-  description: '中華音樂人交流協會 年度十大單曲 (排名不分先後)',
-  free: true,
-  year: 1999,
-  country: 'Taiwan'
-} as const;
-
 export const SOY_1999: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Cher", title: "Believe", note: "#1 Billboard 年終" },

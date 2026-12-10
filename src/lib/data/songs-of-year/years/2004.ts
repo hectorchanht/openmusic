@@ -9,56 +9,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_2004_US = {
-  id: 'soy-2004-us',
-  title: '2004 美國年選',
-  titleEn: 'United States 2004',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 2004,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_2004_HK = {
-  id: 'soy-2004-hk',
-  title: '2004 香港年選',
-  titleEn: 'Hong Kong 2004',
-  description: '叱咤樂壇流行榜 專業推介．叱咤十大',
-  free: true,
-  year: 2004,
-  country: 'Hong Kong'
-} as const;
-
-export const PACK_META_SOY_2004_TW = {
-  id: 'soy-2004-tw',
-  title: '2004 台灣年選',
-  titleEn: 'Taiwan 2004',
-  description: '中華音樂人交流協會 年度十大單曲 (排名不分先後)',
-  free: true,
-  year: 2004,
-  country: 'Taiwan'
-} as const;
-
-export const PACK_META_SOY_2004_GE = {
-  id: 'soy-2004-ge',
-  title: '2004 Media Control 德國年終單曲榜',
-  titleEn: 'Germany 2004',
-  description: 'Media Control 德國年終單曲榜',
-  free: true,
-  year: 2004,
-  country: 'Germany'
-} as const;
-
-export const PACK_META_SOY_2004_IT = {
-  id: 'soy-2004-it',
-  title: '2004 FIMI 意大利年終單曲榜',
-  titleEn: 'Italy 2004',
-  description: 'FIMI 意大利年終單曲榜',
-  free: true,
-  year: 2004,
-  country: 'Italy'
-} as const;
-
 export const SOY_2004: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Usher ft. Lil Jon、Ludacris", title: "Yeah!", note: "#1 Billboard 年終" },

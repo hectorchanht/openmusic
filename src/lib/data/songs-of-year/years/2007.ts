@@ -9,56 +9,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_2007_US = {
-  id: 'soy-2007-us',
-  title: '2007 美國年選',
-  titleEn: 'United States 2007',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 2007,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_2007_HK = {
-  id: 'soy-2007-hk',
-  title: '2007 香港年選',
-  titleEn: 'Hong Kong 2007',
-  description: '叱咤樂壇流行榜 專業推介．叱咤十大',
-  free: true,
-  year: 2007,
-  country: 'Hong Kong'
-} as const;
-
-export const PACK_META_SOY_2007_TW = {
-  id: 'soy-2007-tw',
-  title: '2007 台灣年選',
-  titleEn: 'Taiwan 2007',
-  description: '中華音樂人交流協會 年度十大單曲 (排名不分先後)',
-  free: true,
-  year: 2007,
-  country: 'Taiwan'
-} as const;
-
-export const PACK_META_SOY_2007_GE = {
-  id: 'soy-2007-ge',
-  title: '2007 Media Control 德國年終單曲榜',
-  titleEn: 'Germany 2007',
-  description: 'Media Control 德國年終單曲榜',
-  free: true,
-  year: 2007,
-  country: 'Germany'
-} as const;
-
-export const PACK_META_SOY_2007_IT = {
-  id: 'soy-2007-it',
-  title: '2007 FIMI 意大利年終單曲榜',
-  titleEn: 'Italy 2007',
-  description: 'FIMI 意大利年終單曲榜',
-  free: true,
-  year: 2007,
-  country: 'Italy'
-} as const;
-
 export const SOY_2007: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Beyoncé", title: "Irreplaceable", note: "#1 Billboard 年終" },

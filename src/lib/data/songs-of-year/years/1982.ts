@@ -7,26 +7,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1982_US = {
-  id: 'soy-1982-us',
-  title: '1982 美國年選',
-  titleEn: 'United States 1982',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1982,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_1982_HK = {
-  id: 'soy-1982-hk',
-  title: '1982 香港年選',
-  titleEn: 'Hong Kong 1982',
-  description: '香港電台 十大中文金曲獎',
-  free: true,
-  year: 1982,
-  country: 'Hong Kong'
-} as const;
-
 export const SOY_1982: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Olivia Newton-John", title: "Physical", note: "#1 Billboard 年終" },

@@ -11,46 +11,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_2025_US = {
-  id: 'soy-2025-us',
-  title: '2025 美國年選',
-  titleEn: 'United States 2025',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 2025,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_2025_HK = {
-  id: 'soy-2025-hk',
-  title: '2025 香港年選',
-  titleEn: 'Hong Kong 2025',
-  description: '叱咤樂壇流行榜 專業推介．叱咤十大',
-  free: true,
-  year: 2025,
-  country: 'Hong Kong'
-} as const;
-
-export const PACK_META_SOY_2025_FR = {
-  id: 'soy-2025-fr',
-  title: '2025 SNEP 法國年終單曲榜',
-  titleEn: 'France 2025',
-  description: 'SNEP 法國年終單曲榜',
-  free: true,
-  year: 2025,
-  country: 'France'
-} as const;
-
-export const PACK_META_SOY_2025_IT = {
-  id: 'soy-2025-it',
-  title: '2025 FIMI 意大利年終單曲榜',
-  titleEn: 'Italy 2025',
-  description: 'FIMI 意大利年終單曲榜',
-  free: true,
-  year: 2025,
-  country: 'Italy'
-} as const;
-
 export const SOY_2025: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Lady Gaga、Bruno Mars", title: "Die with a Smile", note: "#1 Billboard 年終" },

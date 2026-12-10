@@ -4,10 +4,10 @@
 // viewport containment, lyric independence, and tap-only non-regression.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { detectPitch, extractPitchContour, hzToMidi, packContour, unpackContour, PITCH_HOP_SEC, PITCH_SAMPLE_RATE } from './songbeat-pitch';
+import { analyzeSamples, contourOf as featureContour, ANALYSIS_RATE } from './songbeat-audio';
+import { borderSide } from './songbeat';
 import {
-	detectPitch,
-	extractPitchContour,
-	hzToMidi,
 	traceSegments,
 	buildTraceChart,
 	advanceTrace,
@@ -20,14 +20,10 @@ import {
 	pitchToY,
 	contourRange,
 	estimatedContour,
-	serializeContour,
-	parseContour,
 	visibleTrace,
 	TRACE_HALF_WIDTH,
 	TRACE_Y_MARGIN,
 	TRACE_GRACE_SEC,
-	PITCH_HOP_SEC,
-	PITCH_SAMPLE_RATE,
 	type PitchPoint
 } from './songbeat-trace';
 import { createRun, runStats, generateChart, advanceRun, tapDown, seekRun, DIFFICULTIES, type Chart, type ChartNote } from './songbeat';
@@ -80,7 +76,7 @@ function play(chart: Chart, finger: (t: number) => { down: boolean; y: number },
 	return run;
 }
 
-describe('pitch detection (the song’s own audio → contour)', () => {
+describe('TRACE-GATE pitch detection (the song’s own audio → contour)', () => {
 	it('detects a steady 220Hz / 440Hz tone within 0.3 semitone', () => {
 		for (const m of [57, 69]) {
 			const buf = glide(m, m, 0.2);
@@ -103,19 +99,45 @@ describe('pitch detection (the song’s own audio → contour)', () => {
 		for (const p of c) expect(Math.abs((p.midi as number) - (60 + (7 * p.t) / 2))).toBeLessThan(0.6);
 		expect(c.at(-1)!.midi! - c[0].midi!).toBeGreaterThan(5);
 	});
-	it('contour cache roundtrips (0.1 semitone precision, nulls kept)', () => {
+	it('packed contour roundtrips (0.1 semitone precision, nulls kept)', () => {
 		const c = contourOf(4, [[1, 3, rise]]);
-		const back = parseContour(serializeContour(c))!;
+		const back = unpackContour(JSON.parse(JSON.stringify(packContour(c))))!;
 		expect(back.length).toBe(c.length);
 		back.forEach((p, k) => {
 			if (c[k].midi === null) expect(p.midi).toBeNull();
 			else expect(Math.abs(p.midi! - c[k].midi!)).toBeLessThanOrEqual(0.05 + 1e-9);
 		});
-		expect(parseContour('garbage')).toBeNull();
+		expect(unpackContour('garbage')).toBeNull();
+		expect(unpackContour({ t0: 0, hop: 0, m: [] })).toBeNull();
+	});
+	it('ONE ENGINE: the shared music analysis carries the contour (22.05 kHz in, decimated), a glide → a climbing drag', () => {
+		// The same AudioFeatures the audio-generated chart reads — no second decoder.
+		const n = Math.floor(5 * ANALYSIS_RATE);
+		const x = new Float32Array(n);
+		let ph = 0;
+		for (let i = 0; i < n; i++) {
+			const t = i / ANALYSIS_RATE;
+			const m = t < 1 || t > 4 ? null : 60 + (t - 1) * 3; // 1s..4s : 60 → 69
+			if (m === null) continue;
+			ph += (2 * Math.PI * 440 * Math.pow(2, (m - 69) / 12)) / ANALYSIS_RATE;
+			x[i] = 0.5 * Math.sin(ph);
+		}
+		const f = analyzeSamples(x, ANALYSIS_RATE);
+		const c = featureContour(f)!;
+		expect(c).not.toBeNull();
+		const voiced = c.filter((p) => p.midi !== null);
+		for (const p of voiced.filter((p) => p.t > 1.2 && p.t < 3.8)) expect(Math.abs(p.midi! - (60 + (p.t - 1) * 3))).toBeLessThan(0.7);
+		const segs = traceSegments(c, 'standard');
+		expect(segs.length).toBeGreaterThanOrEqual(1);
+		const ys = segs[0].points.map((p) => p.y);
+		expect(ys.at(-1)!).toBeLessThan(ys[0]); // melody rises → the path climbs (screen y falls)
+		// a features object from before dimension 7 has no contour — never a crash
+		expect(featureContour({ ...f, contour: undefined })).toBeNull();
+		expect(featureContour(null)).toBeNull();
 	});
 });
 
-describe('pitch → path (gate: path shape matches a known contour)', () => {
+describe('TRACE-GATE pitch → path (gate: path shape matches a known contour)', () => {
 	it('a rising contour becomes one drag whose path CLIMBS (y falls) monotonically', () => {
 		const segs = traceSegments(contourOf(5, [[1, 3, rise]]), 'standard', { lo: 54, hi: 72 });
 		expect(segs.length).toBe(1);
@@ -146,7 +168,7 @@ describe('pitch → path (gate: path shape matches a known contour)', () => {
 	});
 });
 
-describe('border definition (interlude rule: inside/outside by the border, border inclusive)', () => {
+describe('TRACE-GATE border definition (interlude rule: inside/outside by the border, border inclusive)', () => {
 	it('|offset| ≤ 1 is inside; the border itself is inside; past it is outside', () => {
 		const hw = 0.1;
 		expect(borderOffset(0.6, 0.5, hw)).toBeCloseTo(1);
@@ -155,9 +177,19 @@ describe('border definition (interlude rule: inside/outside by the border, borde
 		expect(insideBorder(0.5 - hw, 0.5, hw)).toBe(true);
 		expect(insideBorder(0.5 + hw + 1e-6, 0.5, hw)).toBe(false);
 	});
+	it('the corridor reads the interlude\'s ONE border rule (borderSide), never its own', () => {
+		const hw = 0.1;
+		for (const y of [0.3, 0.399, 0.45, 0.5, 0.55, 0.601, 0.75]) {
+			const side = borderSide(Math.abs(borderOffset(y, 0.5, hw)) - 1);
+			expect(insideBorder(y, 0.5, hw)).toBe(side !== 'outside');
+		}
+		const src = readFileSync(new URL('./songbeat-trace.ts', import.meta.url), 'utf8');
+		const fn = src.slice(src.indexOf('export function insideBorder'), src.indexOf('export interface TraceProgress'));
+		expect(fn).toContain('borderSide(');
+	});
 });
 
-describe('corridor judgment (gate: inside = pass, brief exit = grace, long exit = segment fail)', () => {
+describe('TRACE-GATE corridor judgment (gate: inside = pass, brief exit = grace, long exit = segment fail)', () => {
 	const chart = () => dragChart(flatPath(1, 3));
 	const ON = (y = 0.5) => ({ down: true, y });
 	const OFF = { down: true, y: 0.95 };
@@ -185,7 +217,7 @@ describe('corridor judgment (gate: inside = pass, brief exit = grace, long exit 
 		expect(run.trace![0].ticksHit).toBe(run.trace![0].ticksTotal);
 	});
 	it('out longer than the grace → THAT drag breaks: combo reset, GOOD cap — the song goes on', () => {
-		const tap: ChartNote = { t: 3.6, lane: 0, type: 'tap', dur: 0, anchor: false, y: 0.5 };
+		const tap: ChartNote = { t: 3.6, lane: 0, type: 'tap', dur: 0, anchor: false, fy: 0.5 };
 		const c = chart();
 		c.notes.push(tap);
 		const run = createRun(c, 'standard', false);
@@ -247,11 +279,11 @@ describe('corridor judgment (gate: inside = pass, brief exit = grace, long exit 
 	});
 });
 
-describe('trace field taps/holds (osu! click-on-the-circle)', () => {
+describe('TRACE-GATE trace field taps/holds (osu! click-on-the-circle)', () => {
 	const c: Chart = {
 		notes: [
-			{ t: 1, lane: 0, type: 'tap', dur: 0, anchor: true, y: 0.3 },
-			{ t: 2, lane: 1, type: 'hold', dur: 1, anchor: true, y: 0.6 }
+			{ t: 1, lane: 0, type: 'tap', dur: 0, anchor: true, fy: 0.3 },
+			{ t: 2, lane: 1, type: 'hold', dur: 1, anchor: true, fy: 0.6 }
 		],
 		source: 'lyric-est',
 		version: 1
@@ -271,7 +303,7 @@ describe('trace field taps/holds (osu! click-on-the-circle)', () => {
 	});
 });
 
-describe('viewport containment (gate: NO STRETCH — the track never leaves the field)', () => {
+describe('TRACE-GATE viewport containment (gate: NO STRETCH — the track never leaves the field)', () => {
 	it('every half-width fits inside the margin', () => {
 		for (const d of DIFFICULTIES) expect(TRACE_HALF_WIDTH[d]).toBeLessThanOrEqual(TRACE_Y_MARGIN);
 	});
@@ -291,7 +323,7 @@ describe('viewport containment (gate: NO STRETCH — the track never leaves the 
 	});
 });
 
-describe('chart: action family + lyric independence + no regression', () => {
+describe('TRACE-GATE chart: action family + lyric independence + no regression', () => {
 	const contour = contourOf(20, [
 		[2, 4.5, (t) => 58 + (t - 2) * 3],
 		[8, 10, () => 63],
@@ -309,7 +341,7 @@ describe('chart: action family + lyric independence + no regression', () => {
 		const tc = buildTraceChart(generateChart(lines, 20, 'standard', 'abcdef01'), contour, 'standard');
 		const drags = tc.notes.filter((n) => n.type === 'drag');
 		for (const n of tc.notes) {
-			expect(n.type === 'drag' ? n.path!.length > 0 : typeof n.y === 'number').toBe(true);
+			expect(n.type === 'drag' ? n.path!.length > 0 : typeof n.fy === 'number').toBe(true);
 			if (n.type !== 'drag') for (const d of drags) expect(n.t + n.dur < d.t || n.t > d.t + d.dur).toBe(true);
 		}
 		for (let k = 1; k < tc.notes.length; k++) expect(tc.notes[k].t).toBeGreaterThanOrEqual(tc.notes[k - 1].t);
@@ -319,7 +351,7 @@ describe('chart: action family + lyric independence + no regression', () => {
 		const a = generateChart(lines, 10, 'standard', 'abcdef01');
 		const b = generateChart(lines, 10, 'standard', 'abcdef01');
 		expect(JSON.stringify(a)).toBe(JSON.stringify(b));
-		expect(a.notes.every((n) => n.type !== 'drag' && n.path === undefined && n.y === undefined)).toBe(true);
+		expect(a.notes.every((n) => n.type !== 'drag' && n.path === undefined && n.fy === undefined)).toBe(true);
 		const run = createRun(dragChart(flatPath(1, 2)), 'standard', false);
 		expect(tapDown(run, 2, 1.0).kind).toBe('ghost');
 		expect(advanceRun(run, 5)).toEqual([]);
@@ -338,5 +370,32 @@ describe('chart: action family + lyric independence + no regression', () => {
 		expect(v[0].path.at(-1)!.t).toBeLessThanOrEqual(3 + 1.6 + 0.06);
 		run.notes[0].state = 'hit';
 		expect(visibleTrace(run, 3, 1.6)).toEqual([]);
+	});
+});
+
+describe('TRACE-GATE wiring (the seams the game actually runs through)', () => {
+	const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+	it('NpGame takes the contour from the shared AudioFeatures — no second decoder anywhere', () => {
+		const np = read('../components/NpGame.svelte');
+		expect(np).toMatch(/import \{[^}]*\bcontourOf\b[^}]*\} from '\$lib\/services\/songbeat-audio'/);
+		expect(np).toContain('contourOf(features)');
+		expect(np).not.toContain('songbeat-pitch-source');
+		// the pure pitch/trace layers never fetch or decode audio themselves
+		for (const f of ['./songbeat-pitch.ts', './songbeat-trace.ts']) {
+			const src = read(f);
+			expect(src).not.toMatch(/decodeAudioData|fetch\(|OfflineAudioContext/);
+		}
+		// the analyser (worker + main-thread fallback) emits the contour
+		expect(read('./songbeat-audio.ts')).toMatch(/contour: packContour\(extractPitchContour\(/);
+	});
+	it('the Trace skin is mounted and fed by the corridor engine (input judged on the event, no frame lag)', () => {
+		const np = read('../components/NpGame.svelte');
+		expect(np).toMatch(/\{:else if traceOn\}\s*<SongBeatTraceSkin/);
+		expect(np).toContain('buildTraceChart(nch, contour, beat.difficulty)');
+		expect(np).toMatch(/function traceMoveH[\s\S]{0,400}advanceTrace\(run, player\.liveTime\(\), finger\)/);
+		const skin = read('../components/SongBeatTraceSkin.svelte');
+		expect(skin).toContain('getCoalescedEvents');
+		expect(skin).toContain('touch-action: none');
+		expect(skin).toContain('setPointerCapture');
 	});
 });

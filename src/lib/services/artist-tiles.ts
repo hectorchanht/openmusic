@@ -14,6 +14,10 @@
 // exactly as it renders today (one tile per distinct spelling) instead of over-merging.
 import { detectLang } from '$lib/i18n/detect';
 import { fuzzyArtistMatchesQuery } from '$lib/services/score-match';
+import { tokenizeQuery } from '$lib/services/score-context';
+import { foldScript } from '$lib/services/zh-convert';
+import type { FameIndex } from '$lib/services/fame';
+import type { Track } from '$lib/sources/types';
 
 /** One artist tile as the search page renders it. */
 export interface ArtistTile {
@@ -22,6 +26,10 @@ export interface ArtistTile {
 	trackCount: number;
 	/** Last.fm's canonical entity name, when the enrichment call returned one. */
 	canonical?: string | null;
+	/** quick-261210-fame: artist fame from the search pool (fame.ts) — the row's primary order. */
+	fame?: number;
+	/** quick-261210-fame: the tile is a low-fame act named like the song the query names. */
+	namesake?: boolean;
 }
 
 /**
@@ -95,13 +103,16 @@ export function mergeArtistTiles(tiles: ArtistTile[], artistLang: string | null 
 			image: g.members.find((m) => m.image)?.image ?? null,
 			trackCount,
 			canonical: g.canonical,
+			fame: Math.max(0, ...g.members.map((m) => m.fame ?? 0)),
+			namesake: g.members.every((m) => m.namesake),
 			firstIdx: g.firstIdx
 		});
 	}
 
-	// Same ordering contract the unmerged row had: count desc, first-seen as the tie-break.
+	// Same ordering contract the unmerged row had: fame desc (quick-261210-fame), then count
+	// desc, first-seen as the tie-break.
 	return merged
-		.sort((a, b) => b.trackCount - a.trackCount || a.firstIdx - b.firstIdx)
+		.sort((a, b) => (b.fame ?? 0) - (a.fame ?? 0) || b.trackCount - a.trackCount || a.firstIdx - b.firstIdx)
 		.map(({ firstIdx: _drop, ...tile }) => tile);
 }
 
@@ -127,8 +138,57 @@ export function prioritizeArtistIntent(tiles: ArtistTile[], queryTokens: string[
 	for (let len = queryTokens.length; len >= 1; len--) {
 		for (let i = 0; i + len <= queryTokens.length; i++) windows.push(queryTokens.slice(i, i + len));
 	}
-	const hits = tiles.filter((t) => windows.some((w) => fuzzyArtistMatchesQuery(t.name, w)));
+	// quick-261210-fame: a namesake tile (low-fame act named like the song the query names) is
+	// never an intent hit — "god plan" must not lead with an uploader called "God's Plan".
+	const hits = tiles.filter((t) => !t.namesake && windows.some((w) => fuzzyArtistMatchesQuery(t.name, w)));
 	if (!hits.length || hits.length === tiles.length) return tiles;
 	const hitSet = new Set(hits);
 	return [...hits, ...tiles.filter((t) => !hitSet.has(t))];
+}
+
+/**
+ * quick-261210-fame (spec #3): the search page's ARTISTS row, derived from the RANKED song list
+ * (moved here from the page so it is node-testable and shares the song ranker's fame signal).
+ * Order: artist fame desc (cross-source presence × native position in the raw pool) → row count
+ * → first-seen; then the artist-intent lead, minus namesakes. When the query reads as a known
+ * song title (≥ 2 sources), an act carried by fewer sources than that song and named like it is
+ * a namesake — the song's famous artist leads instead (Drake for "god plan").
+ */
+export function deriveArtistTiles(rows: Track[], query: string, fame?: FameIndex): ArtistTile[] {
+	if (!query.trim() || rows.length === 0) return [];
+	const groups = new Map<string, { name: string; count: number; firstIdx: number }>();
+	rows.forEach((row, idx) => {
+		const display = (row.artist ?? '').trim();
+		if (!display) return;
+		const key = display.toLowerCase();
+		const existing = groups.get(key);
+		if (existing) existing.count++;
+		else groups.set(key, { name: display, count: 1, firstIdx: idx });
+	});
+	const tokens = tokenizeQuery(query);
+	let titleSources = 0;
+	if (fame && tokens.length) {
+		const want = tokenizeQuery(foldScript(query));
+		for (const s of fame.songs()) {
+			if (s.sources <= titleSources) continue;
+			const have = new Set(tokenizeQuery(foldScript(s.title)));
+			if (want.every((tk) => have.has(tk))) titleSources = s.sources;
+		}
+	}
+	const tiles = [...groups.values()]
+		.map((g) => ({
+			g,
+			fame: fame?.artist(g.name) ?? 0,
+			namesake: titleSources >= 2 && (fame?.artistSources(g.name) ?? 0) < titleSources
+		}))
+		.sort((a, b) => b.fame - a.fame || b.g.count - a.g.count || a.g.firstIdx - b.g.firstIdx)
+		.map(({ g, fame: f, namesake }) => ({
+			name: g.name,
+			image: null,
+			trackCount: g.count,
+			canonical: null,
+			fame: f,
+			namesake
+		}));
+	return prioritizeArtistIntent(tiles, tokens);
 }

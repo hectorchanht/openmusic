@@ -9,46 +9,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_2000_US = {
-  id: 'soy-2000-us',
-  title: '2000 美國年選',
-  titleEn: 'United States 2000',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 2000,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_2000_HK = {
-  id: 'soy-2000-hk',
-  title: '2000 香港年選',
-  titleEn: 'Hong Kong 2000',
-  description: '叱咤樂壇流行榜 專業推介．叱咤十大',
-  free: true,
-  year: 2000,
-  country: 'Hong Kong'
-} as const;
-
-export const PACK_META_SOY_2000_TW = {
-  id: 'soy-2000-tw',
-  title: '2000 台灣年選',
-  titleEn: 'Taiwan 2000',
-  description: '中華音樂人交流協會 年度十大單曲 (排名不分先後)',
-  free: true,
-  year: 2000,
-  country: 'Taiwan'
-} as const;
-
-export const PACK_META_SOY_2000_GE = {
-  id: 'soy-2000-ge',
-  title: '2000 Media Control 德國年終單曲榜',
-  titleEn: 'Germany 2000',
-  description: 'Media Control 德國年終單曲榜',
-  free: true,
-  year: 2000,
-  country: 'Germany'
-} as const;
-
 export const SOY_2000: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Faith Hill", title: "Breathe", note: "#1 Billboard 年終" },

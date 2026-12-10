@@ -9,26 +9,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1993_US = {
-  id: 'soy-1993-us',
-  title: '1993 美國年選',
-  titleEn: 'United States 1993',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1993,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_1993_HK = {
-  id: 'soy-1993-hk',
-  title: '1993 香港年選',
-  titleEn: 'Hong Kong 1993',
-  description: '香港電台 十大中文金曲獎',
-  free: true,
-  year: 1993,
-  country: 'Hong Kong'
-} as const;
-
 export const SOY_1993: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Whitney Houston", title: "I Will Always Love You", note: "#1 Billboard 年終" },

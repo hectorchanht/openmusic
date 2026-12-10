@@ -7,26 +7,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1978_US = {
-  id: 'soy-1978-us',
-  title: '1978 美國年選',
-  titleEn: 'United States 1978',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1978,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_1978_HK = {
-  id: 'soy-1978-hk',
-  title: '1978 香港年選',
-  titleEn: 'Hong Kong 1978',
-  description: '香港電台 十大中文金曲獎',
-  free: true,
-  year: 1978,
-  country: 'Hong Kong'
-} as const;
-
 export const SOY_1978: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Andy Gibb", title: "Shadow Dancing", note: "#1 Billboard 年終" },

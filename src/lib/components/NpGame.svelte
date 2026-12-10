@@ -14,13 +14,15 @@
 	import { tapBounce } from '$lib/actions/tapBounce';
 	// quick-261122-npfix: Song Beat scroll LOCK — auto-pin on round start, a visible top-corner
 	// toggle as its face + manual override (rules: services/songbeat-scroll-lock.ts).
-	import { Lock, LockOpen, Crosshair, Volume2, Swords, Square, Circle, Columns4, WholeWord, HeartPulse, CloudRain, Spline, RotateCcw, Headphones, MicVocal } from '@lucide/svelte';
+	import { Lock, LockOpen, Crosshair, Volume2, Swords, Square, Circle, Columns4, WholeWord, HeartPulse, CloudRain, Spline, RotateCcw, Headphones, MicVocal, AudioWaveform, Grid2x2, CircleDot, ScanLine } from '@lucide/svelte';
 	import { pinScroll } from '$lib/actions/pinScroll';
 	import { nextScrollLock } from '$lib/services/songbeat-scroll-lock';
 	import { readLyrics } from '$lib/stores/lyric-pins.svelte';
 	import { parseLyrics } from '$lib/stores/lyric-script.svelte';
 	import { getEffectiveLyricOffset } from '$lib/stores/lyric-offset.svelte';
-	import { reorderPairs, splitParenLines, activeLineAt, type LyricLine } from '$lib/services/lrc';
+	import { reorderPairs, splitParenLines, shiftLyricLines, type LyricLine } from '$lib/services/lrc';
+	import { lyricInterludes } from '$lib/services/lyrics-editor';
+	import InterludeRing from '$lib/components/InterludeRing.svelte';
 	import { commentThreadKey } from '$lib/services/comments';
 	import {
 		generateChart,
@@ -30,6 +32,7 @@
 		charChartToNoteChart,
 		visibleChars,
 		charChartCacheKey,
+		stripStateAt,
 		serializeCharChart,
 		parseCharChart,
 		tapDown,
@@ -46,6 +49,7 @@
 		parseChart,
 		parseSongBeatSettings,
 		serializeSongBeatSettings,
+		SONGBEAT_SETTINGS_KEY,
 		APPROACH_OPTIONS,
 		type Chart,
 		type CharChart,
@@ -90,14 +94,33 @@
 		TRACE_HALF_WIDTH,
 		type PitchPoint
 	} from '$lib/services/songbeat-trace';
-	import { loadPitchContour } from '$lib/services/songbeat-pitch-source';
 	import { kick, snare, pluck, shaker } from '$lib/util/haptics';
+	// quick-261130-audiogen: the game grows out of the music — analysis is precomputed per
+	// track BEFORE the run starts (never mid-run), then feeds the same generateChart.
+	import { analysisUrls, loadFeatures } from '$lib/services/songbeat-audio-source';
+	import { sectionAt, contourOf, type AudioFeatures } from '$lib/services/songbeat-audio';
+	// quick-261130-modes: GAME MODES — one engine, many modes. A mode is a layout + renderer
+	// over the SAME core chart (services/songbeat-modes.ts); judgment stays the core's.
+	import {
+		GAME_MODES,
+		GAME_MODE_KEY,
+		parseGameMode,
+		modeBestHash,
+		judgeChart,
+		circleLayout,
+		scanLayout,
+		scanAccepts,
+		type GameModeId
+	} from '$lib/services/songbeat-modes';
+	import SongBeatCircleMode from '$lib/components/SongBeatCircleMode.svelte';
+	import SongBeatScanMode from '$lib/components/SongBeatScanMode.svelte';
 
 	// The pane's only parent seam: the results card's "back to lyrics" (the tab itself
 	// is NowPlaying state). Everything else the game reads straight from the stores.
-	let { onExit }: { onExit?: () => void } = $props();
+	// quick-261130-sbpin: onLockChange — the sheet pins itself FULL while the game is locked.
+	let { onExit, onLockChange }: { onExit?: () => void; onLockChange?: (locked: boolean) => void } = $props();
 
-	// ---- persisted settings (§7: game keys under openmusic:songbeat:v1; instrument
+	// ---- persisted settings (§7: game keys under SONGBEAT_SETTINGS_KEY; instrument
 	// volume/intensity are Tap-Along's keys — read/written here, never duplicated) ----
 	function lsGet(key: string): string | null {
 		try {
@@ -114,10 +137,16 @@
 		}
 	}
 
-	let beat = $state(parseSongBeatSettings(lsGet('openmusic:songbeat:v1')));
+	let beat = $state(parseSongBeatSettings(lsGet(SONGBEAT_SETTINGS_KEY)));
 	let tapCfg = $state<TapAlongSettings>(parseTapAlongSettings(lsGet('openmusic:tapalong:v1')));
 	$effect(() => {
-		lsSet('openmusic:songbeat:v1', serializeSongBeatSettings(beat));
+		lsSet(SONGBEAT_SETTINGS_KEY, serializeSongBeatSettings(beat));
+	});
+	// quick-261130-modes: the mode lives under its OWN key (the core settings record is
+	// untouched by the mode layer). Default 'classic' = the pads, exactly as before.
+	let gameMode = $state<GameModeId>(parseGameMode(lsGet(GAME_MODE_KEY)));
+	$effect(() => {
+		lsSet(GAME_MODE_KEY, gameMode);
 	});
 	$effect(() => {
 		lsSet('openmusic:tapalong:v1', serializeTapAlongSettings(tapCfg));
@@ -135,6 +164,11 @@
 		})()
 	);
 	const lyricOffset = $derived(getEffectiveLyricOffset(player.current?.uid));
+	// quick-261210-sbtime: ONE game clock = the AUDIO clock (player.liveTime()). Lyric lines live on
+	// the lyric clock (audio − offset), so the chart is built from the lines moved onto the audio
+	// clock: a lyric note and an audio onset then sit on the same time axis, and the judge never
+	// reads a hit off by the user's lyric offset. The strip below reads the lyric clock (now − offset).
+	const chartLines = $derived(shiftLyricLines(gameLines, lyricOffset));
 
 	let songHash = $state('');
 	$effect(() => {
@@ -164,11 +198,37 @@
 		return (h1 >>> 0).toString(16).padStart(8, '0').repeat(4).slice(0, 32);
 	}
 
+	// ---- music analysis (quick-261130-audiogen) ----
+	// 'analyzing' holds the run back so the whole chart exists before play is judged;
+	// 'failed' is honest — the HUD says the chart fell back to lyric/grid timing.
+	let features = $state<AudioFeatures | null>(null);
+	let analysis = $state<'idle' | 'analyzing' | 'ready' | 'failed'>('idle');
+	let analysisFor = '';
+	const audioReady = $derived(!!track && player.duration > 0);
+	$effect(() => {
+		const tr = track;
+		if (!tr || !audioReady) return;
+		untrack(() => {
+			if (analysisFor === tr.uid) return;
+			analysisFor = tr.uid;
+			features = null;
+			analysis = 'analyzing';
+			const urls = analysisUrls(player.analysisSrc(), tr);
+			void loadFeatures(tr.uid, urls).then((f) => {
+				if (analysisFor !== tr.uid) return; // a newer track won
+				features = f;
+				analysis = f ? 'ready' : 'failed';
+			});
+		});
+	});
+
 	// ---- run lifecycle ----
 	let chart = $state<Chart | null>(null);
 	// Skin D's char chart (addendum §3) — set only while the char family is active;
 	// the run itself always plays a plain Chart (the derived target-note chart).
 	let charChart = $state<CharChart | null>(null);
+	// The chart the run judges (== chart in classic; judgeChart(chart) in positional modes).
+	let runChart = $state<Chart | null>(null);
 	let run = $state<Run | null>(null);
 	let runKey = $state('');
 	let endState = $state<'complete' | 'failed' | null>(null);
@@ -189,61 +249,52 @@
 	// runs. The family rides at the END of the park key so settleParked's segment
 	// indices never move. A song with no lyric lines cannot play it — the skin is
 	// honestly unavailable there and the surface falls back to Square (addendum §2).
-	const charAvailable = $derived(gameLines.length > 0);
+	const charAvailable = $derived(gameLines.length > 0 && !beat.musicOnly);
 	const effectiveSkin = $derived(beat.skin === 'character-catch' && !charAvailable ? 'square' : beat.skin);
-	// quick-261130-drag: the Trace skin plays its own family — the base chart + drags
-	// built from the song's pitch contour. The contour is PRECOMPUTED before the run
-	// starts (analysis of the song's own audio); until it lands there is no run.
-	// 'trace-audio' = from the decoded song, 'trace-est' = honest estimated fallback.
-	let contour = $state<PitchPoint[] | null>(null);
-	let contourSrc = $state<'pending' | 'audio' | 'est'>('pending');
-	let contourFor = '';
-	$effect(() => {
-		const tr = track;
-		const hash = songHash;
-		if (effectiveSkin !== 'trace' || !tr || !hash) return;
-		untrack(() => {
-			if (contourFor === hash) return;
-			contourFor = hash;
-			contour = null;
-			contourSrc = 'pending';
-			void loadPitchContour(tr, hash).then((c) => {
-				if (contourFor !== hash) return;
-				if (c && traceSegments(c, 'standard').length > 0) {
-					contour = c;
-					contourSrc = 'audio';
-				} else {
-					contour = estimatedContour(player.duration > 0 ? player.duration : 300, hash);
-					contourSrc = 'est';
-				}
-			});
-		});
+	// quick-261130-drag: the Trace skin plays its own family — the base chart + drags built
+	// from the song's melody contour. The contour is NOT a second analysis: it rides inside
+	// the shared AudioFeatures (dimension 7), precomputed before the run like every other
+	// dimension (the run effect already waits out 'analyzing'). 'trace-audio' = from the
+	// song's own audio; 'trace-est' = analysis failed / no drag-able melody → the honest
+	// estimated track, labelled in the HUD exactly as the grid chart is.
+	const traceOn = $derived(gameMode === 'classic' && effectiveSkin === 'trace');
+	const audioContour = $derived.by(() => {
+		if (!traceOn) return null;
+		const c = contourOf(features);
+		return c && traceSegments(c, 'standard').length > 0 ? c : null;
 	});
-	const chartFamily = $derived(
-		effectiveSkin === 'character-catch' ? 'char' : effectiveSkin === 'trace' ? (contourSrc === 'pending' ? 'trace-pending' : `trace-${contourSrc}`) : 'note'
+	const contour = $derived<PitchPoint[] | null>(
+		!traceOn ? null : (audioContour ?? (songHash ? estimatedContour(player.duration > 0 ? player.duration : 300, songHash) : null))
 	);
+	const contourSrc = $derived<'audio' | 'est'>(audioContour ? 'audio' : 'est');
+	// Positional modes always play the NOTE chart family (char-catch / trace are classic skins).
+	const chartFamily = $derived(
+		gameMode === 'classic' && effectiveSkin === 'character-catch' ? 'char' : traceOn ? `trace-${contourSrc}` : 'note'
+	);
+	// quick-261130-modes: the per-mode layouts — pure derivations of the cached core chart
+	// (deterministic per song+difficulty), so a mode never re-analyses the song.
+	const circleL = $derived(gameMode === 'circle' && chart && songHash ? circleLayout(chart, beat.difficulty, songHash) : null);
+	const scanL = $derived(gameMode === 'scan' && chart && songHash ? scanLayout(chart, beat.difficulty, songHash) : null);
 
 	$effect(() => {
 		const key = chartKey;
 		const challenge = beat.challenge;
 		const family = chartFamily;
+		const mode = gameMode;
+		const musicOnly = beat.musicOnly;
+		const phase = analysis;
+		const feats = features;
 		if (!key || !songHash) return;
-		const fullKey = `${key}|${challenge}|${family}`;
+		// Precompute rule: no run is created while the music is still being analysed.
+		if (phase === 'analyzing' || phase === 'idle') return;
+		// The chart's INPUTS ride at the end of the park key (settleParked's indices hold):
+		// m = music-only, a = audio features present; then the game mode (part 8).
+		const off = lyricOffset;
+		// sbtime: the lyric offset rides inside part 7 (the chart-input flags) — the chart is on
+		// the audio clock, so a new offset is a new chart; settleParked's indices (5, 8) hold.
+		const fullKey = `${key}|${challenge}|${family}|${musicOnly ? 'm' : 'l'}${feats ? 'a' : 'n'}o${Math.round(off * 100)}|${mode}`;
 		untrack(() => {
 			if (fullKey === runKey) return;
-			if (family === 'trace-pending') {
-				// No run until the contour is ready (precompute, never mid-round).
-				if (run && runKey) {
-					settleParked(runKey, run);
-					runPark.set(runKey, { run, endState });
-				}
-				runKey = fullKey;
-				run = null;
-				chart = null;
-				stats = null;
-				endState = null;
-				return;
-			}
 			// Park the outgoing run before replacing it (tab switches unmount instead —
 			// that path is covered by onDestroy below). A run that already settled
 			// every note banks its best first (§6: a track/config change ends the run).
@@ -262,25 +313,30 @@
 				// Skin D: the char chart under its own cache key (addendum §3); the
 				// run plays the derived target-note chart, so every core rule —
 				// judgment, scoring, HP, bests — is the shared path, never a fork.
-				const ck = charChartCacheKey(songHash, beat.difficulty);
+				const ck = charChartCacheKey(songHash, beat.difficulty, off);
 				let cc = parseCharChart(lsGet(ck));
 				if (!cc) {
-					cc = generateCharChart(gameLines, player.duration, beat.difficulty, songHash);
+					cc = generateCharChart(chartLines, player.duration, beat.difficulty, songHash);
 					lsSet(ck, serializeCharChart(cc));
 				}
 				charChart = cc;
 				ch = charChartToNoteChart(cc);
 			} else {
 				charChart = null;
-				const ck = chartCacheKey(songHash, beat.difficulty);
+				const ck = chartCacheKey(songHash, beat.difficulty, off);
+				const lines = musicOnly ? [] : chartLines;
 				let nch = parseChart(lsGet(ck));
 				// A cached GRID chart is only valid while the song still shows no lyric
 				// lines: lyrics load async, so a grid generated inside the load window
 				// must not poison the cache once the real lines arrive.
-				if (nch && nch.source === 'grid' && gameLines.length > 0) nch = null;
-				if (!nch) {
-					nch = generateChart(gameLines, player.duration, beat.difficulty, songHash);
-					lsSet(ck, serializeChart(nch));
+				if (nch && nch.source === 'grid' && lines.length > 0) nch = null;
+				if (feats) {
+					// ONE ENGINE with the music as input: regenerated from the session's
+					// features (cheap, deterministic) — never served from the text cache.
+					nch = generateChart(lines, player.duration, beat.difficulty, songHash, undefined, feats);
+				} else if (!nch || (musicOnly && nch.source !== 'grid')) {
+					nch = generateChart(lines, player.duration, beat.difficulty, songHash);
+					if (!musicOnly) lsSet(ck, serializeChart(nch));
 				}
 				ch = nch;
 				// quick-261130-drag: Trace family — drags from the contour over the
@@ -288,8 +344,11 @@
 				if (family.startsWith('trace-') && contour) ch = buildTraceChart(nch, contour, beat.difficulty);
 			}
 			chart = ch;
+			// Positional modes press a NOTE, not a lane: the run plays judgeChart(ch) — the
+			// same notes/times/types, one target per note (songbeat-modes.ts).
+			runChart = mode === 'classic' ? ch : judgeChart(ch);
 			const parked = runPark.get(fullKey);
-			run = parked ? parked.run : createRun(ch, beat.difficulty, challenge);
+			run = parked ? parked.run : createRun(runChart, beat.difficulty, challenge);
 			if (parked) endState = parked.endState;
 			// Entering (or re-entering) a run mid-song: notes already past are
 			// seek-skipped, never mass-missed (§6 derivation) — opening the tab at
@@ -302,12 +361,19 @@
 			// locked; re-entering a finished round's results card leaves the panel scrollable.
 			scrollLocked = nextScrollLock(scrollLocked, endState ? 'roundEnd' : 'roundStart');
 			stats = runStats(run);
-			const mode = challenge ? 'challenge' : 'casual';
-			best = parseBest(lsGet(bestKey(songHash, beat.difficulty, mode)));
+			const bm = challenge ? 'challenge' : 'casual';
+			best = parseBest(lsGet(bestKey(modeBestHash(songHash, mode), beat.difficulty, bm)));
 		});
 	});
 
+	// quick-261130-sbpin: report the lock to NowPlaying (pin the sheet FULL + freeze its gestures).
+	$effect(() => {
+		const v = scrollLocked;
+		untrack(() => onLockChange?.(v));
+	});
+
 	onDestroy(() => {
+		onLockChange?.(false); // quick-261130-sbpin: leaving the game tab never strands a pinned sheet
 		if (run && runKey) {
 			settleParked(runKey, run);
 			runPark.set(runKey, { run, endState });
@@ -326,7 +392,7 @@
 		const hash = parts[2];
 		if (!hash || !diff) return;
 		const mode = parts[5] === 'true' ? 'challenge' : 'casual';
-		const bk = bestKey(hash, diff, mode);
+		const bk = bestKey(modeBestHash(hash, parseGameMode(parts[8] ?? null)), diff, mode);
 		const existing = parseBest(lsGet(bk));
 		if (!existing || st.score > existing.score) {
 			const rec: BestRecord = { score: st.score, grade: st.grade, accuracy: st.accuracy, maxCombo: st.maxCombo };
@@ -361,7 +427,7 @@
 				for (const ev of advanceRun(r, tNow)) {
 					if (ev.kind === 'miss') showPop(r.chart.notes[ev.index].lane, 'miss', 0);
 				}
-				if (effectiveSkin === 'trace') traceEvents(advanceTrace(r, tNow, finger));
+				if (traceOn) traceEvents(advanceTrace(r, tNow, finger));
 			}
 			const st = runStats(r);
 			stats = st;
@@ -385,7 +451,7 @@
 	function settleBest(st: RunStats): void {
 		if (!songHash) return;
 		const mode = beat.challenge ? 'challenge' : 'casual';
-		const key = bestKey(songHash, beat.difficulty, mode);
+		const key = bestKey(modeBestHash(songHash, gameMode), beat.difficulty, mode);
 		const existing = parseBest(lsGet(key));
 		if (bestEligible(st) && (!existing || st.score > existing.score)) {
 			const rec: BestRecord = { score: st.score, grade: st.grade, accuracy: st.accuracy, maxCombo: st.maxCombo };
@@ -497,7 +563,11 @@
 			seq++;
 			flash = { ...flash, [lane]: { j: 'ghost', seq } };
 		}
-		// The instrument sounds NOW — judged hits at accuracy-scaled velocity (§3.2).
+		soundPad(pad, velocity, weight);
+	}
+
+	/** The instrument sounds NOW — judged hits at accuracy-scaled velocity (§3.2). */
+	function soundPad(pad: PadId, velocity: number, weight: number): void {
 		const vel = weight >= 0 ? velocity * (0.7 + 0.3 * weight) : velocity;
 		if (pad === 'pluck') {
 			const nowMs = performance.now();
@@ -508,6 +578,38 @@
 			playPadSound(pad, 0, vel);
 		}
 		hapticsFor[pad](INTENSITY_SCALES[tapCfg.intensity], velocity);
+	}
+
+	// quick-261130-modes: positional-mode input. index = the note pressed. The sound
+	// comes from the ORIGINAL note's instrument lane; judgment is the core's tapDown over
+	// the judge chart. Scan mode adds THE line gate first: a tap counts only while the
+	// scan line is on the note (scanAccepts) — anything else is a ghost, note stays pending.
+	function objDown(index: number, e: PointerEvent): void {
+		e.preventDefault();
+		(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+		unlockSynth();
+		const pad = lanePad(chart?.notes[index]?.lane ?? 0);
+		let weight = -1;
+		if (run && player.playing && !endState) {
+			const cal = beat.calibrationMs / 1000;
+			const tNow = player.liveTime();
+			const o = scanL?.objects[index];
+			const lineOk = gameMode !== 'scan' || (scanL && o ? scanAccepts(scanL, o, tNow + cal) : false);
+			if (lineOk) {
+				const out = tapDown(run, index, tNow, cal);
+				if (out.kind === 'hit' && out.judgment) {
+					weight = out.judgment === 'perfect' ? 1 : out.judgment === 'great' ? 0.7 : 0.4;
+					showPop(index, out.judgment, out.dt);
+					stats = runStats(run);
+				}
+			}
+		}
+		if (weight < 0) {
+			seq++;
+			flash = { ...flash, [index]: { j: 'ghost', seq } };
+		}
+		soundPad(pad, 0.8, weight);
+		hapticsFor[pad](INTENSITY_SCALES[tapCfg.intensity], 0.8);
 	}
 
 	function padUp(lane: number): void {
@@ -524,20 +626,27 @@
 	const fallingNotes = $derived(run ? visibleNotes(run, now, beat.approachSec) : []);
 	const displayLanes = $derived(beat.mirror ? [3, 2, 1, 0] : [0, 1, 2, 3]);
 	// quick-261130-drag: the Trace field's visible set + the live drag's height at the judge column.
-	const traceNotes = $derived(run && effectiveSkin === 'trace' ? visibleTrace(run, now, beat.approachSec) : []);
+	const traceNotes = $derived(run && traceOn ? visibleTrace(run, now, beat.approachSec) : []);
 	const followY = $derived(traceNotes.find((n) => n.type === 'drag' && n.holding)?.y ?? null);
 	// Skin D: the raining character set (stream + targets) for the char family.
 	const fallingChars = $derived(
 		effectiveSkin === 'character-catch' && charChart ? visibleChars(charChart, run, now, beat.approachSec) : []
 	);
-	const activeLine = $derived(activeLineAt(gameLines, now, lyricOffset));
-	const activeLineText = $derived(activeLine.idx >= 0 ? gameLines[activeLine.idx]?.text ?? '' : '');
+	// Dimension 5: the music's section (verse→chorus) re-themes the field — one hue step
+	// per section, only on music-driven charts.
+	const audioChart = $derived(chart?.source === 'audio' || chart?.source === 'lyric-audio');
+	const phase = $derived(audioChart && features ? sectionAt(features, now) : 0);
+	// quick-261210-sbtime: line → interlude ring → next line, on the LYRIC clock (now − offset),
+	// from the SAME segments NpLyrics shows (lyricInterludes over the sung windows — legacy LRC
+	// breaks included). No text during pure music; the next line enters at its own time.
+	const segments = $derived(lyricInterludes(gameLines, player.duration));
+	const strip = $derived(stripStateAt(gameLines, segments, now - lyricOffset));
 
 	/** The next unresolved note per lane inside the approach window. Carries the
 	 *  GROW-OUT geometry inputs (Hector 2026-11-23 22:09): signedDt = now − note.t
 	 *  (negative before the hit moment, 0 AT the border = PERFECT, positive past it)
 	 *  — skins turn it into size/position via growOut() and nothing else. */
-	function nextNote(lane: number): { progress: number; hold: boolean; signedDt: number; holdProgress: number } | null {
+	function nextNote(lane: number): { progress: number; hold: boolean; signedDt: number; holdProgress: number; strength?: number; voice?: 'low' | 'high' } | null {
 		if (!run || !chart) return null;
 		for (let i = 0; i < chart.notes.length; i++) {
 			const n = chart.notes[i];
@@ -545,13 +654,13 @@
 			const st = run.notes[i].state;
 			if (st === 'holding') {
 				const p = n.dur > 0 ? Math.min(1, Math.max(0, (now - n.t) / n.dur)) : 1;
-				return { progress: 1, hold: true, signedDt: now - n.t, holdProgress: p };
+				return { progress: 1, hold: true, signedDt: now - n.t, holdProgress: p, strength: n.strength, voice: n.voice };
 			}
 			if (st !== 'pending') continue;
 			const dt = n.t - now;
 			if (dt < -0.22) continue;
 			if (dt > beat.approachSec) return null;
-			return { progress: Math.min(1, Math.max(0, 1 - dt / beat.approachSec)), hold: false, signedDt: -dt, holdProgress: 0 };
+			return { progress: Math.min(1, Math.max(0, 1 - dt / beat.approachSec)), hold: false, signedDt: -dt, holdProgress: 0, strength: n.strength, voice: n.voice };
 		}
 		return null;
 	}
@@ -575,7 +684,7 @@
 
 	function restartRun(): void {
 		if (!chart) return;
-		run = createRun(chart, beat.difficulty, beat.challenge);
+		run = createRun(runChart ?? chart, beat.difficulty, beat.challenge);
 		endState = null;
 		cardClosed = false;
 		newBest = false;
@@ -603,7 +712,7 @@
 	<!-- HUD (§3.3): difficulty + skin left, combo centre, score right; the HP bar
 	     renders ONLY in challenge mode — in casual play the slot is absent entirely. -->
 	<div class="hud">
-		<span class="hud-left">{t(DIFF_KEY[beat.difficulty])} · {t(skinDef(effectiveSkin).labelKey)}{#if chart?.source === 'grid'} · {t('songbeat.gridChart')}{/if}{#if effectiveSkin === 'trace' && contourSrc === 'est'} · {t('songbeat.traceEst')}{/if}</span>
+		<span class="hud-left">{t(DIFF_KEY[beat.difficulty])} · {gameMode === 'classic' ? t(skinDef(effectiveSkin).labelKey) : t(GAME_MODES.find((m) => m.id === gameMode)?.labelKey ?? 'songbeat.mode')}{#if analysis === 'analyzing'}{' · '}{t('songbeat.analyzing')}{:else if audioChart}{' · '}{t('songbeat.audioChart')}{:else if analysis === 'failed' && chart}{' · '}{t('songbeat.audioUnavailable')}{/if}{#if chart?.source === 'grid'}{' · '}{t('songbeat.gridChart')}{/if}{#if traceOn && analysis !== 'analyzing' && contourSrc === 'est'}{' · '}{t('songbeat.traceEst')}{/if}</span>
 		<span class="hud-combo">{#if (stats?.combo ?? 0) >= 2}{stats?.combo} {t('songbeat.combo')}{/if}</span>
 		<span class="hud-score">{(stats?.score ?? 0).toLocaleString()}</span>
 	</div>
@@ -611,17 +720,27 @@
 		<div class="hp" aria-hidden="true"><div class="hp-fill" style:width={`${stats?.hp ?? 100}%`}></div></div>
 	{/if}
 
-	<div class="lyric-strip" aria-hidden="true">{activeLineText}</div>
+	<!-- quick-261201-lyinterlude: during an interlude the lyric strip shows the SAME
+	     InterludeRing as NpLyrics (one segment model, one countdown flag) instead of a
+	     stale line; hit generation inside interludes stays the songbeat-interlude item's. -->
+	<div class="lyric-strip" aria-hidden="true" data-strip={strip.kind}>{#if strip.kind === 'interlude'}<InterludeRing progress={strip.progress} remaining={strip.remaining} />{:else if strip.kind === 'line'}{strip.text}{/if}</div>
 
 	{#if !track}
 		<p class="ready">{t('songbeat.ready')}</p>
+	{:else if analysis === 'analyzing' && !run}
+		<p class="ready analyzing" role="status"><AudioWaveform size={18} aria-hidden="true" /> {t('songbeat.analyzing')}</p>
 	{:else}
+		<div class="skin-wrap" data-phase={phase} style:filter={phase ? `hue-rotate(${(phase * 47) % 360}deg)` : undefined}>
 		<!-- Skins (brief §2.3, Workstream F): Square is the default renderer; Round is
 		     the circular variant; Highway is the four-lane field; Character-Catch
 		     rains the lyric characters themselves. All are stateless — switching
 		     preserves the run (Character-Catch parks its own chart family's run). -->
-		{#if effectiveSkin === 'trace'}
-			<SongBeatTraceSkin notes={traceNotes} approachSec={beat.approachSec} halfWidth={run ? halfWidthFor(run) : TRACE_HALF_WIDTH[beat.difficulty]} {finger} {followY} pop={tracePop} flash={traceFlash} analysing={contourSrc === 'pending'} onTraceDown={traceDownH} onTraceMove={traceMoveH} onTraceUp={traceUpH} groupLabel={t('nowplaying.game')} />
+		{#if gameMode === 'circle' && circleL && run}
+			<SongBeatCircleMode layout={circleL} {run} {now} approachSec={beat.approachSec} {pops} {flash} onObjDown={objDown} onObjUp={padUp} groupLabel={t('nowplaying.game')} />
+		{:else if gameMode === 'scan' && scanL && run}
+			<SongBeatScanMode layout={scanL} {run} {now} {pops} {flash} onObjDown={objDown} onObjUp={padUp} groupLabel={t('nowplaying.game')} />
+		{:else if traceOn}
+			<SongBeatTraceSkin notes={traceNotes} approachSec={beat.approachSec} halfWidth={run ? halfWidthFor(run) : TRACE_HALF_WIDTH[beat.difficulty]} {finger} {followY} pop={tracePop} flash={traceFlash} analysing={analysis === 'analyzing'} onTraceDown={traceDownH} onTraceMove={traceMoveH} onTraceUp={traceUpH} groupLabel={t('nowplaying.game')} />
 		{:else if effectiveSkin === 'character-catch'}
 			<SongBeatCharCatchSkin chars={fallingChars} lanes={displayLanes} {pops} {flash} approachSec={beat.approachSec} onPadDown={padDown} onPadUp={padUp} groupLabel={t('nowplaying.game')} />
 		{:else if beat.skin === 'rain'}
@@ -635,6 +754,7 @@
 		{:else}
 			<SongBeatSquareSkin pads={displayPads} {laneOf} {nextNote} {pops} {flash} approachSec={beat.approachSec} onPadDown={padDown} onPadUp={padUp} groupLabel={t('nowplaying.game')} />
 		{/if}
+		</div>
 	{/if}
 
 	<!-- Toolbar (§7): every game setting at the point of use, never in global Settings. -->
@@ -644,6 +764,16 @@
 	     on as aria-label/title only. Pure quantities stay NUMERIC (approach seconds,
 	     calibration ms value, score) — an icon cannot carry a number. -->
 	<div class="toolbar">
+		<!-- quick-261130-modes: GAME MODE picker — simple default (Classic pads, first and
+		     preselected), the other modes one tap away; skins belong to Classic only. -->
+		<div class="seg" role="group" aria-label={t('songbeat.mode')}>
+			{#each GAME_MODES as m (m.id)}
+				<button type="button" class="icon-btn" class:active={gameMode === m.id} aria-pressed={gameMode === m.id}
+					aria-label={t(m.labelKey)} title={t(m.labelKey)} data-mode={m.id}
+					onclick={() => { gameMode = m.id; }}>{#if m.id === 'circle'}<CircleDot size={16} aria-hidden="true" />{:else if m.id === 'scan'}<ScanLine size={16} aria-hidden="true" />{:else}<Grid2x2 size={16} aria-hidden="true" />{/if}</button>
+			{/each}
+		</div>
+		{#if gameMode === 'classic'}
 		<div class="seg" role="group" aria-label={t('songbeat.skin')}>
 			{#each SONGBEAT_SKINS as def (def.id)}
 				<button type="button" class="icon-btn" class:active={beat.skin === def.id} aria-pressed={beat.skin === def.id}
@@ -652,6 +782,7 @@
 					onclick={() => { beat = { ...beat, skin: def.id }; }}>{#if def.id === 'round'}<Circle size={16} aria-hidden="true" />{:else if def.id === 'highway'}<Columns4 size={16} aria-hidden="true" />{:else if def.id === 'character-catch'}<WholeWord size={16} aria-hidden="true" />{:else if def.id === 'pulse'}<HeartPulse size={16} aria-hidden="true" />{:else if def.id === 'rain'}<CloudRain size={16} aria-hidden="true" />{:else if def.id === 'trace'}<Spline size={16} aria-hidden="true" />{:else}<Square size={16} aria-hidden="true" />{/if}</button>
 			{/each}
 		</div>
+		{/if}
 		<div class="seg" role="group" aria-label={t('songbeat.difficulty')}>
 			{#each ['relaxed', 'standard', 'fever', 'hell'] as d, di (d)}
 				<button type="button" class="icon-btn" class:active={beat.difficulty === d} aria-pressed={beat.difficulty === d}
@@ -662,6 +793,10 @@
 		<button type="button" class="toggle icon-btn" class:on={beat.challenge} aria-pressed={beat.challenge}
 			aria-label={t('songbeat.challenge')} title={t('songbeat.challenge')}
 			onclick={() => { beat = { ...beat, challenge: !beat.challenge }; }}><Swords size={16} aria-hidden="true" /></button>
+		<!-- 純音樂模式: the chart from the music alone (lyrics ignored) — same engine. -->
+		<button type="button" class="toggle icon-btn music-only" class:on={beat.musicOnly} aria-pressed={beat.musicOnly}
+			aria-label={t('songbeat.musicOnly')} title={t('songbeat.musicOnly')}
+			onclick={() => { beat = { ...beat, musicOnly: !beat.musicOnly }; }}><AudioWaveform size={16} aria-hidden="true" /></button>
 		<div class="seg" role="group" aria-label={t('songbeat.approach')}>
 			{#each APPROACH_OPTIONS as a (a)}
 				<button type="button" class:active={beat.approachSec === a} aria-pressed={beat.approachSec === a}
@@ -694,7 +829,7 @@
 			<div class="r-line">
 				{t('songbeat.accuracy')} {Math.round(stats.accuracy * 100)}% · {t('songbeat.maxCombo')} {stats.maxCombo}
 			</div>
-			{#if effectiveSkin === 'character-catch'}
+			{#if gameMode === 'classic' && effectiveSkin === 'character-catch'}
 				<!-- Skin D's signature number (addendum §3): per-character catch accuracy —
 				     the core accuracy over target characters, under its own name. -->
 				<div class="r-line">{t('songbeat.charAccuracy')} {Math.round(stats.accuracy * 100)}%</div>
@@ -733,6 +868,9 @@
 	.hp { height: 5px; border-radius: 3px; background: var(--color-surface-2); overflow: hidden; }
 	.hp-fill { height: 100%; background: var(--color-accent, #00c2b8); border-radius: 3px; transition: width 0.18s linear; }
 	.lyric-strip { min-height: 20px; text-align: center; font-size: 14px; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.skin-wrap { transition: filter 0.6s ease; }
+	.ready.analyzing { display: flex; align-items: center; justify-content: center; gap: 8px; }
+	.toggle.music-only.on { background: var(--color-accent, #00c2b8); border-color: var(--color-accent, #00c2b8); color: #04211f; }
 	.ready { text-align: center; color: var(--color-text-muted); font-size: 13px; padding: 18px 8px; }
 	.toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 	.seg { display: inline-flex; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); border-radius: 999px; overflow: hidden; }

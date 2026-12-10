@@ -61,7 +61,9 @@ describe('H batch 3 — TrackMenu grid cells (micro-labels since 2026-11-25)', (
 describe('H batch 3 — queue + library controls stay icon-only (pinned)', () => {
 	it('Up Next grip handle is an aria-labelled glyph', () => {
 		expect(upNext).toContain("aria-label={t('nowplaying.reorderTrack')}");
-		expect(upNext).toContain('<GripVertical size={18} />');
+		// openmusic-upnext-open-lag-2026-11-23: the grip is the lucide GripVertical glyph as static
+		// inline SVG (a component per row was the pane's mount cost) — still a glyph, still 18px.
+		expect(upNext).toMatch(/<svg class="lucide-icon lucide lucide-grip-vertical" width="18" height="18"[^>]*aria-hidden="true">/);
 	});
 	it('library page actions (play all / shuffle / edit / options) are aria-labelled glyphs', () => {
 		expect(libraryPage).toContain("aria-label={t('library.playAll')}");

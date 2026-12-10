@@ -74,7 +74,7 @@
 				{:else}
 					<span class="fall-streak" style:top={`${y - DROP / 2 - 24}px`}></span>
 				{/if}
-				<span class="drop" class:holding={n.holding} style:top={`${y - DROP / 2}px`}></span>
+				<span class="drop" class:holding={n.holding} class:low={n.voice === 'low'} style:opacity={n.strength !== undefined ? 0.55 + 0.45 * n.strength : undefined} style:top={`${y - DROP / 2}px`}></span>
 			{/each}
 		</div>
 	{/each}
@@ -92,6 +92,8 @@
 	.lane-icon { position: absolute; left: 0; right: 0; bottom: 8px; display: grid; place-items: center; color: var(--color-text-muted); pointer-events: none; }
 	/* The drop: a fixed 22px droplet — same size for every note, forever. */
 	.drop { position: absolute; left: 50%; margin-left: -11px; width: 22px; height: 22px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--color-accent, #00c2b8) 55%, white), var(--color-accent, #00c2b8) 65%); pointer-events: none; z-index: 1; }
+	/* quick-261130-audiogen: music dimensions — the size law holds; strength = opacity, warm = low band. */
+	.drop.low { background: radial-gradient(circle at 35% 30%, color-mix(in srgb, #f5a524 55%, white), #f5a524 65%); }
 	.drop.holding { outline: 2px solid var(--color-accent, #00c2b8); outline-offset: 2px; }
 	.fall-streak { position: absolute; left: 50%; margin-left: -0.5px; width: 1px; height: 24px; background: linear-gradient(to top, var(--color-accent, #00c2b8), transparent); opacity: 0.5; pointer-events: none; z-index: 0; }
 	.streak { position: absolute; left: 50%; width: 4px; transform: translateX(-50%); border-radius: 2px; background: linear-gradient(to bottom, transparent, var(--color-accent, #00c2b8)); opacity: 0.55; pointer-events: none; z-index: 0; }

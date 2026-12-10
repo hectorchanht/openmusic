@@ -5,16 +5,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1964_US = {
-  id: 'soy-1964-us',
-  title: '1964 美國年選',
-  titleEn: 'United States 1964',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1964,
-  country: 'United States'
-} as const;
-
 export const SOY_1964: Record<string, PackSong[]> = {
   'United States': [
     { artist: "The Beatles", title: "I Want to Hold Your Hand", note: "#1 Billboard 年終" },

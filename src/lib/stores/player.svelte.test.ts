@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { makeUid, type SourceId, type Track } from '$lib/sources/types';
 import { matchKey } from '$lib/services/dedupe';
 import { __resetAllForeverStoresForTest } from '$lib/services/record-persist';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 // FIX-A: player.playStub is the optimistic resolve-on-tap path. A discovery tile is a
 // Last.fm {artist,title} stub (NOT a Track), so it must be resolved via resolveStub
@@ -51,6 +53,8 @@ vi.mock('$lib/services/blob-store', () => ({
 // it through a dynamic import (download-track imports the player singleton — a static import there
 // would close a module cycle); vi.mock intercepts the dynamic import all the same.
 vi.mock('$lib/services/download-track', () => ({ downloadTrack: vi.fn(async () => 'saved') }));
+// openmusic-download-centre: the silent repair enqueues on THE Download Conductor.
+vi.mock('$lib/stores/downloads.svelte', () => ({ downloads: { enqueue: vi.fn(async () => 'saved') } }));
 // 31-D-09/31-D-11: the cache-bust suite drives the REAL resolve-cache-client (its served-url
 // registry is the self-gate the player relies on), so the ONE seam to control is apiFetch.
 // importOriginal keeps every other api-base export real; the default resolve keeps any incidental
@@ -155,7 +159,7 @@ import { deviceUid } from '$lib/services/device-track';
 import { tryFallback } from '$lib/services/fallback';
 import { apiPipelineBusyCount, __resetGovernor } from '$lib/services/api-base';
 import { blobStore } from '$lib/services/blob-store';
-import { downloadTrack } from '$lib/services/download-track';
+import { downloads } from '$lib/stores/downloads.svelte';
 import { buildSimilarQueue } from '$lib/services/similar';
 import { buildDiversePicks } from '$lib/services/picks';
 // quick-260809-38i: the two READ helpers are vi.fn()s in this file, so adoptCover's cache write is
@@ -201,7 +205,7 @@ const mockBlobGet = vi.mocked(blobStore.get);
 const mockBlobPut = vi.mocked(blobStore.put);
 const mockBlobDel = vi.mocked(blobStore.del);
 const mockBlobHas = vi.mocked(blobStore.has);
-const mockDownloadTrack = vi.mocked(downloadTrack);
+const mockDownloadTrack = vi.mocked(downloads.enqueue);
 const mockSimilar = vi.mocked(buildSimilarQueue);
 const mockPicks = vi.mocked(buildDiversePicks);
 const mockUidCover = vi.mocked(getCachedCoverByUid);
@@ -1008,22 +1012,46 @@ describe('player.next — a dry grow must never dead-end silently', () => {
 		expect((player as unknown as { dryGrowRetries: number }).dryGrowRetries).toBe(1);
 	});
 
-	it('after the retry budget it STOPS VISIBLY with a sticky Retry notice', async () => {
+	it('NO-STOP-EVER: after the retry budget with ZERO local assets it enters the quiet retrying state — never the sticky stop, never a pause', async () => {
 		vi.useFakeTimers();
 		atEndOfQueue();
+		library.downloads = [];
+		const el = (player as unknown as { audio: ReturnType<typeof makeFakeAudio> }).audio;
 
-        // First grow + both retries, each separated by the retry delay.
+		// First grow + both retries, each separated by the retry delay.
 		player.next();
 		await vi.advanceTimersByTimeAsync(0);
 		await vi.advanceTimersByTimeAsync(6000);
 		await vi.advanceTimersByTimeAsync(6000);
 
-		expect(player.notice).not.toBeNull();
-		expect(player.notice?.kind).toBe('stopped');
-		expect(player.notice?.reason).toBe('up-next-dry');
-		// The whole point: the user gets a way out, not silence.
-		expect(typeof player.notice?.action).toBe('function');
+		expect(player.notice?.kind).toBe('never-stop');
+		expect(player.notice?.msg).toBe('toast.playbackRetrying');
+		expect(player.notice?.action).toBeUndefined(); // no tap needed — background probe owns recovery
+		expect(player.error).not.toBe('toast.playbackStopped');
+		expect(el.pause).not.toHaveBeenCalled(); // no intentional pause as a terminal state
+		expect(player.inRetrying).toBe(true);
 		expect(player.playing).toBe(false);
+	});
+
+	it('NO-STOP-EVER: after the retry budget WITH Downloads it plays the local pool (interlude)', async () => {
+		vi.useFakeTimers();
+		atEndOfQueue();
+		const d1 = mk('kuwo', 'dl1', 'DL', 'Downloaded One');
+		library.downloads = [d1];
+		const playSpy = vi.spyOn(player, 'play').mockImplementation(async (t: Track) => {
+			player.current = t;
+		});
+
+		player.next();
+		await vi.advanceTimersByTimeAsync(0);
+		await vi.advanceTimersByTimeAsync(6000);
+		await vi.advanceTimersByTimeAsync(6000);
+
+		expect(playSpy).toHaveBeenCalledWith(d1, { fresh: false });
+		expect(player.inInterlude).toBe(true);
+		expect(player.notice?.kind).not.toBe('stopped');
+		expect(player.error).not.toBe('toast.playbackStopped');
+		library.downloads = [];
 	});
 
 	it('a successful grow clears the retry budget and advances', async () => {
@@ -2818,14 +2846,20 @@ describe('player single audio.src authority — re-drive brake (debug-song-click
 		p.lastDriveUid = null;
 	});
 
-	it('brakes a rapid SAME-uid re-drive storm → STOP (sticky Retry notice), and returns false', () => {
+	it('NO-STOP-EVER: brakes a rapid SAME-uid re-drive storm (returns false, flood cut) and diverts to the never-stop chain — no sticky stop, no pause', async () => {
+		library.downloads = [];
+		const el = makeFakeAudio();
+		player.attach(el as unknown as HTMLAudioElement);
 		let braked = false;
 		for (let i = 0; i < CAP + 1; i++) {
 			if (!drive('netease:299942', 'https://cdn.example/299942.mp3')) braked = true;
 		}
 		expect(braked).toBe(true); // the storm was cut off, not left to flood
-		expect(player.notice?.kind).toBe('stopped');
-		expect(player.notice?.reason).toBe('loop-guard');
+		await flush();
+		expect(player.notice?.kind).not.toBe('stopped');
+		expect(player.error).not.toBe('toast.playbackStopped');
+		expect(el.pause).not.toHaveBeenCalled();
+		expect(player.inRetrying).toBe(true); // zero local assets → background retrying
 	});
 
 	it('distinct uids (normal fast-skipping through songs) never trip the brake', () => {
@@ -2916,6 +2950,17 @@ describe('player repeat — 2-state (PLAY-10)', () => {
 		seedState('all' as 'off');
 		await player.restore();
 		expect(player.repeatMode).toBe('off');
+	});
+
+	it('TUNNEL (quick-261130-heal): restore() writes the restored cover seed through the shared channel', async () => {
+		seedState('off');
+		const raw = JSON.parse(localStorage.getItem(STATE_KEY) as string);
+		raw.current.cover = 'https://src/restored.jpg';
+		localStorage.setItem(STATE_KEY, JSON.stringify(raw));
+		const wb = vi.mocked(writeCoverBoth);
+		wb.mockClear();
+		await player.restore();
+		expect(wb).toHaveBeenCalledWith(raw.current.uid, 'Artist', 'Title', 'https://src/restored.jpg');
 	});
 
 	it("restore() with persisted repeatMode 'one' stays 'one'", async () => {
@@ -6410,6 +6455,7 @@ describe('player.flushPersist — immediate position flush on hide/freeze/pagehi
 		const el = makeFakeAudio();
 		el.paused = false; // element is actually playing after a bfcache restore
 		player.attach(el as unknown as HTMLAudioElement);
+		el.fire('playing'); // PLAY-TRUTH: it was really sounding before the freeze
 		el.currentTime = 19;
 		player.currentTime = 0; // stale UI state from before the freeze
 		player.playing = false;
@@ -7803,13 +7849,44 @@ describe('player resilience — load-retry for flaky-edge sources (loadRetries)'
 		}
 	};
 
-	it('a ytmusic load error re-attaches up to 2 times, then fails over', () => {
+	it('a ytmusic load error re-attaches up to 3 times, then fails over (quick-261201-ytfp: 2 → 3)', () => {
 		const { el, re, fb } = attachLoadErroring('ytmusic');
-		fireSpaced(el, 3);
-		expect(re).toHaveBeenCalledTimes(2);
+		fireSpaced(el, 4);
+		expect(re).toHaveBeenCalledTimes(3);
 		expect(fb).toHaveBeenCalledTimes(1);
 		re.mockRestore();
 		fb.mockRestore();
+	});
+
+	// quick-261201-ytfp — the budget's CEILING. A gated edge answers in ~1.3 s, inside the 1.5 s
+	// SRC_REDRIVE_WINDOW_MS, so every re-drive of the same uid climbs driveBurst. With the REAL
+	// reresolveCurrent + driveSrc (only the catalog is mocked), play + every load retry must stay under
+	// SRC_REDRIVE_CAP: the exhausted budget has to fall through to runFallback (a skip), never to
+	// haltRunawayRecovery (a hard STOP + sticky Retry). Failing-if-broken: loadRetries ≥ 4 trips the halt.
+	it('the whole ytmusic retry budget re-drives through the REAL braked setter without tripping the STOP', async () => {
+		const el = makeFakeAudio();
+		const cur = mk('ytmusic', 'dUlAfTZkjpE', '摩四青年', '港耆');
+		player.current = cur;
+		player.queue = [cur];
+		player.attach(el as unknown as HTMLAudioElement);
+		(player as unknown as { driveSrc(u: string, s: string): boolean }).driveSrc(cur.uid, '/api/ytmusic/stream/dUlAfTZkjpE');
+		internals().hasPlayedSinceSrc = false;
+		internals().lastSeekAt = 0;
+		mockEnsure.mockReset();
+		mockEnsure.mockImplementation(async (t: Track) => ({ ...t, detailsLoaded: true, audioUrl: '/api/ytmusic/stream/dUlAfTZkjpE' }));
+		const fb = vi.spyOn(internals(), 'runFallback').mockResolvedValue(undefined);
+		const halt = vi.spyOn(player as unknown as { haltRunawayRecovery(): void }, 'haltRunawayRecovery');
+		for (let i = 0; i < 4; i++) {
+			el.fire('error');
+			await vi.advanceTimersByTimeAsync(1300); // a gated 503 round trip — inside the redrive window
+		}
+		expect(mockEnsure).toHaveBeenCalledTimes(3);
+		// every retry is a url-only resolve: it must never wait on lyrics (the first-tap flake)
+		for (const c of mockEnsure.mock.calls) expect(c[3]).toEqual({ deferLyrics: true });
+		expect(halt).not.toHaveBeenCalled();
+		expect(fb).toHaveBeenCalledTimes(1);
+		fb.mockRestore();
+		halt.mockRestore();
 	});
 
 	it('a source without loadRetries fails over on the first load error (unchanged)', () => {
@@ -8252,6 +8329,19 @@ describe('player resolve-phase watchdog — stalled/null initial resolve fails f
 		}
 	});
 
+	// quick-261201-ytfp — the first-tap seam: play() must ask for a URL-ONLY resolve so a slow lyrics
+	// hop can never consume the watchdog budget. Failing-if-broken: dropping the opts from play()'s
+	// ensureTrackDetails call fails this.
+	it('play() resolves with deferLyrics so only the playable url races the watchdog', async () => {
+		const tapped = stub('ytmusic', 'dUlAfTZkjpE', '摩四青年', '港耆');
+		player.queue = [tapped];
+		mockEnsure.mockImplementation(async (t: Track) => ({ ...t, detailsLoaded: true, audioUrl: '/api/ytmusic/stream/dUlAfTZkjpE' }));
+		await player.play(tapped);
+		const call = mockEnsure.mock.calls.find((c) => (c[0] as Track).uid === tapped.uid);
+		expect(call?.[3]).toEqual({ deferLyrics: true });
+		expect(el.src).toContain('/api/ytmusic/stream/dUlAfTZkjpE');
+	});
+
 	it('a stalled resolve whose cross-source walk exhausts every source auto-skips to the next queue item (never hangs); loading ends false', async () => {
 		vi.useFakeTimers();
 		try {
@@ -8660,8 +8750,8 @@ describe('player resilience — corrupt blob self-repair (31-D-12/D-14)', () => 
 		expect(mockDownloadTrack).toHaveBeenCalledTimes(1);
 		const [track, opts] = mockDownloadTrack.mock.calls[0];
 		expect(track.uid).toBe(cur.uid);
-		// save:false — the repair must not pop a save dialog mid-playback.
-		expect(opts).toEqual({ save: false });
+		// A bulk replace job on the conductor — background-only (the conductor never saves to disk).
+		expect(opts).toEqual({ priority: 'bulk', replace: true });
 	});
 
 	it('recovers over the NETWORK after eviction — no strike, no skip from this branch', () => {
@@ -9097,6 +9187,53 @@ describe('cover pin (quick-260915-w4f)', () => {
 		expect(rc()).toBe(PIN);
 	});
 
+	// ── quick-261130-heal TUNNEL (Hector 2026-11-21 06:42, 下輩子 → 玻璃): every path that seeds the
+	// current song's cover must write it through the ONE shared channel, so its Up Next row (which
+	// reads the shared cache, never resolvedCover) paints the SAME url the hero paints. Each pin
+	// below fails if a seed site sets resolvedCover without the cache write.
+	it('TUNNEL: armTrack() writes its seeded cover through the shared channel (both layers)', async () => {
+		const t = { ...stub('netease', 'TA1', 'Gareth.T', '玻璃'), cover: 'https://src/glass.jpg' };
+		mockEnsure.mockReturnValue(new Promise(() => {}));
+		void player.armTrack(t);
+		expect(rc()).toBe('https://src/glass.jpg');
+		expect(rawCover(coverCacheKey('Gareth.T', '玻璃'))).toBe('https://src/glass.jpg');
+		expect(rawCover(uidCoverCacheKey(t.uid))).toBe('https://src/glass.jpg');
+	});
+
+	it('TUNNEL: armTrack() never writes a PINNED seed into the auto layers', async () => {
+		mockGetPinned.mockReturnValue(PIN);
+		const t = { ...stub('netease', 'TA2', 'Gareth.T', '玻璃'), cover: 'https://src/glass.jpg' };
+		mockEnsure.mockReturnValue(new Promise(() => {}));
+		void player.armTrack(t);
+		expect(rc()).toBe(PIN);
+		expect(rawCover(coverCacheKey('Gareth.T', '玻璃'))).toBeNull();
+	});
+
+	it('TUNNEL: a seed already proven DEAD is never committed to the shared cache', () => {
+		markCoverUrlDead('https://src/dead.jpg');
+		const t = { ...stub('netease', 'TD1', 'Artist', 'Song'), cover: 'https://src/dead.jpg' };
+		mockEnsure.mockReturnValue(new Promise(() => {}));
+		void player.play(t);
+		expect(rawCover(coverCacheKey('Artist', 'Song'))).toBeNull();
+	});
+
+	it('TUNNEL: scripted 下輩子 → 玻璃 — the cache (what every row reads) == the hero url on every play, incl. the resolved-source seed', async () => {
+		const seq = [
+			{ id: 'SQ1', artist: 'Tyson Yoshi', title: '下輩子 (Remix|Explicit)', cover: 'https://src/remix.jpg' },
+			{ id: 'SQ2', artist: 'Gareth.T', title: '玻璃', cover: 'https://src/glass-bw.jpg' }
+		];
+		for (const s of seq) {
+			// The stub carries NO cover: the only art arrives via the resolved source track.
+			const t = stub('netease', s.id, s.artist, s.title);
+			mockEnsure.mockResolvedValue({ ...mk('netease', s.id, s.artist, s.title), cover: s.cover, audioUrl: `https://cdn/${s.id}.mp3` });
+			await player.play(t);
+			await flush();
+			expect(rc()).toBe(s.cover);
+			expect(rawCover(coverCacheKey(s.artist, s.title))).toBe(rc());
+			expect(rawCover(uidCoverCacheKey(t.uid))).toBe(rc());
+		}
+	});
+
 	it('an UNPINNED track with an https inline cover keeps it — no automatic upgrade (Phase 40 D-11a)', async () => {
 		const t = { ...stub('netease', 'P5', 'Artist', 'Song'), cover: 'https://src/s.jpg' };
 		mockEnsure.mockResolvedValue({
@@ -9371,11 +9508,10 @@ describe('player.play — offline-served enrichment (Phase 37, 37-D-01..07)', ()
 		await flush();
 		await flush();
 
-		expect(mockLyricByName).toHaveBeenCalledExactlyOnceWith(
-			'Adele',
-			'Hello',
-			expect.any(AbortSignal)
-		);
+		// quick-261206-lovh: a 4th arg (track.duration) now rides along for the Lyrics.ovh rung's
+		// estimated timing — pin the first three exactly, as before.
+		expect(mockLyricByName).toHaveBeenCalledOnce();
+		expect(mockLyricByName.mock.calls[0].slice(0, 3)).toEqual(['Adele', 'Hello', expect.any(AbortSignal)]);
 		expect(mockResolveCover).toHaveBeenCalledTimes(1);
 		expect(mockEnsure).not.toHaveBeenCalled(); // 34-D-01 holds on the fallback path too
 		expect(player.current?.lrc).toBe('[00:05]by-name');
@@ -9434,11 +9570,10 @@ describe('player.play — offline-served enrichment (Phase 37, 37-D-01..07)', ()
 		await flush();
 		await flush();
 
-		expect(mockLyricByName).toHaveBeenCalledExactlyOnceWith(
-			'Recovered',
-			'Name',
-			expect.any(AbortSignal)
-		);
+		// quick-261206-lovh: a 4th arg (track.duration) now rides along for the Lyrics.ovh rung's
+		// estimated timing — pin the first three exactly, as before.
+		expect(mockLyricByName).toHaveBeenCalledOnce();
+		expect(mockLyricByName.mock.calls[0].slice(0, 3)).toEqual(['Recovered', 'Name', expect.any(AbortSignal)]);
 		expect(mockResolveCover).toHaveBeenCalledWith(
 			expect.objectContaining({ artist: 'Recovered', title: 'Name' })
 		);
@@ -10623,6 +10758,31 @@ describe('NEVER-STOP resume hysteresis — mid-song stall holds the resume (Hect
 		await tick(300);
 		expect(el.play).not.toHaveBeenCalled(); // …but the hold stays cancelled
 	});
+
+	it('NO-STOP-EVER: a stream that DIED mid-song (two holds gaining nothing) goes to the cross-source walk instead of holding forever', async () => {
+		const { el, t } = await startPlaying('kuwo', 'BGH4');
+		const fb = vi
+			.spyOn(player as unknown as { runFallback(f: Track): Promise<void> }, 'runFallback')
+			.mockResolvedValue(undefined);
+		el.setRanges([[0, 100]]); // nothing ahead of the playhead — and nothing will ever arrive
+		vi.useFakeTimers();
+		try {
+			// A real element fires `pause` when the hold pauses it (the fake does not) — mirror it.
+			const stall = () => {
+				el.fire('waiting');
+				el.fire('pause');
+			};
+			stall();
+			await vi.advanceTimersByTimeAsync(11_000); // hold #1 times out with zero gain → resume
+			expect(fb).not.toHaveBeenCalled(); // one dry hold may be a blip
+			stall();
+			await vi.advanceTimersByTimeAsync(11_000); // hold #2 — still nothing
+			expect(fb).toHaveBeenCalledWith(expect.objectContaining({ uid: t.uid }));
+			expect(player.playing).toBe(false); // and the glyph says so
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });
 
 /**
@@ -10645,6 +10805,7 @@ describe('PLAYSTATE-ICON: player.playing (the play/pause glyph) == real <audio> 
 		el.src = 'https://cdn/ting-hai.mp3';
 		player.current = mk('kuwo', 'tinghai', '張惠妹', '聽海');
 		player.attach(el as unknown as HTMLAudioElement);
+		(player as unknown as { audibleSinceSrc: boolean }).audibleSinceSrc = false; // fresh src
 		return el;
 	}
 
@@ -10695,6 +10856,7 @@ describe('PLAYSTATE-ICON: player.playing (the play/pause glyph) == real <audio> 
 		const el = attachEl();
 		el.paused = false;
 		el.fire('play');
+		el.fire('playing');
 		expect(glyph()).toBe('pause');
 		el.paused = true; // paused with no `pause` event delivered (bg throttling) — a seek tick arrives
 		el.fire('timeupdate');
@@ -10705,5 +10867,415 @@ describe('PLAYSTATE-ICON: player.playing (the play/pause glyph) == real <audio> 
 		el.paused = true;
 		el.fire('ended');
 		expect(glyph()).toBe('play');
+	});
+});
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+// NO-STOP-EVER (Hector 2026-11-30 20:23, openmusic-no-stop-ever-downloads-and-background-retry):
+// "IT should never happen if user got download music to be played, and our app is trying to get
+// songs in the back too, no stops anymore". The four paths that used to reach the sticky
+// 'playback stopped' notice each get a fault injected; the outcome must be the Fallback Interlude
+// (local pool present) or the retrying state (pool empty) — never error='toast.playbackStopped',
+// never a 'stopped' notice, never an intentional pause as the end state.
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+/** A resolve whose RESULT explodes when play() reads it — a throw inside play()'s own try block
+ *  (the resolve's plain rejection is already absorbed into the cross-source walk upstream), i.e.
+ *  exactly the play.throw → catch path that used to set the sticky stop. */
+function explodingResolve(t: Track): Track {
+	const r = { ...t, audioUrl: 'https://cdn.example/x.mp3' } as Track;
+	Object.defineProperty(r, 'versionMismatch', {
+		get() {
+			throw new Error('resolve result exploded');
+		}
+	});
+	return r;
+}
+
+describe('NO-STOP-EVER: the four old STOP paths divert to interlude / retrying (Hector 2026-11-30)', () => {
+	const d1 = mk('audius', 'dl1', 'DL', 'Downloaded One');
+	const d2 = mk('audius', 'dl2', 'DL', 'Downloaded Two');
+	let el: ReturnType<typeof makeFakeAudio>;
+	const isPool = (t: Track) => t.uid === d1.uid || t.uid === d2.uid;
+
+	beforeEach(() => {
+		mockTryFallback.mockReset();
+		mockTryFallback.mockResolvedValue(null); // every source exhausted
+		mockSimilar.mockReset().mockResolvedValue([]);
+		mockPicks.mockReset().mockResolvedValue([]);
+		vi.stubGlobal('navigator', { onLine: true });
+		player.notice = null;
+		player.error = null;
+		player.repeatMode = 'off';
+		library.downloads = [];
+		el = makeFakeAudio();
+		player.attach(el as unknown as HTMLAudioElement);
+		(player as unknown as { failoverSkips: number }).failoverSkips = 0;
+		(player as unknown as { dryGrowRetries: number }).dryGrowRetries = 0;
+	});
+	afterEach(() => {
+		library.downloads = [];
+		(player as unknown as { clearDryGrowTimer(): void }).clearDryGrowTimer();
+		vi.useRealTimers();
+	});
+
+	function assertNeverStopped() {
+		expect(player.error).not.toBe('toast.playbackStopped');
+		expect(player.notice?.kind).not.toBe('stopped');
+		expect(player.notice?.msg).not.toBe('toast.playbackStopped');
+		expect(el.pause).not.toHaveBeenCalled();
+	}
+
+	/** play() real for streaming tracks (so a throwing resolve reaches play()'s catch), stubbed
+	 *  for pool tracks (the local blob path is covered elsewhere). */
+	function realPlayForStreams() {
+		(player.play as unknown as { mockRestore(): void }).mockRestore?.();
+		const real = player.play.bind(player);
+		return vi.spyOn(player, 'play').mockImplementation(async (t: Track, o?: unknown) => {
+			if (isPool(t)) {
+				player.current = t;
+				return;
+			}
+			return real(t, o as Parameters<typeof real>[1]);
+		});
+	}
+
+	describe('path 1 — play() resolve THROWS', () => {
+		it('below the cap: counts + SKIPS to the next song (no stop, no sticky error)', async () => {
+			const a = mk('netease', 'a', 'A', 'Throws');
+			const b = mk('netease', 'b', 'B', 'Next');
+			player.queue = [a, b];
+			const playSpy = realPlayForStreams();
+			mockEnsure.mockImplementation(async (t: Track) => {
+				if (t.uid === a.uid) return explodingResolve(t);
+				return new Promise<Track>(() => {}); // b: resolve in flight — enough to prove the skip
+			});
+			await player.play(a);
+			await flush();
+			expect(playSpy).toHaveBeenCalledWith(b);
+			assertNeverStopped();
+		});
+
+		it('at the cap with ZERO local assets → retrying state', async () => {
+			const a = mk('netease', 'a', 'A', 'Throws');
+			player.queue = [a];
+			realPlayForStreams();
+			mockEnsure.mockImplementation(async (t: Track) => explodingResolve(t));
+			(player as unknown as { failoverSkips: number }).failoverSkips = Player_SYSTEMIC_SKIP_CAP - 1;
+			await player.play(a);
+			await flush();
+			expect(player.inRetrying).toBe(true);
+			expect(player.notice?.msg).toBe('toast.playbackRetrying');
+			assertNeverStopped();
+		});
+
+		it('at the cap WITH Downloads → the local pool plays (interlude)', async () => {
+			const a = mk('netease', 'a', 'A', 'Throws');
+			player.queue = [a];
+			library.downloads = [d1, d2];
+			const playSpy = realPlayForStreams();
+			mockEnsure.mockImplementation(async (t: Track) => explodingResolve(t));
+			(player as unknown as { failoverSkips: number }).failoverSkips = Player_SYSTEMIC_SKIP_CAP - 1;
+			await player.play(a);
+			await flush();
+			expect(playSpy).toHaveBeenCalledWith(d1, { fresh: false });
+			expect(player.inInterlude).toBe(true);
+			expect(player.current?.uid).toBe(d1.uid);
+			assertNeverStopped();
+		});
+	});
+
+	describe('path 2 — handleDryGrow retries exhausted', () => {
+		async function exhaustDryGrow() {
+			vi.useFakeTimers();
+			const last = mk('netease', 'LAST', 'A', 'Last');
+			player.queue = [last];
+			player.current = last;
+			player.next();
+			await vi.advanceTimersByTimeAsync(0);
+			await vi.advanceTimersByTimeAsync(6000);
+			await vi.advanceTimersByTimeAsync(6000);
+		}
+		it('pool empty → retrying', async () => {
+			await exhaustDryGrow();
+			expect(player.inRetrying).toBe(true);
+			assertNeverStopped();
+		});
+		it('Downloads present → interlude plays them', async () => {
+			library.downloads = [d1];
+			const playSpy = player.play as unknown as ReturnType<typeof vi.fn>;
+			playSpy.mockClear();
+			await exhaustDryGrow();
+			expect(playSpy).toHaveBeenCalledWith(d1, { fresh: false });
+			expect(player.inInterlude).toBe(true);
+			assertNeverStopped();
+		});
+		it('BACKGROUND RETRY: the revival probe GROWS the exhausted saved queue while the pool plays, and the grown song is probed at the next boundary', async () => {
+			library.downloads = [d1, d2];
+			const playSpy = player.play as unknown as ReturnType<typeof vi.fn>;
+			await exhaustDryGrow();
+			expect(player.current?.uid).toBe(d1.uid);
+			const grown = mk('netease', 'G', 'G', 'Grown');
+			mockSimilar.mockResolvedValue([grown]);
+			// Cooldown elapses; the pool track ends (no user action) → probe → saved queue exhausted → grow.
+			await vi.advanceTimersByTimeAsync(61_000);
+			playSpy.mockClear();
+			player.next(); // the `ended` boundary
+			await vi.advanceTimersByTimeAsync(0);
+			expect(playSpy).toHaveBeenCalledWith(d2, { fresh: false }); // the pool never went quiet
+			expect(mockSimilar).toHaveBeenCalled(); // …while the background grow ran
+			// Next boundary: the grown song is the probe.
+			playSpy.mockClear();
+			player.next();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(playSpy).toHaveBeenCalledWith(grown);
+			assertNeverStopped();
+		});
+	});
+
+	describe('path 3 — same-uid re-drive brake (haltRunawayRecovery)', () => {
+		const drive = () =>
+			(player as unknown as { driveSrc(u: string, x: string): boolean }).driveSrc(
+				'netease:1',
+				'https://cdn.example/1.mp3'
+			);
+		it('keeps the flood cuts (prefetch aborted) but ends in the interlude when Downloads exist', async () => {
+			library.downloads = [d1];
+			player.current = mk('netease', '1', 'A', 'Loop');
+			player.queue = [player.current];
+			const aborted = { value: false };
+			(player as unknown as { prefetchController: AbortController | null }).prefetchController = {
+				abort: () => (aborted.value = true)
+			} as unknown as AbortController;
+			const playSpy = player.play as unknown as ReturnType<typeof vi.fn>;
+			playSpy.mockClear();
+			let braked = false;
+			for (let i = 0; i < 6; i++) if (!drive()) braked = true;
+			expect(braked).toBe(true);
+			await flush();
+			await flush();
+			expect(aborted.value).toBe(true); // the /api flood cut survives
+			expect(playSpy).toHaveBeenCalledWith(d1, { fresh: false });
+			expect(player.inInterlude).toBe(true);
+			assertNeverStopped();
+		});
+	});
+
+	describe('path 4 — audio error with NO current', () => {
+		it('pool empty → retrying', async () => {
+			player.current = null;
+			el.fire('error');
+			await flush();
+			expect(player.inRetrying).toBe(true);
+			assertNeverStopped();
+		});
+		it('Downloads present → interlude', async () => {
+			player.current = null;
+			library.downloads = [d1];
+			const playSpy = player.play as unknown as ReturnType<typeof vi.fn>;
+			playSpy.mockClear();
+			el.fire('error');
+			await flush();
+			expect(playSpy).toHaveBeenCalledWith(d1, { fresh: false });
+			assertNeverStopped();
+		});
+	});
+
+	it('ACCEPTANCE 2: Downloads + an all-source 403 storm → the pool carries the music, the probe retries the original queue after the cooldown, and recovery is automatic (zero user actions)', async () => {
+		vi.useFakeTimers();
+		const q = ['a', 'b', 'c', 'd', 'e', 'f'].map((s) => mk('netease', s, 'X', s.toUpperCase()));
+		player.queue = q;
+		player.current = q[0];
+		library.downloads = [d1, d2];
+		const playSpy = player.play as unknown as ReturnType<typeof vi.fn>;
+		const runFallback = (t: Track) =>
+			(player as unknown as { runFallback(f: Track): Promise<void> }).runFallback(t);
+		// The storm: every song fails on every source until the systemic ceiling trips.
+		for (let i = 0; i < Player_SYSTEMIC_SKIP_CAP; i++) {
+			await runFallback(player.current!);
+			await vi.advanceTimersByTimeAsync(0);
+			assertNeverStopped();
+		}
+		expect(player.inInterlude).toBe(true);
+		expect(isPool(player.current!)).toBe(true); // music never stopped — a download is playing
+		// Sources recover; the cooldown elapses; the pool track ENDS on its own.
+		await vi.advanceTimersByTimeAsync(61_000);
+		playSpy.mockClear();
+		el.fire('ended');
+		await vi.advanceTimersByTimeAsync(0);
+		const probed = playSpy.mock.calls[0]?.[0] as Track | undefined;
+		expect(probed && !isPool(probed)).toBe(true); // the original queue is probed
+		el.fire('playing'); // the probe track produced real audio
+		expect(player.inInterlude).toBe(false); // seamlessly back on the original queue
+		expect(player.queue.map((t) => t.uid)).toEqual(q.map((t) => t.uid));
+		assertNeverStopped();
+	});
+
+	it('GREP GATE: player.svelte.ts never assigns the playbackStopped key on any failure path', () => {
+		const src = readFileSync(resolve(__dirname, 'player.svelte.ts'), 'utf8');
+		const code = src
+			.split('\n')
+			.filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l))
+			.join('\n');
+		// Comparisons that CLEAR a stale value are fine; any assignment/emission of the key is not.
+		expect(code).not.toMatch(/(?<![=!<>])=\s*['"]toast\.playbackStopped['"]/);
+		expect(code).not.toMatch(/msg:\s*['"]toast\.playbackStopped['"]/);
+	});
+});
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+// PLAY-TRUTH (Hector 2026-11-30 20:51): "the play/pause button have to be real to status".
+// ⏸ only while sound is really coming out; NowPlaying/Nowbar (player.playing) and the Media
+// Session playbackState read the same derivation.
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+describe('PLAYSTATE-ICON PLAY-TRUTH: ⏸ only while sound really comes out (Hector 2026-11-30)', () => {
+	const glyph = () => (player.playing ? 'pause' : 'play');
+	let el: ReturnType<typeof makeFakeAudio> & { ended: boolean };
+	let ms: { playbackState: string; metadata: unknown; setActionHandler(): void; setPositionState(): void };
+
+	beforeEach(() => {
+		ms = { playbackState: 'none', metadata: null, setActionHandler() {}, setPositionState() {} };
+		vi.stubGlobal('navigator', { onLine: true, mediaSession: ms });
+		mockTryFallback.mockReset();
+		mockTryFallback.mockResolvedValue(null);
+		library.downloads = [];
+		el = Object.assign(makeFakeAudio(), { ended: false });
+		el.duration = 200;
+		player.current = mk('netease', 'np', 'A', 'Now');
+		player.queue = [player.current];
+		player.attach(el as unknown as HTMLAudioElement);
+		(player as unknown as { audibleSinceSrc: boolean }).audibleSinceSrc = false;
+		(player as unknown as { setSrcKind(k: string): void }).setSrcKind('url');
+	});
+	afterEach(() => vi.useRealTimers());
+
+	it('(a) resolve throws → ▶ (glyph AND Media Session)', async () => {
+		(player.play as unknown as { mockRestore(): void }).mockRestore?.();
+		mockEnsure.mockImplementation(async (t: Track) => explodingResolve(t));
+		el.paused = false; // the element's intent survived from an earlier play()
+		await player.play(player.current!);
+		await flush();
+		expect(glyph()).toBe('play');
+		expect(ms.playbackState).toBe('paused');
+	});
+
+	it('(b) unpaused but NO `playing` event → never ⏸, even as the watchdog window passes', async () => {
+		vi.useFakeTimers();
+		el.paused = false;
+		el.fire('play');
+		expect(glyph()).toBe('play');
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(glyph()).toBe('play');
+	});
+
+	it('(b2) sounded, then the playhead froze past the window (stalled/dead src, no events) → ▶ on the glyph and the lock screen', async () => {
+		vi.useFakeTimers();
+		el.paused = false;
+		el.fire('play');
+		el.fire('playing');
+		el.currentTime = 12;
+		el.fire('timeupdate');
+		expect(glyph()).toBe('pause');
+		await vi.advanceTimersByTimeAsync(4100); // no event at all, playhead stuck at 12
+		expect(glyph()).toBe('play');
+		expect(ms.playbackState).toBe('paused');
+	});
+
+	it('(c) error-stop → ▶ immediately and Media Session = paused', () => {
+		el.paused = false;
+		el.fire('play');
+		el.fire('playing');
+		expect(glyph()).toBe('pause');
+		el.fire('error');
+		expect(glyph()).toBe('play');
+		expect(ms.playbackState).toBe('paused');
+	});
+
+	it('(d) really playing (playing event + advancing playhead) → ⏸, and it stays ⏸ across windows', async () => {
+		vi.useFakeTimers();
+		el.paused = false;
+		el.fire('play');
+		el.fire('playing');
+		expect(glyph()).toBe('pause');
+		expect(ms.playbackState).toBe('playing');
+		for (let t = 1; t <= 12; t++) {
+			el.currentTime = t;
+			el.fire('timeupdate');
+			await vi.advanceTimersByTimeAsync(1000);
+		}
+		expect(glyph()).toBe('pause');
+		expect(ms.playbackState).toBe('playing');
+	});
+
+	it('a NEW src drops ⏸ until its own `playing`', () => {
+		el.paused = false;
+		el.fire('playing');
+		expect(glyph()).toBe('pause');
+		(player as unknown as { driveSrc(u: string, x: string): boolean }).driveSrc('netease:next', 'https://cdn/next.mp3');
+		el.fire('timeupdate');
+		expect(glyph()).toBe('play');
+		el.fire('playing');
+		expect(glyph()).toBe('pause');
+	});
+
+	it('tapping the ▶ of a STUCK unpaused element revives it instead of silently pausing', async () => {
+		vi.useFakeTimers();
+		el.paused = false;
+		el.fire('playing');
+		(player as unknown as { armedUid: string | null }).armedUid = player.current!.uid;
+		(player as unknown as { srcSetAt: number }).srcSetAt = Date.now();
+		await vi.advanceTimersByTimeAsync(4100);
+		expect(glyph()).toBe('play');
+		mockEnsure.mockClear();
+		mockEnsure.mockImplementation(() => new Promise<Track>(() => {}));
+		player.toggle();
+		expect(el.pause).not.toHaveBeenCalled();
+		expect(mockEnsure).toHaveBeenCalled(); // in-place re-resolve (same song, same position)
+	});
+});
+
+// openmusic-tubehaus-resolver (2026-12-06) — chain item (e): the downloaded copy is ALWAYS first,
+// ahead of every edge tier (TubeHaus included). TubeHaus lives behind /api/ytmusic/stream on the
+// edge, so "downloaded wins over TubeHaus" means: a downloaded ytmusic song never resolves a
+// stream URL and never touches /api/ytmusic/stream at all — it plays its local blob.
+describe('TUBEHAUS CHAIN (e) — a downloaded copy beats every edge resolver tier', () => {
+	let el: ReturnType<typeof makeFakeAudio>;
+	beforeEach(() => {
+		// the REAL play() (the top-level beforeEach mocks it), headless — same setup as the prefetch suites
+		(player.play as unknown as { mockRestore(): void }).mockRestore?.();
+		mockEnsure.mockReset();
+		player.current = null;
+		player.queue = [];
+		vi.stubGlobal('navigator', {
+			onLine: true,
+			mediaSession: { metadata: null, playbackState: 'none', setPositionState() {}, setActionHandler() {} }
+		});
+		vi.stubGlobal('MediaMetadata', FakeMediaMetadata);
+		vi.spyOn(library, 'adoptCover').mockImplementation(() => {});
+		el = makeFakeAudio();
+		player.attach(el as unknown as HTMLAudioElement);
+	});
+
+	it('a downloaded ytmusic track plays its blob: no ensureTrackDetails, no /api/ytmusic/stream fetch', async () => {
+		const fetchSpy = vi.fn(async (_u: unknown) => {
+			throw new Error('network must not be touched for a downloaded song');
+		});
+		vi.stubGlobal('fetch', fetchSpy);
+		const yt: Track = { ...stub('ytmusic', 'dQw4w9WgXcQ', 'Rick Astley', 'Never Gonna Give You Up') };
+		vi.spyOn(library, 'downloadUidFor').mockImplementation((t: Track) => (t.uid === yt.uid ? yt.uid : null));
+		mockBlobGet.mockResolvedValue(new Blob(['local-aac-bytes']));
+		player.queue = [yt];
+
+		await player.play(yt, { fresh: false });
+		await flush();
+
+		expect(mockBlobGet).toHaveBeenCalledWith(yt.uid);
+		// No PLAY-PATH resolve (the one that produces the stream URL → /api/ytmusic/stream → edge
+		// tiers). The only resolve allowed is the out-of-band lyrics backfill, which never sets src.
+		const streamResolves = mockEnsure.mock.calls.filter(
+			(c) => !(c[0] as Track & { lrcUnresolved?: boolean })?.lrcUnresolved
+		);
+		expect(streamResolves).toHaveLength(0);
+		expect(fetchSpy.mock.calls.some(([u]) => String(u).includes('/api/ytmusic/stream'))).toBe(false);
+		expect(String(el.src).startsWith('blob:')).toBe(true); // the local file, not a stream URL
 	});
 });

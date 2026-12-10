@@ -9,26 +9,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1992_US = {
-  id: 'soy-1992-us',
-  title: '1992 美國年選',
-  titleEn: 'United States 1992',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1992,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_1992_HK = {
-  id: 'soy-1992-hk',
-  title: '1992 香港年選',
-  titleEn: 'Hong Kong 1992',
-  description: '香港電台 十大中文金曲獎',
-  free: true,
-  year: 1992,
-  country: 'Hong Kong'
-} as const;
-
 export const SOY_1992: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Boyz II Men", title: "End of the Road", note: "#1 Billboard 年終" },

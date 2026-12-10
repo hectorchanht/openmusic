@@ -11,46 +11,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_2023_US = {
-  id: 'soy-2023-us',
-  title: '2023 美國年選',
-  titleEn: 'United States 2023',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 2023,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_2023_HK = {
-  id: 'soy-2023-hk',
-  title: '2023 香港年選',
-  titleEn: 'Hong Kong 2023',
-  description: '叱咤樂壇流行榜 專業推介．叱咤十大',
-  free: true,
-  year: 2023,
-  country: 'Hong Kong'
-} as const;
-
-export const PACK_META_SOY_2023_FR = {
-  id: 'soy-2023-fr',
-  title: '2023 SNEP 法國年終單曲榜',
-  titleEn: 'France 2023',
-  description: 'SNEP 法國年終單曲榜',
-  free: true,
-  year: 2023,
-  country: 'France'
-} as const;
-
-export const PACK_META_SOY_2023_IT = {
-  id: 'soy-2023-it',
-  title: '2023 FIMI 意大利年終單曲榜',
-  titleEn: 'Italy 2023',
-  description: 'FIMI 意大利年終單曲榜',
-  free: true,
-  year: 2023,
-  country: 'Italy'
-} as const;
-
 export const SOY_2023: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Morgan Wallen", title: "Last Night", note: "#1 Billboard 年終" },

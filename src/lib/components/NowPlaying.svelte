@@ -5,7 +5,8 @@
 	import { fly, fade } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
 	import { cubicOut } from 'svelte/easing';
 	import { goto } from '$app/navigation';
-	import { ChevronDown, MoreVertical, Heart, Clapperboard, Info, SkipBack, SkipForward, Play, Pause, Moon, ListMusic, MicVocal, MessageCircle, Sparkles, VolumeX, Volume1, Volume2, SlidersHorizontal, Gamepad2 } from '@lucide/svelte';
+	import BoostButton from '$lib/components/BoostButton.svelte';
+	import { ChevronDown, MoreVertical, Heart, Clapperboard, Info, SkipBack, SkipForward, Play, Pause, Moon, ListMusic, MicVocal, MessageCircle, Sparkles, VolumeX, Volume1, Volume2, SlidersHorizontal, Gamepad2, BookOpenText } from '@lucide/svelte';
 	import { player, fmtTime } from '$lib/stores/player.svelte';
 	import { sleepTimer } from '$lib/stores/sleepTimer.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
@@ -14,6 +15,7 @@
 	import { overlays } from '$lib/stores/overlays.svelte';
 	// quick-260926-qat: the lyrics timing row's "bring into view" counter (see the effect below).
 	import { lyricSyncRequest } from '$lib/stores/lyric-offset.svelte';
+	import { npTabRequest, npTabTarget, takePendingNpTab } from '$lib/stores/np-tab.svelte';
 	import { t, tMaybeKey } from '$lib/i18n';
 	// Gap 4 (26-10): the LAZY on-demand cross-source variant fetch (26-08) fed to the per-row
 	// version picker — fired ONLY on a trigger tap, never on list render (T-26-10-02).
@@ -79,7 +81,10 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	// resolved-cover map, the sheet state, and the two shared overlay openers).
 	import NpUpNext from '$lib/components/NpUpNext.svelte';
 	import NpLyrics from '$lib/components/NpLyrics.svelte';
+	// openmusic-genius-annotations: the lyrics MEANING layer, swapped in place of the synced pane.
+	import NpMeanings from '$lib/components/NpMeanings.svelte';
 	import NpGame from '$lib/components/NpGame.svelte';
+	import { sheetPinnedByGame } from '$lib/services/songbeat-scroll-lock';
 	import NpRelated from '$lib/components/NpRelated.svelte';
 	// quick-260926-nsz: per-song comments — the 3rd tab on a phone, and the Comments | Related
 	// toggle of the third column at >=1280px.
@@ -94,11 +99,16 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	import { upNextPaneOpen } from '$lib/services/upnext-scroll';
 
 	type Tab = 'queue' | 'lyrics' | 'comments' | 'related' | 'about' | 'game';
-	let tab = $state<Tab>('lyrics');
+	// quick-261207-sblink: a request raised before this mount (the `?game=songbeat` deep link) is the
+	// opening tab; otherwise lyrics as before.
+	const openedOn = untrack(() => takePendingNpTab());
+	let tab = $state<Tab>(openedOn ?? 'lyrics');
 	// quick-260926-qat: PLAIN field (nothing renders it). Snapshot at mount so a request raised while
 	// this component was unmounted (menu opened from the Nowbar / a list row) is not replayed on the
 	// next expand; `tab` already defaults to 'lyrics' on mount, so the row is on screen anyway.
 	let seenSyncReq = lyricSyncRequest();
+	// quick-261006-44u: same mount snapshot for the track menu's View comments / View related request.
+	let seenTabReq = npTabRequest();
 
 	// quick-260919-np3 — the desktop three-up breakpoint.
 	//
@@ -155,6 +165,10 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	// Columns on screen at rest (the sheet stays 'closed' with them visible), so tab taps switch a
 	// column instead of moving the sheet. `wide` implies `mid`.
 	const split = $derived(wide || mid);
+	// quick-261130-sbpin (Hector 2026-11-23: "pin to top and no scroll"): while Song Beat's scroll
+	// LOCK is on, the phone sheet is pinned FULL (game at the top of the screen) and no sheet
+	// gesture moves it. Release = the lock toggle, a round end, or leaving the game tab.
+	let gameLocked = $state(false);
 	// shuffle/repeat moved to the store (gte) so the audio `ended` handler + next() can read
 	// them. The transport buttons below bind to player.shuffle / player.repeatMode directly.
 
@@ -190,6 +204,17 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	let menuOpen = $state(false);
 	// quick-261120-lsheet: the lyrics settings sheet (lyrics tab's sliders button).
 	let lyricsSheetOpen = $state(false);
+	// openmusic-genius-annotations: Meanings mode. In place (no new tab/route): the lyrics pane
+	// swaps to NpMeanings and, on a phone, the sheet opens to `full` so the cover collapses to the
+	// pinned top Nowbar and the long lyrics+meanings get the room. A second tap returns to synced lyrics.
+	let meanings = $state(false);
+	function toggleMeanings() {
+		meanings = !meanings;
+		if (!meanings || split) return;
+		tab = 'lyrics';
+		sheetState = 'full';
+		sheetDragY = offsetFor('full');
+	}
 	function openMenu(t: Track | null) {
 		menuTrack = t;
 		menuOpen = !!t;
@@ -661,6 +686,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	}
 	function npTopMove(e: PointerEvent) {
 		if (!dragArmed) return;
+		if (sheetPinned) return; // quick-261130-sbpin: locked game — no drag claims the sheet
 		const dy = e.clientY - startY;
 		const dx = e.clientX - startX;
 		// Axis-dominance claim (D-05): vertical wins ONLY after the slop threshold AND when the vertical
@@ -748,7 +774,13 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	// resting peek height). The grip AND the subnav row both drive this via the same
 	// gripDown/gripMove/gripUp pointer handlers. Mirrors the old live-drag idiom.
 	type SheetState = 'closed' | 'half' | 'full';
-	let sheetState = $state<SheetState>('closed');
+	// quick-261207-sblink: opened on a requested tab → its pane is on screen (half), the same move
+	// selectTab makes from closed; on split layouts the columns are already visible.
+	let sheetState = $state<SheetState>(untrack(() => (openedOn && !split ? 'half' : 'closed')));
+	const sheetPinned = $derived(sheetPinnedByGame(gameLocked, tab === 'game', split));
+	$effect(() => {
+		if (sheetPinned && sheetState !== 'full') sheetState = 'full';
+	});
 
 	// quick-260926-pb0: load the current track's comment thread so the Comments tab can show its
 	// count — one GET per track. NOT gated on the sheet: the tab bar is visible in every sheet state,
@@ -775,6 +807,20 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 		if (n === seenSyncReq) return;
 		seenSyncReq = n;
 		untrack(() => { if (!wide) selectTab('lyrics'); });
+	});
+	// quick-261006-44u: the track menu's View comments / View related shortcuts (np-tab store).
+	// Same shape as the lyric-timing request above: depends on the counter alone; the target
+	// and selectTab run untracked. Not skipped on wide — there `tab` IS the Comments | Related
+	// column toggle, and selectTab leaves the sheet alone when split.
+	$effect(() => {
+		const n = npTabRequest();
+		if (n === seenTabReq) return;
+		seenTabReq = n;
+		untrack(() => {
+			takePendingNpTab(); // consumed here, so a later open does not replay it (quick-261207-sblink)
+			const target = npTabTarget();
+			if (target) selectTab(target);
+		});
 	});
 	// The uid guard hides the previous song's count between a background track change and its load.
 	const commentBadge = $derived(
@@ -893,6 +939,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	}
 	function gripMove(e: PointerEvent) {
 		if (!gripActive) return;
+		if (sheetPinned) return; // quick-261130-sbpin: locked game — the sheet does not follow the finger
 		e.stopPropagation();
 		gripVel.sample(e.clientY, e.timeStamp);
 		gripMoved = e.clientY - gripStartY;
@@ -934,6 +981,12 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 				gripStartPlainButton = false;
 				gripStartPlainEl = null;
 				el?.click();
+				armGripClickSuppressor();
+				return;
+			}
+			// quick-261130-sbpin: a locked game keeps the sheet pinned FULL — the grip tap is inert.
+			if (sheetPinned) {
+				gripStartTab = null;
 				armGripClickSuppressor();
 				return;
 			}
@@ -1052,6 +1105,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	function gripKey(e: KeyboardEvent) {
 		if (e.key !== 'Enter') return;
 		e.preventDefault();
+		if (sheetPinned) return; // quick-261130-sbpin: locked game — the sheet stays pinned
 		sheetState = sheetState === 'closed' ? 'half' : sheetState === 'full' ? 'half' : 'closed';
 	}
 
@@ -1171,7 +1225,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 		     bottom-of-screen mini-player; tapping it collapses the sheet (returns to the
 		     full Now Playing view, sheet closed). The lower header (.bar) is hidden by CSS
 		     so the underlying NP chrome doesn't leak through. -->
-		<Nowbar variant="embed" onOpen={() => { sheetState = 'closed'; sheetDragY = offsetFor('closed'); }} />
+		<Nowbar variant="embed" onOpen={() => { if (sheetPinned) return; sheetState = 'closed'; sheetDragY = offsetFor('closed'); }} />
 	{/if}
 	<header class="bar">
 		<button class="icon" aria-label={t('nowplaying.collapse')} onclick={() => player.collapse()} use:tapBounce><ChevronDown /></button>
@@ -1249,7 +1303,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 			     non-null (an empty cell stays 'none'); the CURRENT cell is untouched (effectiveCover). -->
 			{#if prevCover}
 				<div class="cover-cell prev" use:lazyCover={{ track: prevCover, onResolved: onCoverResolved }}>
-					<CoverArt src={cellUrl(prevCover)} fallback={fallbackCover(prevCover)} loading="eager" />
+					<CoverArt src={cellUrl(prevCover)} fallback={fallbackCover(prevCover)} loading="eager" heal={prevCover} />
 				</div>
 			{:else}
 				<div class="cover-cell prev"></div>
@@ -1294,7 +1348,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 			</div>
 			{#if nextCover}
 				<div class="cover-cell next" use:lazyCover={{ track: nextCover, onResolved: onCoverResolved }}>
-					<CoverArt src={cellUrl(nextCover)} fallback={fallbackCover(nextCover)} loading="eager" />
+					<CoverArt src={cellUrl(nextCover)} fallback={fallbackCover(nextCover)} loading="eager" heal={nextCover} />
 				</div>
 			{:else}
 				<div class="cover-cell next"></div>
@@ -1318,6 +1372,12 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 				<div class="title" use:marquee in:fade={{ duration: xfadeMs }} out:fade={{ duration: xfadeMs }}>
 					<span class="marquee-inner">{player.current ? names.dnTitle(player.current.title, player.current.artist) : ''}</span>
 				</div>
+				{#if player.current && player.current.artist && player.current.title}
+					<!-- openmusic-boost-chart (locked §6 point of use): the fan boost (推) lives where the song
+					     is — a fixed-size pill with the live weekly count + own state, at the title row's end
+					     (before the MV icon). Never in the transport row (its five-slot balance is pinned). -->
+					<span class="np-boost"><BoostButton artist={player.current.artist} title={player.current.title} /></span>
+				{/if}
 				{#if canVideo}
 					<!-- quick-261024-mv3: the MV toggle is an ICON in the title row (Hector's
 					     placement): its margin-left:auto parks it at the row's end — on mobile
@@ -1500,7 +1560,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 			<div class="subnav heads" role="group"
 				onpointerdown={gripDown} onpointermove={gripMove} onpointerup={gripUp} onpointercancel={gripUp}>
 				<button aria-hidden="true" tabindex="-1" title={t('nowplaying.upNext')}><ListMusic size={20} /></button>
-				<span class="head-cell"><button aria-hidden="true" tabindex="-1" title={t('nowplaying.lyrics')}><MicVocal size={20} /></button><button class="lyr-set" aria-label={t('lyricsSettings.title')} title={t('lyricsSettings.title')} onclick={() => (lyricsSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button></span>
+				<span class="head-cell"><button aria-hidden="true" tabindex="-1" title={t('nowplaying.lyrics')}><MicVocal size={20} /></button><button class="lyr-set" class:on={meanings} aria-pressed={meanings} aria-label={t('meanings.toggle')} title={t('meanings.toggle')} onclick={toggleMeanings} use:tapBounce><BookOpenText size={20} /></button><button class="lyr-set" aria-label={t('lyricsSettings.title')} title={t('lyricsSettings.title')} onclick={() => (lyricsSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button></span>
 				<span class="pair">
 					<!-- quick-261102-s5t: the active column was class-only (visual); aria-pressed exposes it. -->
 					<button data-tab="comments" aria-label={t('nowplaying.comments')} title={t('nowplaying.comments')} class:active={tab === 'comments'} aria-pressed={tab === 'comments'} onclick={() => selectTab('comments')} use:tapBounce><MessageCircle size={20} />{#if commentBadge}<span class="count">{commentBadge}</span>{/if}</button>
@@ -1527,7 +1587,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 						<button data-tab="about" aria-label={t('nowplaying.about')} title={t('nowplaying.about')} class:active={tab === 'about'} aria-pressed={tab === 'about'} onclick={() => selectTab('about')} use:tapBounce><Info size={20} /></button>
 					{/if}
 					{#if tab === 'lyrics' || tab === 'queue'}
-						<button class="lyr-set" aria-label={t('lyricsSettings.title')} title={t('lyricsSettings.title')} onclick={() => (lyricsSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button>
+						<button class="lyr-set" class:on={meanings} aria-pressed={meanings} aria-label={t('meanings.toggle')} title={t('meanings.toggle')} onclick={toggleMeanings} use:tapBounce><BookOpenText size={20} /></button><button class="lyr-set" aria-label={t('lyricsSettings.title')} title={t('lyricsSettings.title')} onclick={() => (lyricsSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button>
 					{/if}
 				</span>
 			</div>
@@ -1545,7 +1605,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 					<button role="tab" id="np-tab-about" aria-selected={tab === 'about'} tabindex={tab === 'about' ? 0 : -1} data-tab="about" aria-label={t('nowplaying.about')} title={t('nowplaying.about')} class:active={tab === 'about'} onclick={() => selectTab('about')} use:tapBounce><Info size={20} /></button>
 				{/if}
 				{#if tab === 'lyrics'}
-					<button class="lyr-set" aria-label={t('lyricsSettings.title')} title={t('lyricsSettings.title')} onclick={() => (lyricsSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button>
+					<button class="lyr-set" class:on={meanings} aria-pressed={meanings} aria-label={t('meanings.toggle')} title={t('meanings.toggle')} onclick={toggleMeanings} use:tapBounce><BookOpenText size={20} /></button><button class="lyr-set" aria-label={t('lyricsSettings.title')} title={t('lyricsSettings.title')} onclick={() => (lyricsSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button>
 				{/if}
 			</div>
 		{/if}
@@ -1570,7 +1630,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 		{#snippet lyricsPane()}
 			<!-- quick-260926-m72: `wide` is no longer passed — the lyrics anchor is the same
 			     settings.lyricsAnchor percent in every sheet state on phone and desktop. -->
-			<NpLyrics {sheetState} />
+			{#if meanings}<NpMeanings />{:else}<NpLyrics {sheetState} />{/if}
 		{/snippet}
 		{#snippet relatedPane()}
 			<NpRelated {resolvedCovers} onMenu={openMenu} />
@@ -1583,7 +1643,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 		{/snippet}
 		{#snippet gamePane()}
 			<!-- quick-261121-beat: Song Beat — the game's results card exits back to lyrics. -->
-			<NpGame onExit={() => selectTab('lyrics')} />
+			<NpGame onExit={() => selectTab('lyrics')} onLockChange={(v) => (gameLocked = v)} />
 		{/snippet}
 
 		{#if wide}
@@ -1755,6 +1815,8 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	   but applies to the resting strip so the post-swap repaint does not animate. */
 	@media (prefers-reduced-motion: reduce) { .cover-strip { transition: none; } }
 	:global(:root[data-reduce-motion]) .cover-strip { transition: none; }
+	.np-boost { flex: none; margin-inline-start: auto; display: inline-flex; align-items: center; }
+	.title-row .np-boost ~ .mv-icon, .title-row .np-boost ~ .np-vol { margin-inline-start: 0; }
 	.meta { margin: 0px 0px 12px; transition: margin 0.32s cubic-bezier(.22,1,.36,1); display: flex; flex-direction: column; align-items: flex-start; gap: 0px; }
 	/* Reflow (sheet half/full): cover becomes a full-bleed YT-Music banner that the
 	   header overlaps at the top and the meta overlaps at the bottom. */
@@ -1931,6 +1993,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	   heads grid it sits beside the inert lyrics heading, over the lyrics column. */
 	.subnav .head-cell { display: flex; align-items: center; justify-content: center; gap: 2px; }
 	.subnav button.lyr-set { color: var(--color-text-muted); }
+	.subnav button.lyr-set.on { color: var(--color-primary); }
 	.subnav button { position: relative; display: inline-flex; align-items: center; justify-content: center; background: none; border: none; color: var(--color-text-muted); font-size: 0.8125rem; min-height: 44px; padding: 8px 12px; /* quick-261102-t5k: 40 -> 44 */ cursor: pointer; border-bottom: 2px solid transparent; }
 	.subnav button.active { color: var(--color-text); border-bottom-color: var(--color-primary); }
 	.subnav .count { position: absolute; top: 2px; inset-inline-end: 0; line-height: 1.2; padding: 1px 6px; border-radius: 999px; background: var(--color-surface); color: var(--color-text-muted); font-size: 0.6875rem; font-variant-numeric: tabular-nums; }

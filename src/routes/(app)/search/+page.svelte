@@ -2,15 +2,15 @@
 	import { onDestroy, onMount, tick } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { searchAll } from '$lib/services/catalog';
+	import { searchView, hasExactMatch, EMPTY_DEADLINE_MS } from '$lib/services/search-view';
 	import { trackSearchMiss } from '$lib/analytics';
 	import { prewarmTrack } from '$lib/services/prewarm';
-	import { dedupeBest } from '$lib/services/dedupe';
-	import { rankPool } from '$lib/services/song-variant';
 	import { pinOwned } from '$lib/services/search-pin';
 	import { getInputDraft, setInputDraft, SEARCH_DRAFT } from '$lib/services/input-drafts';
 	import { library } from '$lib/stores/library.svelte';
-	import { scoreMatch } from '$lib/services/score-match';
-	import { computeSetContext, tokenizeQuery } from '$lib/services/score-context';
+	import { tokenizeQuery } from '$lib/services/score-context';
+	import { rankSearchResults } from '$lib/services/search-rank';
+	import type { FameIndex } from '$lib/services/fame';
 	// quick-260910-qwt: the shared row cover read (resolved → track.cover → the shared cache).
 	import { enrichArtist } from '$lib/services/lastfm';
 	import { deezerSearchTopN, type DeezerHit } from '$lib/services/deezer';
@@ -31,6 +31,7 @@
 	import {
 		mergeArtistTiles,
 		prioritizeArtistIntent,
+		deriveArtistTiles,
 		type ArtistTile
 	} from '$lib/services/artist-tiles';
 	import { player } from '$lib/stores/player.svelte';
@@ -98,6 +99,16 @@
 	const SKELETON_MIN_MS = 280;
 	let showFirstSkeleton = $state(false); // first-load skeleton visibility (dwell-floored)
 	let showMoreSkeleton = $state(false); // load-more skeleton visibility (dwell-floored)
+	// openmusic-pilot-fixes-2026-11-30 #4: EMPTY_DEADLINE_MS after a query starts, a zero-result
+	// search says "no results" (+ "still checking" while slow sources are out) instead of holding
+	// the skeleton until the slowest proxy gives up. searchView() is the one decision.
+	let pastEmptyDeadline = $state(false);
+	// the query whose results are on screen; the "no exact match" note is derived from it LIVE, so
+	// it shows as soon as the streamed partials are all near-misses (not only after the slowest
+	// source settles) and goes away if an exact hit streams in later.
+	let activeQ = $state('');
+	let exactMissQ = $derived(activeQ && results.length > 0 && !hasExactMatch(results, activeQ) ? activeQ : '');
+	let emptyDeadlineTimer: ReturnType<typeof setTimeout> | undefined;
 
 	// Resolve after the remainder of the dwell floor (0 if the floor already elapsed). A
 	// near-instant cache hit gets the full floor; a slow search (elapsed ≥ floor) resolves
@@ -258,6 +269,7 @@
 		// back to empty (onSuggestInput) — strip ?q= so the address bar stops naming a search that
 		// is no longer on screen. An empty value DELETES the param (the url-tab D-5 default rule).
 		committedQ = '';
+		activeQ = '';
 		syncTabUrl('q', '', '');
 	}
 
@@ -304,37 +316,12 @@
 	let artistTiles = $state<ArtistTile[]>([]);
 	let artistTilesFor = '';
 
-	function deriveArtistTiles(rows: Track[], query: string): ArtistTile[] {
-		if (!query.trim() || rows.length === 0) return [];
-		// Group by case-insensitive artist key; preserve the FIRST seen casing as the display
-		// name (the case the source actually returned).
-		const groups = new Map<string, { name: string; count: number; firstIdx: number }>();
-		rows.forEach((row, idx) => {
-			const display = (row.artist ?? '').trim();
-			if (!display) return;
-			const key = display.toLowerCase();
-			const existing = groups.get(key);
-			if (existing) existing.count++;
-			else groups.set(key, { name: display, count: 1, firstIdx: idx });
-		});
-		// Sort: track count desc (most-represented first); tie-break on first-seen order so the
-		// row mirrors the song-list relevance ranking when counts are equal.
-		const sorted = [...groups.values()].sort((a, b) =>
-			b.count - a.count || a.firstIdx - b.firstIdx
-		);
-		const tiles = sorted.map((g) => ({
-			name: g.name,
-			image: null,
-			trackCount: g.count,
-			canonical: null
-		}));
-		// quick-261024-cig: count alone put the queried artist's tile fifth behind
-		// high-row-count uploaders — the artist the query NAMES leads the row.
-		return prioritizeArtistIntent(tiles, tokenizeQuery(query));
-	}
+	// quick-261210-fame: the ARTISTS row derivation lives in artist-tiles.ts (deriveArtistTiles) —
+	// same fame signal as the song ranker (lastFame, set by rankList from the raw pool).
+	let lastFame: FameIndex | undefined;
 
 	async function refreshArtistTiles(query: string, rows: Track[]) {
-		const tiles = deriveArtistTiles(rows, query);
+		const tiles = deriveArtistTiles(rows, query, lastFame);
 		const tag = query.trim().toLowerCase();
 		artistTilesFor = tag;
 		artistTiles = tiles; // immediate paint with name + gradient fallback (zero-network)
@@ -386,6 +373,9 @@
 	// quick-261102-s0k: announce the count on every successful search (was silent when hasMore,
 	// and said "No more results." first when results fit one page). search.noMore stays on the
 	// visible end note only.
+	let view = $derived(
+		searchView({ searched, loading, showSkeleton: showFirstSkeleton, count: results.length, pastDeadline: pastEmptyDeadline })
+	);
 	let statusMsg = $derived(
 		showFirstSkeleton || loading
 			? t('search.searching')
@@ -426,15 +416,17 @@
 	// quick-261102-t7i (DECISIONS.md §4): THE pool ranker (song-variant rankPool) — official before
 	// variant, full length before clips, THEN scoreMatch with the set context — the same order the
 	// auto-pick and the VersionPicker consume. The page only truncates it.
-	function rankList(rows: Track[], query: string): Track[] {
-		const ctx = computeSetContext(rows, query);
-		const qObj = { artist: query, title: query };
+	// quick-261210-fame: rankList now takes the RAW interleaved pool — rankSearchResults (THE one
+	// search ranker, shared with voice) dedupes it and reads its cross-source fame for the tie-break.
+	function rankList(raw: Track[], query: string): Track[] {
+		const ranked = rankSearchResults(raw, query, settings.preferredSource);
+		lastFame = ranked.fame;
 		// STANDING RULE (Hector 2026-11-21, quick-261122-rules): downloaded / liked songs pin to the
 		// TOP of the results. Applied HERE — the one funnel every commit path (each streamed partial,
 		// the final merge, loadMore) runs through — so the pin holds from the first paint on. Song-
 		// level identity (likedUidFor / downloadUidFor), so another source's copy of an owned song
 		// pins too. Guarded by search-pin.test.ts + search-pin-wiring.test.ts.
-		return pinOwned(rankPool(rows, query, { score: (c) => scoreMatch(qObj, c, ctx) }), isOwnedSong);
+		return pinOwned(ranked.tracks, isOwnedSong);
 	}
 	function isOwnedSong(t: Track): boolean {
 		return library.isLikedTrack(t) || library.downloadUidFor(t) !== null;
@@ -513,6 +505,12 @@
 		showFirstSkeleton = true;
 		const startedAt = Date.now();
 		searched = true;
+		pastEmptyDeadline = false;
+		activeQ = kw;
+		clearTimeout(emptyDeadlineTimer);
+		emptyDeadlineTimer = setTimeout(() => {
+			if (myAc === ac) pastEmptyDeadline = true;
+		}, EMPTY_DEADLINE_MS);
 		try {
 			// D-06: stream partials so results render as each source settles. The first-load
 			// skeleton (showFirstSkeleton) yields to results once the dwell floor elapses.
@@ -522,10 +520,10 @@
 				if (myAc.signal.aborted || kw !== q.trim()) return;
 				// SRCH-01/D-02: re-sort by score INSIDE the race guard (Pitfall 3 — a superseded
 				// partial returns above before ever reaching here).
-				results = rankList(dedupeBest(partial.interleaved, settings.preferredSource), kw);
+				results = rankList(partial.interleaved, kw);
 			});
 			// Final value is authoritative — re-derive from the complete superset, then re-sort.
-			results = rankList(dedupeBest(interleaved, settings.preferredSource), kw);
+			results = rankList(interleaved, kw);
 			// kyf: derive artist tiles from the settled result set (race-guarded inside).
 			void refreshArtistTiles(kw, results);
 			// Reset pagination: assume more may exist whenever page 1 returned anything;
@@ -581,7 +579,7 @@
 			const { interleaved } = await searchAll(kw, next, {}, moreAc.signal);
 			// SRCH-01/D-02: re-sort the cumulative superset by score. rankList is pure; the
 			// race guard below still prevents a superseded batch from assigning to `results`.
-			const merged = rankList(dedupeBest(interleaved, settings.preferredSource), kw);
+			const merged = rankList(interleaved, kw);
 			// Race guard: user searched something else mid-fetch — bail without touching state.
 			if (kw !== q.trim()) return;
 			if (merged.length <= results.length) {
@@ -625,6 +623,7 @@
 			// put its ?q= back here too — the address bar names the query on screen and a reload
 			// re-runs it. On a matching ?q= link this re-writes the same value (harmless).
 			committedQ = searchSession.q;
+			activeQ = searchSession.q;
 			syncTabUrl('q', searchSession.q, '');
 			// quick-261122-rules: re-pin on tab-return — a song liked/downloaded since the search
 			// ran must sit on top of the restored list too (rank order otherwise untouched).
@@ -909,15 +908,26 @@
 	</li>
 {/snippet}
 
-{#if showFirstSkeleton}
+{#if view === 'skeleton'}
 	<!-- D-01: first-load skeleton. Gated on a dwell-floored flag (NOT raw `loading`/empty)
-	     so a D-04 cache HIT / fast settle can't collapse it below one paint frame. -->
+	     so a D-04 cache HIT / fast settle can't collapse it below one paint frame.
+	     openmusic-pilot-fixes #4: only while NOTHING has streamed in yet, and only until the
+	     empty deadline (searchView). -->
 	<ul class="list">
 		{@render skeletonRows(6)}
 	</ul>
-{:else if searched && !loading && results.length === 0}
-	<p class="muted">{t('search.empty')}</p>
+{:else if view === 'empty' || view === 'empty-pending'}
+	<div class="no-results">
+		<p class="no-results-title">{t('search.empty')}</p>
+		{#if view === 'empty-pending'}
+			<p class="muted still-checking"><span class="spin motion-always" aria-hidden="true"><LoaderCircle size={14} /></span>{t('search.stillChecking')}</p>
+		{/if}
+	</div>
 {:else}
+	{#if exactMissQ}
+		<!-- openmusic-pilot-fixes #4: a nonsense query comes back as fuzzy near-misses; say so. -->
+		<p class="muted no-exact">{t('search.noExact', { q: exactMissQ })}</p>
+	{/if}
 	{#if artistTiles.length}
 		<div class="artist-row">
 			<h2 class="artist-row-h">{t('search.artists')}</h2>
@@ -1059,6 +1069,11 @@
 	.spin { display: inline-flex; animation: spin 0.7s linear infinite; }
 	@keyframes spin { to { transform: rotate(360deg); } }
 	.muted { color: var(--color-text-muted); font-size: 0.875rem; }
+	/* openmusic-pilot-fixes #4: the empty state reads as an answer, not a stray hint line. */
+	.no-results { padding: 32px 8px; text-align: center; }
+	.no-results-title { margin: 0 0 8px; font-size: 1rem; font-weight: 600; color: var(--color-text); }
+	.still-checking { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+	.no-exact { margin: 4px 0 8px; }
 	.end-note { list-style: none; text-align: center; color: var(--color-text-muted); font-size: 0.75rem; padding: 16px 0 4px; }
 	/* kyf + ljl-followup: artist tiles row — round avatars above the song list. Every unique
 	   artist in the result set gets a tile; the row scrolls HORIZONTALLY (use:dragScroll on

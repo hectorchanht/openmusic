@@ -1,0 +1,34 @@
+# Daily YouTube live doctor — production-chain legs (openmusic-tubehaus-resolver).
+#
+# WHY: "assume YouTube will break" — a leg can die while the total still looks fine. The full
+# leg-by-leg doctor (search / direct VISIONOS / TubeHaus / live edge) runs on Mac32 and files board
+# tickets; this job is the second witness that needs no Mac: it checks the LIVE production chain
+# (search + /api/ytmusic/stream with 2 MB of real bytes) every day and turns red when it breaks.
+# Direct VISIONOS and TubeHaus are skipped here: a datacenter runner IP is not the edge's egress,
+# and TubeHaus is tailnet-only. Logic: scripts/yt-doctor.mjs (+ src/lib/services/yt-doctor.ts).
+name: YouTube doctor
+
+on:
+  schedule:
+    - cron: '41 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  yt-doctor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Live doctor (search + production edge)
+        run: node scripts/yt-doctor.mjs --skip visionos,tubehaus --no-ticket --json yt-doctor.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yt-doctor
+          path: yt-doctor.json

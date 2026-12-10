@@ -6,16 +6,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1972_US = {
-  id: 'soy-1972-us',
-  title: '1972 美國年選',
-  titleEn: 'United States 1972',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1972,
-  country: 'United States'
-} as const;
-
 export const SOY_1972: Record<string, PackSong[]> = {
   'United States': [
     { artist: "data-sort-value=\"Flack\"| Roberta Flack", title: "data-sort-value=\"&quot;First Time\"| \"The First Time Ever I Saw Your Face", note: "#1 Billboard 年終" },

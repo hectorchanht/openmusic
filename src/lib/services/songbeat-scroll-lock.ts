@@ -26,3 +26,12 @@ export function nextScrollLock(locked: boolean, ev: ScrollLockEvent): boolean {
 			return !locked;
 	}
 }
+
+// quick-261130-sbpin (Hector 2026-11-23, second flag: "pin to top and no scroll"). On the phone
+// layout the game lives in the Now Playing SHEET, which rests HALF open — locking only the panel
+// froze the game half off-screen. While locked on the game tab the sheet is pinned FULL (the game
+// at the top of the screen) and every sheet gesture is ignored, so nothing underneath can carry
+// the game away. Split layouts (two/three columns) have no moving sheet, so nothing to pin.
+export function sheetPinnedByGame(locked: boolean, onGameTab: boolean, split: boolean): boolean {
+	return locked && onGameTab && !split;
+}

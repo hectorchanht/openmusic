@@ -111,7 +111,9 @@ describe('chart generation — determinism + invariants (§4, §9)', () => {
 	it('a hold lane stays clear until holdEnd + 0.25s', () => {
 		// One sustained line (8s window, 4 chars → 0.5 chars/s) followed by dense lines.
 		const lines: LyricLine[] = [
-			{ time: 0, text: '長——音——' },
+			// Explicit end: the held note is human timing (sbtime: an untagged 2-syllable line
+			// before an 8s gap would now be read as a short line + an inferred interlude).
+			{ time: 0, text: '長——音——', end: 8 },
 			{ time: 8, text: '一二三四五六七八' },
 			{ time: 10, text: '九十甲乙丙丁戊己' }
 		];
@@ -357,10 +359,11 @@ describe('bests per mode (§5.4)', () => {
 
 describe('settings + chart cache (§7/§4.2)', () => {
 	it('settings roundtrip; garbage falls back per-field; calibration clamps', () => {
-		const s = parseSongBeatSettings(serializeSongBeatSettings({ skin: 'round', difficulty: 'hell', challenge: true, approachSec: 1.25, calibrationMs: 999, mirror: true }));
+		const s = parseSongBeatSettings(serializeSongBeatSettings({ skin: 'round', difficulty: 'hell', challenge: true, approachSec: 1.25, calibrationMs: 999, mirror: true, musicOnly: true }));
 		expect(s.skin).toBe('round');
 		expect(s.difficulty).toBe('hell');
 		expect(s.challenge).toBe(true);
+		expect(s.musicOnly).toBe(true);
 		expect(s.calibrationMs).toBe(150);
 		expect(parseSongBeatSettings('not json').difficulty).toBe('standard');
 		expect(parseSongBeatSettings(null).challenge).toBe(false);

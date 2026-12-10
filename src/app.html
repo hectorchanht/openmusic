@@ -60,13 +60,51 @@
 </head>
 
 <body data-sveltekit-preload-data="hover">
+	<!-- openmusic-pilot-fixes-2026-11-30 #3: the boot splash. The shell is ssr=false, so until the
+	     JS bundle boots the page has NO markup — the pilot saw ~5s of blank dark screen on a cold
+	     Android start. This block is plain HTML + inline CSS, so it paints on the FIRST frame, before
+	     any script; src/lib/services/splash.ts fades it out once the root layout has mounted.
+	     Pinned by src/lib/services/splash.test.ts. -->
+	<div id="om-splash" role="status" aria-live="polite" aria-label="OpenMusic">
+		<style>
+			#om-splash { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-content: center; justify-items: center; gap: 18px; background: #0b0b0f; color: #f2f2f5; font: 600 1.25rem/1.2 system-ui, sans-serif; transition: opacity 0.2s ease; }
+			#om-splash.om-splash-out { opacity: 0; pointer-events: none; }
+			#om-splash img { width: 72px; height: 72px; }
+			#om-splash .om-splash-bar { position: relative; width: 120px; height: 3px; border-radius: 3px; overflow: hidden; background: rgba(255,255,255,0.12); }
+			#om-splash .om-splash-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: 3px; background: #0abab5; animation: om-splash-run 1.1s ease-in-out infinite; }
+			@keyframes om-splash-run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+			@media (prefers-reduced-motion: reduce) { #om-splash .om-splash-bar::after { animation: none; width: 100%; opacity: 0.6; } }
+		</style>
+		<img src="/favicon.svg" alt="" width="72" height="72" />
+		<span>OpenMusic</span>
+		<span class="om-splash-bar" aria-hidden="true"></span>
+	</div>
 	<div style="display: contents">%sveltekit.body%</div>
 <!-- Dawn Analytics (PostHog, anonymous, opt-out supported) -->
 <script>
 /* Dawn Game Analytics — shared fleet module (SINGLE SOURCE, do not fork per game).
- * Standard: ~/workspace/dawn-game-analytics-standard.md (v1)
+ * Canonical source: github.com/hectorchanht/dawn-analytics browser/dawn-analytics.js
+ * (inline THIS file byte-for-byte; `node scripts/check-inline.mjs <file>` proves a copy is current).
+ * Standard: ~/workspace/dawn-game-analytics-standard.md (v1.1)
  * Design: hand-rolled PostHog capture-API client. No autocapture, no session
  * recording, no person profiles, no cookies. Anonymous UUID only.
+ * Pseudonymous guardrails (Hector 2026-11-20 ruling, v1.2.0), pinned by
+ * test/browser-guardrails.test.ts in the canonical repo:
+ *   - the ID is a random UUID, never bound to an account: there is no
+ *     identify, every event sets $process_person_profile:false, and caller
+ *     props starting with '$' are dropped (no $set / $identify smuggling);
+ *   - no IP stored: every event carries $ip:'0.0.0.0' + $geoip_disable:true,
+ *     so PostHog ingestion never writes the request IP into the event;
+ *   - resettable: DA.resetId() swaps in a fresh random ID (a new person);
+ *   - opt-out (DA.setOptOut) and Do-Not-Track stop collection entirely.
+ * Client error capture (v1.3.0, on by default, opt out per product with
+ * DA.init({ errors: false })): uncaught errors and unhandled promise
+ * rejections each become ONE `error` event — error_kind, message, source
+ * file, line, col, page path. No stack; quoted text, e-mail addresses, long
+ * numbers and URL queries are stripped from the message; paths carry no
+ * query or fragment. At most 5 per page load, the same error once. Pinned by
+ * test/browser-errors.test.ts. Listeners are added, never assigned, so a
+ * product's own window.onerror keeps working.
  * If PH_KEY is empty the module is a silent no-op (games must never break
  * because analytics is unconfigured or blocked).
  *
@@ -102,8 +140,12 @@
     anonId: '',
     isReturning: false,
     queue: [],
-    timer: null
+    timer: null,
+    errorsSent: 0,
+    errorSeen: {}
   };
+
+  var MAX_ERRORS = 5; // error events per page load
 
   function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
@@ -147,8 +189,22 @@
       is_returning: state.isReturning,
       platform: platform(),
       $lib: 'dawn-analytics',
-      $lib_version: '1.1.0'
+      $lib_version: '1.3.0',
+      // Guardrails — see header. A non-empty $ip is kept by PostHog ingestion
+      // instead of the request IP (null/'' would be overwritten).
+      $ip: '0.0.0.0',
+      $geoip_disable: true,
+      $process_person_profile: false
     };
+  }
+
+  // Caller props may never set PostHog reserved ($-prefixed) keys: that is how
+  // an IP, a person property or an identify could be smuggled in.
+  function mergeProps(p, props) {
+    if (props) for (var k in props) {
+      if (Object.prototype.hasOwnProperty.call(props, k) && k.charAt(0) !== '$') p[k] = props[k];
+    }
+    return p;
   }
 
   function send(events) {
@@ -187,10 +243,78 @@
     if (!state.inited) return;
     if (optedOut()) { state.enabled = false; return; }
     if (!state.enabled) return;
-    var p = baseProps();
-    if (props) for (var k in props) if (Object.prototype.hasOwnProperty.call(props, k)) p[k] = props[k];
+    var p = mergeProps(baseProps(), props);
     state.queue.push({ event: event, properties: p, timestamp: new Date().toISOString() });
     if (state.queue.length >= 10) flush();
+  }
+
+  // ---- client error capture (v1.3.0) ----
+  // No PII: what a user typed reaches error messages through quoted
+  // snippets (JSON.parse, validation), so every quoted run goes; so do
+  // e-mail addresses, numbers of 5+ digits (amounts, ids) and URL queries.
+  function scrub(msg) {
+    return String(msg)
+      .replace(/^Uncaught (\(in promise\) )?/, '')
+      .replace(/"[^"]*"|'[^']*'|`[^`]*`/g, '"..."')
+      .replace(/[^\s@"'`]+@[^\s@"'`]+\.[a-z]{2,}/gi, '[email]')
+      .replace(/(https?:\/\/[^\s?#"'`]*)[?#][^\s"'`]*/gi, '$1')
+      .replace(/\d{5,}/g, '#')
+      .slice(0, 200);
+  }
+
+  // Same-origin file → its path; another origin → origin + path. Never a
+  // query or fragment (tokens live there).
+  function where(url) {
+    if (!url) return '';
+    try {
+      var u = new URL(String(url), location.href);
+      return u.origin === location.origin ? u.pathname : u.origin + u.pathname;
+    } catch (e) { return ''; }
+  }
+
+  function describeReason(r) {
+    if (r instanceof Error || (r && typeof r === 'object' && 'message' in r && 'name' in r)) {
+      return (r.name ? r.name + ': ' : '') + r.message;
+    }
+    if (typeof r === 'string') return r;
+    return 'non-error rejection';
+  }
+
+  function captureError(kind, message, source, line, col) {
+    if (state.errorsSent >= MAX_ERRORS) return;
+    var msg = scrub(message);
+    var src = where(source);
+    var key = kind + '|' + msg + '|' + src + '|' + line;
+    if (state.errorSeen[key]) return;
+    state.errorSeen[key] = 1;
+    state.errorsSent++;
+    track('error', {
+      error_kind: kind,
+      message: msg,
+      source: src,
+      line: typeof line === 'number' ? line : 0,
+      col: typeof col === 'number' ? col : 0,
+      page_path: location.pathname
+    });
+    flush(); // now: the page may be about to die
+  }
+
+  function onError(e) {
+    try {
+      // Script errors are ErrorEvents; a bare Event (a resource that failed
+      // to load, a synthetic dispatch) is not a client JS error.
+      if (!e || typeof e.message !== 'string' || !e.message && !e.error) return;
+      var m = e.error ? describeReason(e.error) : e.message;
+      captureError('error', m, e.filename, e.lineno, e.colno);
+    } catch (x) {}
+  }
+
+  function onRejection(e) {
+    try {
+      var m;
+      try { m = describeReason(e && e.reason); } catch (x) { m = 'unreadable rejection'; }
+      captureError('rejection', m, '', 0, 0);
+    } catch (x) {}
   }
 
   function init(opts) {
@@ -224,14 +348,21 @@
 
     state.timer = setInterval(flush, 5000);
 
+    if (opts.errors !== false) {
+      window.addEventListener('error', onError);
+      window.addEventListener('unhandledrejection', onRejection);
+    }
+
     function endSession() {
       if (!state.enabled) return;
-      state.enabled = false;
       var dur = Math.round((Date.now() - state.startedAt) / 1000);
       var p = baseProps();
       p.duration_bucket = bucket(dur);
       state.queue.push({ event: 'session_end', properties: p, timestamp: new Date().toISOString() });
+      // v1.2.0: flush BEFORE disabling — v1.1.0 disabled first, so flush()
+      // returned early and session_end (plus anything queued) was never sent.
       flush();
+      state.enabled = false;
     }
     window.addEventListener('pagehide', endSession);
     document.addEventListener('visibilitychange', function () {
@@ -253,10 +384,26 @@
     }
   }
 
+  // "Reset my anonymous ID": everything after this counts as a NEW person.
+  // Pending events still go out under the old ID first; the old ID is then
+  // never sent again (it was never linked to anything, so nothing to unlink).
+  // Returns the new ID, or '' when collection is off.
+  function resetId() {
+    flush();
+    if (!state.enabled) { lsDel(LS_ANON); return ''; }
+    state.anonId = uuid();
+    lsSet(LS_ANON, state.anonId);
+    state.isReturning = false;
+    state.sessionId = uuid();
+    state.startedAt = Date.now();
+    return state.anonId;
+  }
+
   window.DA = {
     init: init,
     track: track,
     setOptOut: setOptOut,
+    resetId: resetId,
     flush: flush,
     _state: state // exposed for probes/tests only
   };

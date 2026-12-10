@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
 	library: {
 		beginDownload: vi.fn((_uid: string) => {}),
 		endDownload: vi.fn((_uid: string) => {}),
+		removeDownload: vi.fn((_uid: string, _o?: { deleteFile?: boolean }) => {}),
 		addDownload: vi.fn((_t: unknown) => {}),
 		// quick-261007-abq: quality-metadata refresh after a replace download.
 		updateDownloadQuality: vi.fn((_uid: string, _q: unknown) => {}),
@@ -122,7 +123,6 @@ vi.mock('$lib/services/hls', async (orig) => ({
 
 import {
 	downloadTrack,
-	downloadTrackWithDonor,
 	downloadFromDonor,
 	donorMatchesTier,
 	donorRank,
@@ -173,6 +173,7 @@ function stubFetchReject() {
 beforeEach(() => {
 	mocks.library.beginDownload.mockReset();
 	mocks.library.endDownload.mockReset();
+	mocks.library.removeDownload.mockReset();
 	mocks.library.addDownload.mockReset();
 	mocks.library.updateDownloadQuality.mockReset();
 	mocks.library.isDownloaded.mockReset().mockReturnValue(false);
@@ -224,7 +225,6 @@ describe('downloadTrack — same song already downloaded under another uid (quic
 		expect(res).toBe('saved');
 		expect(mocks.ensureTrackDetails).not.toHaveBeenCalled();
 		expect(f).not.toHaveBeenCalled();
-		expect(mocks.library.beginDownload).not.toHaveBeenCalled();
 		expect(mocks.library.addDownload).not.toHaveBeenCalled();
 	});
 	it('a same-song record WITHOUT its file does not early-out — the download repairs it', async () => {
@@ -235,7 +235,6 @@ describe('downloadTrack — same song already downloaded under another uid (quic
 		const f = stubFetch(new Blob(['audio']));
 		const res = await downloadTrack(mk({ uid: 'qq-9', detailsLoaded: false }));
 		expect(res).toBe('saved');
-		expect(mocks.library.beginDownload).toHaveBeenCalled();
 		expect(f).toHaveBeenCalled();
 	});
 	it('audioFrom (an explicit donor replace) is exempt from the early-out', async () => {
@@ -246,7 +245,6 @@ describe('downloadTrack — same song already downloaded under another uid (quic
 		const f = stubFetch(new Blob(['audio']));
 		const res = await downloadTrack(mk({ uid: 'qq-9', detailsLoaded: true }), { audioFrom: donor });
 		expect(res).toBe('saved');
-		expect(mocks.library.beginDownload).toHaveBeenCalled();
 		expect(f).toHaveBeenCalled();
 	});
 });
@@ -293,8 +291,6 @@ describe('downloadTrack — happy path (non-current re-resolve → saved)', () =
 		expect(saveName).toBe('Artist - Song.flac');
 		expect(saveBlob).toBe(putBlob); // the SAME blob reaches disk and the offline cache
 		// begin/end bracket
-		expect(mocks.library.beginDownload).toHaveBeenCalledWith('netease-1');
-		expect(mocks.library.endDownload).toHaveBeenCalledWith('netease-1');
 	});
 
 	it('runs artist/title through names.dn* for the filename (DL-FILE-01 translation)', async () => {
@@ -473,7 +469,6 @@ describe('downloadTrack — no-audio', () => {
 		// still referenced in the library (addDownload ran before the audioUrl check)
 		expect(mocks.library.addDownload).toHaveBeenCalledTimes(1);
 		// endDownload ran in the finally
-		expect(mocks.library.endDownload).toHaveBeenCalledWith('netease-1');
 	});
 });
 
@@ -499,7 +494,6 @@ describe('downloadTrack — failure paths (DL-BUG-01: never window.open, never t
 		expect(windowOpen).not.toHaveBeenCalled();
 		// the song stays in library.downloads (addDownload ran before the fetch)
 		expect(mocks.library.addDownload).toHaveBeenCalledTimes(1);
-		expect(mocks.library.endDownload).toHaveBeenCalledWith('netease-1');
 	});
 
 	it('returns "failed" (no window.open) when saveBlobToDisk returns false', async () => {
@@ -511,7 +505,6 @@ describe('downloadTrack — failure paths (DL-BUG-01: never window.open, never t
 
 		expect(res).toBe('failed');
 		expect(windowOpen).not.toHaveBeenCalled();
-		expect(mocks.library.endDownload).toHaveBeenCalledWith('netease-1');
 	});
 
 	it('never rejects — degrades to the original stub when ensureTrackDetails rejects', async () => {
@@ -538,8 +531,6 @@ describe('downloadTrack — persist flag (album parity)', () => {
 		expect(mocks.put).not.toHaveBeenCalled();
 		expect(mocks.saveBlobToDisk).toHaveBeenCalledTimes(1);
 		expect(mocks.library.addDownload).toHaveBeenCalledTimes(1);
-		expect(mocks.library.beginDownload).toHaveBeenCalledWith('netease-1');
-		expect(mocks.library.endDownload).toHaveBeenCalledWith('netease-1');
 	});
 
 	it('persists via blobStore.put when persist is omitted (defaults TRUE)', async () => {
@@ -1110,7 +1101,6 @@ describe('downloadTrack — audioFrom donor url under the original identity (qui
 
 		expect(res).toBe('no-audio');
 		expect(mocks.library.addDownload.mock.calls[0][0]).toMatchObject({ uid: 'netease-1', source: 'netease' });
-		expect(mocks.library.endDownload).toHaveBeenCalledWith('netease-1');
 	});
 
 	it('embeds the donor lyrics when the original has none, and prefers the original lyrics when it does', async () => {
@@ -1241,10 +1231,6 @@ describe('Phase 40 album opts (D-04)', () => {
 		expect(res).toBe('saved');
 		expect(onSaved).toHaveBeenCalledTimes(1);
 		expect(onSaved).toHaveBeenCalledWith('netease-1', 'Artist - Song.m4a', mocks.put.mock.calls[0][1]);
-		// fired inside the bracket, i.e. before the spinner cleared
-		expect(onSaved.mock.invocationCallOrder[0]).toBeLessThan(
-			mocks.library.endDownload.mock.invocationCallOrder[0]
-		);
 	});
 
 	it('a throwing onSaved does not change the result', async () => {
@@ -1535,62 +1521,6 @@ describe('downloadTrack — rate-limited + downloadFromDonor (quick-260930-x3q)'
 
 // quick-261105-heal: the user-initiated single-song download — an own-source failure of ANY
 // kind walks the other sources for the same recording at the same tier; a success never does.
-describe('downloadTrackWithDonor (quick-261105-heal)', () => {
-	const ownT = (over: Partial<Track> = {}) =>
-		mk({ uid: 'qq:9', source: 'qq', songid: '9', audioUrl: null, detailsLoaded: false, ...over });
-	const neteaseT = () => mk({ uid: 'netease:7', source: 'netease', songid: '7', audioUrl: null });
-
-	function stubFetchBy(bad: string[] = []) {
-		const f = vi.fn(async (url: string) =>
-			bad.includes(url) ? { ok: false, blob: async () => new Blob([]) } : { ok: true, blob: async () => new Blob(['a']) }
-		);
-		vi.stubGlobal('fetch', f);
-		return f;
-	}
-
-	it('an own-source save never looks up donors', async () => {
-		mocks.ensureTrackDetails.mockResolvedValue(mk({ uid: 'qq:9', source: 'qq', audioUrl: 'https://cdn.example.com/own.flac' }));
-		stubFetchBy();
-		expect(await downloadTrackWithDonor(ownT())).toBe('saved');
-		expect(mocks.fetchVariants).not.toHaveBeenCalled();
-	});
-
-	it("a 'failed' own download heals from a donor under the ORIGINAL uid", async () => {
-		mocks.ensureTrackDetails.mockResolvedValue(mk({ uid: 'qq:9', source: 'qq', audioUrl: 'https://cdn.example.com/own.flac' }));
-		mocks.fetchVariants.mockImplementation(async () => [neteaseT()]);
-		const f = stubFetchBy(['https://cdn.example.com/own.flac']);
-		expect(await downloadTrackWithDonor(ownT())).toBe('saved');
-		expect(f).toHaveBeenCalledWith('https://cdn.example/netease:7.m4a');
-		expect(mocks.put.mock.calls.at(-1)?.[0]).toBe('qq:9');
-	});
-
-	it("a 'no-audio' own download heals from a donor; no donor anywhere stays 'no-audio'", async () => {
-		mocks.ensureTrackDetails.mockResolvedValue(mk({ uid: 'qq:9', source: 'qq', audioUrl: null, detailsLoaded: true }));
-		mocks.fetchVariants.mockImplementation(async () => [neteaseT()]);
-		stubFetchBy();
-		expect(await downloadTrackWithDonor(ownT())).toBe('saved');
-		mocks.fetchVariants.mockImplementation(async () => []);
-		expect(await downloadTrackWithDonor(ownT())).toBe('no-audio');
-	});
-
-	it('an explicit audioFrom pick is exempt — its failure is reported, never substituted', async () => {
-		const donor = mk({ uid: 'kuwo:5', source: 'kuwo', audioUrl: 'https://cdn.example.com/picked.flac' });
-		stubFetchBy(['https://cdn.example.com/picked.flac']);
-		expect(await downloadTrackWithDonor(ownT(), { audioFrom: donor })).toBe('failed');
-		expect(mocks.fetchVariants).not.toHaveBeenCalled();
-	});
-
-	it("every donor failing reads 'failed', not 'no-audio'", async () => {
-		mocks.ensureTrackDetails.mockResolvedValue(mk({ uid: 'qq:9', source: 'qq', audioUrl: 'https://cdn.example.com/own.flac' }));
-		mocks.fetchVariants.mockImplementation(async () => [neteaseT()]);
-		stubFetchBy(['https://cdn.example.com/own.flac', 'https://cdn.example/netease:7.m4a']);
-		expect(await downloadTrackWithDonor(ownT())).toBe('failed');
-	});
-});
-
-// quick-261001-0p9: after qq's wait runs out, a donor at the SAME quality tier AND format class as the
-// download tier wins ("qq FLAC → another source's FLAC, not an mp3"); with no match the best-ranked
-// other donor is the last resort so the album still finishes.
 describe('donorMatchesTier / donorRank (quick-261001-0p9)', () => {
 	const p = (container: string | null, quality: string | null) => ({ container, quality });
 
@@ -1733,7 +1663,6 @@ describe('downloadTrack — a file-less outcome is marked unavailable (debug alb
 		expect(await downloadTrack(mk())).toBe('failed');
 		expect(mocks.library.markUnavailable).toHaveBeenCalledWith('netease-1');
 		expect(mocks.library.clearUnavailable).not.toHaveBeenCalled();
-		expect(order(mocks.library.markUnavailable)).toBeLessThan(order(mocks.library.endDownload));
 	});
 
 	it("'no-audio' and 'rate-limited' are marked too — the entry has no file", async () => {
@@ -1754,7 +1683,6 @@ describe('downloadTrack — a file-less outcome is marked unavailable (debug alb
 		expect(await downloadTrack(mk())).toBe('saved');
 		expect(mocks.library.clearUnavailable).toHaveBeenCalledWith('netease-1');
 		expect(mocks.library.markUnavailable).not.toHaveBeenCalled();
-		expect(order(mocks.library.clearUnavailable)).toBeLessThan(order(mocks.library.endDownload));
 	});
 
 	it('a song not in the library (a throwing resolve gate before addDownload) is never marked', async () => {
@@ -1772,7 +1700,7 @@ describe('downloadTrack — a file-less outcome is marked unavailable (debug alb
 		expect(mocks.library.clearUnavailable).not.toHaveBeenCalled();
 	});
 
-	it('downloadFromDonor: every beginDownload has ONE endDownload (no re-arm), outer end is last', async () => {
+	it('downloadFromDonor writes NO in-flight state — the Download Conductor owns it (openmusic-download-centre addendum 2)', async () => {
 		const qq = mk({ uid: 'qq:9', source: 'qq', songid: '9', audioUrl: null, detailsLoaded: false });
 		mocks.fetchVariants.mockImplementation(async () => [
 			mk({ uid: 'netease:7', source: 'netease', songid: '7', audioUrl: null }),
@@ -1785,12 +1713,47 @@ describe('downloadTrack — a file-less outcome is marked unavailable (debug alb
 			)
 		);
 		expect(await downloadFromDonor(qq, {}, { exclude: ['qq'] })).toBe('saved');
-		// outer + two inner attempts
-		expect(mocks.library.beginDownload).toHaveBeenCalledTimes(3);
-		expect(mocks.library.endDownload).toHaveBeenCalledTimes(3);
-		expect(Math.max(...mocks.library.endDownload.mock.invocationCallOrder)).toBeGreaterThan(
-			Math.max(...mocks.put.mock.invocationCallOrder)
+		expect(mocks.library.beginDownload).not.toHaveBeenCalled();
+		expect(mocks.library.endDownload).not.toHaveBeenCalled();
+	});
+
+	it('a cancelled first-time download persists nothing and leaves no row behind', async () => {
+		let inLib = false;
+		mocks.library.isDownloaded.mockImplementation(() => inLib);
+		mocks.library.addDownload.mockImplementation(() => {
+			inLib = true;
+		});
+		mocks.ensureTrackDetails.mockResolvedValue(mk());
+		const ac = new AbortController();
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => {
+				ac.abort();
+				return { ok: true, headers: { get: () => null }, blob: async () => new Blob(['abc']) };
+			})
 		);
+		expect(await downloadTrack(mk(), { signal: ac.signal })).toBe('failed');
+		expect(mocks.put).not.toHaveBeenCalled();
+		expect(mocks.library.removeDownload).toHaveBeenCalledWith('netease-1', { deleteFile: false });
+		expect(mocks.library.markUnavailable).not.toHaveBeenCalled();
+	});
+
+	it('progress goes to the caller-supplied onProgress sink, never into a store', async () => {
+		mocks.ensureTrackDetails.mockResolvedValue(mk());
+		const body = new ReadableStream({
+			start(c) {
+				c.enqueue(new Uint8Array(50));
+				c.enqueue(new Uint8Array(50));
+				c.close();
+			}
+		});
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => new Response(body, { headers: { 'content-length': '100' } }))
+		);
+		const seen: number[] = [];
+		expect(await downloadTrack(mk(), { save: false, onProgress: (f) => seen.push(f) })).toBe('saved');
+		expect(seen).toEqual([0.5, 1]);
 	});
 });
 

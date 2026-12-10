@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount, tick, untrack, type Component } from 'svelte';
+	import { watchKeyboard } from '$lib/services/keyboard-open';
+	import { shouldEnterTv, TV_OPTOUT_KEY } from '$lib/services/tv-nav';
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
 	import { page } from '$app/state';
 	import { goto, afterNavigate, preloadCode } from '$app/navigation';
@@ -14,6 +16,7 @@
 	import { online } from '$lib/stores/online.svelte';
 	import { swUpdate } from '$lib/stores/swUpdate.svelte';
 	import { LANDING_PATHS } from '$lib/services/home-layout';
+	import { parseGameLink } from '$lib/services/game-deep-link';
 	// quick-260919-oc6: the nav's active-match rule, shared with the library page's allowlist.
 	import { navActive, navRetapAction, shouldInterceptNavClick } from '$lib/services/library-tabs';
 import { navSignals } from '$lib/stores/nav-signals.svelte';
@@ -46,6 +49,10 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	import { carMode } from '$lib/stores/car-mode.svelte';
 	import CarMode from '$lib/components/CarMode.svelte';
 	import SleepTimerSheet from '$lib/components/SleepTimerSheet.svelte';
+	// openmusic-download-centre: the Download Conductor's face — monitor on the Nowbar edge + centre.
+	import DownloadMonitor from '$lib/components/DownloadMonitor.svelte';
+	import DownloadCentre from '$lib/components/DownloadCentre.svelte';
+	import { downloads } from '$lib/stores/downloads.svelte';
 	// quick-261122-voice: the AI voice button (floating) + its sheet.
 	import VoiceButton from '$lib/components/VoiceButton.svelte';
 	import VoiceSheet from '$lib/components/VoiceSheet.svelte';
@@ -266,6 +273,11 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		host = null;
 	}
 
+	// openmusic-pilot-fixes-2026-11-30 #8: while the on-screen keyboard is up, the floating
+	// mini-player + tab bar step aside so the list above the keyboard gets the room.
+	let kbdOpen = $state(false);
+	onMount(() => watchKeyboard((open) => (kbdOpen = open)));
+
 	onMount(() => {
 		library.load();
 		settings.load();
@@ -324,9 +336,32 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		//  - the chosen landing tab is not 'home' (else there's nothing to redirect).
 		// The target is taken from the fixed LANDING_PATHS record, never the raw stored string
 		// (T-w87-05 — no open-redirect). replaceState so Back doesn't bounce to '/'.
+		// dawn-tv-big-screen: a TV (browser or the Android TV APK) landing on '/' goes to the
+		// 10-foot /tv page instead. Same guards as w87 — exact '/', no ?play= deep link — plus a
+		// sticky opt-out: "Phone layout" on /tv (or ?tv=0) keeps this TV on the phone layout.
+		// ?tv=1 forces /tv on any device (testing, or a TV whose UA we do not recognise).
+		const tvQuery = new URLSearchParams(location.search).get('tv');
+		let tvOptedOut = false;
+		try {
+			if (tvQuery === '0') localStorage.setItem(TV_OPTOUT_KEY, '1');
+			if (tvQuery === '1') localStorage.removeItem(TV_OPTOUT_KEY);
+			tvOptedOut = localStorage.getItem(TV_OPTOUT_KEY) === '1';
+		} catch {
+			/* storage blocked — the query param alone decides this visit */
+		}
+		// quick-261207-sblink: a `?game=` deep link is a deep link like `?play=` — no TV/landing hop.
+		const gameLink = parseGameLink(location.search) !== null;
+		const enterTv =
+			!new URLSearchParams(location.search).get('play') &&
+			!gameLink &&
+			shouldEnterTv({ ua: navigator.userAgent, pathname: location.pathname, optedOut: tvOptedOut, query: tvQuery });
+		if (enterTv) goto('/tv', { replaceState: true });
+
 		if (
+			!enterTv &&
 			location.pathname === '/' &&
 			!new URLSearchParams(location.search).get('play') &&
+			!gameLink &&
 			settings.homeLandingTab !== 'home'
 		) {
 			// CR-01 defense-in-depth: only redirect when the lookup resolves to a real path.
@@ -552,7 +587,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 
 </script>
 
-<div class="app">
+<div class="app" class:kbd-open={kbdOpen}>
 	<!-- OFFL-03 / D-09: global offline indicator — a thin unobtrusive banner shown whenever the
 	     app is offline (driven by the online store). Purely ADDITIVE to the shell; it never forces
 	     a navigation or redirect (D-09 — the user is never yanked between tabs). "Don't bloat" (D-10). -->
@@ -588,7 +623,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	     the nowbar (z:20) and tabbar (z:21). -->
 	{#if host}
 		<div
-			class="notice-toast"
+			class="notice-toast toast-accent"
 			class:sticky={host.kind === 'stopped'}
 			transition:fly={{ y: -20, duration: 180 }}
 		>
@@ -607,6 +642,15 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		<NowPlaying />
 	{/if}
 
+	<!-- openmusic-download-centre: the monitor is MOUNTED ONLY while the conductor has active (or
+	     uncleared failed) jobs — idle costs zero chrome. It docks on the Nowbar's top edge, on the
+	     tab bar's edge when nothing is loaded, and rides the viewport top while NowPlaying covers
+	     the Nowbar. The centre sheet is mounted once, ungated (the SleepTimerSheet idiom). -->
+	{#if downloads.visible && !carMode.active}
+		<DownloadMonitor placement={player.expanded ? 'top' : player.current ? 'nowbar' : 'tabbar'} />
+	{/if}
+	<DownloadCentre />
+
 	<!-- quick-261116-carmode: the Car Mode panel — a fixed full-viewport takeover
 	     (z 60, above the shell; the toast host at z 90 still renders above it so the
 	     double-tap dive's genre toast stays visible). Mounted only while active. -->
@@ -618,12 +662,9 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	     expanded now-playing. Driven by the shared sleepTimer.sheetOpen flag (TIMER-01). -->
 	<SleepTimerSheet />
 
-	<!-- quick-261122-voice: the AI voice button floats above the now-bar on every tab (default
-	     ON — the elderly design target must find it untaught). Hidden under NowPlaying, Car Mode
-	     and while its own sheet is open; the sheet is mounted once, driven by voice.open. -->
-	{#if settings.showVoiceButton && !player.expanded && !carMode.active && !voice.open}
-		<VoiceButton />
-	{/if}
+	<!-- quick-261122-voice: the AI voice sheet is mounted once, driven by voice.open. The button
+	     itself is DOCKED in the tab bar below (openmusic-pilot-fixes-2026-11-30 #2): a floating
+	     button over the page covered row kebabs, result rows and the text-size slider. -->
 	<VoiceSheet />
 
 	<!-- Donor wall (2026-10-14 donor-wall-ui): mounted ONCE, UNGATED — opened from the
@@ -717,6 +758,13 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 				<span class="ic"><Icon size={20} fill={active ? 'currentColor' : 'none'} strokeWidth={active ? 1.5 : 2} /></span>
 			</a>
 		{/each}
+		<!-- openmusic-pilot-fixes-2026-11-30 #2: the AI voice button lives IN the nav (default ON,
+		     still on every tab, still the biggest target in the bar) instead of floating over the
+		     page, so it can never sit on top of another control. The nav is already absent under
+		     NowPlaying, Car Mode and an open keyboard, which is exactly when the button hid before. -->
+		{#if settings.showVoiceButton}
+			<VoiceButton />
+		{/if}
 	</nav>
 	<!-- audio element lives in the ROOT layout (persists across navigation) -->
 </div>
@@ -762,9 +810,10 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		align-items: center;
 		background: var(--color-bg);
 		border-top: 1px solid var(--color-border);
-		padding-bottom: env(safe-area-inset-bottom);
 		z-index: 21;
-		padding: 8px;
+		/* openmusic-pilot-fixes #1: 4px block padding leaves each tab a 48px-tall box (was 8px →
+		   40px tabs, under the Android touch floor). */
+		padding: 4px 8px;
 	}
 	/* quick-260919-oc6 — the npfix gate, as a class instead of an `{#if}`. Identical effect below
 	   1024px: display:none generates no box, paints nothing, and removes the nav from the tab
@@ -776,6 +825,9 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		display: flex;
 		flex-direction: column;
 		align-items: center;
+		justify-content: center;
+		align-self: stretch;
+		min-height: var(--tap-min);
 		gap: 2px;
 		font-size: 0.6875rem; /* quick-261103-pga: was 0.625rem (10px) — too small for Indic/CJK labels */
 		color: var(--color-text-muted);
@@ -888,6 +940,13 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	   fills edge to edge, which is the ask, while a 3440px ultrawide does not stretch a CompactRow
 	   to 3400px (that reads as broken, not generous).
 	   ponytail: hard cap. Revisit only if someone actually runs this on an ultrawide. */
+	/* openmusic-pilot-fixes #8: keyboard up (phone / tablet layouts only — the desktop rail is not
+	   floating chrome): no mini-player, no tab bar, no space reserved for them. */
+	@media (max-width: 1023.98px) {
+		.app.kbd-open { padding-bottom: 0; }
+		.app.kbd-open > .tabbar,
+		.app.kbd-open > :global(.nowbar) { display: none; }
+	}
 	@media (min-width: 1024px) {
 		.content {
 			max-width: 1920px;

@@ -156,6 +156,18 @@ export function t(key: TranslationKey, params?: Record<string, string | number>)
 }
 
 /**
+ * Locale-grouped count for UI readouts ("1 of 1,576 songs"). Reactive like t() (reads
+ * settings.appLang). Falls back to the plain number if Intl rejects the tag.
+ */
+export function formatCount(n: number): string {
+	try {
+		return new Intl.NumberFormat(settings.appLang).format(n);
+	} catch {
+		return String(n);
+	}
+}
+
+/**
  * Tolerant reactive translate for store-emitted strings that MAY be a TranslationKey or MAY be an
  * arbitrary runtime message (WR-07). `player.error` is usually an i18n key (e.g.
  * 'toast.playbackStopped') but the catch-all in play() can also store a raw exception message.

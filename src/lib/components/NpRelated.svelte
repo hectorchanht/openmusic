@@ -166,7 +166,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 				     next. aria-hidden (the same actions stay reachable via the long-press menu). -->
 				<li class="swipe-wrap related-swipe">
 					<SwipeReveal />
-					<button class="row rel-row" use:tapBounce use:longpress onlongpress={(e) => { (e.currentTarget as HTMLElement)?.blur(); onMenu(track); }} oncontextmenu={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement)?.blur(); onMenu(track); }} onclick={() => relatedTapPlay(track)} use:swipeAction={rowSwipe(settings.swipeRow, () => track, track.uid)}><span class="q-art" style:background-image={coverGradient(track.uid)}><CoverArt src={rArt} /></span><span class="r-meta"><span class="r-title">{names.dnTitle(track.title, track.artist)}</span><span class="r-artist">{names.dnArtist(track.artist)}</span></span><RowBadges uid={track.uid} {track} /></button>
+					<button class="row rel-row" use:tapBounce use:longpress onlongpress={(e) => { (e.currentTarget as HTMLElement)?.blur(); onMenu(track); }} oncontextmenu={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement)?.blur(); onMenu(track); }} onclick={() => relatedTapPlay(track)} use:swipeAction={rowSwipe(settings.swipeRow, () => track, track.uid)}><span class="q-art" style:background-image={coverGradient(track.uid)}><CoverArt src={rArt} heal={track} /></span><span class="r-meta"><span class="r-title">{names.dnTitle(track.title, track.artist)}</span><span class="r-artist">{names.dnArtist(track.artist)}</span></span><RowBadges uid={track.uid} {track} /></button>
 				</li>
 			{/each}
 		</ul>

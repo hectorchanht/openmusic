@@ -8,6 +8,7 @@ import {
 	deezerAlbum,
 	deezerArtistAlbums,
 	downsizeDeezerCover,
+	deezerSongIsrc,
 	__clearArtistNegCache
 } from './deezer';
 import { __clearSearchCache } from './ttl-cache';
@@ -664,5 +665,27 @@ describe("deezerArtistCover prefer — 'xl' vs 'big' (quick-261006-o9t)", () => 
 	it("default ('xl') keeps the historic 1000px URL byte-identical", async () => {
 		vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ cover: COVER, artistPicture: PIC, results: [{ id: '1', title: 'x', artist: 'Jay Chou', album: '', cover: COVER, preview: null }] })));
 		await expect(deezerArtistCover('Jay Chou')).resolves.toBe(PIC);
+	});
+});
+
+// quick-261130-isrc HARVEST seam: Deezer's search hits carry `isrc`. The identity gate is
+// stricter than the cover gate — same artist credit AND same version-aware title. A live cut,
+// a different artist, or a hit without the field must never donate a code (absence, not a guess).
+describe('deezerSongIsrc — identity-gated ISRC harvest (quick-261130-isrc)', () => {
+	const hit = (title: string, artist: string, isrc: string | null) => ({ id: '1', title, artist, album: '', cover: COVER, preview: null, isrc });
+	it('returns the hit ISRC for the same artist + same title', async () => {
+		__clearSearchCache();
+		vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ cover: COVER, results: [hit('Shape of You', 'Ed Sheeran', 'GBAHS1600463')] })));
+		await expect(deezerSongIsrc('Ed Sheeran', 'Shape of You')).resolves.toBe('GBAHS1600463');
+	});
+	it('a live cut / other artist / missing field never donates a code', async () => {
+		__clearSearchCache();
+		vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ cover: COVER, results: [hit('Shape of You (Live)', 'Ed Sheeran', 'GBAHS1700001'), hit('Shape of You', 'Cover Band', 'USX9P1700002'), hit('Shape of You', 'Ed Sheeran', null)] })));
+		await expect(deezerSongIsrc('Ed Sheeran', 'Shape of You')).resolves.toBeNull();
+	});
+	it('a transport failure is null and never throws', async () => {
+		__clearSearchCache();
+		vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('net'); }));
+		await expect(deezerSongIsrc('Ed Sheeran', 'Shape of You')).resolves.toBeNull();
 	});
 });

@@ -1290,7 +1290,7 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 					     hideOnError's dead-URL marking). Inserted before .q/.scrim so DOM paint order keeps the
 					     badge and scrim above it. -->
 					<div class="art" style:background-image={fallbackCover(track.uid)}></div>
-					{#if art}<CoverArt src={art} onerror={hideOnError} />{/if}
+					{#if art}<CoverArt src={art} onerror={hideOnError} heal={track} />{/if}
 					<!-- quick-261102-to0 (DECISIONS.md §7): the ONE quality derivation (download record > stamps)
 					     and the Now Playing tag toggle, like every other quality pill -->
 					{#if settings.showQualityTag && displayQualityLabel(track, homeDlQuality(track))}<span class="q">{displayQualityLabel(track, homeDlQuality(track))}</span>{/if}
@@ -1516,7 +1516,7 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 				<div class="tilewrap">
 				<button class="tile" use:tapBounce use:longpress onlongpress={(e) => { (e.currentTarget as HTMLElement)?.blur(); tileMenu(item); }} oncontextmenu={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement)?.blur(); tileMenu(item); }} onclick={() => playDiscovery(item, coverOnPlay ? item.image : null)}>
 					<div class="art" style:background-image={fallbackCover(item.artist + item.title)}></div>
-					{#if tileCover(item)}<CoverArt src={tileCover(item)} onerror={hideOnError} />{/if}
+					{#if tileCover(item)}<CoverArt src={tileCover(item)} onerror={hideOnError} heal={item} />{/if}
 					<div class="scrim"></div>
 					<div class="label">
 						<div class="t-title">{names.dnTitle(item.title, item.artist)}</div>
@@ -1536,7 +1536,7 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 				<div class="tilewrap">
 				<button class="album" use:tapBounce use:longpress onlongpress={(e) => { (e.currentTarget as HTMLElement)?.blur(); tileMenu(item); }} oncontextmenu={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement)?.blur(); tileMenu(item); }} onclick={() => playDiscovery(item, coverOnPlay ? item.image : null)}>
 					<span class="al-cover" style:background-image={fallbackCover(item.artist + item.title)}>
-						{#if tileCover(item)}<CoverArt src={tileCover(item)} onerror={hideOnError} />{/if}
+						{#if tileCover(item)}<CoverArt src={tileCover(item)} onerror={hideOnError} heal={item} />{/if}
 					</span>
 					<span class="al-name" use:marquee><span class="marquee-inner">{names.dnTitle(item.title, item.artist)}</span></span>
 					<span class="al-count" use:marquee><span class="marquee-inner">{names.dnArtist(item.artist)}</span></span>
@@ -1722,7 +1722,7 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 		<!-- psi-home-163mb-payload-lcp follow-up: gradient-only background; the lazy <img> paints the
 		     cover (a CSS url() background is never lazy, so every off-screen pile cover loaded eagerly). -->
 		<span class="al-cover" use:lazyCover={{ track, onResolved: () => bumpCoverVersion() }} style:background-image={fallbackCover(track.uid)}>
-			{#if rowCover}<CoverArt src={rowCover} onerror={hideOnError} />{/if}
+			{#if rowCover}<CoverArt src={rowCover} onerror={hideOnError} heal={track} />{/if}
 		</span>
 		<span class="al-name" use:marquee><span class="marquee-inner">{names.dnTitle(track.title, track.artist)}</span></span>
 		<span class="al-count" use:marquee><span class="marquee-inner">{names.dnArtist(track.artist)}</span></span>
@@ -1760,7 +1760,7 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 					<!-- quick-261102-sfc: same lazy <img> + onerror as the pile row above — a CSS url()
 					     background was eager and a dead URL left a blank tile instead of the gradient. -->
 					<div class="art" use:lazyCover={{ track, onResolved: () => bumpCoverVersion() }} style:background-image={fallbackCover(track.uid)}></div>
-					{#if rowCover}<CoverArt src={rowCover} onerror={hideOnError} />{/if}
+					{#if rowCover}<CoverArt src={rowCover} onerror={hideOnError} heal={track} />{/if}
 					<div class="scrim"></div>
 					<div class="label">
 						<div class="t-title">{names.dnTitle(track.title, track.artist)}</div>
@@ -1874,10 +1874,11 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 	.top-actions { display: flex; align-items: center; gap: 8px; }
 	.brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1.35rem; }
 	.brand-music { color: var(--color-primary); }
-	.gear { position: relative; background: none; border: none; color: var(--color-text); cursor: pointer; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; transition: opacity 0.15s ease; }
+	/* openmusic-pilot-fixes #1: the BOX is the 48px floor (a11y node bounds), the visible 38px
+	   hover circle is the padding box inside a 5px transparent border. */
+	.gear { position: relative; background: none; border: 5px solid transparent; background-clip: padding-box; color: var(--color-text); cursor: pointer; width: var(--tap-min); height: var(--tap-min); display: grid; place-items: center; border-radius: 50%; transition: opacity 0.15s ease; }
 	/* quick-261102-sfc: Android 48dp touch floor (PRODUCT.md: APK is first-class); hit box only,
 	   glyph/circle unchanged — the ::after belongs to the button for hit-testing. 38 + 2×5 = 48. */
-	.gear::after { content: ''; position: absolute; inset: -5px; }
 	.gear:hover { background: var(--color-surface-2); }
 	.searchpill {
 		width: 100%; text-align: start; background: var(--color-surface-2);
@@ -1903,8 +1904,8 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		min-height: 44px;
-		margin: 14px 16px 14px 0;
+		min-height: var(--tap-min);
+		margin: 12px 16px 12px 0;
 		padding: 0;
 		padding-inline-end: 6px;
 		background: none;
@@ -1947,9 +1948,11 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 	.ph-cell { aspect-ratio: 1 / 1; border-radius: var(--radius-md); }
 	/* quick-261006-ico: icon-only ghost circles (40px targets) — the Randomize / Retry labels
 	   now live in aria-label + title. The Randomize glyph spins while a refresh is in flight. */
+	/* openmusic-pilot-fixes #1: 48px box (a11y node bounds); the visible 40px ring is an inset
+	   shadow on the padding box inside a 4px transparent border — same look, real hit box. */
 	.more, .retry {
-		background: none; border: 1px solid var(--color-border); color: var(--color-text-muted);
-		width: 40px; height: 40px; padding: 0; border-radius: 50%; cursor: pointer;
+		background: none; border: 4px solid transparent; background-clip: padding-box; box-shadow: inset 0 0 0 1px var(--color-border); color: var(--color-text-muted);
+		width: var(--tap-min); height: var(--tap-min); padding: 0; border-radius: 50%; cursor: pointer;
 		display: inline-grid; place-items: center; transition: opacity 0.15s ease;
 		vertical-align: middle;
 		position: relative;
@@ -1959,7 +1962,6 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 	   quick-261102-syk: the old "40 + 2×4 = 48" was wrong — app.css sets `* { box-sizing:
 	   border-box }`, so the 40px box includes the 1px border and an absolute ::after resolves
 	   against the 38px PADDING box: 38 + 2×4 = 46. Now 38 + 2×5 = 48. */
-	.more::after, .retry::after { content: ''; position: absolute; inset: -5px; }
 	.more:disabled { opacity: 0.55; cursor: default; }
 	/* :global(svg) — the svg is rendered by the Lucide component, same idiom as
 	   `.subhead-nav :global(.subhead-chev)` below. */

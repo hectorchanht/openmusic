@@ -27,7 +27,7 @@
 	import { fly } from 'svelte/transition';
 	import { Check, ChevronLeft, ChevronRight, Mic2, Pencil, RefreshCw, Sparkles, X } from '@lucide/svelte';
 	import { t } from '$lib/i18n';
-	import { settings, effectiveTarget, type LyricsLang, type SourceLang, type TranslateMode } from '$lib/stores/settings.svelte';
+	import { settings, effectiveTarget, FONT_SCALE_MIN, FONT_SCALE_MAX, type LyricsLang, type SourceLang, type TranslateMode } from '$lib/stores/settings.svelte';
 	import { lyricsTranslation } from '$lib/stores/lyrics-translation.svelte';
 	import { SOURCES } from '$lib/sources/registry';
 	import { names } from '$lib/stores/names.svelte';
@@ -345,6 +345,14 @@
 				checked={lyricSyncOpen()}
 				onchange={() => setLyricSyncOpen(!lyricSyncOpen())}
 			/>
+			<!-- quick-261201-lyinterlude (Hector 2026-11-23 17:19 CST): the interlude ring's
+			     countdown number — default OFF (ring only), opt-in detail. The ONE flag every
+			     interlude surface reads through InterludeRing. -->
+			<SettingToggle
+				label={t('lyricsSettings.interludeCountdown')}
+				checked={settings.lyricsInterludeCountdown}
+				onchange={() => { settings.lyricsInterludeCountdown = !settings.lyricsInterludeCountdown; settings.save(); }}
+			/>
 			<SettingToggle
 				label={t('settings.embeddedTranslations')}
 				checked={settings.lyricsHideParenLines}
@@ -362,6 +370,22 @@
 				label={t('lyricsSettings.furigana')}
 				checked={settings.lyricsFurigana}
 				onchange={() => { settings.lyricsFurigana = !settings.lyricsFurigana; settings.save(); }}
+			/>
+			<!-- quick-261201-pou (point-of-use audit batch 1, rows C3/C5): the lyrics DISPLAY
+			     controls that lived in Settings → Appearance (text size inside the NP preview editor,
+			     Nowbar lyric line) now live HERE, beside the lyrics they change — ANTIDOTE BESIDE THE
+			     SNAKE. Same store fields, same save(), no Settings copy left (ONE FUNCTION ONE PATH).
+			     Both apply live. Row C4 (active-line position, settings.lyricsAnchor) is NOT here: the
+			     pane pins the line at 50% since quick-261123-lyricspin, so a slider would be a silent
+			     no-op — it is retired, not moved. -->
+			<div class="rng" data-pou="lyrics-size">
+				<div class="rng-lab"><span>{t('settings.fontSizeLyrics')}</span><span class="rng-val">{settings.fontScaleLyrics}%</span></div>
+				<input type="range" min={FONT_SCALE_MIN} max={FONT_SCALE_MAX} step="5" value={settings.fontScaleLyrics} aria-label={t('settings.fontSizeLyrics')} oninput={(e) => { settings.fontScaleLyrics = Number((e.currentTarget as HTMLInputElement).value); settings.save(); }} />
+			</div>
+			<SettingToggle
+				label={t('settings.nowbarLyrics')}
+				checked={settings.nowbarLyrics}
+				onchange={() => { settings.nowbarLyrics = !settings.nowbarLyrics; settings.save(); }}
 			/>
 
 			<h3 class="grp">{t('lyricsSettings.sync')}</h3>
@@ -423,4 +447,9 @@
 	.offset-row button { min-height: 44px; padding: 6px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-surface); color: var(--color-text); cursor: pointer; font-variant-numeric: tabular-nums; }
 	.offset-row .readout { min-width: 84px; font-weight: 600; }
 	.hint { color: var(--color-text-muted); font-size: 0.75rem; line-height: 1.4; margin: 0; }
+	/* quick-261201-pou: the Display group's two sliders (the Appearance page's .lab/.val idiom). */
+	.rng { padding: 4px 2px; }
+	.rng-lab { display: flex; align-items: baseline; justify-content: space-between; font-size: 0.875rem; margin-bottom: 6px; }
+	.rng-val { color: var(--color-primary); font-variant-numeric: tabular-nums; font-size: 0.8125rem; }
+	.rng input[type='range'] { width: 100%; accent-color: var(--color-primary); }
 </style>

@@ -2,25 +2,25 @@
 // 「隨住音樂高低變…拖動…限制喺一個形狀或者地圖裏面要拖動…出界失敗」). PURE + DOM-free,
 // node-testable like songbeat.ts. Four parts:
 //
-//   1. PITCH  — detectPitch / extractPitchContour: a normalised-autocorrelation (McLeod
-//      NSDF) pitch tracker over mono PCM → a time-ordered contour of MIDI pitches (null =
-//      unvoiced). The browser loader (songbeat-pitch-source.ts) feeds it the song's own
-//      decoded audio; nothing here reads lyrics — a pure-music track traces the same way.
+//   1. PITCH  — songbeat-pitch.ts: a McLeod NSDF tracker run INSIDE the shared music
+//      analysis (songbeat-audio.ts → AudioFeatures.contour) — the song is decoded once for
+//      every Song Beat dimension. Nothing reads lyrics: a pure-music track traces the same.
 //   2. PATH   — traceSegments: continuous pitch movement (melody runs, glides) becomes a
 //      drag whose PATH IS THE CONTOUR — melody rises, the path climbs; a phrase turn is a
 //      bend. Sustained flat pitch is NOT a drag (that is the Hold action's feature).
 //   3. CHART  — buildTraceChart: drags + the existing tap/hold chart outside the drag
 //      windows (the action family: taps on onsets, holds on sustains, drags on moving
-//      pitch — never one action for a whole song). Every note gets a field height `y`.
+//      pitch — never one action for a whole song). Every note gets a field height `fy`.
 //   4. CORRIDOR — advanceTrace / traceDown: osu!-slider-proven judging. The path has a
 //      width (the corridor = the shape the finger must stay in). Ticks every
 //      TRACE_TICK_SEC along the drag are scored while the finger is down and inside.
 //
-// BORDER DEFINITION (the interlude item's rule, shared with growOut in songbeat.ts):
+// BORDER DEFINITION — the interlude item's ONE rule (songbeat.ts borderSide / growOut, sbtime):
 // distances are measured in BORDER UNITS — the box half-size is 1 and the border sits at
-// |offset| = 1. INSIDE is |offset| ≤ 1: the border itself counts as inside (the same
-// inclusive-boundary convention as judgeDelta's windows). Every corridor test in this file
-// goes through insideBorder() — no other place decides in/out.
+// |offset| = 1. The side is decided by borderSide() itself (applied to |offset| − 1): inside,
+// ON the border (counts as in — the border line is the box's own edge, as judgeDelta's
+// windows are inclusive), or outside. Every corridor test in this file goes through
+// insideBorder() → borderSide() — no other place decides in/out.
 //
 // FAIL SEMANTICS (the game's existing ones, not a new language): leaving the corridor for
 // longer than TRACE_GRACE_SEC breaks THAT drag — combo resets, challenge HP takes a miss,
@@ -37,6 +37,7 @@ import {
 	mulberry32,
 	chartSeed,
 	WINDOW_GOOD,
+	borderSide,
 	type Chart,
 	type ChartNote,
 	type Difficulty,
@@ -44,176 +45,11 @@ import {
 	type Run,
 	type TapOutcome
 } from '$lib/services/songbeat';
+import { PITCH_HOP_SEC, type PitchPoint } from '$lib/services/songbeat-pitch';
 
-// ---- 1. pitch -------------------------------------------------------------
+export type { PitchPoint };
 
-/** A contour sample: MIDI pitch (fractional semitones), or null when unvoiced. */
-export interface PitchPoint {
-	t: number;
-	midi: number | null;
-}
-
-/** Analysis rate: decoded audio is resampled to this (cheap, covers the melody band). */
-export const PITCH_SAMPLE_RATE = 11025;
-/** Contour step — also the drag path's point spacing. */
-export const PITCH_HOP_SEC = 0.05;
-/** Analysis frame (≈46ms @ 11025Hz — ≥5 periods of the lowest tracked pitch). */
-export const PITCH_FRAME = 512;
-export const PITCH_MIN_HZ = 110;
-export const PITCH_MAX_HZ = 1000;
-/** NSDF peak clarity below which a frame is unvoiced (noise / drums / chords). */
-export const PITCH_CLARITY_MIN = 0.6;
-
-export function hzToMidi(hz: number): number {
-	return 69 + 12 * Math.log2(hz / 440);
-}
-
-/**
- * McLeod NSDF pitch for one frame `buf[start, start+size)`. Returns null on silence or
- * when no periodic peak exists in the tracked band. Picks the FIRST key maximum within
- * 0.9× of the highest (the octave-error guard), refined by parabolic interpolation.
- */
-export function detectPitch(
-	buf: Float32Array,
-	start: number,
-	size: number,
-	sampleRate: number,
-	minHz = PITCH_MIN_HZ,
-	maxHz = PITCH_MAX_HZ
-): { hz: number; clarity: number } | null {
-	if (start < 0 || start + size > buf.length) return null;
-	let energy = 0;
-	for (let i = 0; i < size; i++) energy += buf[start + i] * buf[start + i];
-	if (energy / size < 1e-6) return null;
-	const minLag = Math.max(2, Math.floor(sampleRate / maxHz));
-	const maxLag = Math.min(size - 2, Math.ceil(sampleRate / minHz));
-	if (maxLag <= minLag + 1) return null;
-	const nsdf = new Float32Array(maxLag + 2);
-	for (let tau = minLag - 1; tau <= maxLag + 1; tau++) {
-		let acf = 0;
-		let m = 0;
-		const n = size - tau;
-		for (let i = 0; i < n; i++) {
-			const a = buf[start + i];
-			const b = buf[start + i + tau];
-			acf += a * b;
-			m += a * a + b * b;
-		}
-		nsdf[tau] = m > 0 ? (2 * acf) / m : 0;
-	}
-	const peaks: number[] = [];
-	let max = 0;
-	for (let tau = minLag; tau <= maxLag; tau++) {
-		if (nsdf[tau] > 0 && nsdf[tau] >= nsdf[tau - 1] && nsdf[tau] > nsdf[tau + 1]) {
-			peaks.push(tau);
-			if (nsdf[tau] > max) max = nsdf[tau];
-		}
-	}
-	if (!peaks.length || max <= 0) return null;
-	const tau = peaks.find((p) => nsdf[p] >= 0.9 * max) ?? peaks[0];
-	const a = nsdf[tau - 1];
-	const b = nsdf[tau];
-	const c = nsdf[tau + 1];
-	const denom = a - 2 * b + c;
-	const shift = denom !== 0 ? (0.5 * (a - c)) / denom : 0;
-	const lag = tau + Math.max(-0.5, Math.min(0.5, shift));
-	return { hz: sampleRate / lag, clarity: b };
-}
-
-/** Number of contour frames for `sampleCount` samples. */
-export function contourFrameCount(sampleCount: number, sampleRate: number): number {
-	const hop = Math.max(1, Math.round(PITCH_HOP_SEC * sampleRate));
-	return sampleCount < PITCH_FRAME ? 0 : Math.floor((sampleCount - PITCH_FRAME) / hop) + 1;
-}
-
-/**
- * Raw (unsmoothed) contour frames [from, to) — split out so the browser loader can run
- * the analysis in chunks and yield between them (precompute without janking playback).
- * Frame k's time is its CENTRE: (k·hop + frame/2) / sampleRate.
- */
-export function rawContourFrames(samples: Float32Array, sampleRate: number, from: number, to: number): PitchPoint[] {
-	const hop = Math.max(1, Math.round(PITCH_HOP_SEC * sampleRate));
-	const out: PitchPoint[] = [];
-	for (let k = from; k < to; k++) {
-		const start = k * hop;
-		const t = (start + PITCH_FRAME / 2) / sampleRate;
-		const p = detectPitch(samples, start, PITCH_FRAME, sampleRate);
-		out.push({ t, midi: p && p.clarity >= PITCH_CLARITY_MIN ? hzToMidi(p.hz) : null });
-	}
-	return out;
-}
-
-/**
- * Clean a raw contour: drop voiced islands shorter than 3 frames (clicks, drum tails),
- * fold octave jumps back toward the local median, and median-smooth (width 5) the voiced
- * values. Unvoiced frames stay null — silence is never invented into pitch.
- */
-export function cleanContour(raw: readonly PitchPoint[]): PitchPoint[] {
-	const out = raw.map((p) => ({ t: p.t, midi: p.midi }));
-	// islands
-	let i = 0;
-	while (i < out.length) {
-		if (out[i].midi === null) {
-			i++;
-			continue;
-		}
-		let j = i;
-		while (j < out.length && out[j].midi !== null) j++;
-		if (j - i < 3) for (let k = i; k < j; k++) out[k].midi = null;
-		i = j;
-	}
-	const med = (vals: number[]) => vals.toSorted((a, b) => a - b)[Math.floor(vals.length / 2)];
-	const neighbourhood = (arr: PitchPoint[], k: number, r: number): number[] => {
-		const v: number[] = [];
-		for (let q = Math.max(0, k - r); q <= Math.min(arr.length - 1, k + r); q++) {
-			const m = arr[q].midi;
-			if (m !== null) v.push(m);
-		}
-		return v;
-	};
-	// octave folding
-	const folded = out.map((p, k) => {
-		if (p.midi === null) return p;
-		const local = med(neighbourhood(out, k, 4));
-		let m = p.midi;
-		while (m - local > 7) m -= 12;
-		while (local - m > 7) m += 12;
-		return { t: p.t, midi: m };
-	});
-	// median smooth
-	return folded.map((p, k) => (p.midi === null ? p : { t: p.t, midi: med(neighbourhood(folded, k, 2)) }));
-}
-
-/** The whole analysis in one call (tests + small inputs). */
-export function extractPitchContour(samples: Float32Array, sampleRate: number): PitchPoint[] {
-	return cleanContour(rawContourFrames(samples, sampleRate, 0, contourFrameCount(samples.length, sampleRate)));
-}
-
-// ---- contour cache (an optimisation, never a source of truth) ----
-
-export const CONTOUR_VERSION = 1;
-
-export function contourCacheKey(songHash: string): string {
-	return `openmusic:songbeat:pitch:v${CONTOUR_VERSION}:${songHash}`;
-}
-
-/** Compact form: hop + one int per frame (MIDI × 10, −1 = unvoiced). */
-export function serializeContour(c: readonly PitchPoint[]): string {
-	return JSON.stringify({ v: CONTOUR_VERSION, t0: c[0]?.t ?? 0, hop: PITCH_HOP_SEC, m: c.map((p) => (p.midi === null ? -1 : Math.round(p.midi * 10))) });
-}
-
-export function parseContour(raw: string | null): PitchPoint[] | null {
-	if (!raw) return null;
-	try {
-		const v = JSON.parse(raw) as { v?: number; t0?: number; hop?: number; m?: unknown };
-		if (v.v !== CONTOUR_VERSION || typeof v.t0 !== 'number' || typeof v.hop !== 'number' || !Array.isArray(v.m)) return null;
-		const t0 = v.t0;
-		const hop = v.hop;
-		return (v.m as unknown[]).map((x, k) => ({ t: t0 + k * hop, midi: typeof x === 'number' && x >= 0 ? x / 10 : null }));
-	} catch {
-		return null;
-	}
-}
+// ---- 1. pitch: songbeat-pitch.ts (the contour arrives via AudioFeatures.contour) ----
 
 /**
  * Honest stand-in when the song's audio cannot be decoded (HLS stream, CORS, decode
@@ -416,7 +252,7 @@ export function buildTraceChart(base: Chart, contour: readonly PitchPoint[], dif
 	const clear = (t: number, dur: number) => segs.every((s) => t + dur < s.t0 - DRAG_CLEAR || t > s.t1 + DRAG_CLEAR);
 	const rest: ChartNote[] = base.notes
 		.filter((n) => n.type !== 'drag' && clear(n.t, n.dur))
-		.map((n) => ({ ...n, y: yAtTime(contour, range, n.t) ?? LANE_Y[Math.max(0, Math.min(3, n.lane))] }));
+		.map((n) => ({ ...n, fy: yAtTime(contour, range, n.t) ?? LANE_Y[Math.max(0, Math.min(3, n.lane))] }));
 	// One note per instant on a single field: same-time doubles collapse to the first.
 	const merged = [...rest, ...drags].toSorted((a, b) => a.t - b.t || a.lane - b.lane);
 	const notes = merged.filter((n, k) => k === 0 || n.t - merged[k - 1].t > 1e-6);
@@ -440,7 +276,7 @@ export function borderOffset(y: number, pathY: number, halfWidth: number): numbe
 
 /** THE in/out rule: inside iff |offset| ≤ 1 — the border itself is inside. */
 export function insideBorder(y: number, pathY: number, halfWidth: number): boolean {
-	return Math.abs(borderOffset(y, pathY, halfWidth)) <= 1;
+	return borderSide(Math.abs(borderOffset(y, pathY, halfWidth)) - 1) !== 'outside';
 }
 
 export interface TraceProgress {
@@ -567,7 +403,7 @@ export function traceDown(run: Run, songTime: number, y: number, calibrationSec 
 		const dt = tapT - n.t;
 		const a = Math.abs(dt);
 		if (a > WINDOW_GOOD || a >= bestAbs) continue;
-		const noteY = isDrag ? (n.path?.[0]?.y ?? 0.5) : (n.y ?? 0.5);
+		const noteY = isDrag ? (n.path?.[0]?.y ?? 0.5) : (n.fy ?? 0.5);
 		if (!insideBorder(y, noteY, hw)) continue;
 		best = i;
 		bestDt = dt;
@@ -648,7 +484,7 @@ export function visibleTrace(run: Run, now: number, approachSec: number): Visibl
 			type: n.type,
 			t: n.t,
 			dur: n.dur,
-			y: n.type === 'drag' ? pathYAt(n.path ?? [], Math.max(n.t, Math.min(now, end))) : (n.y ?? 0.5),
+			y: n.type === 'drag' ? pathYAt(n.path ?? [], Math.max(n.t, Math.min(now, end))) : (n.fy ?? 0.5),
 			signedDt: now - n.t,
 			holding: nr.state === 'holding',
 			broke: nr.broke,

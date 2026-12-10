@@ -9,26 +9,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1995_US = {
-  id: 'soy-1995-us',
-  title: '1995 美國年選',
-  titleEn: 'United States 1995',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1995,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_1995_HK = {
-  id: 'soy-1995-hk',
-  title: '1995 香港年選',
-  titleEn: 'Hong Kong 1995',
-  description: '香港電台 十大中文金曲獎',
-  free: true,
-  year: 1995,
-  country: 'Hong Kong'
-} as const;
-
 export const SOY_1995: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Coolio ft. L.V.", title: "Gangsta's Paradise", note: "#1 Billboard 年終" },

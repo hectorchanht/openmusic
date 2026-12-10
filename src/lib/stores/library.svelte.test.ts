@@ -2,7 +2,6 @@
 // with every same-song library entry (uid OR normalized {artist,title} identity match).
 // quick-261008-cov1: the shown cover OVERWRITES — entries carrying stale art are updated so
 // every place the song appears shows the same cover.
-// Plus: library.downloading (D-10) — the reactive per-uid in-flight download set.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 // DL-STATE-01: the `downloading` transient set test asserts it is NEVER persisted, which
 // needs a real save() path — so flip browser ON + back it with an in-memory localStorage
@@ -126,76 +125,21 @@ describe('library.adoptCover (cover-chain)', () => {
 	});
 });
 
-// D-10 / DL-STATE-01: a single reactive per-uid in-flight set on the library store — the
-// source of truth every download affordance reads (D-18: kept OFF the player). begin/end
-// reassign a NEW Set each time (same idiom as TrackMenu `inFlight`) so runes re-render, and
-// one uid's transition never touches another's. It is transient — never persisted.
-describe('library.downloading (per-uid in-flight set, D-10)', () => {
-	beforeEach(() => {
-		library.downloading = new Set();
-		library.downloads = [];
-		library.liked = [];
-		library.playlists = [];
-		memStore.clear();
+// openmusic-download-centre (Phase A, addendum 2): in-flight download state has ONE owner, the
+// Download Conductor. The library's old transient records (downloading / downloadProgress and the
+// begin/end/setProgress brackets) are gone — this guard fails if any of them is re-added here, which
+// is how the "one song, two contradictory states" bug (季候風) would silently come back.
+describe('library holds NO in-flight download state (one owner: the conductor)', () => {
+	it('has no downloading / downloadProgress fields and no bracket methods', () => {
+		const lib = library as unknown as Record<string, unknown>;
+		for (const k of ['downloading', 'downloadProgress', 'beginDownload', 'endDownload', 'setDownloadProgress']) {
+			expect(k in lib, k).toBe(false);
+		}
 	});
 
-	it('beginDownload adds the uid and reassigns a NEW Set reference (stays reactive)', () => {
-		const before = library.downloading;
-		library.beginDownload('netease-1');
-		expect(library.downloading.has('netease-1')).toBe(true);
-		expect(library.downloading).not.toBe(before); // reassigned, not mutated in place
-	});
-
-	it('tracks multiple uids; endDownload clears only its own uid (never another)', () => {
-		library.beginDownload('netease-1');
-		library.beginDownload('qq-2');
-		expect(library.downloading.has('netease-1')).toBe(true);
-		expect(library.downloading.has('qq-2')).toBe(true);
-
-		library.endDownload('netease-1');
-		expect(library.downloading.has('netease-1')).toBe(false);
-		expect(library.downloading.has('qq-2')).toBe(true); // isolation: qq-2 untouched
-	});
-
-	it('endDownload on an absent uid is a no-op and does not throw', () => {
-		library.beginDownload('netease-1');
-		expect(() => library.endDownload('kuwo-9')).not.toThrow();
-		expect(library.downloading.has('netease-1')).toBe(true);
-		expect(library.downloading.size).toBe(1);
-	});
-
-	// debug album-row-tick-before-file-done: brackets NEST. The album loop holds one outer bracket per
-	// song (start → final outcome) while downloadTrack / downloadFromDonor bracket each attempt inside
-	// it; with a plain Set the inner `finally` dropped the uid mid-album (tick during the qq backoff).
-	it('nested begin/end: the uid stays in flight until the LAST endDownload (refcount)', () => {
-		library.beginDownload('qq:1');
-		library.beginDownload('qq:1');
-		library.endDownload('qq:1');
-		expect(library.downloading.has('qq:1')).toBe(true);
-		library.endDownload('qq:1');
-		expect(library.downloading.has('qq:1')).toBe(false);
-		// an extra end never goes negative: the next bracket is a fresh 1 → 0
-		library.endDownload('qq:1');
-		library.beginDownload('qq:1');
-		library.endDownload('qq:1');
-		expect(library.downloading.has('qq:1')).toBe(false);
-	});
-
-	it('an inner endDownload clears the progress fraction while the outer bracket keeps the ring', () => {
-		library.beginDownload('qq:1');
-		library.beginDownload('qq:1');
-		library.setDownloadProgress('qq:1', 0.6);
-		library.endDownload('qq:1');
-		expect(library.downloadProgress['qq:1']).toBeUndefined();
-		expect(library.downloading.has('qq:1')).toBe(true);
-	});
-
-	it('is transient — never written to the persisted localStorage payload', () => {
-		library.beginDownload('netease-1');
-		library.addDownload(mk({ uid: 'netease-1' })); // a persisting write happens WHILE in-flight
-		const raw = localStorage.getItem('openmusic:library:v1');
-		expect(raw).toBeTruthy();
-		const payload = JSON.parse(raw as string) as Record<string, unknown>;
+	it('the persisted payload never carries an in-flight record', () => {
+		library.addDownload(mk({ uid: 'netease-1' }));
+		const payload = JSON.parse(localStorage.getItem('openmusic:library:v1') as string) as Record<string, unknown>;
 		expect('downloading' in payload).toBe(false);
 	});
 });

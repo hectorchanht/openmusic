@@ -15,13 +15,15 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # DEPLOY GATE (BTW-HOOK, quick-261122-npicon): regression checks that must pass on EVERY
       # deploy, not only in the unit suite. The manifest is package.json `test:gate` — add a check
       # there and both this workflow and `pnpm deploy` pick it up. Currently: PLAYSTATE-ICON
       # (play/pause glyph == real <audio> state; NowPlaying/Nowbar wiring).
+      # MENU-GATE (quick-261201-sharegate): every TrackMenu action x state answers a tap —
+      # no silent no-op, no `disabled` dead cell, menu->sheet handoffs via overlays.replace().
       - name: Deploy gate (pnpm test:gate)
         run: pnpm test:gate
       - name: Set version

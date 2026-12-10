@@ -439,7 +439,7 @@ export function parseEntityParam(
  * song → `music.song`, album → `music.album`, artist → `profile`. A closed union (never free
  * text) is what keeps the value safe to bind straight into a `<meta content>` (T-gln-02).
  */
-export type OgType = 'music.song' | 'music.album' | 'profile';
+export type OgType = 'music.song' | 'music.album' | 'profile' | 'website'; // 'website': the Boost Chart surface (openmusic-boost-chart)
 
 /**
  * OG-EP-01: build the own-origin card-image URL. quick-261120-mediacard — PATH FORM now:

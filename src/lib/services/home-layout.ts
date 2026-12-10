@@ -498,3 +498,48 @@ export function migrateHomeLayout(
 		density: { ...density, ...carried }
 	};
 }
+
+// ---- One-time HK / USA / UK region-shelf default (quick-261130-hkusauk) -----------------
+
+/**
+ * The home-layout defaults as they shipped up to homeLayoutVersion 2 (quick-260925-vtg). Frozen
+ * literals — NOT derived from HOME_DEFAULTS — because they describe what older installs persisted,
+ * which must never move when the live defaults change again.
+ */
+export const V2_DEFAULT_SECTION_ORDER: readonly string[] = [
+	'radio',
+	'downloads',
+	'liked',
+	'chart-songs',
+	'new-releases',
+	'chart-artists',
+	'chart-albums',
+	'yt-trending',
+	'genres',
+	'top-hits',
+	'top-artists',
+	'regions',
+	'tags',
+	'countries',
+	'songs-of-year',
+	'fav-artists',
+	'playlists',
+	'history'
+];
+export const V2_DEFAULT_EXTRA_REGIONS: readonly string[] = ['us'];
+
+const sameList = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+/**
+ * Hector 2026-11-23: the home opens on HK → USA → UK. save() persists every field wholesale, so a
+ * persisted value equal to the old default is yesterday's default, not a choice. Per field:
+ *   - order exactly the v2 default → the current default order ('regions' right after 'chart-songs');
+ *   - extra regions exactly ['us'] → the current default (['us', 'gb']).
+ * Any other value is the user's own layout and is returned untouched (a copy). Pure + idempotent.
+ */
+export function migrateRegionShelves(order: string[], extraRegions: string[]): { order: string[]; extraRegions: string[] } {
+	return {
+		order: sameList(order, V2_DEFAULT_SECTION_ORDER) ? [...DEFAULT_SECTION_ORDER] : [...order],
+		extraRegions: sameList(extraRegions, V2_DEFAULT_EXTRA_REGIONS) ? [...HOME_DEFAULTS.homeExtraRegions] : [...extraRegions]
+	};
+}

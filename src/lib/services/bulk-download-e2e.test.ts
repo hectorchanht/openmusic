@@ -78,6 +78,16 @@ vi.mock('$lib/services/download-track', () => ({
 	downloadTrack: mocks.downloadTrack,
 	downloadFromDonor: mocks.downloadFromDonor
 }));
+// openmusic-download-centre: album songs go through THE Download Conductor; the stub conductor
+// forwards to the downloadTrack stub with the conductor's fixed save:false.
+vi.mock('$lib/stores/downloads.svelte', () => ({
+	downloads: {
+		enqueue: (tr: unknown, o: Record<string, unknown>) => {
+			const { priority: _p, ...rest } = o;
+			return mocks.downloadTrack(tr, { ...rest, save: false });
+		}
+	}
+}));
 vi.mock('$lib/services/blob-store', () => ({ blobStore: mocks.blobStore }));
 
 import { POST } from '../../routes/api/sponsored/verify/+server';

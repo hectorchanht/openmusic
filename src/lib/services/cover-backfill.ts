@@ -124,6 +124,7 @@ import { COVER_ORDER, COVER_SKIP, COVER_RACE_TIERS, PRIORITY_WINDOW_MS } from '$
 import { isCoverOf } from '$lib/services/song-variant';
 import type { Track } from '$lib/sources/types';
 import { hasHttpsScheme } from './url-safety';
+import { isCoverUrlDead, markCoverUrlDead } from '$lib/services/dead-cover-urls';
 
 // quick-261021-cache1 (user): in-memory memo for collectCoverCandidates.
 // Cover candidates don't change frequently — repeat picker opens are instant.
@@ -154,6 +155,13 @@ export interface BackfillOpts {
 	onResolved?: (key: string, url: string) => void;
 	/** Total cap on how many uncached items to resolve this call (default DEFAULT_MAX). */
 	max?: number;
+	/**
+	 * quick-261130-heal (Hector 2026-10-20 healCover lesson: verify before commit): when given, a
+	 * winner is committed to the cache ONLY if this returns true (an Image() probe). A winner that
+	 * fails it is marked dead and counted as a miss — the row keeps its gradient, never a broken
+	 * tile. The shared heal (services/cover-heal.ts) always passes probeCoverImage.
+	 */
+	verify?: (url: string) => Promise<boolean>;
 }
 
 const CAP = 6; // ≤6 searches in flight (reuse mapWithConcurrency — do NOT Promise.all all rows)
@@ -182,8 +190,32 @@ function recentlyMissed(key: string): boolean {
 	missAt.delete(key); // expired — allow a fresh retry on the next pass
 	return false;
 }
-function markMiss(key: string): void {
-	missAt.set(key, Date.now());
+// quick-261130-heal — miss listeners. The shared cover heal (services/cover-heal.ts) subscribes so a
+// miss on ANY surface's pass can be retried after MISS_TTL_MS while that song is still on screen
+// coverless — the retry lives in the tunnel, not in a surface.
+type MissListener = (key: string, need: CoverNeed, at: number) => void;
+const missListeners = new Set<MissListener>();
+/** Subscribe to cover-search misses (key, need, time). Returns the unsubscribe. */
+export function onCoverMiss(fn: MissListener): () => void {
+	missListeners.add(fn);
+	return () => missListeners.delete(fn);
+}
+/** When `key` last missed (ms epoch), or null if it has no live miss memo. */
+export function coverMissAt(key: string): number | null {
+	return missAt.get(key) ?? null;
+}
+/** The negative-miss memo window — exported so the heal retry runs exactly when it lapses. */
+export const COVER_MISS_TTL_MS = MISS_TTL_MS;
+function markMiss(key: string, need?: CoverNeed): void {
+	const at = Date.now();
+	missAt.set(key, at);
+	if (need) for (const fn of missListeners) {
+		try {
+			fn(key, need, at);
+		} catch {
+			// a listener must never break a backfill pass
+		}
+	}
 }
 function markHit(key: string): void {
 	missAt.delete(key); // recovered — never skip a now-resolvable tile
@@ -456,7 +488,7 @@ export async function resolveCoverForTrack(
 }
 
 export async function backfillCovers(items: CoverNeed[], opts: BackfillOpts = {}): Promise<void> {
-	const { signal, onResolved, max = DEFAULT_MAX } = opts;
+	const { signal, onResolved, max = DEFAULT_MAX, verify } = opts;
 
 	// (1) Skip rows that already have a cached cover — repeat visits issue zero searches.
 	const seen = new Set<string>();
@@ -486,7 +518,15 @@ export async function backfillCovers(items: CoverNeed[], opts: BackfillOpts = {}
 		const cover = await resolveTrackChain(item.artist, item.title, signal);
 		if (signal?.aborted) return; // abort ≠ miss — never poison the negative cache on a supersede
 		const key = coverCacheKey(item.artist, item.title);
-		if (hasHttpsScheme(cover)) {
+		// quick-261130-heal (c): a URL already proven dead is never re-committed (the CN tier can
+		// echo the very url that just failed) — and with `verify`, an unprobed winner never is either.
+		let ok = hasHttpsScheme(cover) && !isCoverUrlDead(cover);
+		if (ok && verify) {
+			ok = await verify(cover as string).catch(() => false);
+			if (signal?.aborted) return;
+			if (!ok) markCoverUrlDead(cover as string);
+		}
+		if (ok && hasHttpsScheme(cover)) {
 			// quick-261008-cov1: D-11b retired — a YTM winner writes the name layer like every other
 			// cover (shown cover shows everywhere the song appears).
 			if (item.uid) setCachedCoverByUid(item.uid, cover);
@@ -494,7 +534,7 @@ export async function backfillCovers(items: CoverNeed[], opts: BackfillOpts = {}
 			markHit(key);
 			onResolved?.(key, cover);
 		} else {
-			markMiss(key); // no cover this pass — skip re-searching it for MISS_TTL_MS (kills the re-fire flood)
+			markMiss(key, item); // no cover this pass — skip re-searching it for MISS_TTL_MS (kills the re-fire flood)
 		}
 	}
 

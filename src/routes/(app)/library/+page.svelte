@@ -6,6 +6,7 @@
 	import { page } from '$app/state';
 	import { Heart, ListMusic, Download, Trash2, Play, Clock, Pencil, Check, Users, ListEnd, ListStart, Shuffle, Ellipsis, X, Radio, CircleAlert, Sparkles, BookHeadphones, Wrench } from '@lucide/svelte';
 	import { library } from '$lib/stores/library.svelte';
+	import { downloads } from '$lib/stores/downloads.svelte'; // openmusic-download-centre: THE one download-state reader
 	import { history } from '$lib/stores/history.svelte';
 	import { player } from '$lib/stores/player.svelte';
 	import { names } from '$lib/stores/names.svelte';
@@ -13,8 +14,9 @@
 	import { backfillArtistCovers } from '$lib/services/cover-backfill';
 	import { bumpCoverVersion, readArtistCover } from '$lib/stores/cover-version.svelte';
 	import { coverGradient } from '$lib/services/cover-gradient';
-	import { t } from '$lib/i18n';
+	import { t, formatCount } from '$lib/i18n';
 	import { tapBounce } from '$lib/actions/tapBounce';
+	import StatusCard from '$lib/components/StatusCard.svelte';
 	import { dragClose } from '$lib/actions/dragClose';
 	import { focusTrap } from '$lib/actions/focusTrap';
 	import { overlays } from '$lib/stores/overlays.svelte';
@@ -326,7 +328,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	// (the red-glyph rows in the list below). Derived from the store list, not the deduped
 	// view: healing acts on records, and a failed record hidden behind a downloaded twin still
 	// needs its own repair decision by the sweep's blob re-probe.
-	const failedDownloads = $derived(library.downloads.filter((tr) => library.isUnavailable(tr.uid)));
+	const failedDownloads = $derived(library.downloads.filter((tr) => downloads.stateFor(tr) === 'unavailable'));
 
 	// quick-261105-heal: one-click Heal all — the run itself lives in the heal store (it
 	// survives leaving this page); this handler only kicks it off with the current failed
@@ -617,11 +619,14 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		     list below — this bar sits on top of that list with the one-click repair for all
 		     of them. While a run is in flight it shows the store's live counter instead. -->
 		{#if failedDownloads.length > 0 || healDownloads.job}
-			<div class="heal-bar">
-				<CircleAlert size={18} />
-				<span class="heal-label">{healDownloads.job ? t('heal.progress', { n: healDownloads.job.done, total: healDownloads.job.total }) : t('heal.failedCount', { n: failedDownloads.length })}</span>
-				<button class="heal-btn" disabled={healDownloads.job !== null} aria-label={t('heal.all')} title={t('heal.all')} onclick={healAllFailed} use:tapBounce><Wrench size={16} /></button>
-			</div>
+			<StatusCard
+				icon={CircleAlert}
+				actionIcon={Wrench}
+				title={healDownloads.job ? t('heal.progress', { n: formatCount(healDownloads.job.done), total: formatCount(healDownloads.job.total) }) : t('heal.failedCount', { n: formatCount(failedDownloads.length) })}
+				actionLabel={t('heal.all')}
+				busy={healDownloads.job !== null}
+				onaction={healAllFailed}
+			/>
 		{/if}
 		<!-- quick-261121-canon: Re-download to Canon — pre-Canon downloads re-based
 		     on their golden records (canonical cover/title/lyrics + official-first
@@ -629,11 +634,15 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		     old copy, and uid-keyed user data (likes, plays, pins, playlists)
 		     untouched. User-initiated ONLY, with count + total size up front. -->
 		{#if preCanonDownloads.length > 0 || canonMigration.job}
-			<div class="heal-bar">
-				<Sparkles size={18} />
-				<span class="heal-label">{canonMigration.job ? t('canon.progress', { n: canonMigration.job.done, total: canonMigration.job.total }) : t('canon.preCount', { n: preCanonDownloads.length, size: formatBytes(canonSizeBytes) ?? '0 B' })}</span>
-				<button class="heal-btn" disabled={canonMigration.job !== null} aria-label={t('canon.redownload')} title={t('canon.redownload')} onclick={migrateToCanon} use:tapBounce><Download size={16} /></button>
-			</div>
+			<StatusCard
+				icon={Sparkles}
+				actionIcon={Download}
+				title={canonMigration.job ? t('canon.progressTitle') : t('canon.title')}
+				detail={canonMigration.job ? t('canon.progress', { n: formatCount(canonMigration.job.done), total: formatCount(canonMigration.job.total) }) : t('canon.preCount', { n: formatCount(preCanonDownloads.length), size: formatBytes(canonSizeBytes) ?? '0 B' })}
+				actionLabel={t('canon.redownload')}
+				busy={canonMigration.job !== null}
+				onaction={migrateToCanon}
+			/>
 		{/if}
 		<ul class="list">
 			{#each downloadsList.slice(0, rowCap) as track (track.uid)}
@@ -790,11 +799,6 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	.empty { display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--color-text-muted); padding: 48px 16px; text-align: center; font-size: 0.875rem; }
 	.empty-sm { color: var(--color-text-muted); font-size: 0.8125rem; padding: 4px 8px; }
 	.note { color: var(--color-text-muted); font-size: 0.6875rem; margin-top: 12px; }
-	/* quick-261105-heal: the failed-downloads repair bar above the downloads list. */
-	.heal-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: var(--color-surface-2); color: var(--color-danger-text); }
-	.heal-label { flex: 1; min-width: 0; font-size: 0.8125rem; font-weight: 600; color: var(--color-text); }
-	.heal-btn { flex: none; background: var(--color-primary); border: none; color: #fff; border-radius: 999px; padding: 7px 14px; font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
-	.heal-btn:disabled { opacity: 0.4; cursor: default; }
 	/* kyf: fav-artists tab grid — responsive round-avatar tiles. */
 	.fav-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 14px; }
 	.fav-tile { position: relative; background: none; border: none; padding: 6px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--color-text); border-radius: 12px; }

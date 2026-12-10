@@ -15,6 +15,11 @@ export interface Env {
 	// (threat parity with JOOX_TOKEN / T-01-04, T-5ug-01). Absent key is a SUPPORTED
 	// state: /api/similar returns { artists: [] } so the service falls back to same-artist.
 	LASTFM_KEY?: string;
+	// OPTIONAL Genius API client access token for /api/genius (openmusic-genius-annotations).
+	// Sent ONLY as the upstream Authorization header on the edge — never echoed to the client,
+	// never part of a cache key. Absent is a SUPPORTED state: { status: 'unconfigured' } + a
+	// genius.com search deep link (the always-safe fallback).
+	GENIUS_ACCESS_TOKEN?: string;
 	// OPTIONAL Last.fm shared secret for SIGNED calls (auth.getSession, track.love,
 	// track.scrobble). Used ONLY to compute the md5 api_sig on the edge — never echoed
 	// to the client (same threat class as LASTFM_KEY / JOOX_TOKEN). Absent = auth/scrobble
@@ -25,6 +30,14 @@ export interface Env {
 	 * empty `{ results: [] }` so jamendo simply has no hits. The Jamendo `client_secret`
 	 * is NOT carried here: it is only needed for OAuth flows we don't implement. */
 	JAMENDO_CLIENT_ID?: string;
+	/** OPTIONAL self-hosted TubeHaus origin for the ytmusic stream route's TubeHaus tier
+	 * (openmusic-tubehaus-resolver, $lib/proxy/tubehaus.ts). Edge-only secret — never in the client
+	 * bundle or the repo; the browser never learns TubeHaus exists. Absent = the tier is skipped
+	 * ('unconfigured') and the VISIONOS edge resolve serves exactly as before. */
+	TUBEHAUS_BASE_URL?: string;
+	/** OPTIONAL access secret sent as `Authorization: Bearer …` to TubeHaus (the access-control
+	 * layer in front of it checks it). Edge-only, never echoed to the client. */
+	TUBEHAUS_AUTH?: string;
 	// OPTIONAL Azure Translator subscription key for the /api/translate provider cascade
 	// (D-05/D-06). Server-side only — injected into the upstream `Ocp-Apim-Subscription-Key`
 	// header on the edge, NEVER echoed to the client (threat parity with JOOX_TOKEN /

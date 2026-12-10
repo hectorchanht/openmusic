@@ -24,6 +24,7 @@ import type { RequestHandler } from './$types';
 import { jsonResponse, corsPreflight } from '$lib/proxy/http';
 import { edgeCache } from '$lib/proxy/edge-cache';
 import { MB_WS, mbFetch, isMbid, canonicalKey } from '$lib/proxy/musicbrainz-shared';
+import { normalizeIsrcList } from '$lib/services/isrc';
 
 const TTL = 86400;
 const MIN_SCORE = 85;
@@ -38,6 +39,9 @@ interface MbRecording {
 	id?: string;
 	score?: number;
 	'artist-credit'?: MbCredit[] | null;
+	/** quick-261130-isrc: recording search hits carry `isrcs` (live probe 2026-11-30,
+	 *  e.g. ["TWY332300012"]) — several codes on one recording are aliases of it. */
+	isrcs?: string[] | null;
 }
 interface MbRecordingSearch {
 	recordings?: MbRecording[];
@@ -52,6 +56,9 @@ export interface MbRecordingArtist {
 
 export interface MbRecordingArtists {
 	artists: MbRecordingArtist[];
+	/** quick-261130-isrc: the MATCHED recording's ISRCs, normalised (empty = none known). Only
+	 *  ever the confident hit's own field — a rejected recording never donates its codes. */
+	isrcs?: string[];
 }
 
 const EMPTY: MbRecordingArtists = { artists: [] };
@@ -111,7 +118,9 @@ export const GET: RequestHandler = async ({ url, request }) => {
 			}))
 			.filter((a) => a.name);
 		if (!artists.length) continue;
-		const body: MbRecordingArtists = { artists };
+		const isrcs = normalizeIsrcList(rec.isrcs ?? []);
+		// quick-261130-isrc: omitted when empty so the no-ISRC body stays byte-identical.
+		const body: MbRecordingArtists = isrcs.length ? { artists, isrcs } : { artists };
 		if (cache) {
 			await cache.put(
 				cacheReq,

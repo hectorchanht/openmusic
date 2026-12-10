@@ -18,6 +18,7 @@
 	import { online } from '$lib/stores/online.svelte';
 	import { t } from '$lib/i18n';
 	import { Library, Music2, Users } from '@lucide/svelte';
+	import { ChevronsUp } from '@lucide/svelte'; // openmusic-boost-chart: the Fan chart link
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SongRow from '$lib/components/SongRow.svelte';
 	import SwipeReveal from '$lib/components/SwipeReveal.svelte';
@@ -176,6 +177,11 @@
 		onclick={() => { view = 'artists'; syncTabUrl('tab', 'artists', 'tracks'); }}
 	>
 		<Users size={18} />
+	</button>
+	<!-- openmusic-boost-chart: the fan Boost Chart is one tap from Top hits (a link, not a tab —
+	     it is its own shareable page with its own media card). -->
+	<button type="button" class="tab" aria-label={t('boost.title')} title={t('boost.title')} onclick={() => goto('/charts/boost')} use:tapBounce>
+		<ChevronsUp size={18} />
 	</button>
 </div>
 

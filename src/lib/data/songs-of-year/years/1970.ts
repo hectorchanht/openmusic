@@ -5,16 +5,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_1970_US = {
-  id: 'soy-1970-us',
-  title: '1970 美國年選',
-  titleEn: 'United States 1970',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 1970,
-  country: 'United States'
-} as const;
-
 export const SOY_1970: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Simon、Garfunkel", title: "Bridge Over Troubled Water", note: "#1 Billboard 年終" },

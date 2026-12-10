@@ -25,7 +25,7 @@
 // InnerTube POST lands in Plan 27-02; the stream byte-proxy in Plan 27-03; resolve()'s best-effort
 // plain-lyrics fetch + the registry-flag failover exclusion in Plan 27-04.
 
-import type { SourceAdapter, Track } from './types';
+import type { ResolveOpts, SourceAdapter, Track } from './types';
 import { makeUid } from './types';
 import { apiFetch, apiUrl } from '../services/api-base';
 import { ytmusicHealth } from '../services/ytmusic-health';
@@ -225,7 +225,13 @@ export const ytmusic: SourceAdapter = {
 	// YouTube bot-gates Cloudflare egress PER INVOCATION (~25-50% of /api/ytmusic/stream requests come
 	// back 502 "player not OK" — measured 2026-10-04), and a new request may land on an un-gated IP. With
 	// no fallback target (above), one gated request used to end the song as "not found on any source".
-	loadRetries: 2,
+	// quick-261201-ytfp: 2 → 3. Re-measured 2026-12-01 on prod: 14/24 cold invocations (8 videos × 3,
+	// SEA+YVR PoPs) answered 503 LOGIN_REQUIRED — ~58% gated, so 3 attempts still lost ~20% of cold
+	// plays (0.58³) and 4 lose ~11% (0.58⁴). 3 is the CEILING here: each gated round trip is < the
+	// player's SRC_REDRIVE_WINDOW_MS (1.5 s), so play + 3 re-drives reach driveBurst 3, one under
+	// SRC_REDRIVE_CAP (4) — a 4th retry would trip haltRunawayRecovery (a hard STOP) instead of
+	// falling through to the skip. registry.test.ts pins this bound.
+	loadRetries: 3,
 
 	async search(keyword: string, page: number, signal: AbortSignal): Promise<Track[]> {
 		// Single song shelf, no reliable pagination (the audius rule) — page>1 is a no-op with no
@@ -268,7 +274,7 @@ export const ytmusic: SourceAdapter = {
 		return tracks;
 	},
 
-	async resolve(track: Track, signal: AbortSignal): Promise<Track> {
+	async resolve(track: Track, signal: AbortSignal, _quality?: unknown, opts?: ResolveOpts): Promise<Track> {
 		if (!track.songid) throw new Error('ytmusic: missing videoId on resolve');
 		// STREAM URL. WEB: deterministic from the videoId (the audius pattern) — no JSON hop, no await
 		// before the stamp, just the own-origin /api/ytmusic/stream/{videoId} byte-proxy (Plan 27-03).
@@ -290,6 +296,21 @@ export const ytmusic: SourceAdapter = {
 		track.quality = '128k';
 		track.qualityLabel = '128k AAC';
 		track.detailsLoaded = true;
+
+		// quick-261201-ytfp — PLAYBACK RESOLVES RETURN NOW. The url above needs no network, but the
+		// lyrics hop below is an edge InnerTube next→browse (+ captions/description fallbacks) that
+		// takes 3-4 s on a cold PoP — and it was AWAITED here, then catalog's crossSourceLyric ran
+		// serially after it, all before the player set audio.src. Under the player's 6 s
+		// RESOLVE_WATCHDOG a cold-lyrics tap timed out and the song was skipped as "no source"; the 2nd
+		// tap hit the edge-cached lyrics and played — Hector's 《港耆》 "plays on the 2nd/3rd tap"
+		// (CDP probe 2026-12-01: 3/6 cold first taps = resolve.timeout, zero stream requests made).
+		// A playback caller passes deferLyrics and fills lyrics off the critical path via
+		// backfillLyrics; that backfill re-resolve carries `lrcUnresolved` in WITHOUT deferLyrics, so
+		// it falls through to the fetch below. Downloads never pass it and keep inline lyrics.
+		if (opts?.deferLyrics) {
+			if (!track.lrc) track.lrcUnresolved = true;
+			return track;
+		}
 
 		// TWO-TIER LYRICS (spike 007). Tier 1 = PLAIN lyrics from InnerTube next→browse, fetched here
 		// best-effort via the own-origin /api/ytmusic/lyrics route (Plan 27-02). Tier 2 = TIMED LRC via

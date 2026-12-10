@@ -48,8 +48,8 @@ interface LibShape {
 	downloads: Track[];
 	/** kmn: favourite artists (names). Optional in storage for non-destructive migration. */
 	favArtists?: string[];
-	/** 34-D-06: device: entries whose file was missing at last play. PERSISTED (unlike downloading/
-	 *  downloadProgress) because a missing file is still missing after a relaunch and the badge must
+	/** 34-D-06: device: entries whose file was missing at last play. PERSISTED (unlike the
+	 *  conductor's transient in-flight jobs) because a missing file is still missing after a relaunch and the badge must
 	 *  not lie until the user taps it again. Optional in storage for non-destructive migration. */
 	unavailable?: string[];
 	/** quick-261023-syncmerge: namespaced tombstones (u:/f:/p:/h:/q:) — deletions that must
@@ -66,13 +66,10 @@ class Library {
 	/** kmn: favourite artists by canonical name (case-preserving). Used by the home
 	 *  fav-artists shelf and the artist-page favourite button. */
 	favArtists = $state<string[]>([]);
-	/** D-10 (DL-STATE-01): uids with a download IN FLIGHT — the single reactive source of
-	 *  truth every download affordance (CompactRow / library / album / TrackMenu) reads for
-	 *  its per-song spinner. Deliberately kept OFF the player (D-18 DOWNLOAD ISOLATION) and
-	 *  TRANSIENT — never in the persisted payload / LibShape (a corrupt store can't wedge a
-	 *  stuck spinner). begin/endDownload reassign a NEW Set (like TrackMenu `inFlight`) so the
-	 *  runes graph re-renders; one uid's transition never touches another's. */
-	downloading = $state<Set<string>>(new Set());
+	// openmusic-download-centre (Phase A, addendum 2): the transient in-flight records that lived
+	// here — `downloading` (+ its refcount map) and `downloadProgress`, with begin/endDownload and
+	// setDownloadProgress — were DELETED. In-flight download state has ONE owner now, the Download
+	// Conductor (stores/downloads.svelte.ts); surfaces read it via downloads.stateFor/progressFor.
 	/** 34-D-06: uids whose bytes could not be read at last play. SET by the player's two device seams
 	 *  — the offline-miss branch (blobStore.get returned nothing) and the corrupt-blob branch — and
 	 *  (debug album-row-tick-before-file-done) by downloadTrack when an attempt ends WITHOUT a file
@@ -84,11 +81,6 @@ class Library {
 	 *  this IS persisted (see LibShape) — a file the OS lost is still lost after a relaunch. Reassigned
 	 *  copy-on-write (the beginDownload idiom) so the runes graph re-renders. */
 	unavailable = $state<Set<string>>(new Set());
-	/** quick-260913-omi: 0..1 progress per IN-FLIGHT uid, for the Download row's bar. Same posture
-	 *  as `downloading` above — transient, never in LibShape, never persisted — and deliberately a
-	 *  SEPARATE map rather than a richer `downloading` value: an absent entry means INDETERMINATE
-	 *  (no Content-Length), which is a real state the UI renders differently (spinner, not 0%), and
-	 *  folding it into the busy set would force every existing `downloading.has(uid)` reader to care. */	downloadProgress = $state<Record<string, number>>({});
 	/** quick-260926-hze: bumped once when the t2s fold dict lands. Read by isFavArtist so the
 	 *  landing repaints every heart and favourites list (the first render ran on a cold fold). */
 	private foldRev = $state(0);
@@ -472,54 +464,6 @@ class Library {
 			// twin rows that survived the cold load() pass still collapse to one.
 			this.healDupes();
 		});
-	}
-
-	// ---- downloading (D-10, transient per-uid in-flight state) -----------------------------
-	/** debug album-row-tick-before-file-done: brackets NEST. The album loop holds one OUTER bracket
-	 *  per song (start → final outcome) while downloadTrack / downloadFromDonor bracket each attempt
-	 *  inside it, so the uid must stay in `downloading` until the LAST endDownload — a plain Set
-	 *  dropped it after the first inner `finally` (tick during the qq backoff). Plain field, not
-	 *  `$state`: the UI reads the Set, never the counts (the internal-guard convention). */
-	private downloadDepth = new Map<string, number>();
-	/** Mark a uid as mid-download. Reassign a NEW Set so runes re-render (parity with
-	 *  TrackMenu `inFlight`); NOT persisted (transient runtime state). Nested calls refcount. */
-	beginDownload(uid: string) {
-		// A uid not in the Set starts at 1 whatever the map says (a test / reset may replace the Set).
-		this.downloadDepth.set(uid, this.downloading.has(uid) ? (this.downloadDepth.get(uid) ?? 1) + 1 : 1);
-		this.downloading = new Set(this.downloading).add(uid);
-		// quick-260913-omi: drop any residue from a previous attempt so a retry starts indeterminate
-		// rather than resuming the failed run's bar at 60%.
-		if (uid in this.downloadProgress) this.clearDownloadProgress(uid);
-	}
-	/** Clear a uid's in-flight flag once every nested bracket has ended. Copy → delete → reassign;
-	 *  absent uid is a no-op. Never touches another uid's state (isolation) and never persists. */
-	endDownload(uid: string) {
-		// quick-260913-omi: endDownload runs in downloadTrack's `finally`, so EVERY exit path — saved,
-		// no-audio, failed, throw — leaves no progress residue behind. Cleared on EVERY end, even a
-		// nested one: the attempt whose bytes fed the bar is over, so the outer ring goes indeterminate.
-		this.clearDownloadProgress(uid);
-		const depth = (this.downloadDepth.get(uid) ?? 1) - 1;
-		if (depth > 0 && this.downloading.has(uid)) {
-			this.downloadDepth.set(uid, depth);
-			return;
-		}
-		this.downloadDepth.delete(uid);
-		const next = new Set(this.downloading);
-		next.delete(uid);
-		this.downloading = next;
-	}
-	/** quick-260913-omi: record a uid's 0..1 download progress. Copy-on-write reassign (the
-	 *  `downloading` idiom) — cheap because readBlobWithProgress only calls this once per whole
-	 *  percent. Ignores a uid that is not in flight, so a late callback from a superseded run
-	 *  cannot resurrect a bar on a finished row. */
-	setDownloadProgress(uid: string, fraction: number) {
-		if (!this.downloading.has(uid)) return;
-		this.downloadProgress = { ...this.downloadProgress, [uid]: fraction };
-	}
-	private clearDownloadProgress(uid: string) {
-		if (!(uid in this.downloadProgress)) return;
-		const { [uid]: _dropped, ...rest } = this.downloadProgress;
-		this.downloadProgress = rest;
 	}
 
 	// ---- state that must OUTLIVE a page (debug download-state-lost-on-page-return) -------------

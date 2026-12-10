@@ -9,56 +9,6 @@
 
 import type { PackSong } from '$lib/data/cantopop-2026';
 
-export const PACK_META_SOY_2005_US = {
-  id: 'soy-2005-us',
-  title: '2005 美國年選',
-  titleEn: 'United States 2005',
-  description: 'Billboard 年終百大 Top 50',
-  free: true,
-  year: 2005,
-  country: 'United States'
-} as const;
-
-export const PACK_META_SOY_2005_HK = {
-  id: 'soy-2005-hk',
-  title: '2005 香港年選',
-  titleEn: 'Hong Kong 2005',
-  description: '叱咤樂壇流行榜 專業推介．叱咤十大',
-  free: true,
-  year: 2005,
-  country: 'Hong Kong'
-} as const;
-
-export const PACK_META_SOY_2005_TW = {
-  id: 'soy-2005-tw',
-  title: '2005 台灣年選',
-  titleEn: 'Taiwan 2005',
-  description: '中華音樂人交流協會 年度十大單曲 (排名不分先後)',
-  free: true,
-  year: 2005,
-  country: 'Taiwan'
-} as const;
-
-export const PACK_META_SOY_2005_GE = {
-  id: 'soy-2005-ge',
-  title: '2005 Media Control 德國年終單曲榜',
-  titleEn: 'Germany 2005',
-  description: 'Media Control 德國年終單曲榜',
-  free: true,
-  year: 2005,
-  country: 'Germany'
-} as const;
-
-export const PACK_META_SOY_2005_IT = {
-  id: 'soy-2005-it',
-  title: '2005 FIMI 意大利年終單曲榜',
-  titleEn: 'Italy 2005',
-  description: 'FIMI 意大利年終單曲榜',
-  free: true,
-  year: 2005,
-  country: 'Italy'
-} as const;
-
 export const SOY_2005: Record<string, PackSong[]> = {
   'United States': [
     { artist: "Mariah Carey", title: "We Belong Together", note: "#1 Billboard 年終" },

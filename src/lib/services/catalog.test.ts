@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import {
 	searchAll,
 	ensureTrackDetails,
@@ -36,6 +36,14 @@ vi.mock('$lib/services/resolve-cache-client', () => ({
 // Activity-log data instead of a guess. Mocked to keep this pure-service test store-free.
 const { logAction } = vi.hoisted(() => ({ logAction: vi.fn() }));
 vi.mock('$lib/stores/actionLog.svelte', () => ({ logAction }));
+
+// quick-261206-lovh: Lyrics.ovh is lyricWalk's LAST rung. Mocked for the whole file and defaulted
+// to a MISS (null) so every pre-existing walk suite stays byte-identical; the seam suite below
+// drives it explicitly.
+const { lyricsOvhLrc } = vi.hoisted(() => ({
+	lyricsOvhLrc: vi.fn(async (..._a: unknown[]): Promise<string | null> => null)
+}));
+vi.mock('$lib/services/lyrics-ovh', () => ({ lyricsOvhLrc }));
 
 // These fan-out tests assert against exactly the original four sources
 // (netease/qq/kuwo/joox) — their settle set, interleave order, and stagger index
@@ -625,6 +633,50 @@ describe('ensureTrackDetails (registry dispatch + readiness guard)', () => {
 // playable track with NO lrc, ensureTrackDetails does ONE cross-source lookup (searchAll + matchKey/
 // scoreMatch) and copies a matched DIFFERENT source's lrc across — without touching the primary
 // audioUrl. It is bounded (one fallback resolve), never-throws, and never fires for lyric-less sources.
+// quick-261201-ytfp — a PLAYBACK resolve (deferLyrics) whose adapter deferred its lyrics must not run
+// the serial crossSourceLyric (searchAll + a candidate resolve) on the critical path; the player's
+// backfill re-resolve (marker in, no opts) still runs it. Failing-if-broken: dropping the
+// adapterDeferredLyrics guard fails the first test; over-widening it (skip whenever deferLyrics, or
+// whenever the marker is set) fails the second or third.
+describe('ensureTrackDetails — deferLyrics keeps crossSourceLyric off the critical path (quick-261201-ytfp)', () => {
+	function stubSearches() {
+		const ne = vi.spyOn(SOURCES.netease, 'search').mockResolvedValue([]);
+		vi.spyOn(SOURCES.qq, 'search').mockResolvedValue([]);
+		vi.spyOn(SOURCES.kuwo, 'search').mockResolvedValue([]);
+		vi.spyOn(SOURCES.joox, 'search').mockResolvedValue([]);
+		return ne;
+	}
+
+	it('skips crossSourceLyric when the adapter deferred its lyrics on this call, and threads opts to the adapter', async () => {
+		const t = mk('ytmusic', 'dUlAfTZkjpE', 1, { artist: '摩四青年', title: '港耆' });
+		const res = vi
+			.spyOn(SOURCES.ytmusic, 'resolve')
+			.mockImplementation(async (tr) => ({ ...tr, detailsLoaded: true, audioUrl: '/api/ytmusic/stream/x', lrc: null, lrcUnresolved: true }));
+		const ne = stubSearches();
+		const out = await ensureTrackDetails(t, undefined, undefined, { deferLyrics: true });
+		expect(out.audioUrl).toBe('/api/ytmusic/stream/x');
+		expect(out.lrcUnresolved).toBe(true);
+		expect(res.mock.calls[0][3]).toEqual({ deferLyrics: true });
+		expect(ne).not.toHaveBeenCalled();
+	});
+
+	it('still runs crossSourceLyric for a deferLyrics caller whose adapter did NOT defer (other sources unchanged)', async () => {
+		const t = mk('qq', 'q1', 1, { artist: 'Jay', title: 'Sunny' });
+		vi.spyOn(SOURCES.qq, 'resolve').mockResolvedValue({ ...t, detailsLoaded: true, audioUrl: 'https://cdn/qq.flac', lrc: null });
+		const ne = stubSearches();
+		await ensureTrackDetails(t, undefined, undefined, { deferLyrics: true });
+		expect(ne).toHaveBeenCalled();
+	});
+
+	it('the backfill re-resolve (marker in, no opts) still runs crossSourceLyric', async () => {
+		const t = mk('ytmusic', 'v9', 1, { artist: 'A', title: 'B', lrcUnresolved: true, detailsLoaded: false });
+		vi.spyOn(SOURCES.ytmusic, 'resolve').mockImplementation(async (tr) => ({ ...tr, detailsLoaded: true, audioUrl: '/api/ytmusic/stream/v9', lrc: null }));
+		const ne = stubSearches();
+		await ensureTrackDetails(t);
+		expect(ne).toHaveBeenCalled();
+	});
+});
+
 describe('ensureTrackDetails — cross-source lyric fallback (quick-260629-nyl)', () => {
 	it('fills lrc from a DIFFERENT source when the primary resolves a playable track with no lrc', async () => {
 		// Primary qq track resolves playable but lyric-less. A matching netease candidate (same
@@ -1814,5 +1866,56 @@ describe('34-D-01 device uid guard', () => {
 
 		expect(resolveSpy).toHaveBeenCalledOnce();
 		expect(out.audioUrl).toBe('https://cdn/x.mp3');
+	});
+});
+
+describe('lyricWalk → Lyrics.ovh last rung (quick-261206-lovh)', () => {
+	function silenceAllSearches() {
+		for (const id of Object.keys(SOURCES) as SourceId[]) vi.spyOn(SOURCES[id], 'search').mockResolvedValue([]);
+	}
+	beforeEach(() => {
+		// earlier suites' dry walks also reach the (mocked) last rung — start each case clean.
+		lyricsOvhLrc.mockReset();
+		lyricsOvhLrc.mockResolvedValue(null);
+		__clearSearchCache();
+	});
+	afterEach(() => vi.restoreAllMocks());
+
+	it('every CN source dry → asks Lyrics.ovh with artist/title/duration and returns its LRC', async () => {
+		silenceAllSearches();
+		lyricsOvhLrc.mockResolvedValue('[00:00.00][00:10.00]Look at the stars');
+		const out = await lyricByName('Coldplay', 'Yellow', new AbortController().signal, 266);
+		expect(out).toBe('[00:00.00][00:10.00]Look at the stars');
+		expect(lyricsOvhLrc).toHaveBeenCalledOnce();
+		expect(lyricsOvhLrc.mock.calls[0].slice(0, 3)).toEqual(['Coldplay', 'Yellow', 266]);
+	});
+
+	it('a CN source has lyrics → Lyrics.ovh is NEVER asked (main path untouched)', async () => {
+		silenceAllSearches();
+		const cand = mk('kuwo', 'k1', 1, { artist: 'Jay', title: 'Rain' });
+		vi.spyOn(SOURCES.kuwo, 'search').mockResolvedValue([cand]);
+		vi.spyOn(SOURCES.kuwo, 'resolve').mockResolvedValue({ ...cand, detailsLoaded: true, lrc: '[00:02]kw' });
+		expect(await lyricByName('Jay', 'Rain', new AbortController().signal)).toBe('[00:02]kw');
+		expect(lyricsOvhLrc).not.toHaveBeenCalled();
+	});
+
+	it('Lyrics.ovh miss → null (the pane falls to "no lyrics", nothing throws)', async () => {
+		silenceAllSearches();
+		expect(await lyricByName('zz', 'nope', new AbortController().signal)).toBeNull();
+		expect(lyricsOvhLrc).toHaveBeenCalledOnce();
+	});
+
+	it('Lyrics.ovh throwing is swallowed → null', async () => {
+		silenceAllSearches();
+		lyricsOvhLrc.mockRejectedValue(new Error('boom'));
+		expect(await lyricByName('a', 'b', new AbortController().signal)).toBeNull();
+	});
+
+	it('aborted signal → Lyrics.ovh not asked', async () => {
+		silenceAllSearches();
+		const ac = new AbortController();
+		ac.abort();
+		expect(await lyricByName('a', 'b', ac.signal)).toBeNull();
+		expect(lyricsOvhLrc).not.toHaveBeenCalled();
 	});
 });

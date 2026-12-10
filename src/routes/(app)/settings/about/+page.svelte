@@ -51,6 +51,12 @@
 	let resetDone = $state(false);
 	function onResetId() {
 		resetPseudoId();
+		// The fleet module's ID (window.DA, app.html) is the one PostHog sees — reset it too.
+		try {
+			(window as unknown as { DA?: { resetId?: () => string } }).DA?.resetId?.();
+		} catch {
+			/* analytics must never break the app */
+		}
 		resetDone = true;
 		toast.show(t('privacy.resetDone'));
 	}

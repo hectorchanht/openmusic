@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { scrollBehavior } from '$lib/motion';
-	import { untrack } from 'svelte';
-	import { GripVertical, Layers, Trash2 } from '@lucide/svelte';
+	import { tick, untrack } from 'svelte';
 	import { player, SKIP_REASON_KEY } from '$lib/stores/player.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
 	import { names } from '$lib/stores/names.svelte';
@@ -9,11 +8,11 @@
 	import { t } from '$lib/i18n';
 	import { longpress } from '$lib/actions/longpress';
 	import { swipeAction } from '$lib/actions/swipeAction';
-	import { readCoverByUidOrName, readChosenCover, bumpCoverVersion, removeCoverBoth } from '$lib/stores/cover-version.svelte';
-	import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
+	import { readCoverByUidOrName, readChosenCover, bumpCoverVersion } from '$lib/stores/cover-version.svelte';
 	import { backfillCovers } from '$lib/services/cover-backfill';
 	import { upNextCoverNeeds, UPNEXT_COVER_MAX } from '$lib/services/upnext-covers';
 	import { upNextScrollKey } from '$lib/services/upnext-scroll';
+	import { firstPaintWindow, growWindow, effectiveWindow, type RenderWindow } from '$lib/services/upnext-render-window';
 	import { pickRowCover, queueRowCover } from '$lib/services/row-cover';
 	import { sizedCover, ROW_COVER_PX } from '$lib/services/cover-size';
 	import { coverGradient } from '$lib/services/cover-gradient';
@@ -60,6 +59,61 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	// and show skeleton rows in place of the tail. A prefix slice, so `i` still indexes `rows`.
 	const shownRows = $derived(player.upNextPending ? rows.slice(0, currentRowIdx + 1) : rows);
 
+	// openmusic-upnext-open-lag-2026-11-23: PROGRESSIVE RENDER. The tap's own frame mounts only the
+	// playing row and the rows after it (services/upnext-render-window.ts has the numbers and the
+	// why); every other row arrives in after-paint batches. `i` in the template stays an index into
+	// `rows`, so the drag, the is-played dim and reorderQueue are unchanged.
+	let win = $state<RenderWindow>(
+		untrack(() => firstPaintWindow(rows.length, rows.findIndex((t) => t.uid === player.current?.uid)))
+	);
+	let winFull = $state(false);
+	const shown = $derived(effectiveWindow(win, shownRows.length, currentRowIdx, winFull));
+	const shownSlice = $derived(shownRows.slice(shown.lo, shown.hi));
+
+	/** Top of the playing row on screen — the anchor a prepend batch must hold still. */
+	function playingRowTop(): number | null {
+		const li = queueListEl?.querySelector('.q-row.playing')?.closest('li');
+		return li ? li.getBoundingClientRect().top : null;
+	}
+
+	// The batch loop: starts only AFTER the first paint (rAF → task), one batch per task so a tap or
+	// scroll is never queued behind the whole list. Runs once per mount: every read is untracked.
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		let cancelled = false;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const step = async () => {
+			if (cancelled) return;
+			const total = untrack(() => shownRows.length);
+			const cur = untrack(() => win);
+			const next = growWindow(cur, total);
+			if (!next) {
+				winFull = true;
+				return;
+			}
+			// Rows prepended ABOVE the playing row would push the list down under the reader: hold the
+			// playing row still (the pane pins it to the top on open). Same task, before paint.
+			const before = next.lo < cur.lo ? playingRowTop() : null;
+			win = next;
+			if (before !== null) {
+				await tick();
+				if (cancelled) return;
+				const after = playingRowTop();
+				const container = queueListEl?.closest('.panel') as HTMLElement | null;
+				if (after !== null && container) container.scrollTop += after - before;
+			}
+			timer = setTimeout(step, 0);
+		};
+		const raf = requestAnimationFrame(() => {
+			timer = setTimeout(step, 0);
+		});
+		return () => {
+			cancelled = true;
+			cancelAnimationFrame(raf);
+			clearTimeout(timer);
+		};
+	});
+
 	// quick-260910-q5a / quick-260910-qwt — POST-PAINT cover fill for THIS pane's rows.
 	//
 	// WHY GATED ON `open`: nothing is fetched until the user actually opens the sheet, so the
@@ -96,57 +150,41 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	// PIZ GUARD (quick-260910-piz): `upNextCoverNeeds` skips any row with an https `track.cover`, so
 	// an album-installed queue is never even submitted; `backfillCovers` writes the cover cache layers
 	// only and never touches `track.cover` / `attachedCover`.
-	// quick-261122-npfix: bumped by onRowCoverFail so a row whose cover just died is re-submitted to
-	// the ONE capped backfill (upNextCoverNeeds re-admits a dead track.cover; an evicted cache entry
-	// no longer short-circuits backfillCovers). Read here only — never inside the template.
-	let healTick = $state(0);
 	$effect(() => {
 		if (!open) return;
-		void healTick;
-		const needs = upNextCoverNeeds(rows);
-		if (!needs.length) return;
+		const list = rows; // the tracked read — a queue change re-runs (and aborts) the fill
 		const ac = new AbortController();
-		untrack(() => {
-			void backfillCovers(needs, {
-				signal: ac.signal,
-				onResolved: () => bumpCoverVersion(),
-				max: UPNEXT_COVER_MAX
+		// openmusic-upnext-open-lag-2026-11-23: the fill — even picking the rows — starts AFTER the
+		// first paint: zero work and zero network in the tap's frame (rAF → task, the same hop the
+		// batch loop uses).
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const start = () => {
+			if (ac.signal.aborted) return;
+			const needs = upNextCoverNeeds(list);
+			if (!needs.length) return;
+			untrack(() => {
+				void backfillCovers(needs, {
+					signal: ac.signal,
+					onResolved: () => bumpCoverVersion(),
+					max: UPNEXT_COVER_MAX
+				});
 			});
-		});
+		};
+		const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => (timer = setTimeout(start, 0))) : 0;
 		// A re-run (queue change / sheet close / unmount) aborts the in-flight fill, so at most ONE
 		// pool is ever live per pane. backfillCovers treats abort != miss, so nothing is poisoned.
-		return () => ac.abort();
+		return () => {
+			if (raf) cancelAnimationFrame(raf);
+			clearTimeout(timer);
+			ac.abort();
+		};
 	});
 
-	// quick-261122-npfix — the queue rows' HEAL. A row cover that errors OR stalls (CoverArt's
-	// coverStall watchdog — kuwo's CDN hangs ~1 request in 8) used to fail silently: no onerror was
-	// wired here, so the url was never marked dead, pickRowCover kept choosing it, and the row sat
-	// on a gradient for the rest of the session. Now:
-	//   • the CURRENT row defers to the hero's own healCover (probe → evict → re-resolve) — the
-	//     row mirrors displayCover, so it repaints the moment the hero heals;
-	//   • any other row marks the url dead (every auto rung of pickRowCover now skips it), evicts
-	//     it from the shared cache when that is where it came from, and nudges the backfill ONCE
-	//     per uid+url (no re-probe loop — the same contract as healCover's healProbed set).
-	const rowHealed = new Set<string>();
-	function onRowCoverFail(track: Track, url: string | null) {
-		if (!url) return;
-		markCoverUrlDead(url);
-		if (track.uid === player.current?.uid) {
-			void player.healCover(track.uid);
-			bumpCoverVersion();
-			return;
-		}
-		const key = `${track.uid}|${url}`;
-		if (rowHealed.has(key)) {
-			bumpCoverVersion();
-			return;
-		}
-		rowHealed.add(key);
-		const cached = readCoverByUidOrName(track.uid, track.artist, track.title);
-		if (cached && sizedCover(cached, ROW_COVER_PX) === url) removeCoverBoth(track.uid, track.artist, track.title);
-		else bumpCoverVersion();
-		healTick++;
-	}
+	// quick-261130-heal: the queue rows' heal + TTL retry are no longer this pane's code. Each row's
+	// CoverArt carries `heal={track}`, so a dead / stalled row cover goes to the SHARED verified heal
+	// pass (services/cover-heal.ts — mark dead, evict, ONE capped backfill, probe-before-commit) and
+	// a still-coverless row is retried there after the negative-miss TTL — the same path every other
+	// surface (search, library, home, related) uses. ONE PATH: the pane owns only its open-pass above.
 
 	// quick-260910-nx6: the split-by-direction swipe on the UP-NEXT list (right = open the version
 	// picker, left = remove). swipeAction is a PURE DOM gesture — the host fires haptics on commit
@@ -191,9 +229,9 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		const items = queueListEl.querySelectorAll('li');
 		for (let i = 0; i < items.length; i++) {
 			const r = items[i].getBoundingClientRect();
-			if (y < r.top + r.height / 2) return i;
+			if (y < r.top + r.height / 2) return i + shown.lo;
 		}
-		return items.length - 1;
+		return items.length - 1 + shown.lo;
 	}
 
 	function gripDragDown(e: PointerEvent, index: number) {
@@ -271,7 +309,8 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 
 {#if shownRows.length || player.upNextPending}
 	<ul class="list" bind:this={queueListEl}>
-		{#each shownRows as track, i (track.uid)}
+		{#each shownSlice as track, j (track.uid)}
+			{@const i = j + shown.lo}
 			{@const reason = player.skipReason(track.uid)}
 			{@const skipped = player.isUnplayable(track.uid) || reason !== null}
 			<!-- quick-260910-q5a: the tile's three-rung cover read (see the Gap 3 block below).
@@ -301,11 +340,14 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 				     quick-260926-l69: a row carrying a skip reason (e.g. skipped via handleTotalFailure without a
 				     dead promotion) is a ✗ row too — it shows the localized reason and its tap retries. -->
 				<span class="swipe-wrap q-swipe" class:is-current={track.uid === player.current?.uid}>
+				<!-- openmusic-upnext-open-lag-2026-11-23: the three per-row icons are STATIC inline SVG (the
+				     lucide Layers / Trash2 / GripVertical paths, same attributes) — a lucide component per
+				     icon per row was ~40% of the pane's mount cost; static markup is one template clone. -->
 				<!-- quick-260910-nx6: reveal layers sit BEHIND the row; the row's translateX exposes one
 				     side. Left edge = versions (a RIGHT drag), right edge = remove (a LEFT drag). aria-hidden
 				     — decorative only. -->
-				<span class="reveal reveal-versions" aria-hidden="true"><Layers size={20} /></span>
-				<span class="reveal reveal-remove" aria-hidden="true"><Trash2 size={20} /></span>
+				<span class="reveal reveal-versions" aria-hidden="true"><svg class="lucide-icon lucide lucide-layers" width="20" height="20" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg></span>
+				<span class="reveal reveal-remove" aria-hidden="true"><svg class="lucide-icon lucide lucide-trash-2" width="20" height="20" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>
 				<!-- quick-260910-nx6: swipeAction's `enabled` is GLOBAL (it would also kill swipe-right, which
 				     stays available on the current row) — so the current-row remove gate is expressed by leaving
 				     onSwipeLeft UNDEFINED instead: swipeAction calls `onSwipeLeft?.()`, i.e. a silent no-op that
@@ -330,7 +372,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 					     cover-hero-mediacard-missing. `track.cover` stays AHEAD of the cache so a quick-260910-piz
 					     attached album cover always wins over a per-track image. -->
 					<span class="q-art" style:background-image={coverGradient(track.uid)}>
-						<CoverArt src={qArt} onerror={() => onRowCoverFail(track, qArt)} />
+						<CoverArt src={qArt} heal={track} />
 					</span>
 					<span class="q-text">
 						<!-- quick-260926-l69: glyph stays aria-hidden; the reason text is read by screen readers. -->
@@ -351,7 +393,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 					onpointercancel={() => gripDragUp(false)}
 					onlostpointercapture={(e) => { if (e.target === e.currentTarget) gripDragUp(false); }}
 					onclick={(e) => e.stopPropagation()}
-				><GripVertical size={18} /></button>
+				><svg class="lucide-icon lucide lucide-grip-vertical" width="18" height="18" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg></button>
 			</li>
 		{/each}
 		{#if player.upNextPending}

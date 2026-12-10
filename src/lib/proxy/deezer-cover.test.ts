@@ -145,8 +145,15 @@ describe('reshapeDeezerSearch', () => {
 			album: '',
 			cover: COVER_XL,
 			preview: PREVIEW,
-			artistPicture: PIC_XL
+			artistPicture: PIC_XL,
+			isrc: null
 		});
+	});
+
+	it('quick-261130-isrc: each hit carries its OWN normalised ISRC; junk is absence', () => {
+		const body = { data: [{ id: 1, title: 'A', isrc: 'gbahs1600463' }, { id: 2, title: 'B', isrc: 'n/a' }, { id: 3, title: 'C' }] };
+		const hits = reshapeDeezerSearch(body, 5).results ?? [];
+		expect(hits.map((h) => h.isrc)).toEqual(['GBAHS1600463', null, null]);
 	});
 
 	it('exposes the artist picture PER HIT (quick-261121-canon — the Megan scan)', () => {
