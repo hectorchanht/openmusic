@@ -27,6 +27,13 @@
 //   quick-260930-uia: `onProgress(n, total)` counts COMPLETED songs (saved, failed or skipped), and
 //     zip entries are assembled in album order after every song settles.
 //
+//   SUPERSEDED (openmusic-download-centre, Phase A, 2026-12-10): the three sections below —
+//     vjp's private two-stage pools, x3q/0p9's qq backoff + donor pass, heal's failed→donor — are
+//     kept as the decision record, but the mechanics moved into THE Download Conductor
+//     (services/traffic/conductor.ts + stores/downloads.svelte.ts): every album song is a 'bulk'
+//     job on the one queue, its source spreading, jittered backoff and donor ladder are the
+//     conductor's, and its per-provider caps are the one shared ledger's.
+//
 //   quick-260930-vjp: two-stage pipeline. Every song enters at once and passes two gates handed to
 //     `downloadTrack` as `stages`: RESOLVE (link lookup, RESOLVE_POOL=3) feeds TRANSFER (raw audio body
 //     → tag → persist, TRANSFER_POOL=8). A song moves to stage 2 the moment its link resolves, so one
@@ -71,7 +78,7 @@ import { library } from '$lib/stores/library.svelte';
 import { names } from '$lib/stores/names.svelte';
 import { blobStore } from '$lib/services/blob-store';
 import { saveBlobToDisk } from '$lib/services/download-save';
-import { downloadFromDonor, downloadTrack, type StageGate } from '$lib/services/download-track';
+import { downloads } from '$lib/stores/downloads.svelte';
 import { buildZip, type ZipEntry } from '$lib/services/zip-store';
 import {
 	albumDir,
@@ -80,33 +87,6 @@ import {
 	extFromAudioUrl,
 	sanitizeFilename
 } from '$lib/services/download-filename';
-
-const RESOLVE_POOL = 3;
-const TRANSFER_POOL = 8;
-const RETRY_BACKOFF_MS = [3000, 6000, 9000, 12000];
-
-/** A FIFO semaphore of `n` slots. Each grant's release is idempotent so a double call cannot leak a slot. */
-function gate(n: number): StageGate {
-	let free = n;
-	const waiting: (() => void)[] = [];
-	return () =>
-		new Promise((grant) => {
-			const go = () => {
-				let done = false;
-				grant(() => {
-					if (done) return;
-					done = true;
-					const next = waiting.shift();
-					if (next) next();
-					else free++;
-				});
-			};
-			if (free > 0) {
-				free--;
-				go();
-			} else waiting.push(go);
-		});
-}
 
 /** `a.mp3` → `a (2).mp3` → `a (3).mp3` for a name already used inside this zip. */
 function uniqueName(name: string, used: Set<string>): string {
@@ -155,19 +135,12 @@ export async function downloadAlbum(
 		// quick-260930-uia: one slot per album position, filled as songs complete in any order, then
 		// zipped in index order so `uniqueName`'s `(2)` suffixing stays deterministic in album order.
 		const slots: ({ filename: string; blob: Blob } | null)[] = new Array(total).fill(null);
-		const stages = { resolve: gate(RESOLVE_POOL), transfer: gate(TRANSFER_POOL) };
 
 		const one = async (i: number, tr: Track) => {
 			// Claimed SYNCHRONOUSLY before any await, so two songs can never both take one uid — and
 			// `tracks.map` calls this in index order, so the first occurrence wins.
 			if (seenUids.has(tr.uid)) return;
 			seenUids.add(tr.uid);
-			// debug album-row-tick-before-file-done: ONE outer bracket per song, from here to its final
-			// outcome. downloadTrack / downloadFromDonor bracket each ATTEMPT and close it in their
-			// `finally`, so without this the backoff sleeps below and the hop into the donor walk left the
-			// uid "downloaded, not downloading" = a tick on a song with no file yet. library.downloading
-			// is refcounted, so the inner brackets nest inside this one.
-			library.beginDownload(tr.uid);
 			try {
 				// quick-261102-trh (DECISIONS.md §11): the library's rendition-aware answer (downloadUidFor),
 				// not a local sameSongKey match that let a live cut reuse the studio file.
@@ -196,36 +169,21 @@ export async function downloadAlbum(
 				// interleaved MULTI-SOURCE search ordering, not a position on a record.
 				// `meta.artist || undefined` because the album artist is '' on a deep link, and undefined
 				// lets downloadTrack fall back to the track's own artist (D-12's grouping default).
-				// One options object for the first try, the donor pass and every retry.
-				const dl = {
+				// openmusic-download-centre (Phase A): every song is a 'bulk' job on THE Download
+				// Conductor — the same queue, tempo and per-provider ledger as a single tap, so an album
+				// can no longer flood one provider (the old private RESOLVE_POOL 3 / TRANSFER_POOL 8 gates,
+				// the qq backoff loop and the donor pass are gone: the conductor's ladder does all three,
+				// with jittered backoff and source spreading). A user tap still runs ahead of the album.
+				const res = await downloads.enqueue(tr, {
 					persist: true,
-					save: false,
 					trackNumber: String(i + 1),
 					albumArtist: meta.artist || undefined,
 					...(native && dir ? { dir } : {}),
 					onSaved: native
 						? undefined
 						: (uid: string, filename: string, blob: Blob) => (got = { uid, filename, blob }),
-					stages
-				};
-				let res = await downloadTrack(tr, dl);
-				// quick-261001-0p9: wait for qq first (bounded backoff, 30 s total), THEN one donor walk —
-				// same tier+format first, best otherwise (ordered inside downloadFromDonor). The sleep is a
-				// bare timer outside both gates (downloadTrack takes and releases the resolve slot itself),
-				// so a waiting song holds no slot. 'no-audio' skips the wait. See the header.
-				if (res === 'rate-limited') {
-					for (const ms of RETRY_BACKOFF_MS) {
-						await new Promise((r) => setTimeout(r, ms));
-						res = await downloadTrack(tr, dl);
-						if (res !== 'rate-limited') break;
-					}
-				}
-				// quick-261105-heal: 'failed' joins the donor pass — the own provider refused the
-				// body (the album-burst block), so the same recording is fetched from another
-				// source at the same tier instead of being written off.
-				if (res === 'rate-limited' || res === 'no-audio' || res === 'failed') {
-					res = await downloadFromDonor(tr, dl, { exclude: [tr.source], prefer: 'tier' });
-				}
+					priority: 'bulk'
+				});
 				if (res !== 'saved') return;
 				if (native) {
 					saved++;
@@ -240,8 +198,6 @@ export async function downloadAlbum(
 				}
 			} catch {
 				// 40-D-06: skip this song, keep going.
-			} finally {
-				library.endDownload(tr.uid);
 			}
 		};
 

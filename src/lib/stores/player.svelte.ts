@@ -3722,11 +3722,12 @@ class Player {
 					}
 					if (!isDeviceUid(uid) && !this.redownloadQueued.has(uid)) {
 						this.redownloadQueued.add(uid);
-						// Dynamic import: download-track imports the player singleton, so a static import
-						// here would close a module cycle. Fire-and-forget + never-throw; `save:false` keeps
-						// the repair silent (no save dialog mid-playback).
-						void import('$lib/services/download-track')
-							.then((m) => m.downloadTrack({ ...track }, { save: false }))
+						// Dynamic import: the downloads store reaches the player singleton through
+						// download-track, so a static import here would close a module cycle.
+						// openmusic-download-centre: the silent repair is a 'bulk' replace job on THE
+						// Download Conductor (background-only — it never saves to disk, never toasts).
+						void import('$lib/stores/downloads.svelte')
+							.then((m) => m.downloads.enqueue({ ...track }, { priority: 'bulk', replace: true }))
 							.catch(() => {});
 					}
 					// The download record is gone, so this re-resolves over the NETWORK — that is the whole

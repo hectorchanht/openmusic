@@ -12,7 +12,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('$lib/services/blob-store', () => ({ blobStore: { has: mocks.has } }));
-vi.mock('$lib/services/download-track', () => ({ downloadTrackWithDonor: mocks.downloadWithDonor }));
+// openmusic-download-centre: heal-all hands each song to THE Download Conductor.
+vi.mock('$lib/stores/downloads.svelte', () => ({ downloads: { enqueueResult: mocks.downloadWithDonor } }));
 
 import { healDownloads } from './heal.svelte';
 
@@ -30,7 +31,7 @@ describe('healDownloads.healAll (quick-261105-heal)', () => {
 		const r = await healDownloads.healAll([mk(1), mk(2)]);
 		expect(r).toEqual({ saved: 2, total: 2 });
 		expect(mocks.downloadWithDonor).toHaveBeenCalledTimes(2);
-		expect(mocks.downloadWithDonor.mock.calls[0][1]).toEqual({ save: false });
+		expect(mocks.downloadWithDonor.mock.calls[0][1]).toEqual({ priority: 'bulk', replace: true });
 		expect(healDownloads.job).toBeNull();
 	});
 

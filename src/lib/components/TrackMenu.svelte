@@ -56,7 +56,8 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	// aria-checked>). No `type="checkbox"` exists anywhere in src, so the Remove-download confirm
 	// borrows this rather than hand-rolling one.
 	import SettingToggle from '$lib/components/SettingToggle.svelte';
-	import { downloadTrack, downloadTrackWithDonor, pickedFileAlreadyOnDisk } from '$lib/services/download-track';
+	import { pickedFileAlreadyOnDisk } from '$lib/services/download-track';
+	import { downloads } from '$lib/stores/downloads.svelte';
 	import { downloadLabel } from '$lib/services/download-label';
 	// quick-261102-qtruth: the Detail sheet's quality merge + label read through the ONE
 	// shared derivation (services/display-quality) — the same one the Now-Playing pill uses.
@@ -156,7 +157,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 					(!isDevice || (isDevice && nonCurrent)) &&
 					blobPresent !== true &&
 					!(track && library.isDownloadedForCurrentSource(track)) &&
-					!(track && library.downloading.has(track.uid))
+					!(track && downloads.isBusy(track))
 				);
 			case 'addQueue':
 				return nonCurrent;
@@ -1108,7 +1109,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	// URL) so the guarantee is preserved by delegation.
 	//
 	// D-12: we deliberately do NOT onclose() first — the Download row reflects its per-uid state
-	// (library.downloading / isDownloaded) inline whether or not the menu stays open. The result
+	// (the conductor job via downloads.stateFor / isDownloaded) inline whether or not the menu stays open. The result
 	// sentinel is localized to a toast here (the service is i18n-free by contract).
 	// quick-260913-jq4: Download DOES NOT go through gated() any more (D-02 still stands for
 	// Detail and Go-to-album — they genuinely need resolved metadata in hand before they can
@@ -1127,31 +1128,19 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	// One resolve, one authority, and the toast now reports what actually happened.
 	async function startDownload() {
 		if (!track) return;
-		if (library.downloading.has(track.uid)) return; // D-03 equivalent: a second tap while busy is a no-op
-		// quick-261001-grb: label by the ORIGINAL track (the identity, quick-260916-0d9), display-language.
-		const label = downloadLabel(names.dnArtist(track.artist), names.dnTitle(track.title, track.artist));
-		toast.show(t('toast.downloading', { label }));
+		if (downloads.isBusy(track)) return; // disable-don't-warn: one job per song (the conductor dedupes too)
 		// quick-260915-26g: the label and the file must agree. The probe already resolved this song AT
 		// settings.downloadQuality, so pass that Track back in — downloadTrack's reuseInput branch then
 		// saves the exact file the row just measured instead of re-resolving a third time.
 		const picked = dlProbe?.track && dlProbe.track.uid === track.uid ? dlProbe.track : track;
-		// quick-261105-heal: a user tap gets the donor fallback — if this song's own provider
-		// refuses (blocked/throttled), the same recording is fetched from another source at the
-		// same quality tier instead of failing outright.
-		const res = await downloadTrackWithDonor(picked);
-		// quick-261020-hqswitch: if THIS song is the one playing and the saved file is a
-		// higher tier than the stream, the player hot-swaps to the local file in place.
-		if (res === 'saved') void player.adoptDownloadedCurrent(track.uid);
-		toast.show(
-			res === 'saved'
-				? t('toast.downloaded', { label })
-				: res === 'no-audio'
-					? t('toast.noAudioFor', { label })
-					: t('toast.downloadFailedKeptInLibrary', { label })
-		);
-		// The Check state is blob-backed (see `blobPresent`), so re-probe rather than assume: 'saved'
-		// only means the anchor click fired, which is true even when the user cancels the save dialog.
-		await probeBlob();
+		// openmusic-download-centre (Phase A): ENQUEUE on THE Download Conductor — background-only, no
+		// toast, no navigation. The conductor's ladder replaces downloadTrackWithDonor's donor fallback
+		// (quick-261105-heal) and spreads a burst across sources; the playing-song hot-swap
+		// (quick-261020-hqswitch) runs inside downloads.enqueue on 'saved'. Progress / failure show in
+		// the Nowbar monitor + centre and on this cell (downloads.stateFor).
+		const res = await downloads.enqueue(picked);
+		// The Check state is blob-backed (see `blobPresent`), so re-probe once the job settles.
+		if (res === 'saved') await probeBlob();
 	}
 
 	// quick-260919-30x — "Don't import again" for an IMPORTED (device:) song.
@@ -1408,7 +1397,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		if (!track) return;
 		const p = probe ?? dlPickProbes[v.uid];
 		if (!p?.track?.audioUrl) return; // the row is disabled in that state anyway
-		if (library.downloading.has(track.uid)) return; // D-03 equivalent: a second tap while busy is a no-op
+		if (downloads.isBusy(track)) return; // disable-don't-warn: one job per song (the conductor dedupes too)
 		// quick-261001-grb: label by the ORIGINAL track (the identity, quick-260916-0d9), display-language.
 		const label = downloadLabel(names.dnArtist(track.artist), names.dnTitle(track.title, track.artist));
 		// quick-261007-abq2: the picked source's file may ALREADY be the on-disk file — a replace done
@@ -1431,20 +1420,11 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 			}
 		}
 		closeDownloadPicker();
-		toast.show(t('toast.downloading', { label }));
-		const res = await downloadTrack(track, { audioFrom: p.track });
-		// quick-261020-hqswitch: a picked higher-tier version of the PLAYING song swaps
-		// the live stream to the downloaded file (the picker's raison d'être).
-		if (res === 'saved') void player.adoptDownloadedCurrent(track.uid);
-		toast.show(
-			res === 'saved'
-				? t('toast.downloaded', { label })
-				: res === 'no-audio'
-					? t('toast.noAudioFor', { label })
-					: t('toast.downloadFailedKeptInLibrary', { label })
-		);
+		// openmusic-download-centre: a "Download from…" pick is a PINNED conductor job — the user chose
+		// THIS file, so it runs on its source with no substitute ladder; background-only, no toast.
+		const res = await downloads.enqueue(track, { audioFrom: p.track });
 		// D-12: the menu itself stays open \u2014 the Download row reflects downloading/downloaded inline.
-		await probeBlob();
+		if (res === 'saved') await probeBlob();
 	}
 
 	async function doShare() {
@@ -1743,13 +1723,13 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 					     for a file the USER owns (`device:`). Unchanged markup/handler. -->
 					<button class="gi" aria-label={t('menu.noImport')} title={t('menu.noImport')} onclick={noImport} use:tapBounce><EyeOff size={22} /><span class="gi-label">{t('menu.micro.noImport')}</span></button>
 				{/if}
-			{:else if library.downloading.has(tr.uid)}
+			{:else if downloads.isBusy(tr)}
 				<!-- quick-260913-omi: real byte progress, not a decorative animation. `downloadProgress`
 				     is absent until the first bytes land (and stays absent for a response with no
 				     Content-Length), and THAT is the indeterminate state. The glyph is STATIC in
 				     both states (no ring, no spinner) — the bottom-edge bar is the row's ONLY
 				     progress channel. -->
-				{@const frac = library.downloadProgress[tr.uid]}
+				{@const frac = downloads.progressFor(tr)}
 				<button
 					class="gi dl-busy dl-progress"
 					class:dl-indeterminate={frac === undefined}
@@ -1765,7 +1745,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 					<span class="gi-label">{t('menu.micro.download')}</span>
 					{#if frac !== undefined}<span class="gi-sub">{Math.round(frac * 100)}%</span>{/if}
 				</button>
-			{:else if nonCurrent && (blobPresent === true || library.isDownloadedForCurrentSource(tr)) && !library.isUnavailable(tr.uid)}
+			{:else if nonCurrent && (blobPresent === true || library.isDownloadedForCurrentSource(tr)) && downloads.stateFor(tr) !== 'unavailable'}
 				<!-- quick-261006-mnu: the remove-download face now carries the localMeta sub-label
 				     (F2 parity — a song that IS downloaded says what it is, in the same slot the
 				     probed `FLAC · 38.2 MB` label occupies). localMeta is null for a list-only row.

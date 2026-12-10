@@ -26,11 +26,16 @@ describe('download status wiring follows the current source (quick-261123-dlsrc)
 	});
 
 	it('(1) DownloadControl + RowBadges status reads are current-source, not downloadUidFor', () => {
+		// openmusic-download-centre: both surfaces now read THE one reader (downloads.stateFor), and
+		// that reader is where the current-source rule lives.
 		const control = read('DownloadControl.svelte');
-		expect(control).toContain('library.isDownloadedForCurrentSource(dlTrack)');
+		expect(control).toContain('downloads.stateFor(dlTrack)');
 		expect(control).not.toContain('library.downloadUidFor(dlTrack)');
 		const badges = read('RowBadges.svelte');
-		expect(badges).toContain('library.downloadUidForCurrentSource(track)');
+		expect(badges).toContain('downloads.stateFor(dlSubject)');
+		const store = readFileSync(fileURLToPath(new URL('../stores/downloads.svelte.ts', import.meta.url)), 'utf8');
+		expect(store).toContain('library.isDownloadedForCurrentSource(track)');
+		expect(store).not.toContain('library.downloadUidFor(');
 	});
 
 	it('the song-level downloadUidFor bridge remains for playback (player untouched by this fix)', () => {

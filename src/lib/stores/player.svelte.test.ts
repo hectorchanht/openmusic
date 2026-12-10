@@ -53,6 +53,8 @@ vi.mock('$lib/services/blob-store', () => ({
 // it through a dynamic import (download-track imports the player singleton — a static import there
 // would close a module cycle); vi.mock intercepts the dynamic import all the same.
 vi.mock('$lib/services/download-track', () => ({ downloadTrack: vi.fn(async () => 'saved') }));
+// openmusic-download-centre: the silent repair enqueues on THE Download Conductor.
+vi.mock('$lib/stores/downloads.svelte', () => ({ downloads: { enqueue: vi.fn(async () => 'saved') } }));
 // 31-D-09/31-D-11: the cache-bust suite drives the REAL resolve-cache-client (its served-url
 // registry is the self-gate the player relies on), so the ONE seam to control is apiFetch.
 // importOriginal keeps every other api-base export real; the default resolve keeps any incidental
@@ -157,7 +159,7 @@ import { deviceUid } from '$lib/services/device-track';
 import { tryFallback } from '$lib/services/fallback';
 import { apiPipelineBusyCount, __resetGovernor } from '$lib/services/api-base';
 import { blobStore } from '$lib/services/blob-store';
-import { downloadTrack } from '$lib/services/download-track';
+import { downloads } from '$lib/stores/downloads.svelte';
 import { buildSimilarQueue } from '$lib/services/similar';
 import { buildDiversePicks } from '$lib/services/picks';
 // quick-260809-38i: the two READ helpers are vi.fn()s in this file, so adoptCover's cache write is
@@ -203,7 +205,7 @@ const mockBlobGet = vi.mocked(blobStore.get);
 const mockBlobPut = vi.mocked(blobStore.put);
 const mockBlobDel = vi.mocked(blobStore.del);
 const mockBlobHas = vi.mocked(blobStore.has);
-const mockDownloadTrack = vi.mocked(downloadTrack);
+const mockDownloadTrack = vi.mocked(downloads.enqueue);
 const mockSimilar = vi.mocked(buildSimilarQueue);
 const mockPicks = vi.mocked(buildDiversePicks);
 const mockUidCover = vi.mocked(getCachedCoverByUid);
@@ -8748,8 +8750,8 @@ describe('player resilience — corrupt blob self-repair (31-D-12/D-14)', () => 
 		expect(mockDownloadTrack).toHaveBeenCalledTimes(1);
 		const [track, opts] = mockDownloadTrack.mock.calls[0];
 		expect(track.uid).toBe(cur.uid);
-		// save:false — the repair must not pop a save dialog mid-playback.
-		expect(opts).toEqual({ save: false });
+		// A bulk replace job on the conductor — background-only (the conductor never saves to disk).
+		expect(opts).toEqual({ priority: 'bulk', replace: true });
 	});
 
 	it('recovers over the NETWORK after eviction — no strike, no skip from this branch', () => {

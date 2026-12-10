@@ -78,8 +78,10 @@ export interface ConductorOptions<Req, R> {
 	random?: () => number;
 	timers?: Timers;
 	globalCap?: number;
-	/** Fired after every state change (the store coalesces it into a throttled repaint). */
-	onChange?: () => void;
+	/** Fired after every change. 'progress' = a whole-percent tick (the store throttles those);
+	 *  'state' = a lifecycle transition (the store repaints at once, so no surface ever reads a
+	 *  stale phase). */
+	onChange?: (kind: 'state' | 'progress') => void;
 }
 
 export const GLOBAL_CAP = 3;
@@ -147,9 +149,9 @@ export function createConductor<Req, R = unknown>(o: ConductorOptions<Req, R>): 
 	let expansions = 0;
 	let pumping = false;
 
-	const changed = () => {
+	const changed = (kind: 'state' | 'progress' = 'state') => {
 		try {
-			o.onChange?.();
+			o.onChange?.(kind);
 		} catch {
 			// a broken listener must not wedge the queue
 		}
@@ -165,6 +167,7 @@ export function createConductor<Req, R = unknown>(o: ConductorOptions<Req, R>): 
 		if (it.timer != null) timers.clear(it.timer);
 		it.timer = null;
 		it.resolve(reason);
+		changed(); // every terminal transition notifies, whichever path reached it (pump, ladder, cancel)
 	};
 
 	const untried = (it: Internal<Req, R>) => it.rungs.filter((r) => !it.tried.has(rungKey(r)));
@@ -219,7 +222,7 @@ export function createConductor<Req, R = unknown>(o: ConductorOptions<Req, R>): 
 					if (pct === lastPct) return; // whole-percent coalescing — never a per-chunk repaint
 					lastPct = pct;
 					patch(it, { progress: pct / 100 });
-					changed();
+					changed('progress');
 				}
 			})
 			.catch((): AttemptResult => 'failed')

@@ -243,3 +243,29 @@ describe('clearFinished + monitor visibility rule (item step 2)', () => {
 		expect(b.job.id).not.toBe(a.job.id);
 	});
 });
+
+describe('conductor: every terminal transition notifies (regression: pump-path failure was silent)', () => {
+	it('the last onChange a listener sees after a ladder-exhaust failure already shows failed', async () => {
+		const ledger = createLedger({ random: () => 0 });
+		const seen: string[] = [];
+		const timers = manualTimers();
+		const c = createConductor<Req, null>({
+			ledger,
+			timers,
+			random: () => 0,
+			executor: {
+				ownRung: (req) => ({ provider: req.own, version: null, ref: null }),
+				expand: async () => [],
+				attempt: async () => 'failed'
+			},
+			onChange: () => seen.push(c.byKey('s')?.state ?? 'none')
+		});
+		const { promise } = c.enqueue('s', { id: 's', own: 'qq' }, { title: '', artist: '' });
+		for (let i = 0; i < 4; i++) {
+			await tick();
+			timers.flush();
+		}
+		expect(await promise).toBe('failed');
+		expect(seen[seen.length - 1]).toBe('failed');
+	});
+});

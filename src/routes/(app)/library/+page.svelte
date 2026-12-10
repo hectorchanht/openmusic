@@ -6,6 +6,7 @@
 	import { page } from '$app/state';
 	import { Heart, ListMusic, Download, Trash2, Play, Clock, Pencil, Check, Users, ListEnd, ListStart, Shuffle, Ellipsis, X, Radio, CircleAlert, Sparkles, BookHeadphones, Wrench } from '@lucide/svelte';
 	import { library } from '$lib/stores/library.svelte';
+	import { downloads } from '$lib/stores/downloads.svelte'; // openmusic-download-centre: THE one download-state reader
 	import { history } from '$lib/stores/history.svelte';
 	import { player } from '$lib/stores/player.svelte';
 	import { names } from '$lib/stores/names.svelte';
@@ -327,7 +328,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	// (the red-glyph rows in the list below). Derived from the store list, not the deduped
 	// view: healing acts on records, and a failed record hidden behind a downloaded twin still
 	// needs its own repair decision by the sweep's blob re-probe.
-	const failedDownloads = $derived(library.downloads.filter((tr) => library.isUnavailable(tr.uid)));
+	const failedDownloads = $derived(library.downloads.filter((tr) => downloads.stateFor(tr) === 'unavailable'));
 
 	// quick-261105-heal: one-click Heal all — the run itself lives in the heal store (it
 	// survives leaving this page); this handler only kicks it off with the current failed

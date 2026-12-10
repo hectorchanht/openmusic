@@ -30,7 +30,7 @@
 	import { exportBackup } from '$lib/services/backup-io';
 	import { findMissing, sweepMissing } from '$lib/backup/sweep';
 	import { blobStore } from '$lib/services/blob-store';
-	import { downloadTrack } from '$lib/services/download-track';
+	import { downloads } from '$lib/stores/downloads.svelte';
 	import type { Track } from '$lib/sources/types';
 
 	const HOME_LIBRARY_KEY = 'openmusic:home-library:v1';
@@ -153,7 +153,7 @@
 		try {
 			const r = await sweepMissing(missing ?? library.downloads, {
 				has: blobStore.has,
-				download: (tr) => downloadTrack(tr, { save: false }),
+				download: (tr) => downloads.enqueueResult(tr, { priority: 'bulk', replace: true }), // openmusic-download-centre: THE conductor
 				signal: sweepCtl.signal,
 				onProgress: (done) => (sweepDone = done)
 			});

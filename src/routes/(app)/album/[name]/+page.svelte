@@ -8,6 +8,7 @@
 	import { Play, Download, Share2, Shuffle, Library, Wrench } from '@lucide/svelte';
 	import { player } from '$lib/stores/player.svelte';
 	import { library } from '$lib/stores/library.svelte';
+	import { downloads } from '$lib/stores/downloads.svelte'; // openmusic-download-centre: THE one download-state reader
 	import { names } from '$lib/stores/names.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
 	import { entityCardUrl } from '$lib/services/share';
@@ -358,7 +359,7 @@
 	// the red alert glyph (a resolved uid whose download record is marked unavailable). Drives
 	// the Heal-all bar under the action row.
 	const failedAlbumCount = $derived(
-		resolvedRows.filter((tr) => tr !== null && library.isUnavailable(tr.uid)).length
+		resolvedRows.filter((tr) => tr !== null && downloads.stateFor(tr) === 'unavailable').length
 	);
 
 	// Long-press TrackMenu (ii6 #4): album rows are STUBS, so we resolve on long-press, then

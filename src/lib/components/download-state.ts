@@ -77,3 +77,31 @@ export function downloadState(s: {
 	if (s.downloaded) return s.unavailable ? 'unavailable' : 'downloaded';
 	return 'idle';
 }
+
+/**
+ * openmusic-download-centre (Phase A, addendum 2 — "one song, two contradictory states"): THE ONE
+ * reader every download surface goes through — track rows (RowBadges, SongRow), the active control
+ * (DownloadControl, which NowPlaying's transport row mounts), TrackMenu's download cell, queue
+ * cards and the download centre. In-flight comes ONLY from the Download Conductor's job for this
+ * track (there is no other in-flight record any more: library.downloading / downloadProgress and
+ * DownloadControl's localBusy mirror were deleted); finished comes from the current-source download
+ * record (quick-261123-dlsrc) and its file-integrity mark. Same inputs → same answer on every
+ * surface, by construction — the 季候風 ✓-vs-red contradiction came from surfaces reading the
+ * failure mark under different uids. Pinned by download-state.test.ts + the surface seam test.
+ */
+export function songDownloadState(s: {
+	/** The conductor job's state for this track (null = no job). */
+	job: 'queued' | 'downloading' | 'retrying' | 'done' | 'failed' | 'cancelled' | null;
+	/** library.isDownloadedForCurrentSource(track). */
+	downloaded: boolean;
+	/** library.isUnavailable(track.uid) — the record's file would not read. */
+	unavailable: boolean;
+}): DownloadState {
+	const busy = s.job === 'queued' || s.job === 'downloading' || s.job === 'retrying';
+	const st = downloadState({ downloading: busy, downloaded: s.downloaded, unavailable: s.unavailable });
+	// A FAILED job still listed in the centre (ladder exhausted) reads as the failure glyph on every
+	// surface — unless a good file for this track exists (then it is simply downloaded, everywhere,
+	// the centre included: downloads.centreState applies the same rule).
+	if (st === 'idle' && s.job === 'failed') return 'unavailable';
+	return st;
+}
