@@ -8,7 +8,6 @@
     import {
         ListMusic,
         Disc3,
-        Mic2,
         BadgeCheck,
         Music,
         RotateCcw,
@@ -19,8 +18,6 @@
         FONT_SCALE_MAX,
         COVER_SCALE_MIN,
         COVER_SCALE_MAX,
-        LYRICS_ANCHOR_MIN,
-        LYRICS_ANCHOR_MAX,
     } from "$lib/stores/settings.svelte";
     // Demo text is sourced from the current/last-played track (D-12). The page may import the
     // player — settings stays a LEAF store because the player read happens HERE, not in the
@@ -58,12 +55,7 @@
     // always split (--fs-title/--fs-artist/--cover-scale for rows, --fs-np-*/--fs-lyrics for the
     // full-screen view); only the page lied about it. Now each group is configured ON a replica
     // of its own surface, and the three Now-Playing scales live in NpPreviewEditor.
-    // quick-260926-m72: where the active lyric line sits in the lyrics pane (percent of the
-    // visible band). Commits live — NpLyrics reads the store, so an open pane re-anchors mid-drag.
-    function setLyricsAnchor(v: number) {
-        settings.lyricsAnchor = v;
-        settings.save();
-    }
+    // quick-261201-pou (C4): the lyrics active-line position slider moved to the NP lyrics sheet.
 
     // ---- Song rows editor -------------------------------------------------------------
     // ONE slider, retargeted by whichever wing of the replica row is selected. Default 'title'
@@ -112,8 +104,7 @@
     function toggleQualityTag(v: "off" | "on") { settings.showQualityTag = v === "on"; settings.save(); }
     // quick-261102-srcpill: the Now-Playing source pill, rendered before the quality tag.
     function toggleSourceTag(v: "off" | "on") { settings.showSourceTag = v === "on"; settings.save(); }
-    // quick-260919-1we (D-7): lyric line in the docked mini player (ON by default since quick-261117-vidlyr).
-    function toggleNowbarLyrics(v: "off" | "on") { settings.nowbarLyrics = v === "on"; settings.save(); }
+    // quick-261201-pou (C5): the Nowbar lyric-line toggle moved to the NP lyrics sheet's Display group.
     const offOn = $derived([
         { v: "off" as const, label: t("settings.optOff") },
         { v: "on" as const, label: t("settings.optOn") },
@@ -203,33 +194,6 @@
     </div>
 </section>
 
-<!-- quick-260926-m72: lyrics highlight position. The readout is the actual offset the pane uses
-     (percent of the visible band; 50% = centred in every sheet state). -->
-<section>
-    <h2>
-        <Mic2 size={15} /> {t("settings.lyricsAnchor")}<SettingHint
-            label={t("settings.lyricsAnchor")}
-            text={t("settings.lyricsAnchorDesc")}
-        />
-    </h2>
-
-    <div class="ctl">
-        <div class="lab">
-            <span>{t("settings.lyricsAnchor")}</span><span class="val"
-                >{settings.lyricsAnchor}%</span
-            >
-        </div>
-        <input
-            type="range"
-            min={LYRICS_ANCHOR_MIN}
-            max={LYRICS_ANCHOR_MAX}
-            step="5"
-            value={settings.lyricsAnchor}
-            oninput={(e) => setLyricsAnchor(num(e))}
-            aria-label={t("settings.lyricsAnchor")}
-        />
-    </div>
-</section>
 
 <!-- showQualityTag — the same title line with and without the FLAC badge. Literally the
      difference. `FLAC` is a format name, not chrome, so it needs no i18n key. -->
@@ -292,32 +256,6 @@
 	</span>
 {/snippet}
 
-<!-- nowbarLyrics — the mini bar showing the artist name vs showing a lyric line. The demo text
-     is the same static fallback the Appearance demos use (Stargazing / Myles Smith), and the
-     lyric is a generic stand-in rather than an invented lyric string, so nothing needs
-     translating into 15 languages to draw a two-line mock. -->
-{#snippet lyricsOff()}
-	<span class="mock-chrome" style:justify-content="center">
-		<span class="mock-bar">
-			<span class="mock-tile" style:width="14px"></span>
-			<span class="mock-col">
-				<span class="mock-text">Stargazing</span>
-				<span class="mock-text dim">Myles Smith</span>
-			</span>
-		</span>
-	</span>
-{/snippet}
-{#snippet lyricsOn()}
-	<span class="mock-chrome" style:justify-content="center">
-		<span class="mock-bar">
-			<span class="mock-tile" style:width="14px"></span>
-			<span class="mock-col">
-				<span class="mock-text">Stargazing</span>
-				<span class="mock-text dim">&#9834; &#8212;&#8212;&#8212;&#8212;</span>
-			</span>
-		</span>
-	</span>
-{/snippet}
 
 <section>
     <h2><BadgeCheck size={15} /> {t("settings.songBadges")}</h2>
@@ -345,19 +283,6 @@
 		onpick={toggleSourceTag}
 	/>
 
-	<h3 class="sub"><Mic2 size={14} /> {t("settings.nowbarLyrics")}</h3>
-	<!-- quick-260919-ebi: no hint here — the two mini bars ARE the sentence this used to carry
-	     ("shows the current lyric line instead of the artist name"), word for word. -->
-	<SettingPicker
-		variant="preview"
-		label={t("settings.nowbarLyrics")}
-		options={[
-			{ ...offOn[0], preview: lyricsOff },
-			{ ...offOn[1], preview: lyricsOn }
-		]}
-		value={boolValue(settings.nowbarLyrics)}
-		onpick={toggleNowbarLyrics}
-	/>
 </section>
 
 <style>

@@ -24,15 +24,14 @@ const np = read('src/lib/components/NowPlaying.svelte');
 const menu = read('src/lib/components/TrackMenu.svelte');
 const offsetStore = read('src/lib/stores/lyric-offset.svelte.ts');
 
-// Lyrics fields hosted outside the sheet ON PURPOSE (each with its home).
-const OTHER_HOMES: Record<string, string> = {
-	// Appearance → "active line position" (kept in Appearance by the lsheet spec; NP
-	// overrides it to 50% by Hector's quick-261123-lyricspin ruling).
-	lyricsAnchor: 'src/routes/(app)/settings/appearance/+page.svelte',
-	// Appearance → the Now Playing preview editor's lyrics text size.
-	fontScaleLyrics: 'src/lib/components/NpPreviewEditor.svelte',
-	// Appearance → mini-bar shows a lyric line.
-	nowbarLyrics: 'src/routes/(app)/settings/appearance/+page.svelte'
+// Lyrics fields hosted outside the sheet ON PURPOSE (each with its home). Empty since
+// quick-261201-pou batch 1: lyrics text size and the Nowbar lyric line moved INTO the sheet.
+const OTHER_HOMES: Record<string, string> = {};
+// Lyrics fields with NO control ON PURPOSE: the store keeps them (persisted, harmless) but no
+// surface honours them, so a control would be a silent no-op. Each names the proof.
+const RETIRED: Record<string, { file: string; proof: string }> = {
+	// quick-261123-lyricspin (Hector): the active line is pinned at the middle, always.
+	lyricsAnchor: { file: 'src/lib/components/NpLyrics.svelte', proof: 'const anchorPct = 50;' }
 };
 // How a field is written from the sheet when not by direct `settings.X` assignment.
 const SHEET_VIA: Record<string, string> = {
@@ -49,6 +48,11 @@ describe('lyrics function parity — every store field has a control (quick-2611
 	});
 
 	it.each(lyricsFields)('%s has a live control', (f) => {
+		if (RETIRED[f]) {
+			// still dead? If the pane honours the field again, it needs a control again.
+			expect(read(RETIRED[f].file)).toContain(RETIRED[f].proof);
+			return;
+		}
 		if (OTHER_HOMES[f]) {
 			expect(read(OTHER_HOMES[f])).toContain(`settings.${f}`);
 			return;
