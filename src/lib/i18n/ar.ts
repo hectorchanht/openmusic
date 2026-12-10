@@ -1162,6 +1162,10 @@ const ar: Dict = {
 	"songbeat.skin.characterCatch": "التقاط الأحرف",
 	"songbeat.skin.pulse": "نبض",
 	"songbeat.skin.rain": "مطر",
+	"songbeat.mode": "وضع اللعب",
+	"songbeat.mode.classic": "الوسادات الكلاسيكية",
+	"songbeat.mode.circle": "الدوائر",
+	"songbeat.mode.scan": "خط المسح",
 	"songbeat.charAccuracy": "دقة الالتقاط",
 	"songbeat.charUnavailable": "لا توجد كلمات لهذه الأغنية — يحتاج وضع التقاط الأحرف إلى كلمات",
 

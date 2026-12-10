@@ -1194,6 +1194,10 @@ const zhHans: Dict = {
 	"songbeat.skin.characterCatch": "接字",
 	"songbeat.skin.pulse": "脉冲",
 	"songbeat.skin.rain": "落雨",
+	"songbeat.mode": "游戏模式",
+	"songbeat.mode.classic": "经典鼓垫",
+	"songbeat.mode.circle": "圆圈",
+	"songbeat.mode.scan": "扫描线",
 	"songbeat.charAccuracy": "接字准确率",
 	"songbeat.charUnavailable": "这首歌没歌词，用不了接字",
 

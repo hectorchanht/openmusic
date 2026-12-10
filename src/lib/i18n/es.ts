@@ -1162,6 +1162,10 @@ const es: Dict = {
 	"songbeat.skin.characterCatch": "Atrapa caracteres",
 	"songbeat.skin.pulse": "Pulso",
 	"songbeat.skin.rain": "Lluvia",
+	"songbeat.mode": "Modo de juego",
+	"songbeat.mode.classic": "Pads clásicos",
+	"songbeat.mode.circle": "Círculos",
+	"songbeat.mode.scan": "Línea de barrido",
 	"songbeat.charAccuracy": "Precisión de caracteres",
 	"songbeat.charUnavailable": "Sin letra — Atrapa caracteres necesita la letra",
 

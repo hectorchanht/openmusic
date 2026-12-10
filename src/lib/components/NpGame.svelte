@@ -14,7 +14,7 @@
 	import { tapBounce } from '$lib/actions/tapBounce';
 	// quick-261122-npfix: Song Beat scroll LOCK — auto-pin on round start, a visible top-corner
 	// toggle as its face + manual override (rules: services/songbeat-scroll-lock.ts).
-	import { Lock, LockOpen, Crosshair, Volume2, Swords, Square, Circle, Columns4, WholeWord, HeartPulse, CloudRain, RotateCcw, Headphones, MicVocal, AudioWaveform } from '@lucide/svelte';
+	import { Lock, LockOpen, Crosshair, Volume2, Swords, Square, Circle, Columns4, WholeWord, HeartPulse, CloudRain, RotateCcw, Headphones, MicVocal, AudioWaveform, Grid2x2, CircleDot, ScanLine } from '@lucide/svelte';
 	import { pinScroll } from '$lib/actions/pinScroll';
 	import { nextScrollLock } from '$lib/services/songbeat-scroll-lock';
 	import { readLyrics } from '$lib/stores/lyric-pins.svelte';
@@ -83,6 +83,21 @@
 	// track BEFORE the run starts (never mid-run), then feeds the same generateChart.
 	import { analysisUrls, loadFeatures } from '$lib/services/songbeat-audio-source';
 	import { sectionAt, type AudioFeatures } from '$lib/services/songbeat-audio';
+	// quick-261130-modes: GAME MODES — one engine, many modes. A mode is a layout + renderer
+	// over the SAME core chart (services/songbeat-modes.ts); judgment stays the core's.
+	import {
+		GAME_MODES,
+		GAME_MODE_KEY,
+		parseGameMode,
+		modeBestHash,
+		judgeChart,
+		circleLayout,
+		scanLayout,
+		scanAccepts,
+		type GameModeId
+	} from '$lib/services/songbeat-modes';
+	import SongBeatCircleMode from '$lib/components/SongBeatCircleMode.svelte';
+	import SongBeatScanMode from '$lib/components/SongBeatScanMode.svelte';
 
 	// The pane's only parent seam: the results card's "back to lyrics" (the tab itself
 	// is NowPlaying state). Everything else the game reads straight from the stores.
@@ -110,6 +125,12 @@
 	let tapCfg = $state<TapAlongSettings>(parseTapAlongSettings(lsGet('openmusic:tapalong:v1')));
 	$effect(() => {
 		lsSet(SONGBEAT_SETTINGS_KEY, serializeSongBeatSettings(beat));
+	});
+	// quick-261130-modes: the mode lives under its OWN key (the core settings record is
+	// untouched by the mode layer). Default 'classic' = the pads, exactly as before.
+	let gameMode = $state<GameModeId>(parseGameMode(lsGet(GAME_MODE_KEY)));
+	$effect(() => {
+		lsSet(GAME_MODE_KEY, gameMode);
 	});
 	$effect(() => {
 		lsSet('openmusic:tapalong:v1', serializeTapAlongSettings(tapCfg));
@@ -185,6 +206,8 @@
 	// Skin D's char chart (addendum §3) — set only while the char family is active;
 	// the run itself always plays a plain Chart (the derived target-note chart).
 	let charChart = $state<CharChart | null>(null);
+	// The chart the run judges (== chart in classic; judgeChart(chart) in positional modes).
+	let runChart = $state<Chart | null>(null);
 	let run = $state<Run | null>(null);
 	let runKey = $state('');
 	let endState = $state<'complete' | 'failed' | null>(null);
@@ -207,12 +230,18 @@
 	// honestly unavailable there and the surface falls back to Square (addendum §2).
 	const charAvailable = $derived(gameLines.length > 0 && !beat.musicOnly);
 	const effectiveSkin = $derived(beat.skin === 'character-catch' && !charAvailable ? 'square' : beat.skin);
-	const chartFamily = $derived(effectiveSkin === 'character-catch' ? 'char' : 'note');
+	// Positional modes always play the NOTE chart family (char-catch is a classic skin).
+	const chartFamily = $derived(gameMode === 'classic' && effectiveSkin === 'character-catch' ? 'char' : 'note');
+	// quick-261130-modes: the per-mode layouts — pure derivations of the cached core chart
+	// (deterministic per song+difficulty), so a mode never re-analyses the song.
+	const circleL = $derived(gameMode === 'circle' && chart && songHash ? circleLayout(chart, beat.difficulty, songHash) : null);
+	const scanL = $derived(gameMode === 'scan' && chart && songHash ? scanLayout(chart, beat.difficulty, songHash) : null);
 
 	$effect(() => {
 		const key = chartKey;
 		const challenge = beat.challenge;
 		const family = chartFamily;
+		const mode = gameMode;
 		const musicOnly = beat.musicOnly;
 		const phase = analysis;
 		const feats = features;
@@ -220,8 +249,8 @@
 		// Precompute rule: no run is created while the music is still being analysed.
 		if (phase === 'analyzing' || phase === 'idle') return;
 		// The chart's INPUTS ride at the end of the park key (settleParked's indices hold):
-		// m = music-only, a = audio features present.
-		const fullKey = `${key}|${challenge}|${family}|${musicOnly ? 'm' : 'l'}${feats ? 'a' : 'n'}`;
+		// m = music-only, a = audio features present; then the game mode (part 8).
+		const fullKey = `${key}|${challenge}|${family}|${musicOnly ? 'm' : 'l'}${feats ? 'a' : 'n'}|${mode}`;
 		untrack(() => {
 			if (fullKey === runKey) return;
 			// Park the outgoing run before replacing it (tab switches unmount instead —
@@ -270,8 +299,11 @@
 				ch = nch;
 			}
 			chart = ch;
+			// Positional modes press a NOTE, not a lane: the run plays judgeChart(ch) — the
+			// same notes/times/types, one target per note (songbeat-modes.ts).
+			runChart = mode === 'classic' ? ch : judgeChart(ch);
 			const parked = runPark.get(fullKey);
-			run = parked ? parked.run : createRun(ch, beat.difficulty, challenge);
+			run = parked ? parked.run : createRun(runChart, beat.difficulty, challenge);
 			if (parked) endState = parked.endState;
 			// Entering (or re-entering) a run mid-song: notes already past are
 			// seek-skipped, never mass-missed (§6 derivation) — opening the tab at
@@ -281,8 +313,8 @@
 			// locked; re-entering a finished round's results card leaves the panel scrollable.
 			scrollLocked = nextScrollLock(scrollLocked, endState ? 'roundEnd' : 'roundStart');
 			stats = runStats(run);
-			const mode = challenge ? 'challenge' : 'casual';
-			best = parseBest(lsGet(bestKey(songHash, beat.difficulty, mode)));
+			const bm = challenge ? 'challenge' : 'casual';
+			best = parseBest(lsGet(bestKey(modeBestHash(songHash, mode), beat.difficulty, bm)));
 		});
 	});
 
@@ -312,7 +344,7 @@
 		const hash = parts[2];
 		if (!hash || !diff) return;
 		const mode = parts[5] === 'true' ? 'challenge' : 'casual';
-		const bk = bestKey(hash, diff, mode);
+		const bk = bestKey(modeBestHash(hash, parseGameMode(parts[8] ?? null)), diff, mode);
 		const existing = parseBest(lsGet(bk));
 		if (!existing || st.score > existing.score) {
 			const rec: BestRecord = { score: st.score, grade: st.grade, accuracy: st.accuracy, maxCombo: st.maxCombo };
@@ -369,7 +401,7 @@
 	function settleBest(st: RunStats): void {
 		if (!songHash) return;
 		const mode = beat.challenge ? 'challenge' : 'casual';
-		const key = bestKey(songHash, beat.difficulty, mode);
+		const key = bestKey(modeBestHash(songHash, gameMode), beat.difficulty, mode);
 		const existing = parseBest(lsGet(key));
 		if (bestEligible(st) && (!existing || st.score > existing.score)) {
 			const rec: BestRecord = { score: st.score, grade: st.grade, accuracy: st.accuracy, maxCombo: st.maxCombo };
@@ -421,7 +453,11 @@
 			seq++;
 			flash = { ...flash, [lane]: { j: 'ghost', seq } };
 		}
-		// The instrument sounds NOW — judged hits at accuracy-scaled velocity (§3.2).
+		soundPad(pad, velocity, weight);
+	}
+
+	/** The instrument sounds NOW — judged hits at accuracy-scaled velocity (§3.2). */
+	function soundPad(pad: PadId, velocity: number, weight: number): void {
 		const vel = weight >= 0 ? velocity * (0.7 + 0.3 * weight) : velocity;
 		if (pad === 'pluck') {
 			const nowMs = performance.now();
@@ -432,6 +468,38 @@
 			playPadSound(pad, 0, vel);
 		}
 		hapticsFor[pad](INTENSITY_SCALES[tapCfg.intensity], velocity);
+	}
+
+	// quick-261130-modes: positional-mode input. index = the note pressed. The sound
+	// comes from the ORIGINAL note's instrument lane; judgment is the core's tapDown over
+	// the judge chart. Scan mode adds THE line gate first: a tap counts only while the
+	// scan line is on the note (scanAccepts) — anything else is a ghost, note stays pending.
+	function objDown(index: number, e: PointerEvent): void {
+		e.preventDefault();
+		(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+		unlockSynth();
+		const pad = lanePad(chart?.notes[index]?.lane ?? 0);
+		let weight = -1;
+		if (run && player.playing && !endState) {
+			const cal = beat.calibrationMs / 1000;
+			const tNow = player.liveTime();
+			const o = scanL?.objects[index];
+			const lineOk = gameMode !== 'scan' || (scanL && o ? scanAccepts(scanL, o, tNow + cal) : false);
+			if (lineOk) {
+				const out = tapDown(run, index, tNow, cal);
+				if (out.kind === 'hit' && out.judgment) {
+					weight = out.judgment === 'perfect' ? 1 : out.judgment === 'great' ? 0.7 : 0.4;
+					showPop(index, out.judgment, out.dt);
+					stats = runStats(run);
+				}
+			}
+		}
+		if (weight < 0) {
+			seq++;
+			flash = { ...flash, [index]: { j: 'ghost', seq } };
+		}
+		soundPad(pad, 0.8, weight);
+		hapticsFor[pad](INTENSITY_SCALES[tapCfg.intensity], 0.8);
 	}
 
 	function padUp(lane: number): void {
@@ -510,7 +578,7 @@
 
 	function restartRun(): void {
 		if (!chart) return;
-		run = createRun(chart, beat.difficulty, beat.challenge);
+		run = createRun(runChart ?? chart, beat.difficulty, beat.challenge);
 		endState = null;
 		cardClosed = false;
 		newBest = false;
@@ -538,7 +606,7 @@
 	<!-- HUD (§3.3): difficulty + skin left, combo centre, score right; the HP bar
 	     renders ONLY in challenge mode — in casual play the slot is absent entirely. -->
 	<div class="hud">
-		<span class="hud-left">{t(DIFF_KEY[beat.difficulty])} · {t(skinDef(effectiveSkin).labelKey)}{#if analysis === 'analyzing'} · {t('songbeat.analyzing')}{:else if audioChart} · {t('songbeat.audioChart')}{:else if analysis === 'failed' && chart} · {t('songbeat.audioUnavailable')}{/if}{#if chart?.source === 'grid'} · {t('songbeat.gridChart')}{/if}</span>
+		<span class="hud-left">{t(DIFF_KEY[beat.difficulty])} · {gameMode === 'classic' ? t(skinDef(effectiveSkin).labelKey) : t(GAME_MODES.find((m) => m.id === gameMode)?.labelKey ?? 'songbeat.mode')}{#if analysis === 'analyzing'}{' · '}{t('songbeat.analyzing')}{:else if audioChart}{' · '}{t('songbeat.audioChart')}{:else if analysis === 'failed' && chart}{' · '}{t('songbeat.audioUnavailable')}{/if}{#if chart?.source === 'grid'}{' · '}{t('songbeat.gridChart')}{/if}</span>
 		<span class="hud-combo">{#if (stats?.combo ?? 0) >= 2}{stats?.combo} {t('songbeat.combo')}{/if}</span>
 		<span class="hud-score">{(stats?.score ?? 0).toLocaleString()}</span>
 	</div>
@@ -561,7 +629,11 @@
 		     the circular variant; Highway is the four-lane field; Character-Catch
 		     rains the lyric characters themselves. All are stateless — switching
 		     preserves the run (Character-Catch parks its own chart family's run). -->
-		{#if effectiveSkin === 'character-catch'}
+		{#if gameMode === 'circle' && circleL && run}
+			<SongBeatCircleMode layout={circleL} {run} {now} approachSec={beat.approachSec} {pops} {flash} onObjDown={objDown} onObjUp={padUp} groupLabel={t('nowplaying.game')} />
+		{:else if gameMode === 'scan' && scanL && run}
+			<SongBeatScanMode layout={scanL} {run} {now} {pops} {flash} onObjDown={objDown} onObjUp={padUp} groupLabel={t('nowplaying.game')} />
+		{:else if effectiveSkin === 'character-catch'}
 			<SongBeatCharCatchSkin chars={fallingChars} lanes={displayLanes} {pops} {flash} approachSec={beat.approachSec} onPadDown={padDown} onPadUp={padUp} groupLabel={t('nowplaying.game')} />
 		{:else if beat.skin === 'rain'}
 			<SongBeatRainSkin notes={fallingNotes} lanes={displayLanes} {pops} {flash} approachSec={beat.approachSec} onPadDown={padDown} onPadUp={padUp} groupLabel={t('nowplaying.game')} />
@@ -584,6 +656,16 @@
 	     on as aria-label/title only. Pure quantities stay NUMERIC (approach seconds,
 	     calibration ms value, score) — an icon cannot carry a number. -->
 	<div class="toolbar">
+		<!-- quick-261130-modes: GAME MODE picker — simple default (Classic pads, first and
+		     preselected), the other modes one tap away; skins belong to Classic only. -->
+		<div class="seg" role="group" aria-label={t('songbeat.mode')}>
+			{#each GAME_MODES as m (m.id)}
+				<button type="button" class="icon-btn" class:active={gameMode === m.id} aria-pressed={gameMode === m.id}
+					aria-label={t(m.labelKey)} title={t(m.labelKey)} data-mode={m.id}
+					onclick={() => { gameMode = m.id; }}>{#if m.id === 'circle'}<CircleDot size={16} aria-hidden="true" />{:else if m.id === 'scan'}<ScanLine size={16} aria-hidden="true" />{:else}<Grid2x2 size={16} aria-hidden="true" />{/if}</button>
+			{/each}
+		</div>
+		{#if gameMode === 'classic'}
 		<div class="seg" role="group" aria-label={t('songbeat.skin')}>
 			{#each SONGBEAT_SKINS as def (def.id)}
 				<button type="button" class="icon-btn" class:active={beat.skin === def.id} aria-pressed={beat.skin === def.id}
@@ -592,6 +674,7 @@
 					onclick={() => { beat = { ...beat, skin: def.id }; }}>{#if def.id === 'round'}<Circle size={16} aria-hidden="true" />{:else if def.id === 'highway'}<Columns4 size={16} aria-hidden="true" />{:else if def.id === 'character-catch'}<WholeWord size={16} aria-hidden="true" />{:else if def.id === 'pulse'}<HeartPulse size={16} aria-hidden="true" />{:else if def.id === 'rain'}<CloudRain size={16} aria-hidden="true" />{:else}<Square size={16} aria-hidden="true" />{/if}</button>
 			{/each}
 		</div>
+		{/if}
 		<div class="seg" role="group" aria-label={t('songbeat.difficulty')}>
 			{#each ['relaxed', 'standard', 'fever', 'hell'] as d, di (d)}
 				<button type="button" class="icon-btn" class:active={beat.difficulty === d} aria-pressed={beat.difficulty === d}
@@ -638,7 +721,7 @@
 			<div class="r-line">
 				{t('songbeat.accuracy')} {Math.round(stats.accuracy * 100)}% · {t('songbeat.maxCombo')} {stats.maxCombo}
 			</div>
-			{#if effectiveSkin === 'character-catch'}
+			{#if gameMode === 'classic' && effectiveSkin === 'character-catch'}
 				<!-- Skin D's signature number (addendum §3): per-character catch accuracy —
 				     the core accuracy over target characters, under its own name. -->
 				<div class="r-line">{t('songbeat.charAccuracy')} {Math.round(stats.accuracy * 100)}%</div>

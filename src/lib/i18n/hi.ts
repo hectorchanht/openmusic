@@ -1162,6 +1162,10 @@ const hi: Dict = {
 	"songbeat.skin.characterCatch": "अक्षर पकड़ें",
 	"songbeat.skin.pulse": "नाड़ी",
 	"songbeat.skin.rain": "बारिश",
+	"songbeat.mode": "गेम मोड",
+	"songbeat.mode.classic": "क्लासिक पैड",
+	"songbeat.mode.circle": "वृत्त",
+	"songbeat.mode.scan": "स्कैन लाइन",
 	"songbeat.charAccuracy": "अक्षर सटीकता",
 	"songbeat.charUnavailable": "इस गाने के बोल नहीं हैं — अक्षर पकड़ने के लिए बोल चाहिए",
 

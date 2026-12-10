@@ -1162,6 +1162,10 @@ const ru: Dict = {
 	"songbeat.skin.characterCatch": "Ловля иероглифов",
 	"songbeat.skin.pulse": "Пульс",
 	"songbeat.skin.rain": "Дождь",
+	"songbeat.mode": "Режим игры",
+	"songbeat.mode.classic": "Классические пэды",
+	"songbeat.mode.circle": "Круги",
+	"songbeat.mode.scan": "Линия сканирования",
 	"songbeat.charAccuracy": "Точность ловли",
 	"songbeat.charUnavailable": "Нет текста — для ловли иероглифов нужен текст",
 

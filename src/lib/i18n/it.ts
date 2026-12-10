@@ -1162,6 +1162,10 @@ const it: Dict = {
 	"songbeat.skin.characterCatch": "Cattura caratteri",
 	"songbeat.skin.pulse": "Impulso",
 	"songbeat.skin.rain": "Pioggia",
+	"songbeat.mode": "Modalità di gioco",
+	"songbeat.mode.classic": "Pad classici",
+	"songbeat.mode.circle": "Cerchi",
+	"songbeat.mode.scan": "Linea di scansione",
 	"songbeat.charAccuracy": "Precisione caratteri",
 	"songbeat.charUnavailable": "Nessun testo — Cattura caratteri richiede il testo",
 

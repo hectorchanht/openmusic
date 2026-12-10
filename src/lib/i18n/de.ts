@@ -1162,6 +1162,10 @@ const de: Dict = {
 	"songbeat.skin.characterCatch": "Zeichen fangen",
 	"songbeat.skin.pulse": "Puls",
 	"songbeat.skin.rain": "Regen",
+	"songbeat.mode": "Spielmodus",
+	"songbeat.mode.classic": "Klassische Pads",
+	"songbeat.mode.circle": "Kreise",
+	"songbeat.mode.scan": "Scanlinie",
 	"songbeat.charAccuracy": "Zeichen-Genauigkeit",
 	"songbeat.charUnavailable": "Keine Songtexte — Zeichen fangen braucht Texte",
 
