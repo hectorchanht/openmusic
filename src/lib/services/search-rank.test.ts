@@ -42,7 +42,7 @@ function godsPlanPool(): Track[] {
 	]);
 }
 
-describe('fame tie-break (quick-261210-fame)', () => {
+describe('FAME-GATE fame tie-break (quick-261210-fame)', () => {
 	it('GATE: "god plan" → Drake\'s God\'s Plan is top-1 (was: namesake act first, Drake #3)', () => {
 		const { tracks } = rankSearchResults(godsPlanPool(), 'god plan');
 		expect(tracks[0].artist).toBe('Drake');
@@ -146,7 +146,7 @@ describe('buildFameIndex (quick-261210-fame)', () => {
 // and voice's top-1 all rank through rankSearchResults — a second ranker would let voice play a
 // different song than the list shows.
 import { readFileSync } from 'node:fs';
-describe('ONE ranking path (quick-261210-fame spec #4)', () => {
+describe('FAME-GATE ONE ranking path (quick-261210-fame spec #4)', () => {
 	const page = readFileSync('src/routes/(app)/search/+page.svelte', 'utf-8');
 	const voice = readFileSync('src/lib/stores/voice.svelte.ts', 'utf-8');
 	it('search page ranks via rankSearchResults and derives tiles with its fame', () => {
