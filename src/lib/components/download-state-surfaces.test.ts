@@ -7,7 +7,7 @@
 //   3. structurally, every surface reads only THE reader; no surface reads a raw download record.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Track } from '$lib/sources/types';
 import { songDownloadState } from './download-state';
 
@@ -42,6 +42,8 @@ const settle = async () => {
 	await new Promise((r) => setTimeout(r, 250)); // past the store's repaint throttle
 };
 
+afterEach(() => vi.restoreAllMocks());
+
 describe('songDownloadState — the one rule (total + deterministic)', () => {
 	const jobs = [null, 'queued', 'downloading', 'retrying', 'done', 'failed', 'cancelled'] as const;
 	it('in-flight beats everything; a good file beats a stale failed job', () => {
@@ -64,6 +66,9 @@ describe('季候風 — every surface shows the SAME state at all times (store-l
 		lib.records = [];
 		lib.unavailable = new Set();
 		downloads.clearFinished();
+		// Zero the ladder's full-jitter backoff so this file stays light on wall-clock (it shares
+		// workers with timing-sensitive suites).
+		vi.spyOn(Math, 'random').mockReturnValue(0);
 	});
 
 	it('a failed job whose song plays from a good file reads downloaded on every surface, centre included', async () => {
@@ -108,7 +113,8 @@ describe('every download surface reads THE one reader (structural seam)', () => 
 		'DownloadControl.svelte': 'downloads.stateFor(', // NowPlaying's transport row mounts this
 		'RowBadges.svelte': 'downloads.stateFor(', // track rows + Up Next queue cards (CompactRow/SongRow)
 		'SongRow.svelte': 'downloads.isBusy(',
-		'TrackMenu.svelte': 'downloads.stateFor('
+		'TrackMenu.svelte': 'downloads.stateFor(',
+		'DownloadCentre.svelte': 'downloads.centreState('
 	} as const;
 
 	for (const [file, reader] of Object.entries(SURFACES)) {
@@ -123,5 +129,27 @@ describe('every download surface reads THE one reader (structural seam)', () => 
 		const np = read('./NowPlaying.svelte');
 		expect(np).toContain('<DownloadControl');
 		expect(np).not.toMatch(/library\.(downloading|downloadProgress|isUnavailable\()/);
+	});
+});
+
+describe('monitor visibility rule is wired (idle = not mounted)', () => {
+	const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
+	it('the layout mounts DownloadMonitor only behind downloads.visible (= conductor.monitorVisible)', () => {
+		const layout = read('../../routes/(app)/+layout.svelte');
+		expect(layout).toMatch(/\{#if downloads\.visible && !carMode\.active\}\s*<DownloadMonitor/);
+		const store = read('../stores/downloads.svelte.ts');
+		expect(store).toContain('visible = $derived(monitorVisible(this.jobs))');
+	});
+
+	it('the real store: hidden when idle, visible while a job is in flight', async () => {
+		lib.records = [];
+		downloads.clearFinished();
+		expect(downloads.visible).toBe(false);
+		attempt.result = 'saved';
+		const p = downloads.enqueue({ ...jihoufeng, uid: 'qq:vis' } as Track);
+		expect(downloads.visible).toBe(true);
+		await p;
+		await settle();
+		expect(downloads.visible).toBe(false); // done alone = idle → hidden
 	});
 });

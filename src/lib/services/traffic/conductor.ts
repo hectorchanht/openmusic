@@ -63,7 +63,11 @@ export interface Executor<Req, R = unknown> {
 	/** Every OTHER candidate for the same recording (donors), best-effort; [] on any failure. */
 	expand(req: Req, signal: AbortSignal): Promise<Rung<R>[]>;
 	/** Run one attempt on one rung. Must honour `signal` and never throw. */
-	attempt(req: Req, rung: Rung<R>, ctx: { signal: AbortSignal; onProgress: (f: number) => void }): Promise<AttemptResult>;
+	attempt(
+		req: Req,
+		rung: Rung<R>,
+		ctx: { signal: AbortSignal; onProgress: (f: number) => void; onVersion?: (v: string | null) => void }
+	): Promise<AttemptResult>;
 }
 
 export interface Timers {
@@ -216,6 +220,12 @@ export function createConductor<Req, R = unknown>(o: ConductorOptions<Req, R>): 
 		executor
 			.attempt(it.req, rung, {
 				signal: ctrl.signal,
+				// A donor's exact version is only known once it is measured — record it on the job.
+				onVersion: (v) => {
+					if (ctrl.signal.aborted || it.job.state !== 'downloading' || !v) return;
+					patch(it, { version: v });
+					changed();
+				},
 				onProgress: (f) => {
 					if (ctrl.signal.aborted || it.job.state !== 'downloading') return;
 					const pct = Math.floor(Math.min(1, Math.max(0, f)) * 100);

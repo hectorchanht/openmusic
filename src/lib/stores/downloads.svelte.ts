@@ -82,7 +82,7 @@ export const downloadExecutor = {
 	async attempt(
 		req: Req,
 		rung: Rung<Track | null>,
-		ctx: { signal: AbortSignal; onProgress: (f: number) => void }
+		ctx: { signal: AbortSignal; onProgress: (f: number) => void; onVersion?: (v: string | null) => void }
 	): Promise<AttemptResult> {
 		const { audioFrom: _pick, priority: _p, replace: _r, ...rest } = req.opts;
 		const base: DownloadOpts = { ...rest, save: false, signal: ctx.signal, onProgress: ctx.onProgress };
@@ -93,6 +93,7 @@ export const downloadExecutor = {
 			const p = await probeDownload(rung.ref, ctx.signal).catch(() => null);
 			if (!p?.track?.audioUrl) return 'no-audio';
 			donor = p.track;
+			ctx.onVersion?.(versionOf(p.track) ?? p.container ?? null);
 		}
 		return downloadTrack(req.track, { ...base, audioFrom: donor });
 	}
@@ -106,6 +107,16 @@ class Downloads {
 	/** THE monitor visibility rule (conductor.monitorVisible) — hidden when idle. */
 	visible = $derived(monitorVisible(this.jobs));
 	activeCount = $derived(this.jobs.filter((j) => isActive(j.state)).length);
+	/** Jobs whose ladder is exhausted and still listed (the chip's danger count). */
+	failedCount = $derived(this.jobs.filter((j) => j.state === 'failed').length);
+	/** Aggregate 0..1 over active jobs for the monitor hairline; null = nothing determinate yet. */
+	aggregate = $derived.by(() => {
+		const act = this.jobs.filter((j) => isActive(j.state));
+		if (!act.some((j) => j.progress != null)) return null;
+		return act.reduce((a, j) => a + (j.progress ?? 0), 0) / act.length;
+	});
+	/** The centre sheet's open flag (UI flag on the store, the sleepTimer.sheetOpen idiom). */
+	centreOpen = $state(false);
 
 	// Plain fields — internal throttle bookkeeping nothing renders (house convention).
 	private flushTimer: ReturnType<typeof setTimeout> | null = null;

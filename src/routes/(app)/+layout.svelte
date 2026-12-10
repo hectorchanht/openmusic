@@ -49,6 +49,10 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	import { carMode } from '$lib/stores/car-mode.svelte';
 	import CarMode from '$lib/components/CarMode.svelte';
 	import SleepTimerSheet from '$lib/components/SleepTimerSheet.svelte';
+	// openmusic-download-centre: the Download Conductor's face — monitor on the Nowbar edge + centre.
+	import DownloadMonitor from '$lib/components/DownloadMonitor.svelte';
+	import DownloadCentre from '$lib/components/DownloadCentre.svelte';
+	import { downloads } from '$lib/stores/downloads.svelte';
 	// quick-261122-voice: the AI voice button (floating) + its sheet.
 	import VoiceButton from '$lib/components/VoiceButton.svelte';
 	import VoiceSheet from '$lib/components/VoiceSheet.svelte';
@@ -637,6 +641,15 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	{#if player.expanded && !carMode.active}
 		<NowPlaying />
 	{/if}
+
+	<!-- openmusic-download-centre: the monitor is MOUNTED ONLY while the conductor has active (or
+	     uncleared failed) jobs — idle costs zero chrome. It docks on the Nowbar's top edge, on the
+	     tab bar's edge when nothing is loaded, and rides the viewport top while NowPlaying covers
+	     the Nowbar. The centre sheet is mounted once, ungated (the SleepTimerSheet idiom). -->
+	{#if downloads.visible && !carMode.active}
+		<DownloadMonitor placement={player.expanded ? 'top' : player.current ? 'nowbar' : 'tabbar'} />
+	{/if}
+	<DownloadCentre />
 
 	<!-- quick-261116-carmode: the Car Mode panel — a fixed full-viewport takeover
 	     (z 60, above the shell; the toast host at z 90 still renders above it so the
