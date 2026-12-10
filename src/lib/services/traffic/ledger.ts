@@ -82,6 +82,8 @@ interface Stats {
 	errEwma: number;
 	consecFail: number;
 	okStreak: number;
+	/** When the breaker last tripped: a call that STARTED before it says nothing about the probe. */
+	trippedAt: number | null;
 	window: boolean[]; // true = failure
 	breaker: BreakerState;
 	openUntil: number;
@@ -126,6 +128,7 @@ export function createLedger(o: LedgerOptions = {}): Ledger {
 				errEwma: 0,
 				consecFail: 0,
 				okStreak: 0,
+				trippedAt: null,
 				window: [],
 				breaker: 'closed',
 				openUntil: 0,
@@ -156,6 +159,7 @@ export function createLedger(o: LedgerOptions = {}): Ledger {
 		// ±20 % per-client jitter so every client's breaker does not re-open in lockstep (#6).
 		const jitter = 1 + (random() * 0.4 - 0.2);
 		s.breaker = 'open';
+		s.trippedAt = now();
 		s.openUntil = now() + Math.round(base * jitter);
 		s.okStreak = 0;
 	};
@@ -253,7 +257,12 @@ export function createLedger(o: LedgerOptions = {}): Ledger {
 					if (done) return;
 					done = true;
 					s.active[lane] = Math.max(0, s.active[lane] - 1);
-					sample(s, { latencyMs: now() - started, ...outcome });
+					// A call in flight across a trip is stale evidence: it neither probes the half-open
+					// breaker nor advances the AIMD streak (review 2026-12-10 #8).
+					if (s.trippedAt != null && started <= s.trippedAt) return;
+					// Latency is only measured for PLAYBACK (a resolve). A download's duration is the
+					// whole transfer — a big file is not a slow provider (review #4).
+					sample(s, lane === 'playback' ? { latencyMs: now() - started, ...outcome } : outcome);
 				}
 			};
 		},

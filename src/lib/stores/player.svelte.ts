@@ -5340,7 +5340,8 @@ class Player {
 				track.source,
 				'playback',
 				() => ensureTrackDetails(track, ac.signal, undefined, { deferLyrics: true }),
-				playbackOutcome
+				playbackOutcome,
+				() => ac.signal.aborted && !timedOut // only the watchdog's abort is the provider's fault
 			);
 			resolveP.catch(() => {});
 			let resolveTimer: ReturnType<typeof setTimeout> | undefined;

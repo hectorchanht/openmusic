@@ -269,3 +269,57 @@ describe('conductor: every terminal transition notifies (regression: pump-path f
 		expect(seen[seen.length - 1]).toBe('failed');
 	});
 });
+
+describe('conductor: review 2026-12-10 regressions', () => {
+	it('a DONE job never shadows a new request for the same song (file may be gone since)', async () => {
+		const { c } = harness({ script: () => 'saved' });
+		const first = c.enqueue('k', { id: 'k', own: 'qq' }, { title: 't', artist: 'a' });
+		expect(await first.promise).toBe('saved');
+		const again = c.enqueue('k', { id: 'k', own: 'qq' }, { title: 't', artist: 'a' });
+		expect(again.job.id).not.toBe(first.job.id);
+		expect(await again.promise).toBe('saved');
+	});
+
+	it('force replaces an in-flight job (explicit "Download from…" pick); no force joins it', async () => {
+		const { c, calls } = harness();
+		const a = c.enqueue('k', { id: 'k', own: 'qq' }, { title: 't', artist: 'a' });
+		await tick();
+		expect(c.enqueue('k', { id: 'k', own: 'qq' }, { title: 't', artist: 'a' }).job.id).toBe(a.job.id);
+		const b = c.enqueue('k', { id: 'k', own: 'kuwo' }, { title: 't', artist: 'a', force: true });
+		expect(b.job.id).not.toBe(a.job.id);
+		expect(await a.promise).toBe('cancelled');
+		expect(calls[0].signal.aborted).toBe(true);
+		await tick();
+		expect(calls.some((x) => x.provider === 'kuwo')).toBe(true);
+	});
+
+	it('a job blocked by a PLAY slot is dispatched by the wake tick once the play ends (no event needed)', async () => {
+		const { c, ledger, calls, timers } = harness();
+		const play = ledger.acquire('qq', 'playback');
+		c.enqueue('k', { id: 'k', own: 'qq' }, { title: 't', artist: 'a' });
+		await tick();
+		await tick();
+		expect(calls.length).toBe(0); // the reserve is held by the play
+		play.release({ ok: true });
+		timers.flush(); // the wake tick (and the expansion cut-off) fire
+		await tick();
+		expect(calls.map((x) => x.provider)).toContain('qq');
+	});
+
+	it('a hung variant lookup is cut off and does not hold an expansion seat forever', async () => {
+		const ledger = createLedger({ random: () => 0 });
+		const timers = manualTimers();
+		const executor: Executor<Req, null> = {
+			ownRung: (req) => ({ provider: req.own, version: null, ref: null }),
+			expand: () => new Promise<Rung<null>[]>(() => {}), // never answers
+			attempt: async () => 'failed'
+		};
+		const c = createConductor<Req, null>({ ledger, executor, random: () => 0, timers });
+		const { promise } = c.enqueue('k', { id: 'k', own: 'qq' }, { title: 't', artist: 'a' });
+		for (let i = 0; i < 6; i++) {
+			await tick();
+			timers.flush();
+		}
+		expect(await promise).toBe('failed'); // settles instead of retrying forever
+	});
+});

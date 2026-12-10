@@ -183,3 +183,32 @@ describe('rank: health, load, anti-herd, panic (addendum 6 #2 #3)', () => {
 		expect(L.rank(['busy', 'idle'], 'download')[0]).toBe('idle');
 	});
 });
+
+describe('ledger: review 2026-12-10 regressions', () => {
+	it('a long DOWNLOAD (big file) is not a slow call: download slots never feed latency', () => {
+		const c = clock();
+		const L = createLedger({ now: c.now, random: () => 0.5 });
+		for (let i = 0; i < 5; i++) {
+			const s = L.acquire('qq', 'playback');
+			c.advance(100);
+			s.release({ ok: true });
+		}
+		for (let i = 0; i < 4; i++) {
+			const s = L.acquire('qq', 'download');
+			c.advance(60_000); // a whole transfer
+			s.release({ ok: true });
+		}
+		expect(L.isOpen('qq')).toBe(false);
+	});
+
+	it('a call in flight across a trip neither probes the half-open breaker nor moves it to probation', () => {
+		const c = clock();
+		const L = createLedger({ now: c.now, random: () => 0.5 });
+		const stale = L.acquire('kuwo', 'playback');
+		for (let i = 0; i < 3; i++) L.record('kuwo', fail);
+		expect(L.isOpen('kuwo')).toBe(true);
+		c.advance(OPEN_MAX_MS);
+		stale.release({ ok: true });
+		expect(L.snapshot().find((x) => x.provider === 'kuwo')?.breaker).toBe('half-open');
+	});
+});

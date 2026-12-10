@@ -206,14 +206,18 @@ class Downloads {
 	enqueue(track: Track, o: EnqueueOpts = {}): Promise<FinalResult> {
 		if (!browser || !track?.uid) return Promise.resolve('no-audio');
 		if (!o.audioFrom && !o.replace && this.stateFor(track) === 'downloaded') return Promise.resolve('saved');
-		this.trackOf.set(track.uid, track);
+		// An explicit "Download from…" pick REPLACES an in-flight job for the song (force); any other
+		// request for a busy song joins the existing job and must not swap its track record.
+		const force = !!o.audioFrom;
+		if (force || !this.isBusy(track)) this.trackOf.set(track.uid, track);
 		const { promise } = this.conductor.enqueue(
 			track.uid,
 			{ track, opts: o },
 			{
 				title: names.dnTitle(track.title, track.artist),
 				artist: names.dnArtist(track.artist),
-				priority: o.priority ?? 'user'
+				priority: o.priority ?? 'user',
+				force
 			}
 		);
 		logAction('download.enqueue', { uid: track.uid, priority: o.priority ?? 'user', pick: !!o.audioFrom });

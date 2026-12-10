@@ -19,7 +19,10 @@ export async function withProviderSlot<T>(
 	provider: string,
 	lane: Lane,
 	run: () => Promise<T>,
-	judge: (value: T) => Outcome = () => ({ ok: true })
+	judge: (value: T) => Outcome = () => ({ ok: true }),
+	/** Aborted for a reason that is NOT the provider's fault (skip, supersede): no health penalty.
+	 *  A watchdog abort is the caller's to report as a failure — it returns false here then. */
+	callerAborted: () => boolean = () => false
 ): Promise<T> {
 	const slot = trafficLedger.acquire(provider, lane);
 	try {
@@ -27,7 +30,7 @@ export async function withProviderSlot<T>(
 		slot.release(judge(v));
 		return v;
 	} catch (e) {
-		slot.release({ ok: false });
+		slot.release(callerAborted() ? { ok: false, notFound: true } : { ok: false });
 		throw e;
 	}
 }

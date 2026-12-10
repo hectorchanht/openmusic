@@ -88,6 +88,10 @@ export interface ConductorOptions<Req, R> {
 	onChange?: (kind: 'state' | 'progress') => void;
 }
 
+/** Re-pump cadence while jobs wait on capacity that no event announces. */
+export const WAKE_MS = 1_000;
+/** A variant lookup that has not answered by then counts as "no more candidates". */
+export const EXPAND_TIMEOUT_MS = 20_000;
 export const GLOBAL_CAP = 3;
 export const MAX_EXPANSIONS = 2;
 export const BACKOFF_BASE_MS = 1000;
@@ -131,7 +135,7 @@ interface Internal<Req, R> {
 const rungKey = (r: Rung) => `${r.provider}|${r.version ?? ''}`;
 
 export interface Conductor<Req> {
-	enqueue(key: string, req: Req, meta: { title: string; artist: string; priority?: Priority }): { job: Job; promise: Promise<FinalResult> };
+	enqueue(key: string, req: Req, meta: { title: string; artist: string; priority?: Priority; force?: boolean }): { job: Job; promise: Promise<FinalResult> };
 	cancel(id: number): void;
 	/** Drop every terminal job from the list (the centre's clear-finished action). */
 	clearFinished(): void;
@@ -182,18 +186,29 @@ export function createConductor<Req, R = unknown>(o: ConductorOptions<Req, R>): 
 		it.expanding = true;
 		expansions++;
 		const ctrl = new AbortController();
+		// A hung variant lookup must never hold one of the MAX_EXPANSIONS seats forever (review #6):
+		// it is cut off after EXPAND_TIMEOUT_MS and counts as "no more candidates".
+		let settled = false;
+		const settle = (more: Rung<R>[]) => {
+			if (settled) return;
+			settled = true;
+			timers.clear(cut);
+			expansions--;
+			it.expanding = false;
+			it.expanded = true;
+			const seen = new Set(it.rungs.map(rungKey));
+			for (const r of more) if (!seen.has(rungKey(r))) it.rungs.push(r);
+			changed();
+			pump();
+		};
+		const cut = timers.set(() => {
+			ctrl.abort();
+			settle([]);
+		}, EXPAND_TIMEOUT_MS);
 		executor
 			.expand(it.req, ctrl.signal)
 			.catch(() => [] as Rung<R>[])
-			.then((more) => {
-				expansions--;
-				it.expanding = false;
-				it.expanded = true;
-				const seen = new Set(it.rungs.map(rungKey));
-				for (const r of more) if (!seen.has(rungKey(r))) it.rungs.push(r);
-				changed();
-				pump();
-			});
+			.then(settle);
 	};
 
 	const lastReason = new Map<number, FinalResult>();
@@ -307,6 +322,21 @@ export function createConductor<Req, R = unknown>(o: ConductorOptions<Req, R>): 
 		} finally {
 			pumping = false;
 		}
+		armWake();
+	}
+
+	// WAKE-UP (review #3/#7): some things that free capacity fire no conductor event — a play's slot
+	// released, a breaker's open → half-open time passing, a job crossing an aging threshold, an
+	// enqueue re-entering a running pump. While anything is still queued after a pump, re-pump on a
+	// slow tick; the tick stops by itself once nothing is queued.
+	let wake: unknown = null;
+	function armWake() {
+		if (wake != null) return;
+		if (![...all.values()].some((it) => it.job.state === 'queued')) return;
+		wake = timers.set(() => {
+			wake = null;
+			pump();
+		}, WAKE_MS);
 	}
 
 	return {
@@ -314,8 +344,15 @@ export function createConductor<Req, R = unknown>(o: ConductorOptions<Req, R>): 
 			const existing = keyIndex.get(key);
 			if (existing != null) {
 				const it = all.get(existing);
-				// A failed/cancelled job may be retried by a new tap; anything else is the same job.
-				if (it && !(it.job.state === 'failed' || it.job.state === 'cancelled')) return { job: it.job, promise: it.promise };
+				// An ACTIVE job for the key is the same job (no duplicate work) — unless the caller forces
+				// a fresh one (an explicit "Download from…" pick): the old attempt is cancelled first.
+				// A terminal job (done/failed/cancelled) never shadows a new request: the file may be gone
+				// since (review 2026-12-10 #1/#2).
+				if (it && !isTerminal(it.job.state)) {
+					if (!meta.force) return { job: it.job, promise: it.promise };
+					it.ctrl?.abort();
+					finish(it, 'cancelled', 'cancelled');
+				}
 				if (it) {
 					all.delete(existing);
 					lastReason.delete(existing);
