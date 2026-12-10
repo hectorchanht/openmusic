@@ -49,7 +49,8 @@ describe('NpGame wiring (structural pins — the game must stay music-driven)', 
 		expect(src).toMatch(/generateChart\(lines, player\.duration, beat\.difficulty, songHash, undefined, feats\)/);
 	});
 	it('music-only drops the lyric input, never a second generator', () => {
-		expect(src).toMatch(/const lines = musicOnly \? \[\] : gameLines;/);
+		// quick-261210-sbtime: the lyric input is the lines moved onto the audio clock.
+		expect(src).toMatch(/const lines = musicOnly \? \[\] : chartLines;/);
 	});
 	it('fallback is labelled, never silent', () => {
 		expect(src).toContain("t('songbeat.audioUnavailable')");

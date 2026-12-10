@@ -840,8 +840,8 @@ class Settings {
 		const p = DEFAULTS.playback;
 		this.fontScaleTitle = d.fontScaleTitle;
 		this.fontScaleArtist = d.fontScaleArtist;
-		this.fontScaleLyrics = d.fontScaleLyrics;
-		this.lyricsAnchor = d.lyricsAnchor;
+		// quick-261201-pou: fontScaleLyrics / lyricsAnchor / nowbarLyrics left this page for the NP
+		// lyrics sheet, so they reset with the lyrics group (resetTranslation) now.
 		this.fontScaleNpTitle = d.fontScaleNpTitle;
 		this.fontScaleNpArtist = d.fontScaleNpArtist;
 		this.coverScale = d.coverScale;
@@ -849,7 +849,6 @@ class Settings {
 		this.showRowMenu = d.showRowMenu;
 		this.showQualityTag = p.showQualityTag;
 		this.showSourceTag = p.showSourceTag;
-		this.nowbarLyrics = p.nowbarLyrics;
 		this.save();
 	}
 
@@ -905,6 +904,10 @@ class Settings {
 		this.lyricsFurigana = d.lyricsFurigana;
 		this.lyricsToolbar = d.lyricsToolbar;
 		this.lyricsInterludeCountdown = d.lyricsInterludeCountdown;
+		// quick-261201-pou: the lyrics sheet's Display group (moved in from Appearance).
+		this.fontScaleLyrics = DEFAULTS.appearance.fontScaleLyrics;
+		this.lyricsAnchor = DEFAULTS.appearance.lyricsAnchor;
+		this.nowbarLyrics = DEFAULTS.playback.nowbarLyrics;
 		this.save();
 	}
 
