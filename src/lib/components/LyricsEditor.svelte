@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InterludeRing from '$lib/components/InterludeRing.svelte';
 	import { fly } from 'svelte/transition';
 	import { X, Clock, Type, FileUp, Eye, Check, ChevronLeft, AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, Link, Unlink, Anchor, LoaderCircle, Trash2, Plus } from '@lucide/svelte';
 	import type { Track } from '$lib/sources/types';
@@ -53,6 +54,7 @@ import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 		resizeInterlude,
 		deleteInterlude,
 		DEFAULT_INTERLUDE_SEC,
+		activeInterludeAt,
 		type EditorLine,
 		type EditorCascadeMode,
 		type InterludeSegment
@@ -456,6 +458,9 @@ import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 			? activeLineAt(editorLinesToLyricLines(lines), player.currentTime)
 			: { idx: -1, time: -1 }
 	);
+	// quick-261201-lyinterlude: the draft segment the playhead is inside (current track only) —
+	// activeInterludeAt, the one maths NpLyrics uses.
+	const previewInterlude = $derived(isCurrent ? activeInterludeAt(segments, player.currentTime) : null);
 	function seekLine(l: EditorLine) {
 		if (!isCurrent) return;
 		const frac = lineSeekFraction(l.start, player.duration, 0);
@@ -609,7 +614,15 @@ import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 			{#snippet segRow(s: InterludeSegment)}
 				<div class="line interlude" data-interlude role="group" aria-label="{t('lyricsEditor.blankTime')} {fmt(s.start)} – {fmt(s.end)}">
 					<div class="segrow">
-						<LoaderCircle size={14} class="spin" />
+						<!-- quick-261201-lyinterlude (Hector 17:14): the spinner is the STATIC
+						     "segment inserted" placeholder; while the song is actually playing
+						     inside this segment the row previews the playback ring (+ opt-in
+						     countdown) — the same InterludeRing NpLyrics renders. -->
+						{#if previewInterlude && previewInterlude.segment.start === s.start && previewInterlude.segment.end === s.end}
+							<InterludeRing progress={previewInterlude.progress} remaining={previewInterlude.remaining} />
+						{:else}
+							<LoaderCircle size={14} class="spin" />
+						{/if}
 						<span class="seginfo">{fmt(s.start)} – {fmt(s.end)} · {(s.end - s.start).toFixed(1)}s</span>
 						<button type="button" class="nb" onclick={() => resizeSeg(s, -0.1)} use:tapBounce>−0.1</button>
 						<button type="button" class="nb" onclick={() => resizeSeg(s, 0.1)} use:tapBounce>+0.1</button>

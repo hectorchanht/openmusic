@@ -900,3 +900,35 @@ describe('settings persistence round-trip — lyricsToolbar (quick-261130-lytbar
 		expect(JSON.parse(localStorage.getItem(KEY) as string).lyricsToolbar).toBe(false);
 	});
 });
+
+// quick-261201-lyinterlude (Hector 2026-11-23 17:19 CST): the interlude ring's countdown
+// number is an opt-in toggle — default OFF (ring only), persisted, reset with Translation.
+describe('settings persistence round-trip — lyricsInterludeCountdown (quick-261201-lyinterlude)', () => {
+	beforeEach(() => memStore.clear());
+
+	it('defaults to false (ring only) when nothing is persisted', async () => {
+		const settings = await freshSettings();
+		settings.load();
+		expect(settings.lyricsInterludeCountdown).toBe(false);
+	});
+
+	it('a corrupt non-boolean falls back to false', async () => {
+		memStore.set(KEY, JSON.stringify({ appLang: 'en', lyricsInterludeCountdown: 1 }));
+		const settings = await freshSettings();
+		settings.load();
+		expect(settings.lyricsInterludeCountdown).toBe(false);
+	});
+
+	it('ON survives a restart; resetTranslation() turns it back off', async () => {
+		let settings = await freshSettings();
+		settings.load();
+		settings.lyricsInterludeCountdown = true;
+		settings.save();
+		settings = await freshSettings();
+		settings.load();
+		expect(settings.lyricsInterludeCountdown).toBe(true);
+		settings.resetTranslation();
+		expect(settings.lyricsInterludeCountdown).toBe(false);
+		expect(JSON.parse(localStorage.getItem(KEY) as string).lyricsInterludeCountdown).toBe(false);
+	});
+});

@@ -31,6 +31,7 @@
 // a dependency-free pure string normaliser, no store, no `$app`, no alias beyond `$lib`. Reused
 // rather than re-inlined so the app has one normaliser, not two (CLAUDE.md shared primitives).
 import { matchKey } from '$lib/services/dedupe';
+import { toPortableLrc } from '$lib/services/lrc';
 
 /**
  * Everything we might know about a track. An absent field is simply NOT WRITTEN — never an empty
@@ -213,7 +214,10 @@ export async function writeAudioTags(
 			// second apply*/reopen for lyrics (RESEARCH Pitfall 7 doubles peak memory).
 			if (fields.albumArtist) file.setProperty('ALBUMARTIST', fields.albumArtist);
 			if (fields.trackNumber) file.setProperty('TRACKNUMBER', fields.trackNumber);
-			if (fields.lyrics) file.setProperty('LYRICS', fields.lyrics);
+			// quick-261201-lyinterlude: the ONE export seam for lyrics leaving the app — the
+			// app's `[start][end]text` double-tag rows become portable LRC (blank row = interlude),
+			// so other players never repeat a line through an interlude. Plain LRC is untouched.
+			if (fields.lyrics) file.setProperty('LYRICS', toPortableLrc(fields.lyrics));
 			if (art) {
 				file.setPictures([
 					{ mimeType: art.mimeType, data: art.data, type: 'FrontCover', description: '' }

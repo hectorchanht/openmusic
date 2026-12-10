@@ -187,7 +187,13 @@ export const TRANSLATION_DEFAULTS = {
 	 *  Its show/hide toggle was lost from the lyrics settings sheet in the lsheet move.
 	 *  Default OFF = the row's historical default (quick-260926-qat: hidden until asked
 	 *  for), so a fresh install and every existing user see exactly what they saw before. */
-	lyricsToolbar: false
+	lyricsToolbar: false,
+	/** quick-261201-lyinterlude (Hector 2026-11-23 17:19 CST): the interlude (blank-time)
+	 *  ring shows its remaining-seconds COUNTDOWN inside the ring. Default OFF — "default
+	 *  only ring and they can toggle to reveal countdown label": simple is the default,
+	 *  detail is opt-in. One flag, read by every interlude surface (NpLyrics, the editor's
+	 *  live preview, the SongBeat lyric strip) via InterludeRing. */
+	lyricsInterludeCountdown: false
 } as const;
 
 // ---- Playback --------------------------------------------------------------------------

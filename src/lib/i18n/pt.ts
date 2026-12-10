@@ -1098,6 +1098,7 @@ const pt: Dict = {
 	"lyricsSettings.dedupe": "Se a tradução for igual ao original, mostrar apenas uma linha",
 	"lyricsSettings.furigana": "Leituras japonesas (furigana)",
 	"lyricsSettings.toolbar": "Barra de ferramentas da letra (sincronia)",
+	"lyricsSettings.interludeCountdown": "Contagem regressiva no anel do interlúdio",
 	"lyrics.furiganaChoose": "Escolhe uma leitura",
 	"lyrics.furiganaHint": "A tua escolha fica fixada para esta música",
 	"lyrics.furiganaEstimated": "Estimada",

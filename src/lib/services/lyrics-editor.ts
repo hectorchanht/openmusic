@@ -10,7 +10,7 @@
 // price of entry. Estimation is a first-class class, honestly labelled, and any hand adjustment
 // promotes the draft out of it.
 
-import { parseLRC, serializeLRC, lineEndAt, type LyricLine } from './lrc';
+import { parseLRC, serializeLRC, lineEndAt, blankStampTime, type LyricLine } from './lrc';
 import { charSpansFor, explicitCharsMatch, parseCharStamps, retimeChars, type TimedChar } from './lyric-chars';
 
 /** One editable lyric line: explicit START and END (brief §2.4 line layer). */
@@ -107,7 +107,15 @@ export function editorLinesFromLrc(lrc: string, durationSec = 0, untimedStartSec
 	for (const raw of (lrc ?? '').split(/\r?\n/)) {
 		if (tagRe.test(raw)) {
 			const parsed = parseLRC(raw);
-			if (!parsed.length) continue; // a tag with no text is not a line (parseLRC's own rule)
+			if (!parsed.length) {
+				// a tag with no text is not a line (parseLRC's own rule) — but quick-261201-lyinterlude:
+				// it IS the portable LRC encoding of an interlude start, i.e. the previous timed
+				// line's end (the explicit [start][end] tag still wins when present).
+				const b = blankStampTime(raw);
+				const prev = timedRaw[timedRaw.length - 1];
+				if (b !== null && prev && prev.end === undefined && b > prev.time) prev.end = b;
+				continue;
+			}
 			entries.push({ text: parsed[0].text, timed: parsed[0], timedIdx: timedRaw.length });
 			timedRaw.push(parsed[0]);
 		} else {
@@ -388,7 +396,9 @@ export type EditorTimingClass = 'empty' | 'estimated' | 'precise';
 //   · the editor renders a segment as a SPINNER row only (no word ever sits in
 //     a lyric position; duration appears only as editor-side info);
 //   · playback (NpLyrics) derives segments from the same spans via
-//     interludeSegmentsFromSpans and shows a plain progress bar.
+//     interludeSegmentsFromSpans and shows the interlude RING (InterludeRing —
+//     the DownloadRing family; quick-261201-lyinterlude superseded the 02:45
+//     bar per Hector 17:14), with an opt-in countdown number (17:19 toggle).
 // PERSISTENCE / LRC EXPORT: a segment needs no new syntax — it exports AS the
 // silence between the previous line's explicit [end] tag and the next line's
 // [start] tag (head segment = the first line's start; tail segment = last
@@ -702,15 +712,39 @@ export function deleteInterlude(
 	return { lines: outLines, segments: outSegs };
 }
 
-/** The segment playing at `now`, with its 0..1 progress — playback's bar maths. */
+/**
+ * quick-261201-lyinterlude (Hector 2026-11-23 17:14 CST) — THE countdown rule for the
+ * interlude ring's optional number: whole seconds remaining, ROUNDED UP —
+ * `ceil(segment.end − now)`. So 2.4s left reads "3", 0.2s left reads "1", and the
+ * number reaches 0 exactly AT the segment end — the same instant activeInterludeAt
+ * stops returning the segment, so the ring unmounts as the count hits zero and never
+ * shows a stale "0" over the next line. Clamped at 0 (a stale clock past the end).
+ * A 1e-6 tolerance absorbs float noise so 9.0000000001s before a whole-second end
+ * still reads as 9, not 10.
+ */
+export function interludeCountdown(segment: InterludeSegment, now: number): number {
+	const left = segment.end - now;
+	if (!(left > 0)) return 0;
+	return Math.max(0, Math.ceil(left - 1e-6));
+}
+
+/**
+ * The segment playing at `now`, with its 0..1 progress (the ring's fill) and its
+ * countdown (interludeCountdown) — every interlude surface's maths, one place.
+ * Half-open [start, end): at `end` exactly the segment is over (the next line owns it).
+ */
 export function activeInterludeAt(
 	segments: readonly InterludeSegment[],
 	now: number
-): { segment: InterludeSegment; progress: number } | null {
+): { segment: InterludeSegment; progress: number; remaining: number } | null {
 	for (const s of segments) {
 		if (now >= s.start && now < s.end) {
 			const span = s.end - s.start;
-			return { segment: s, progress: span > 0 ? Math.min(1, Math.max(0, (now - s.start) / span)) : 0 };
+			return {
+				segment: s,
+				progress: span > 0 ? Math.min(1, Math.max(0, (now - s.start) / span)) : 0,
+				remaining: interludeCountdown(s, now)
+			};
 		}
 	}
 	return null;
