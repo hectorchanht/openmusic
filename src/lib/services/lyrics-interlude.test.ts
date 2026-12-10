@@ -64,6 +64,23 @@ describe('segment ops', () => {
 		monotonic(huge.lines);
 	});
 
+	// quick-261210-iring: found live on the local preview — an insert/resize rippled a TAIL
+	// segment (after the last line) to 29–45s on a 40s song. Segments are bounded by the
+	// duration exactly like lines: clamp the end, drop one squeezed under 0.1s.
+	it('no segment ever rides past the song end (tail segment clamps on insert and resize)', () => {
+		const lines = [L(8, 12, 'A'), L(12, 16, 'B'), L(20, 24, 'C')];
+		const segs = interludesFromEditorLines(lines, 40); // head 0–8, mid 16–20, tail 24–40
+		expect(segs[segs.length - 1]).toEqual({ start: 24, end: 40 });
+		const ins = insertInterlude(lines, segs, 1, 5, 40);
+		for (const s of ins.segments) expect(s.end).toBeLessThanOrEqual(40);
+		monotonic(ins.lines);
+		expect(ins.segments[ins.segments.length - 1]).toEqual({ start: ins.lines[2].end, end: 40 });
+		const mid = ins.segments.findIndex((s) => s.start === 12);
+		const grown = resizeInterlude(ins.lines, ins.segments, mid, ins.segments[mid].end + 0.1, 40);
+		for (const s of grown.segments) expect(s.end).toBeLessThanOrEqual(40);
+		for (const s of grown.segments) expect(s.end - s.start).toBeGreaterThanOrEqual(0.1 - 1e-9);
+	});
+
 	it('delete closes the gap back to the original chain', () => {
 		const ins = insertInterlude(chained(), [], 1, 5, DUR);
 		const del = deleteInterlude(ins.lines, ins.segments, 0);

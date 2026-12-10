@@ -491,6 +491,24 @@ export function rippleShiftLines(
  * after the shift point ride along; the segment that ENDS at the shift point
  * (the blank before the first shifted line) resizes — the gap absorbs the move.
  */
+/**
+ * quick-261210-iring — segments are bounded by the song exactly like lines: every op that
+ * moves a segment (ripple, insert, resize) ends here, so a TAIL segment (after the last line)
+ * can never ride past the duration (seen live: 24–40s rippled to 29–45s on a 40s song). The
+ * end clamps to the duration; a segment squeezed under the 0.1s minimum is dropped (its
+ * time is simply the song's end). Unknown duration (0/NaN) → unchanged.
+ */
+export function fitSegmentsToDuration(
+	segments: readonly InterludeSegment[],
+	durationSec = 0
+): InterludeSegment[] {
+	if (!(Number.isFinite(durationSec) && durationSec > 0)) return segments.slice();
+	const cap = snapTenth(durationSec);
+	return segments
+		.map((s) => (s.end > cap ? { start: s.start, end: cap } : s))
+		.filter((s) => s.end - s.start >= 0.1 - 1e-9);
+}
+
 export function rippleShiftDraft(
 	lines: readonly EditorLine[],
 	segments: readonly InterludeSegment[],
@@ -517,7 +535,7 @@ export function rippleShiftDraft(
 			return { start: s.start, end: snapTenth(s.end + applied) };
 		return { ...s };
 	});
-	return { lines: next, segments: segs };
+	return { lines: next, segments: fitSegmentsToDuration(segs, durationSec) };
 }
 
 /**
@@ -683,7 +701,7 @@ export function resizeInterlude(
 			return { start: snapTenth(s.start + delta), end: snapTenth(s.end + delta) };
 		return { ...s };
 	});
-	return { lines: outLines, segments: outSegs };
+	return { lines: outLines, segments: fitSegmentsToDuration(outSegs, durationSec) };
 }
 
 /**
