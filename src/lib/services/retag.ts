@@ -33,6 +33,7 @@
 
 import { blobStore, getStoredName, setStoredName, overwriteDeviceFile, contentFingerprint } from './blob-store';
 import { albumTag, tagAudioBlob, readAudioTags } from './audio-tags';
+import { toPortableLrc } from './lrc';
 import { resolveArtworkDataUrl } from './media-artwork';
 import { buildDownloadFilename, sanitizeFilename, MAX_FILENAME_BASE } from './download-filename';
 // Both PURE (no runes store, no i18n) — the purity contract above still holds.
@@ -135,7 +136,9 @@ async function isAlreadyTagged(blob: Blob, entry: RetagEntry): Promise<boolean> 
 	if (entry.artist && current.artist !== entry.artist) return false;
 	const wantAlbum = albumTag(entry.album, entry.title);
 	if (wantAlbum && current.album !== wantAlbum) return false;
-	if (entry.lyrics && current.lyrics !== entry.lyrics) return false;
+	// quick-261201-lyinterlude: the file holds the PORTABLE form (writeAudioTags converts),
+	// so compare against that — else every pass would see a mismatch and rewrite the file.
+	if (entry.lyrics && current.lyrics !== entry.lyrics && current.lyrics !== toPortableLrc(entry.lyrics)) return false;
 	if (entry.cover && !current.art?.data?.length) return false;
 	return true;
 }

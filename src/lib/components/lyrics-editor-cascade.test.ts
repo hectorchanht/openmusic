@@ -47,10 +47,12 @@ describe('Interludes — spinner in the editor, bar in playback, no lyric-positi
 		expect(pane).not.toContain('間奏');
 	});
 
-	it('playback derives segments from the same model and renders a div progress bar', () => {
+	// quick-261201-lyinterlude: the 02:45 bar was superseded by the ring (Hector 17:14).
+	it('playback derives segments from the same model and renders the InterludeRing in a div slot', () => {
 		expect(pane).toContain('interludeSegmentsFromSpans');
 		expect(pane).toContain('activeInterludeAt');
-		expect(pane).toContain('class="interlude-bar"');
-		expect(pane).not.toContain('<p class="interlude-bar"');
+		expect(pane).toContain('<div class="interlude-slot"><InterludeRing');
+		expect(pane).not.toContain('interlude-bar');
+		expect(pane).not.toContain('<p class="interlude-slot"');
 	});
 });

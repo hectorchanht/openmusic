@@ -225,6 +225,8 @@ class Settings {
 	/** quick-261130-lytbar: lyrics-tab toolbar (timing row) shown — see TRANSLATION_DEFAULTS.
 	 *  Read/written ONLY through lyric-offset's lyricSyncOpen/setLyricSyncOpen (one flag). */
 	lyricsToolbar = $state<boolean>(TRANSLATION_DEFAULTS.lyricsToolbar);
+	/** quick-261201-lyinterlude: countdown number inside the interlude ring (default OFF). */
+	lyricsInterludeCountdown = $state<boolean>(TRANSLATION_DEFAULTS.lyricsInterludeCountdown);
 
 	// --- appearance / per-part sizing (quick-260607-fnp) -----------------------------------
 	// Percent scales (100 = today's size). Applied app-wide as CSS custom properties in
@@ -508,6 +510,10 @@ class Settings {
 					typeof v.lyricsFurigana === 'boolean' ? v.lyricsFurigana : TRANSLATION_DEFAULTS.lyricsFurigana;
 				this.lyricsToolbar =
 					typeof v.lyricsToolbar === 'boolean' ? v.lyricsToolbar : TRANSLATION_DEFAULTS.lyricsToolbar;
+				this.lyricsInterludeCountdown =
+					typeof v.lyricsInterludeCountdown === 'boolean'
+						? v.lyricsInterludeCountdown
+						: TRANSLATION_DEFAULTS.lyricsInterludeCountdown;
 				this.defaultQuality = (v.defaultQuality as DefaultQuality) ?? PLAYBACK_DEFAULTS.defaultQuality;
 				this.downloadQuality = (v.downloadQuality as DefaultQuality) ?? PLAYBACK_DEFAULTS.downloadQuality;
 				this.defaultSource = (v.defaultSource as DefaultSource) ?? PLAYBACK_DEFAULTS.defaultSource;
@@ -732,6 +738,7 @@ class Settings {
 					lyricsDedupeIdentical: this.lyricsDedupeIdentical,
 					lyricsFurigana: this.lyricsFurigana,
 					lyricsToolbar: this.lyricsToolbar,
+					lyricsInterludeCountdown: this.lyricsInterludeCountdown,
 					defaultQuality: this.defaultQuality,
 					downloadQuality: this.downloadQuality,
 					defaultSource: this.defaultSource,
@@ -897,6 +904,7 @@ class Settings {
 		this.lyricsDedupeIdentical = d.lyricsDedupeIdentical;
 		this.lyricsFurigana = d.lyricsFurigana;
 		this.lyricsToolbar = d.lyricsToolbar;
+		this.lyricsInterludeCountdown = d.lyricsInterludeCountdown;
 		this.save();
 	}
 

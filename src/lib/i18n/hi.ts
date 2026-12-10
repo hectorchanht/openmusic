@@ -1098,6 +1098,7 @@ const hi: Dict = {
 	"lyricsSettings.dedupe": "यदि अनुवाद मूल जैसा हो, तो केवल एक पंक्ति दिखाएँ",
 	"lyricsSettings.furigana": "जापानी उच्चारण (फ़ुरिगाना)",
 	"lyricsSettings.toolbar": "बोल टूलबार (टाइमिंग)",
+	"lyricsSettings.interludeCountdown": "इंटरल्यूड रिंग में उलटी गिनती",
 	"lyrics.furiganaChoose": "उच्चारण चुनें",
 	"lyrics.furiganaHint": "आपकी पसंद इस गाने के लिए पिन हो जाती है",
 	"lyrics.furiganaEstimated": "अनुमानित",

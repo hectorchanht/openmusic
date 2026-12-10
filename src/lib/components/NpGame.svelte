@@ -20,7 +20,9 @@
 	import { readLyrics } from '$lib/stores/lyric-pins.svelte';
 	import { parseLyrics } from '$lib/stores/lyric-script.svelte';
 	import { getEffectiveLyricOffset } from '$lib/stores/lyric-offset.svelte';
-	import { reorderPairs, splitParenLines, activeLineAt, type LyricLine } from '$lib/services/lrc';
+	import { reorderPairs, splitParenLines, activeLineAt, lineEndAt, type LyricLine } from '$lib/services/lrc';
+	import { interludeSegmentsFromSpans, activeInterludeAt } from '$lib/services/lyrics-editor';
+	import InterludeRing from '$lib/components/InterludeRing.svelte';
 	import { commentThreadKey } from '$lib/services/comments';
 	import {
 		generateChart,
@@ -455,6 +457,16 @@
 	const phase = $derived(audioChart && features ? sectionAt(features, now) : 0);
 	const activeLine = $derived(activeLineAt(gameLines, now, lyricOffset));
 	const activeLineText = $derived(activeLine.idx >= 0 ? gameLines[activeLine.idx]?.text ?? '' : '');
+	// quick-261201-lyinterlude: the interlude playing now — same derivation as NpLyrics.
+	const gameInterlude = $derived(
+		activeInterludeAt(
+			interludeSegmentsFromSpans(
+				gameLines.map((l, i) => ({ start: l.time, end: lineEndAt(gameLines, i, player.duration) })),
+				player.duration
+			),
+			now - lyricOffset
+		)
+	);
 
 	/** The next unresolved note per lane inside the approach window. Carries the
 	 *  GROW-OUT geometry inputs (Hector 2026-11-23 22:09): signedDt = now − note.t
@@ -534,7 +546,10 @@
 		<div class="hp" aria-hidden="true"><div class="hp-fill" style:width={`${stats?.hp ?? 100}%`}></div></div>
 	{/if}
 
-	<div class="lyric-strip" aria-hidden="true">{activeLineText}</div>
+	<!-- quick-261201-lyinterlude: during an interlude the lyric strip shows the SAME
+	     InterludeRing as NpLyrics (one segment model, one countdown flag) instead of a
+	     stale line; hit generation inside interludes stays the songbeat-interlude item's. -->
+	<div class="lyric-strip" aria-hidden="true">{#if gameInterlude}<InterludeRing progress={gameInterlude.progress} remaining={gameInterlude.remaining} />{:else}{activeLineText}{/if}</div>
 
 	{#if !track}
 		<p class="ready">{t('songbeat.ready')}</p>
