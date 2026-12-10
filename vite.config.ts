@@ -72,7 +72,22 @@ export default defineConfig({
 					// runes for node, and the player store's runes-backed logic (playStub dedupe +
 					// generation guard, FIX-A) is pure enough to unit-test headless here. No jsdom
 					// client project exists, so a `.svelte.test.ts` must run under this node project.
-					include: ['src/**/*.{test,spec}.{js,ts}']
+					include: ['src/**/*.{test,spec}.{js,ts}'],
+					// `*.dom.test.ts` mounts real components — it runs in the client project below.
+					exclude: ['src/**/*.dom.test.ts', 'node_modules/**']
+				}
+			},
+			{
+				// openmusic-upnext-open-lag-2026-11-23: the CLIENT project — a happy-dom DOM with the
+				// browser export conditions, so `svelte`'s client runtime (mount / flushSync) loads and a
+				// component's effects actually run. Only `*.dom.test.ts` files: the perf gates that need
+				// a mounted surface (the Up Next open path), everything else stays node.
+				extends: './vite.config.ts',
+				resolve: { conditions: ['browser'] },
+				test: {
+					name: 'client',
+					environment: 'happy-dom',
+					include: ['src/**/*.dom.test.ts']
 				}
 			}
 		]
