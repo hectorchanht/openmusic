@@ -31,9 +31,11 @@ donor pass; `downloadTrackWithDonor`. `downloadFromDonor` and donor stages in
 
 ## Coverage inventory (2026-12-10)
 
-- Before: 385 files / 7136 tests. After: 389 files / 7164 tests, all pass (two full runs).
+- Before: 385 files / 7136 tests. After (merged with main 1c724557): 391 files / 7199 tests,
+  all pass. `names.test.ts`' first case can time out at 5 s on a loaded full run (cold import
+  after `vi.resetModules`); it passes alone and on reruns — a load race, not a logic failure.
   `svelte-check` unchanged (15 errors / 18 warnings, all pre-existing in cors-probe files).
-- Seams: `ledger.test.ts` (17), `conductor.test.ts` (15), `shared.test.ts` (4),
+- Seams: `ledger.test.ts` (19), `conductor.test.ts` (19), `shared.test.ts` (4),
   `download-state-surfaces.test.ts` (12: 季候風 cross-surface equality, structural reader check,
   monitor mounted only behind `downloads.visible`).
 - Untested: real-network failover (executor is mocked); perf gate measured, not asserted.
