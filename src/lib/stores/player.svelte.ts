@@ -4872,6 +4872,56 @@ class Player {
 	}
 
 	/**
+	 * conv-445 (Hector, Dawn-App-Playbook §F "progressive play"): start a LIST with its FIRST
+	 * PLAYABLE song while the rest stays unresolved. The list starters (album / pack Play +
+	 * Shuffle) used to call playStub(list[0]) and give up with "unplayable" when that one song
+	 * missed — even though song 2 would have played. This walks the list IN ORDER through
+	 * playStub (same optimistic bar, same supersede discipline) until one resolves, and returns
+	 * it with its index so the caller installs `list.slice(index)` as lazy name stubs.
+	 *
+	 * Progressive by construction: only the song being started is ever resolved here. The tail
+	 * is NEVER awaited — a slow (or hanging) resolve for a later item cannot delay the first
+	 * play; the tail resolves one at a time as each entry nears the front (ensureAhead /
+	 * prefetchNext).
+	 *
+	 * Bounded: at most `maxTries` songs are tried (each miss already paid resolveStub's full
+	 * per-source walk), so an all-dead list ends in the caller's unplayable toast, not a long
+	 * silent spin. Superseded (another tap bumped pendingGen between our attempts, or a
+	 * same-song dedupe) → stop and return null without touching the overlay; the newer tap
+	 * owns it. Never throws.
+	 */
+	async playFirstPlayable(
+		list: readonly { artist: string; title: string }[],
+		cover?: string | null,
+		context: QueueContext = null,
+		opts: { sameList?: boolean; maxTries?: number } = {}
+	): Promise<{ track: Track; index: number } | null> {
+		const limit = Math.min(list.length, opts.maxTries ?? Player.FIRST_PLAYABLE_TRIES);
+		for (let i = 0; i < limit; i++) {
+			const s = list[i];
+			// playStub bumps pendingGen SYNCHRONOUSLY (before its first await), so the value read
+			// right after the call is THIS attempt's generation. A later mismatch means another tap
+			// superseded us — even one whose own resolve already finished and cleared the overlay.
+			const attempt = this.playStub(s.artist, s.title, cover, context, { sameList: opts.sameList });
+			const myGen = this.pendingGen;
+			let tr: Track | null = null;
+			try {
+				tr = await attempt;
+			} catch {
+				tr = null; // playStub never throws — defensive, like playStub around resolveStub
+			}
+			if (tr) return { track: tr, index: i };
+			// Only a GENUINE miss for our own generation moves on to the next song: superseded
+			// (gen moved) or deduped (a same-song resolve still shows its overlay) → stop.
+			if (this.pendingGen !== myGen || this.pendingTrack !== null) return null;
+		}
+		return null;
+	}
+
+	/** conv-445: how many list songs playFirstPlayable tries before the caller's unplayable toast. */
+	private static readonly FIRST_PLAYABLE_TRIES = 5;
+
+	/**
 	 * quick-261103-tapsplice (Hector 2026-11-03): playStub's resolve discipline — the same
 	 * optimistic pending bar, same-song double-tap dedupe, same generation supersede — but
 	 * the handoff is `spliceAndPlay`, NOT setQueue + a fresh play. Hector's rule: a song tap

@@ -1510,6 +1510,85 @@ describe('player.playStub — optimistic resolve-on-tap (FIX-A)', () => {
 	});
 });
 
+// conv-445 — PROGRESSIVE-PLAY-GATE (failing-if-broken). Hector: "the first playable song plays
+// while the rest fetches". A list starter must resolve ONLY the song it starts; a slow / hanging
+// resolve for any tail item must never delay that first play, and a dead first song must hand
+// over to the next one instead of failing the whole list.
+describe('player.playFirstPlayable — PROGRESSIVE-PLAY-GATE (conv-445)', () => {
+	const LIST = [
+		{ artist: 'A', title: 'One' },
+		{ artist: 'A', title: 'Two' },
+		{ artist: 'A', title: 'Three' },
+		{ artist: 'A', title: 'Four' }
+	];
+
+	it('slow tail items do not delay first play: only the first song is resolved, tail never awaited', async () => {
+		const first = mk('kuwo', '1', 'A', 'One');
+		// Song 1 resolves at once; every other song's resolve HANGS forever.
+		mockResolve.mockImplementation(async (_artist: string, title: string) =>
+			title === 'One' ? first : new Promise<Track | null>(() => {})
+		);
+
+		const out = await player.playFirstPlayable(LIST, null, 'album', { sameList: true });
+		await flush();
+
+		expect(out).toEqual({ track: first, index: 0 });
+		expect(player.play).toHaveBeenCalledWith(first, { fresh: true, sameList: true });
+		expect(player.current?.uid).toBe(first.uid);
+		// The tail was never touched — one resolve, for the song that plays.
+		expect(mockResolve).toHaveBeenCalledTimes(1);
+
+		// The caller then installs the rest as lazy stubs: still zero tail resolves, first stays current.
+		const stubs = LIST.slice(1).map((s, i) => mk('netease', `stub${i}`, s.artist, s.title));
+		player.setListQueue([first, ...stubs], 'album');
+		await flush();
+		expect(mockResolve).toHaveBeenCalledTimes(1);
+		expect(player.queue[0].uid).toBe(first.uid);
+		expect(player.queue.length).toBe(LIST.length);
+	});
+
+	it('a dead first song hands over to the next playable one (not "unplayable")', async () => {
+		const second = mk('kuwo', '2', 'A', 'Two');
+		mockResolve.mockImplementation(async (_artist: string, title: string) =>
+			title === 'One' ? null : title === 'Two' ? second : new Promise<Track | null>(() => {})
+		);
+
+		const out = await player.playFirstPlayable(LIST, null, 'album');
+		await flush();
+
+		expect(out).toEqual({ track: second, index: 1 });
+		expect(player.current?.uid).toBe(second.uid);
+		expect(mockResolve).toHaveBeenCalledTimes(2); // Three / Four never resolved
+	});
+
+	it('an all-dead list stops after maxTries and returns null with the overlay cleared', async () => {
+		mockResolve.mockResolvedValue(null);
+
+		const out = await player.playFirstPlayable(LIST, null, 'album', { maxTries: 3 });
+
+		expect(out).toBeNull();
+		expect(mockResolve).toHaveBeenCalledTimes(3);
+		expect(player.pendingTrack).toBeNull();
+		expect(player.loading).toBe(false);
+		expect(player.play).not.toHaveBeenCalled();
+	});
+
+	it('a newer tap mid-walk wins: the walk stops even if the newer tap already finished', async () => {
+		const d1 = deferred<Track | null>();
+		const other = mk('qq', 'x', 'B', 'Other');
+		mockResolve.mockReturnValueOnce(d1.promise).mockResolvedValueOnce(other);
+
+		const walk = player.playFirstPlayable(LIST, null, 'album');
+		await player.playStub('B', 'Other'); // newer tap — resolves and plays first
+		d1.resolve(null); // the walk's song 1 then misses
+		await expect(walk).resolves.toBeNull();
+		await flush();
+
+		expect(mockResolve).toHaveBeenCalledTimes(2); // no song-2 attempt from the stale walk
+		expect(player.current?.uid).toBe(other.uid);
+	});
+});
+
 describe('player.prefetchNext — pre-resolve next track for gapless-ish play', () => {
 	// prefetchNext is private + fired from the real play(); drive it directly (bracket access)
 	// after seeding current + queue, so timing stays deterministic regardless of play()'s stub.

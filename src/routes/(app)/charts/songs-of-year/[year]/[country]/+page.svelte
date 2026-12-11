@@ -141,16 +141,18 @@
 	// shuffled) whatever the sourcing setting says. Row taps stay unpinned (sets stands).
 	async function playAll() {
 		if (!songs.length) return;
-		const first = await player.playStub(songs[0].artist, songs[0].title, undefined, 'songs-of-year', { sameList: true });
-		if (first) player.setListQueue(packQueue(songs, 0, first), 'songs-of-year');
+		// conv-445: start the first PLAYABLE song (a dead one hands over); the tail stays lazy stubs.
+		const hit = await player.playFirstPlayable(songs, undefined, 'songs-of-year', { sameList: true });
+		if (hit) player.setListQueue(packQueue(songs.slice(hit.index), 0, hit.track), 'songs-of-year');
 		else if (player.pendingTrack == null) toast.show(t('home.unplayable'));
 	}
 	async function shufflePlay() {
 		// Shuffle starts from a shuffled copy; the pack installs unpinned (quick-261024-sets).
 		const shuffled = shuffle(songs);
 		if (!shuffled.length) return;
-		const first = await player.playStub(shuffled[0].artist, shuffled[0].title, undefined, 'songs-of-year', { sameList: true });
-		if (first) player.setListQueue(packQueue(shuffled, 0, first), 'songs-of-year');
+		// conv-445: start the first PLAYABLE song (a dead one hands over); the tail stays lazy stubs.
+		const hit = await player.playFirstPlayable(shuffled, undefined, 'songs-of-year', { sameList: true });
+		if (hit) player.setListQueue(packQueue(shuffled.slice(hit.index), 0, hit.track), 'songs-of-year');
 		else if (player.pendingTrack == null) toast.show(t('home.unplayable'));
 	}
 	// Download all — free for everyone (quick-261020-nogate: Hector cancelled the tip gate).

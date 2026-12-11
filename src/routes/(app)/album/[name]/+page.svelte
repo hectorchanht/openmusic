@@ -454,10 +454,10 @@
 			// below. It matters only for a user who overrode album -> generated (UPNEXT_DEFAULTS pins
 			// album to 'same-list'): the old code's regenerate was discarded by the ~10s install's
 			// queueGen bump, and installing in the same tick instead would have let regenerate win.
-			const first = await player.playStub(list[0].artist, list[0].title, heroImg, 'album', {
-				sameList: true
-			});
-			if (!first) {
+			// conv-445: start the first PLAYABLE track (a dead track 1 hands over to track 2); the
+			// rest of the album stays lazy name stubs that resolve as each nears the front.
+			const hit = await player.playFirstPlayable(list, heroImg, 'album', { sameList: true });
+			if (!hit) {
 				if (player.pendingTrack == null) globalToast.show(t('home.unplayable'));
 				return;
 			}
@@ -474,7 +474,7 @@
 			// thumbnail). quick-260919-alb: `heroImg` is now read at TAP time rather than ~10s later, so
 			// an enrich still in flight leaves the queue carrying no album art (accepted — the enrich
 			// effect fires on mount, long before a tap, and the optimistic now-bar reads the same value).
-			player.setListQueue(albumQueue(0, first, list), 'album', heroImg);
+			player.setListQueue(albumQueue(0, hit.track, list.slice(hit.index)), 'album', heroImg);
 		} finally {
 			busyAction = null;
 		}
