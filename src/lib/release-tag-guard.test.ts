@@ -81,6 +81,9 @@ describe('RELEASE-TAG-GUARD wiring (both release paths call the guard first)', (
 		expect(y).toMatch(/release-tag-guard\.mjs[^\n]*--tags-file/);
 		expect(guard).toBeLessThan(y.indexOf('git push origin "$TAG"'));
 	});
+	it('android-main.yml rolls back the claimed tag on failure AND cancel', () => {
+		expect(wf('android-main.yml')).toMatch(/if: \(failure\(\) \|\| cancelled\(\)\) && env\.TAG != ''/);
+	});
 	it('android-release.yml guards before building and publishing', () => {
 		const y = wf('android-release.yml');
 		const guard = y.indexOf('scripts/release-tag-guard.mjs');

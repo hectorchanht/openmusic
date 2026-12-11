@@ -166,10 +166,11 @@ jobs:
             gh release delete "$t" --cleanup-tag --yes || true
           done
 
-      # Roll back the claimed tag if ANY later step failed (build, sign or publish), so a
-      # failed run never leaves a release-less tag behind. Runs last so it sees every failure;
-      # skipped when the guard/claim itself failed (no TAG claimed yet).
-      - name: Roll back version tag if release failed
-        if: failure() && env.TAG != ''
+      # Roll back the claimed tag if ANY later step failed (build, sign or publish) OR the run
+      # was cancelled (a newer push supersedes it via `concurrency`), so no run leaves a
+      # release-less tag behind (v4.37 was orphaned that way, 2026-12-11). Runs last so it sees
+      # every failure; skipped when the guard/claim itself failed (no TAG claimed yet).
+      - name: Roll back version tag if release failed or was cancelled
+        if: (failure() || cancelled()) && env.TAG != ''
         run: |
           git push origin ":refs/tags/${{ env.TAG }}" || true
