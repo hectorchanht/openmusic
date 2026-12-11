@@ -19,7 +19,7 @@ const LIST_STARTERS = [
 	'src/routes/(app)/charts/songs-of-year/[year]/[country]/+page.svelte'
 ];
 
-describe('list starters route through playFirstPlayable (conv-445)', () => {
+describe('PROGRESSIVE-PLAY-GATE callers — list starters route through playFirstPlayable (conv-445)', () => {
 	for (const rel of LIST_STARTERS) {
 		it(rel, () => {
 			const src = readFileSync(resolve(process.cwd(), rel), 'utf8');

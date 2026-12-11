@@ -116,7 +116,6 @@ import {
 	writeCrowdCover,
 	removeCrowdCover
 } from '$lib/stores/cover-version.svelte';
-import { getTrackChosenCover } from '$lib/services/track-record';
 // quick-260704-3ov: the pure serialize/parse codec was extracted out of this god-object into
 // a colocated, node-tested module (the "runes store thinly wraps a pure helper" precedent).
 import { readLyrics } from '$lib/stores/lyric-pins.svelte';
@@ -629,7 +628,9 @@ class Player {
 		// FOREVER, offline included, even after the cover-cache's 14-day TTL lapses.
 		// resolvedCover is now only the optimistic seed / final fallback: a VIEW of the
 		// record's truth, no longer a second truth of its own (brief Phase 3 convergence).
-		return readCoverByUidOrName(cur.uid, cur.artist, cur.title) ?? getTrackChosenCover(cur.artist, cur.title) ?? rc;
+		// conv-450: the record rung now lives INSIDE readCoverByUidOrName — the one song-cover
+		// resolver every row surface reads too — so the hero can never disagree with a row.
+		return readCoverByUidOrName(cur.uid, cur.artist, cur.title) ?? rc;
 	}
 
 	/** quick-261116-dtap: read-only Never-Stop state for the double-tap discovery service
