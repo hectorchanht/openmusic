@@ -53,6 +53,16 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      # conv-448 release-tag guard: the pushed tag must not already carry a release and must be
+      # strictly newer than the previous release, or Obtainium users never see this APK.
+      - name: Release tag guard (every release a new tag)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release list -R "$GITHUB_REPOSITORY" --limit 1000 --json tagName --jq '.[].tagName' > "$RUNNER_TEMP/release-tags.txt"
+          node scripts/release-tag-guard.mjs --tag "$GITHUB_REF_NAME" --releases-file "$RUNNER_TEMP/release-tags.txt"
+
       - name: Install dependencies (pinned pnpm, frozen lockfile)
         run: corepack enable && pnpm install --frozen-lockfile
 
