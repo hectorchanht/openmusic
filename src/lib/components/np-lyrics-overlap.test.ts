@@ -133,3 +133,24 @@ describe('NP-LYRICS-OVERLAP — lyrics never share a rect with cover/transport; 
 		});
 	}
 });
+
+describe('re-centre after layout changes (quick-261213-recenter)', () => {
+	it('anchor reads every height-affecting translation setting', () => {
+		for (const dep of [
+			'settings.lyricsLang',
+			'settings.translateMode',
+			'settings.lyricsHideParenLines',
+			'settings.lyricsHideParenTranslation',
+			'settings.lyricsFurigana',
+			'translated.length'
+		]) {
+			expect(lyr).toContain(`void ${dep};`);
+		}
+	});
+	it('a ResizeObserver re-anchors on lyrics/panel height change (the class, not toggles)', () => {
+		expect(lyr).toContain('new ResizeObserver');
+		expect(lyr).toContain('ro.observe(root)');
+		expect(lyr).toContain("root.closest('.panel')");
+		expect(lyr).toContain('document.fonts.ready');
+	});
+});

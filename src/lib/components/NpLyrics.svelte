@@ -384,6 +384,18 @@
 		// quick-260926-qat: the timing row's height enters/leaves `syncH` when it toggles, so the
 		// effect must re-anchor on the flag; read at the top so the synchronous pass registers it.
 		lyricSyncOpen();
+		// quick-261213-recenter (Hector 2026-12-13): anything that changes line HEIGHTS must
+		// re-centre the highlighted line — translation on/off/mode, translated chunks
+		// arriving, paren-line hiding, furigana, dedupe. Reading them here registers them
+		// as anchor-effect dependencies; the ResizeObserver below catches the rest
+		// (font load, resize/rotation, sheet geometry) as a class.
+		void settings.lyricsLang;
+		void settings.translateMode;
+		void settings.lyricsHideParenLines;
+		void settings.lyricsHideParenTranslation;
+		void settings.lyricsFurigana;
+		void settings.lyricsDedupeIdentical;
+		void translated.length;
 		if (!autoScroll || idx < 0 || !lyricsEl) return;
 		// quick-260618-t7p Task 2: `idx` (activeLine) is an index into the FULL `lines` array, but the
 		// rendered <p> list is FILTERED when settings.lyricsHideParenLines is ON, so a positional
@@ -507,6 +519,41 @@
 		// self-invalidating effect class that froze the app before.
 		const settle = setTimeout(anchorActiveLine, REFLOW_SETTLE_MS);
 		return () => clearTimeout(settle);
+	});
+
+	// quick-261213-recenter: layout-change re-centre, as a CLASS not a list of toggles.
+	// Translation on/off, chunks arriving, furigana tables landing, fonts loading, window
+	// resize/rotation, sheet geometry — all change the lyrics' height or the panel's, and
+	// every one used to leave the highlighted line off-centre until the next line change.
+	// A ResizeObserver on both boxes re-anchors (rAF-debounced) whenever either height
+	// actually changes. anchorActiveLine still gates on autoScroll, so a manual peek is
+	// never yanked back; its own padding write is change-guarded, so this cannot loop.
+	$effect(() => {
+		const root = lyricsEl;
+		if (!root || typeof ResizeObserver === 'undefined') return;
+		const panel = root.closest('.panel');
+		let lastH = -1;
+		let lastPanelH = -1;
+		let raf = 0;
+		const ro = new ResizeObserver(() => {
+			const h = root.offsetHeight;
+			const ph = panel instanceof HTMLElement ? panel.clientHeight : -1;
+			if (Math.abs(h - lastH) < 1 && Math.abs(ph - lastPanelH) < 1) return;
+			lastH = h;
+			lastPanelH = ph;
+			cancelAnimationFrame(raf);
+			raf = requestAnimationFrame(() => anchorActiveLine());
+		});
+		ro.observe(root);
+		if (panel) ro.observe(panel);
+		// Webfont swap changes line heights without necessarily resizing the box first.
+		if (typeof document !== 'undefined' && document.fonts?.ready) {
+			void document.fonts.ready.then(() => anchorActiveLine());
+		}
+		return () => {
+			cancelAnimationFrame(raf);
+			ro.disconnect();
+		};
 	});
 
 	// ---- lyrics translation ----
