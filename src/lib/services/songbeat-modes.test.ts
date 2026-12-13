@@ -43,6 +43,8 @@ import {
 	laneTarget,
 	laneVisible,
 	laneCount,
+	laneLayout,
+	barStateAt,
 	taikoColor,
 	taikoWindow,
 	taikoNorma,
@@ -85,13 +87,14 @@ function fixtureChart(d: (typeof DIFFICULTIES)[number] = 'standard'): Chart {
 }
 
 describe('mode registry (simple default, opt-in detail)', () => {
-	it('classic is the first and default mode; unknown values fall back to it', () => {
-		expect(GAME_MODES[0].id).toBe('classic');
-		expect(DEFAULT_GAME_MODE).toBe('classic');
-		expect(parseGameMode(null)).toBe('classic');
-		expect(parseGameMode('nonsense')).toBe('classic');
+	it('lane is the first and default mode (quick-261213-industry); saved choices still win', () => {
+		expect(GAME_MODES[0].id).toBe('lane');
+		expect(DEFAULT_GAME_MODE).toBe('lane');
+		expect(parseGameMode(null)).toBe('lane');
+		expect(parseGameMode('nonsense')).toBe('lane');
+		expect(parseGameMode('classic')).toBe('classic');
 		expect(parseGameMode('scan')).toBe('scan');
-		expect(GAME_MODES.map((m) => m.id)).toEqual(['classic', 'circle', 'scan', 'taiko', 'lane', 'arrow']);
+		expect(GAME_MODES.map((m) => m.id)).toEqual(['lane', 'classic', 'circle', 'scan', 'taiko', 'arrow']);
 		expect(parseGameMode('taiko')).toBe('taiko');
 		expect(LANE_MODE_IDS.every((m) => isLaneMode(m))).toBe(true);
 		expect(isLaneMode('scan') || isLaneMode('classic') || isLaneMode('circle')).toBe(false);
@@ -422,7 +425,10 @@ describe('SONGBEAT-MODES lane family: hit times == the core chart', () => {
 					expect(lay.objects[i].index).toBe(i);
 					expect(lay.objects[i].t).toBe(n.t);
 					expect(lay.objects[i].dur).toBe(n.dur);
-					expect(lay.objects[i].kind).toBe(n.type === 'drag' ? 'hold' : n.type);
+					// quick-261213-industry: lane mode may re-voice a melody tap as a drag
+					// (slide) — same time/dur/judgment, different gesture. Nothing else changes kind.
+					if (mode === 'lane' && n.type === 'tap') expect(['tap', 'drag']).toContain(lay.objects[i].kind);
+					else expect(lay.objects[i].kind).toBe(n.type === 'drag' ? 'hold' : n.type);
 					expect(lay.objects[i].lane).toBeGreaterThanOrEqual(0);
 					expect(lay.objects[i].lane).toBeLessThan(lay.lanes);
 				});
@@ -633,5 +639,45 @@ describe('SONGBEAT-MODES lane family NpGame wiring', () => {
 	it('the family fail semantics are the stats the page reads (Taiko soul gauge)', () => {
 		expect(src).toMatch(/modeRunStats\(gameMode, /);
 		expect(src).not.toMatch(/stats = runStats\(/);
+	});
+});
+
+describe('industry lane chart (quick-261213-industry)', () => {
+	const note = (t: number, lane: number, type: 'tap' | 'hold' = 'tap', section = 0, anchor = false) =>
+		({ t, lane, type, dur: type === 'hold' ? 1 : 0, anchor, section });
+	it('melody column moves become drag (slide) notes; anchors and drums stay taps', () => {
+		const chart: Chart = { source: 'lyric-audio', version: 1, notes: [
+			note(1, 0), note(1.5, 2), note(2.2, 3), note(2.9, 2), note(4, 2, 'tap', 0, true), note(5, 3), note(5.7, 2)
+		] };
+		const layout = laneLayout(chart, 'standard', HASH);
+		const drags = layout.objects.filter((o) => o.kind === 'drag');
+		expect(drags.length).toBeGreaterThan(0);
+		for (const d of drags) {
+			expect(d.fromLane).toBeDefined();
+			expect(d.fromLane).not.toBe(d.lane);
+		}
+		expect(layout.objects[0].kind).toBe('tap');
+		expect(layout.objects[4].kind).toBe('tap'); // anchor never slides
+		// hit times are still the core chart's, 1:1
+		expect(layout.objects.map((o) => o.t)).toEqual(chart.notes.map((n) => n.t));
+	});
+	it('the judge bar re-seats at section changes and settles before notes land', () => {
+		const chart: Chart = { source: 'lyric-audio', version: 1, notes: [
+			note(1, 0, 'tap', 0), note(10, 0, 'tap', 1), note(20, 0, 'tap', 2)
+		] };
+		const layout = laneLayout(chart, 'standard', HASH);
+		expect(layout.bar?.length).toBe(3);
+		expect(barStateAt(layout, 5)).toEqual({ y: 0.86, tilt: 0 });
+		expect(barStateAt(layout, 10).y).toBeCloseTo(0.8, 6);
+		expect(barStateAt(layout, 10).tilt).toBeCloseTo(-3, 6);
+		const mid = barStateAt(layout, 9.25); // gliding, between seats
+		expect(mid.y).toBeLessThan(0.86);
+		expect(mid.y).toBeGreaterThan(0.8);
+		expect(barStateAt(layout, 20).y).toBeCloseTo(0.9, 6);
+	});
+	it('no sections → bar rests still', () => {
+		const chart: Chart = { source: 'grid', version: 1, notes: [note(1, 0), note(2, 1)] };
+		const layout = laneLayout(chart, 'standard', HASH);
+		expect(barStateAt(layout, 100)).toEqual({ y: 0.86, tilt: 0 });
 	});
 });

@@ -481,6 +481,7 @@ const zhHans: Dict = {
 	"nowplaying.expandPanel": "展开面板",
 	"nowplaying.upNext": "待播",
 	"nowplaying.lyrics": "歌词",
+	"nowplaying.genius": "Genius",
 	"nowplaying.related": "相关",
 	"nowplaying.comments": "评论",
 	"comments.namePlaceholder": "你的名字",

@@ -463,6 +463,7 @@ const vi: Dict = {
 	"nowplaying.expandPanel": "Bảng mở rộng",
 	"nowplaying.upNext": "Tiếp theo",
 	"nowplaying.lyrics": "Lời bài hát",
+	"nowplaying.genius": "Genius",
 	"nowplaying.related": "Liên quan",
 	"nowplaying.comments": "Bình luận",
 	"comments.namePlaceholder": "Tên của bạn",

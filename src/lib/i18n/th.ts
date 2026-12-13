@@ -463,6 +463,7 @@ const th: Dict = {
 	"nowplaying.expandPanel": "ขยายแผง",
 	"nowplaying.upNext": "ต่อไป",
 	"nowplaying.lyrics": "เนื้อเพลง",
+	"nowplaying.genius": "Genius",
 	"nowplaying.related": "ที่เกี่ยวข้อง",
 	"nowplaying.comments": "ความคิดเห็น",
 	"comments.namePlaceholder": "ชื่อของคุณ",

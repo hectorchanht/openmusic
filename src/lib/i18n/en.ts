@@ -554,6 +554,7 @@ const en = {
 	"nowplaying.upNext": "Up Next",
 	"nowplaying.clearQueue": "Clear",
 	"nowplaying.lyrics": "Lyrics",
+	"nowplaying.genius": "Genius",
 	"nowplaying.related": "Related",
 	"nowplaying.comments": "Comments",
 	"comments.namePlaceholder": "Your name",

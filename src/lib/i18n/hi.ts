@@ -463,6 +463,7 @@ const hi: Dict = {
 	"nowplaying.expandPanel": "पैनल का विस्तार करें",
 	"nowplaying.upNext": "अगला",
 	"nowplaying.lyrics": "गीत",
+	"nowplaying.genius": "Genius",
 	"nowplaying.related": "संबंधित",
 	"nowplaying.comments": "टिप्पणियाँ",
 	"comments.namePlaceholder": "आपका नाम",

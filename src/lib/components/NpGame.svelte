@@ -487,7 +487,10 @@
 	let seq = 0;
 	function showPop(lane: number, j: Judgment, dt: number): void {
 		seq++;
-		const hint = j !== 'miss' && Math.abs(dt) > 0.04 ? (dt < 0 ? t('songbeat.early') : t('songbeat.late')) : '';
+		// quick-261213-industry: perfect detection must FEEL exact — every hit shows its
+		// signed timing error in ms (early/late word past 40ms), so the player can calibrate.
+		const ms = Math.round(dt * 1000);
+		const hint = j === 'miss' ? '' : Math.abs(dt) > 0.04 ? `${dt < 0 ? t('songbeat.early') : t('songbeat.late')} ${Math.abs(ms)}ms` : `${ms > 0 ? '+' : ''}${ms}ms`;
 		pops = { ...pops, [lane]: { text: t(JUDGE_KEY[j]), cls: j, hint, seq } };
 		flash = { ...flash, [lane]: { j, seq } };
 		tracePop = { text: t(JUDGE_KEY[j]), cls: j, hint, seq };

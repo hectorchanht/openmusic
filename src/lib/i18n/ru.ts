@@ -463,6 +463,7 @@ const ru: Dict = {
 	"nowplaying.expandPanel": "Развернуть панель",
 	"nowplaying.upNext": "Далее",
 	"nowplaying.lyrics": "Тексты песен",
+	"nowplaying.genius": "Genius",
 	"nowplaying.related": "Похожие",
 	"nowplaying.comments": "Комментарии",
 	"comments.namePlaceholder": "Ваше имя",

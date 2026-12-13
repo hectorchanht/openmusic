@@ -463,6 +463,7 @@ const id: Dict = {
 	"nowplaying.expandPanel": "Perluas panel",
 	"nowplaying.upNext": "Selanjutnya",
 	"nowplaying.lyrics": "Lirik",
+	"nowplaying.genius": "Genius",
 	"nowplaying.related": "Terkait",
 	"nowplaying.comments": "Komentar",
 	"comments.namePlaceholder": "Nama kamu",

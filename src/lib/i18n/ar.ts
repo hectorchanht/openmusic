@@ -463,6 +463,7 @@ const ar: Dict = {
 	"nowplaying.expandPanel": "قم بتوسيع اللوحة",
 	"nowplaying.upNext": "التالي",
 	"nowplaying.lyrics": "كلمات",
+	"nowplaying.genius": "Genius",
 	"nowplaying.related": "ذات صلة",
 	"nowplaying.comments": "التعليقات",
 	"comments.namePlaceholder": "اسمك",

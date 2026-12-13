@@ -463,6 +463,7 @@ const it: Dict = {
 	"nowplaying.expandPanel": "Espandi pannello",
 	"nowplaying.upNext": "Avanti",
 	"nowplaying.lyrics": "Testi",
+	"nowplaying.genius": "Genius",
 	"nowplaying.related": "Relativo",
 	"nowplaying.comments": "Commenti",
 	"comments.namePlaceholder": "Il tuo nome",

@@ -463,6 +463,7 @@ const tr: Dict = {
 	"nowplaying.expandPanel": "Paneli genişlet",
 	"nowplaying.upNext": "Sonraki",
 	"nowplaying.lyrics": "Şarkı sözleri",
+	"nowplaying.genius": "Genius",
 	"nowplaying.related": "İlgili",
 	"nowplaying.comments": "Yorumlar",
 	"comments.namePlaceholder": "Adın",

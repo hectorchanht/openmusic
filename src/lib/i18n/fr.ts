@@ -463,6 +463,7 @@ const fr: Dict = {
 	"nowplaying.expandPanel": "Agrandir le panneau",
 	"nowplaying.upNext": "Suivant",
 	"nowplaying.lyrics": "Paroles",
+	"nowplaying.genius": "Genius",
 	"nowplaying.related": "Connexes",
 	"nowplaying.comments": "Commentaires",
 	"comments.namePlaceholder": "Votre nom",

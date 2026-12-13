@@ -463,6 +463,7 @@ const pt: Dict = {
 	"nowplaying.expandPanel": "Expandir painel",
 	"nowplaying.upNext": "A seguir",
 	"nowplaying.lyrics": "Letras",
+	"nowplaying.genius": "Genius",
 	"nowplaying.related": "Relacionado",
 	"nowplaying.comments": "Comentários",
 	"comments.namePlaceholder": "Seu nome",
