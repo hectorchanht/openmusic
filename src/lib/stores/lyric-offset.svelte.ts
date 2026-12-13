@@ -16,8 +16,15 @@
 //
 // quick-260926-mzn — SHARED LAYER. A listener's explicit realign is submitted as a vote; a listener
 // with NO local entry receives the consensus (median, >=3 agreeing) for the song's exact lyrics.
-// Effective offset = local ?? shared ?? 0. The shared value is in-memory per session, never
-// persisted: it is a default, not a user choice.
+// Effective offset = local ?? shared ?? LYRIC_OFFSET_PRESET. The shared value is in-memory per
+// session, never persisted: it is a default, not a user choice.
+//
+// quick-261213-lyrpreset (Hector 2026-12-13): the global PRESET is -0.5s on every song —
+// upstream LRC timestamps run late more often than early, and a line arriving early reads
+// better than one arriving late ("earlier is always better than late"). It is only the
+// fallback layer: a local realign or a listeners' consensus (both already tuned against the
+// audio) applies as-is and is never shifted again. Nudging from the preset stores a local
+// value; resetting returns to the preset.
 
 import { normalizeLyricOffset } from '$lib/services/lrc';
 // quick-261130-lytbar: the toolbar flag persists in the settings store (a LEAF — no cycle).
@@ -25,6 +32,9 @@ import { settings } from '$lib/stores/settings.svelte';
 import { lyricOffsetKey, fetchSharedOffset, submitOffsetVote } from '$lib/services/lyric-offset-shared';
 
 const KEY = 'openmusic:lyric-offset:v1';
+
+/** Global preset (seconds; negative = lyrics earlier — sign convention in services/lrc.ts). */
+export const LYRIC_OFFSET_PRESET = -0.5;
 
 const _v = $state({ n: 0 });
 
@@ -95,8 +105,20 @@ const requested = new Map<string, string>(); // uid -> the lrc its shared offset
 // pagehide if that ever matters (apiFetch would need to pass `keepalive` through).
 let pendingVote: { uid: string; lrc: string } | null = null;
 
-/** Local ?? shared ?? 0. Cheap enough for a $derived that re-runs on track change / offset write. */
+/** Local ?? shared ?? preset. Cheap enough for a $derived that re-runs on track change / offset write. */
 export function getEffectiveLyricOffset(uid: string | null | undefined): number {
+	lyricOffsetVersion(); // reactive dependency
+	if (!uid) return LYRIC_OFFSET_PRESET;
+	const local = readRec()[uid];
+	if (typeof local === 'number') return normalizeLyricOffset(local);
+	const shared = _shared[uid];
+	return typeof shared === 'number' ? shared : LYRIC_OFFSET_PRESET;
+}
+
+/** Local ?? shared ?? 0 — the TUNED offset with NO preset. Song Beat uses this: game notes
+ *  must sit on the SOUND (audio onsets), and the -0.5s display preset would pull every
+ *  lyric-anchored note half a second off the beat it is judged against. */
+export function getTunedLyricOffset(uid: string | null | undefined): number {
 	lyricOffsetVersion(); // reactive dependency
 	if (!uid) return 0;
 	const local = readRec()[uid];
@@ -161,8 +183,9 @@ export async function flushLyricOffsetVote(): Promise<void> {
  * The readout tap. Cancels any pending vote (reset never votes, and must not let a stale nudge vote
  * fire), then:
  *   - a local entry exists  -> clear it (back to the default: the listeners' value if one is
- *     showing, else 0);
- *   - only a shared value   -> store an explicit 0 (opt out of a bad consensus; survives reload);
+ *     showing, else the -0.5s preset);
+ *   - only a shared value   -> store the preset explicitly (opt out of a bad consensus back to
+ *     the global -0.5s; survives reload);
  *   - nothing               -> no-op.
  * Two taps from "local 2 over shared 1.5" reach 0: first back to the listeners' value, then force 0.
  * The "Synced by listeners" label tells the user which state they are in.
@@ -171,7 +194,7 @@ export function resetLyricOffset(uid: string): void {
 	pendingVote = null;
 	if (!uid) return;
 	if (typeof readRec()[uid] === 'number') clearLyricOffset(uid);
-	else if (typeof _shared[uid] === 'number') setLyricOffset(uid, 0);
+	else if (typeof _shared[uid] === 'number') setLyricOffset(uid, LYRIC_OFFSET_PRESET);
 }
 
 // ---- quick-260926-qat: the timing row's open flag ----

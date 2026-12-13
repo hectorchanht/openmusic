@@ -320,6 +320,70 @@ export function audioMinInterval(difficulty: Difficulty, loud: number): number {
 	return MIN_INTERVAL[difficulty] * (1 + 2 * (1 - l));
 }
 
+// ---- beat grid (quick-261213-beatgrid, Hector 2026-12-13: "if it is not accurate, people
+// will just think it is broken") ----
+// Industry charts sit ON a beat grid; raw spectral-flux onsets jitter ±20-50 ms around the
+// beat (attack shape, mix, hop quantisation), so un-snapped notes feel drunk even when the
+// detection is right. Estimate tempo+phase from the onsets themselves (weighted circular
+// mean per candidate period, log-normal prior centred on 120 BPM), then snap kept notes to
+// the 16th-note subdivision when they land within 40 ms of it. Gated on fit confidence:
+// rubato / free-time songs keep their raw onsets — a wrong grid is worse than none.
+export interface BeatGrid {
+	/** Seconds per beat. */
+	period: number;
+	/** Time of a beat (mod period). */
+	phase: number;
+	/** 0..1 — share of onset strength within 40 ms of the 8th-note grid. */
+	confidence: number;
+}
+
+export function estimateBeatGrid(onsets: readonly { t: number; strength: number }[]): BeatGrid | null {
+	if (onsets.length < 16) return null;
+	const span = onsets[onsets.length - 1].t - onsets[0].t;
+	if (span < 20) return null;
+	const totalW = onsets.reduce((a, o) => a + Math.max(0.05, o.strength), 0);
+	let best: { period: number; phase: number; score: number } | null = null;
+	for (let period = 0.32; period <= 1.001; period += 0.002) {
+		let re = 0;
+		let im = 0;
+		for (const o of onsets) {
+			const w = Math.max(0.05, o.strength);
+			const th = (2 * Math.PI * o.t) / period;
+			re += w * Math.cos(th);
+			im += w * Math.sin(th);
+		}
+		const r = Math.hypot(re, im) / totalW; // phase coherence 0..1
+		// Prior: most pop/hip-hop sits 85-150 BPM; penalise octave-away periods.
+		const prior = Math.exp(-0.5 * Math.pow(Math.log2(period / 0.5) / 0.55, 2));
+		const score = r * (0.55 + 0.45 * prior);
+		if (!best || score > best.score) {
+			let phase = (Math.atan2(im, re) / (2 * Math.PI)) * period;
+			phase = ((phase % period) + period) % period;
+			best = { period, phase, score };
+		}
+	}
+	if (!best) return null;
+	// Confidence is measured at the 8TH-note grid, not the 16th we snap to: at 16ths a
+	// random onset is already within 45 ms of some grid point ~78% of the time, so that
+	// share proves nothing. At 8ths chance is ~36%; a real grid fits most of the strength.
+	const sub = best.period / 2;
+	let onGrid = 0;
+	for (const o of onsets) {
+		const k = Math.round((o.t - best.phase) / sub);
+		if (Math.abs(o.t - (best.phase + k * sub)) <= 0.04) onGrid += Math.max(0.05, o.strength);
+	}
+	const confidence = onGrid / totalW;
+	if (confidence < 0.6) return null;
+	return { period: best.period, phase: best.phase, confidence };
+}
+
+/** Snap a time to the grid's 16th subdivision when within 40 ms; else leave it raw. */
+export function snapToBeatGrid(t: number, grid: BeatGrid): number {
+	const sub = grid.period / 4;
+	const snapped = grid.phase + Math.round((t - grid.phase) / sub) * sub;
+	return Math.abs(snapped - t) <= 0.04 ? Math.round(snapped * 1000) / 1000 : t;
+}
+
 interface AudioCand {
 	t: number;
 	strength: number;
@@ -430,6 +494,18 @@ function generateAudioChart(
 		kept.push(c);
 	}
 	kept.sort((a, b) => a.t - b.t);
+
+	// Beat-grid snap (quick-261213-beatgrid): notes land on the musical grid the player
+	// hears, not on detector jitter. Collisions created by snapping keep the anchor /
+	// stronger hit — never a surprise chord the music did not play.
+	const grid = estimateBeatGrid(onsets);
+	if (grid) {
+		for (const c of kept) c.t = snapToBeatGrid(c.t, grid);
+		kept.sort((a, b) => a.t - b.t || Number(b.anchor) - Number(a.anchor) || b.strength - a.strength);
+		for (let i = kept.length - 1; i > 0; i--) {
+			if (Math.abs(kept[i].t - kept[i - 1].t) < 0.001 && kept[i].voice === kept[i - 1].voice) kept.splice(i, 1);
+		}
+	}
 
 	// Pitch → height (dimension 3): song-relative between the 10th and 90th percentile.
 	const pitches = kept.map((c) => c.pitch).filter((p): p is number => p !== null).sort((a, b) => a - b);

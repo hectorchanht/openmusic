@@ -41,13 +41,13 @@ describe('sweepfix — no full-line white flash at line change (Hector 2026-11-2
 		expect(np).toContain('class:sweep={sweepLine}');
 		expect(np).toContain("settings.translateMode === 'replace'");
 	});
-	it('.sweep keeps the muted base colour and no shadow, AFTER the .active rule so it wins', () => {
+	it('.sweep keeps the 72% unsung colour and no shadow, AFTER the .active rule so it wins (quick-261213-lyrwhite)', () => {
 		const activeAt = np.indexOf('.lyrics p.active {');
 		const sweepAt = np.indexOf('.lyrics p.sweep {');
 		expect(activeAt).toBeGreaterThan(-1);
 		expect(sweepAt).toBeGreaterThan(activeAt);
 		const css = np.slice(sweepAt, np.indexOf('}', sweepAt));
-		expect(css).toContain('color: var(--color-text-muted)');
+		expect(css).toContain('color: color-mix(in srgb, var(--color-text) 72%, transparent)');
 		expect(css).toContain('text-shadow: none');
 		expect(css).not.toContain('font-weight');
 	});
@@ -145,5 +145,17 @@ describe('sungend — NpLyrics render path', () => {
 		expect(ser).toContain('serializeCharSpans(charSpansFor(lines[i], lineEndAt(lines, i)), lineEndAt(lines, i))');
 		const ed = readFileSync('src/lib/components/LyricsEditor.svelte', 'utf-8');
 		expect(ed).not.toMatch(/displayCharSpansFor|sungDisplayEnd|songSyllableRate/);
+	});
+});
+
+describe('lyrwhite — highlight stands out (Hector 2026-12-13)', () => {
+	it('inactive 46% < unsung tail 72% < sung pure white, with a glow on the active line', () => {
+		expect(np).toContain('color: color-mix(in srgb, var(--color-text) 46%, transparent)');
+		expect(np).toContain('var(--color-lyric-active) calc(var(--p) * 100% - 0.12em)');
+		expect(np).toContain('color-mix(in srgb, var(--color-text) 72%, transparent) calc(var(--p) * 100% + 0.12em)');
+		const activeAt = np.indexOf('.lyrics p.active {');
+		const css = np.slice(activeAt, np.indexOf('}', activeAt));
+		expect(css).toContain('color: var(--color-lyric-active)');
+		expect(css).toContain('0 0 18px');
 	});
 });

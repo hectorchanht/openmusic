@@ -6,7 +6,7 @@
 //  - lyrics + audio              → the same engine, lyric line starts become snapped anchors
 import { describe, it, expect } from 'vitest';
 import { analyzeSamples, loudnessAt, parseFeatures, ANALYSIS_RATE, type AudioFeatures } from './songbeat-audio';
-import { generateChart, createRun, tapDown, tapUp, advanceRun, runStats, parseChart, serializeChart, CHART_VERSION } from './songbeat';
+import { generateChart, createRun, tapDown, tapUp, advanceRun, runStats, parseChart, serializeChart, CHART_VERSION, estimateBeatGrid, snapToBeatGrid } from './songbeat';
 
 const SR = ANALYSIS_RATE;
 
@@ -258,5 +258,34 @@ describe('ONE ENGINE: lyrics are an input dimension, not a second game', { timeo
 			serializeChart(generateChart(lines, 20, 'standard', 'c0ffee00'))
 		);
 		expect(generateChart(lines, 20, 'standard', 'c0ffee00').source).toBe('lyric-est');
+	});
+});
+
+describe('beat grid (quick-261213-beatgrid)', () => {
+	it('recovers tempo+phase from jittered onsets and snaps jitter onto the 16th grid', () => {
+		// 120 BPM (0.5s beat), phase 0.25, hits on beats + offbeat 8ths, ±25ms detector jitter.
+		const onsets = [];
+		let seed = 7;
+		const jit = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return (seed / 2147483648 - 0.5) * 0.05; };
+		for (let i = 0; i < 160; i++) onsets.push({ t: 0.25 + i * 0.25 + jit(), strength: i % 2 === 0 ? 1 : 0.6 });
+		const grid = estimateBeatGrid(onsets);
+		expect(grid).not.toBeNull();
+		expect(Math.abs((grid?.period ?? 0) - 0.5)).toBeLessThan(0.01);
+		expect(grid?.confidence ?? 0).toBeGreaterThan(0.8);
+		// A jittered beat hit snaps back to (near) the true beat; a genuinely off-grid
+		// syncopation at the 32nd midpoint is left raw.
+		const snapped = snapToBeatGrid(0.25 + 20 * 0.5 + 0.03, grid as never);
+		expect(Math.abs(snapped - (0.25 + 20 * 0.5))).toBeLessThan(0.01);
+		expect(snapToBeatGrid(0.25 + 20 * 0.5 + 0.0625, grid as never)).toBeCloseTo(0.25 + 20 * 0.5 + 0.0625, 6);
+	});
+	it('refuses a grid for free-time onsets (no confident fit → raw onsets stay)', () => {
+		const onsets = [];
+		let t = 0.3;
+		let seed = 3;
+		for (let i = 0; i < 60; i++) { seed = (seed * 1103515245 + 12345) % 2147483648; t += 0.2 + (seed / 2147483648) * 0.9; onsets.push({ t, strength: 0.8 }); }
+		expect(estimateBeatGrid(onsets)).toBeNull();
+	});
+	it('too few onsets → null', () => {
+		expect(estimateBeatGrid([{ t: 1, strength: 1 }])).toBeNull();
 	});
 });

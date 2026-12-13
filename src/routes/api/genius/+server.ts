@@ -80,18 +80,28 @@ export const GET: RequestHandler = async ({ url, platform, request }) => {
 		if (!map.song) return json({ status: 'not-found', searchUrl }, origin, REF_TTL);
 		const song = map.song;
 
-		// 2. annotations (short TTL).
+		// 2. annotations (short TTL). quick-261213-geniusshow (Hector 2026-12-13: "make sure
+		// genius content are really shown"): page through ALL referents — a heavily annotated
+		// song carries far more than one 50-page, and page 1 alone silently hid the rest.
+		// Cap 6 pages (300 referents); a later page failing returns what already landed
+		// (partial meanings beat an error pane), page 1 failing stays a retryable error.
 		const refs = await cached<{ referents: ReturnType<typeof reshapeReferents> }>(
 			`${base}/ref?id=${song.id}`,
 			REF_TTL,
 			async () => {
-				const res = await fetchWithRetry(
-					`${API}/referents?song_id=${song.id}&text_format=plain&per_page=50`,
-					{ ...auth, signal: AbortSignal.timeout(8000) },
-					1
-				);
-				if (!res.ok) return undefined;
-				return { referents: reshapeReferents((await res.json()) as GeniusReferentsResponse) };
+				const all: ReturnType<typeof reshapeReferents> = [];
+				for (let page = 1; page <= 6; page++) {
+					const res = await fetchWithRetry(
+						`${API}/referents?song_id=${song.id}&text_format=plain&per_page=50&page=${page}`,
+						{ ...auth, signal: AbortSignal.timeout(8000) },
+						1
+					).catch(() => null);
+					if (!res?.ok) return page === 1 ? undefined : { referents: all };
+					const body = (await res.json()) as GeniusReferentsResponse;
+					all.push(...reshapeReferents(body));
+					if ((body.response?.referents?.length ?? 0) < 50) break;
+				}
+				return { referents: all };
 			}
 		);
 		if (!refs) return json({ status: 'error', searchUrl }, origin);

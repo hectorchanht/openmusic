@@ -19,7 +19,7 @@
 	import { nextScrollLock } from '$lib/services/songbeat-scroll-lock';
 	import { readLyrics } from '$lib/stores/lyric-pins.svelte';
 	import { parseLyrics } from '$lib/stores/lyric-script.svelte';
-	import { getEffectiveLyricOffset } from '$lib/stores/lyric-offset.svelte';
+	import { getTunedLyricOffset } from '$lib/stores/lyric-offset.svelte';
 	import { reorderPairs, splitParenLines, shiftLyricLines, type LyricLine } from '$lib/services/lrc';
 	import { lyricInterludes } from '$lib/services/lyrics-editor';
 	import InterludeRing from '$lib/components/InterludeRing.svelte';
@@ -175,7 +175,9 @@
 			return splitParenLines(reorderPairs(parseLyrics(src))).filter((l) => !l.isTranslation);
 		})()
 	);
-	const lyricOffset = $derived(getEffectiveLyricOffset(player.current?.uid));
+	// quick-261213-lyrpreset: the game reads the TUNED offset (no -0.5s display preset) —
+	// notes are judged against the audio, so the preset must not shift the chart.
+	const lyricOffset = $derived(getTunedLyricOffset(player.current?.uid));
 	// quick-261210-sbtime: ONE game clock = the AUDIO clock (player.liveTime()). Lyric lines live on
 	// the lyric clock (audio − offset), so the chart is built from the lines moved onto the audio
 	// clock: a lyric note and an audio onset then sit on the same time axis, and the judge never
