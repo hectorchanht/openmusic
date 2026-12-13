@@ -62,7 +62,16 @@ export const GET: RequestHandler = async ({ url, platform, request }) => {
 	const token = (platform?.env as Env | undefined)?.GENIUS_ACCESS_TOKEN;
 	if (!token) return json({ status: 'unconfigured', searchUrl }, origin);
 
-	const auth = { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } };
+	const auth = {
+		headers: {
+			Authorization: `Bearer ${token.trim()}`,
+			Accept: 'application/json',
+			'User-Agent': 'OpenMusic/1.0 (+https://openmusic.lol)'
+		}
+	};
+	// quick-261213-geniusdiag: surface the upstream HTTP status (never the token) so a
+	// bad paste (401) is distinguishable from Genius blocking the edge (403) in one probe.
+	let upstream = 0;
 	const base = `${url.origin}/api/genius/__cache`;
 	try {
 		// 1. mapping (long TTL). `null` = confidently no match — cached too, so a miss is cheap.
@@ -72,11 +81,11 @@ export const GET: RequestHandler = async ({ url, platform, request }) => {
 			async () => {
 				const q = encodeURIComponent(`${artist} ${title}`.trim());
 				const res = await fetchWithRetry(`${API}/search?q=${q}`, { ...auth, signal: AbortSignal.timeout(8000) }, 1);
-				if (!res.ok) return undefined; // not cached — next request retries
+				if (!res.ok) { upstream = res.status; return undefined; } // not cached — next request retries
 				return { song: pickGeniusHit((await res.json()) as GeniusSearchResponse, artist, title) };
 			}
 		);
-		if (!map) return json({ status: 'error', searchUrl }, origin);
+		if (!map) return json({ status: 'error', searchUrl, upstream }, origin);
 		if (!map.song) return json({ status: 'not-found', searchUrl }, origin, REF_TTL);
 		const song = map.song;
 
@@ -96,7 +105,7 @@ export const GET: RequestHandler = async ({ url, platform, request }) => {
 						{ ...auth, signal: AbortSignal.timeout(8000) },
 						1
 					).catch(() => null);
-					if (!res?.ok) return page === 1 ? undefined : { referents: all };
+					if (!res?.ok) { upstream = res?.status ?? 0; return page === 1 ? undefined : { referents: all }; }
 					const body = (await res.json()) as GeniusReferentsResponse;
 					all.push(...reshapeReferents(body));
 					if ((body.response?.referents?.length ?? 0) < 50) break;
@@ -104,7 +113,7 @@ export const GET: RequestHandler = async ({ url, platform, request }) => {
 				return { referents: all };
 			}
 		);
-		if (!refs) return json({ status: 'error', searchUrl }, origin);
+		if (!refs) return json({ status: 'error', searchUrl, upstream }, origin);
 		return json({ status: 'ok', song, referents: refs.referents, searchUrl }, origin, REF_TTL);
 	} catch {
 		return json({ status: 'error', searchUrl }, origin);
