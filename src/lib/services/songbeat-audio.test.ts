@@ -6,7 +6,7 @@
 //  - lyrics + audio              → the same engine, lyric line starts become snapped anchors
 import { describe, it, expect } from 'vitest';
 import { analyzeSamples, loudnessAt, parseFeatures, ANALYSIS_RATE, type AudioFeatures } from './songbeat-audio';
-import { generateChart, createRun, tapDown, tapUp, advanceRun, runStats, parseChart, serializeChart, CHART_VERSION, estimateBeatGrid, snapToBeatGrid, spliceRunChart, type Chart } from './songbeat';
+import { generateChart, createRun, tapDown, tapUp, advanceRun, runStats, parseChart, serializeChart, CHART_VERSION, estimateBeatGrid, snapToBeatGrid, spliceRunChart, audioMinInterval, type Chart } from './songbeat';
 
 const SR = ANALYSIS_RATE;
 
@@ -301,5 +301,25 @@ describe('dynamic loading splice (quick-261213-dynamic)', () => {
 		expect(next.notes[0].judgment).toBe('perfect');
 		expect(next.notes[1].judgment).toBe('miss');
 		expect(next.notes[3].state).toBe('pending');
+	});
+});
+
+describe('difficulty density (quick-261213-density)', () => {
+	it('hell is expert-dense: 16th streams survive, quiet passages stay dense', () => {
+		expect(audioMinInterval('hell', 1)).toBeLessThanOrEqual(0.125); // 16ths @120bpm
+		expect(audioMinInterval('hell', 0.3)).toBeLessThan(0.17);
+		expect(audioMinInterval('relaxed', 0.3)).toBeGreaterThan(0.8);
+		const onsets = Array.from({ length: 240 }, (_, i) => ({
+			t: 1 + i * 0.125, strength: 0.95, voice: (i % 4 === 0 ? 'low' : 'high') as 'low' | 'high',
+			pitch: i % 4 === 0 ? null : 60 + (i % 8)
+		}));
+		const feats: AudioFeatures = { version: 1, duration: 32, frameSec: 0.1, loudness: new Array(320).fill(0.9), onsets, sections: [0] };
+		const hell = generateChart([], 32, 'hell', 'abcdef0123456789', undefined, feats);
+		const standard = generateChart([], 32, 'standard', 'abcdef0123456789', undefined, feats);
+		const relaxed = generateChart([], 32, 'relaxed', 'abcdef0123456789', undefined, feats);
+		// 30s of 16ths: hell keeps most of the stream (plus chords), relaxed a sparse line.
+		expect(hell.notes.length).toBeGreaterThan(200);
+		expect(hell.notes.length).toBeGreaterThan(standard.notes.length * 1.8);
+		expect(standard.notes.length).toBeGreaterThan(relaxed.notes.length);
 	});
 });

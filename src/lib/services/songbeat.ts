@@ -36,10 +36,13 @@ export const DIFFICULTIES: readonly Difficulty[] = ['relaxed', 'standard', 'feve
 /** Greedy thinning floor: a fill/break candidate survives only if it lands at least
  *  this long after the last kept note. Anchors are exempt (never thinned). */
 export const MIN_INTERVAL: Record<Difficulty, number> = {
-	relaxed: 0.45,
-	standard: 0.3,
-	fever: 0.21,
-	hell: 0.15
+	relaxed: 0.42,
+	standard: 0.26,
+	fever: 0.17,
+	// quick-261213-density (Hector 2026-12-13: even the highest difficulty is too easy,
+	// make it denser): hell at 0.11s ≈ 16th-note streams at ~135 BPM — industry expert
+	// density. The old 0.15 floor, loudness-scaled up to 3x, played like a normal chart.
+	hell: 0.11
 };
 
 // quick-261210-sbtime: v2 — hits sit at each sung unit's ONSET (from the shared character
@@ -314,10 +317,13 @@ export const AUDIO_SILENCE = 0.08;
 /** Lyric line starts snap to an onset within this many seconds. */
 export const LYRIC_SNAP_SEC = 0.25;
 
-/** Loudness-scaled thinning floor: loud = the difficulty floor, silence-adjacent = 3×. */
+/** Loudness-scaled thinning floor: loud = the difficulty floor, quiet stretches thin out.
+ *  The quiet multiplier shrinks with difficulty (quick-261213-density): relaxed verses
+ *  breathe at 3x, hell stays dense even in quieter passages at 1.6x. */
 export function audioMinInterval(difficulty: Difficulty, loud: number): number {
 	const l = loud < 0 ? 0 : loud > 1 ? 1 : loud;
-	return MIN_INTERVAL[difficulty] * (1 + 2 * (1 - l));
+	const quietK = difficulty === 'hell' ? 0.6 : difficulty === 'fever' ? 1.2 : difficulty === 'standard' ? 2.2 : 2.4;
+	return MIN_INTERVAL[difficulty] * (1 + quietK * (1 - l));
 }
 
 // ---- beat grid (quick-261213-beatgrid, Hector 2026-12-13: "if it is not accurate, people
@@ -557,9 +563,14 @@ function generateAudioChart(
 			section: sectionAt(f, c.t)
 		});
 		if (c.hold) laneFreeAt[placed] = c.t + c.dur + 0.25;
-		// Fever/Hell doubles: anchors only (§4.1.6's rule), and only where the music is at
-		// its loudest AND hits hardest — a phase change or a sung entry on a big hit.
-		if ((difficulty === 'fever' || difficulty === 'hell') && c.anchor && !c.hold && c.strength >= 0.85 && c.loud >= 0.7) {
+		// Fever/Hell doubles (chords): where the music hits hardest. Fever keeps anchors
+		// only; hell (quick-261213-density) also chords the strongest non-anchor hits —
+		// two-hand hits are core expert-chart vocabulary.
+		if (
+			!c.hold &&
+			((difficulty === 'fever' && c.anchor && c.strength >= 0.8 && c.loud >= 0.65) ||
+				(difficulty === 'hell' && c.strength >= 0.85 && c.loud >= 0.7 && (c.anchor || c.strength >= 0.92)))
+		) {
 			const l2 = placed === 0 ? 1 : 0;
 			if (c.t >= laneFreeAt[l2]) notes.push({ ...notes[notes.length - 1], lane: l2 });
 		}
