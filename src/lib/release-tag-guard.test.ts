@@ -6,8 +6,10 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-// @ts-expect-error — plain .mjs CLI module, no type declarations
 import { checkReleaseTag } from '../../scripts/release-tag-guard.mjs';
+
+/** The failure reason, or '' when the guard passed (so a wrong pass fails the match). */
+const reasonOf = (r: ReturnType<typeof checkReleaseTag>) => (r.ok ? '' : r.reason);
 
 const ROOT = resolve(__dirname, '../..');
 const GUARD = join(ROOT, 'scripts/release-tag-guard.mjs');
@@ -34,17 +36,17 @@ describe('RELEASE-TAG-GUARD rules', () => {
 	it('fails a reused tag (already has a release)', () => {
 		const r = checkReleaseTag({ tag: 'v4.35', releaseTags: RELEASES });
 		expect(r.ok).toBe(false);
-		expect(r.reason).toMatch(/tag reuse/);
+		expect(reasonOf(r)).toMatch(/tag reuse/);
 	});
 	it('fails a tag equal to the previous release (v4.36 == v4.36.0)', () => {
 		const r = checkReleaseTag({ tag: 'v4.36.0', releaseTags: RELEASES });
 		expect(r.ok).toBe(false);
-		expect(r.reason).toMatch(/equals the previous release 'v4.36'/);
+		expect(reasonOf(r)).toMatch(/equals the previous release 'v4.36'/);
 	});
 	it('fails a tag older than the previous release', () => {
 		const r = checkReleaseTag({ tag: 'v4.9', releaseTags: [...RELEASES, 'v4.10'] });
 		expect(r.ok).toBe(false);
-		expect(r.reason).toMatch(/older than the previous release 'v4.36'/);
+		expect(reasonOf(r)).toMatch(/older than the previous release 'v4.36'/);
 	});
 	it('fails a non-semver tag', () => {
 		expect(checkReleaseTag({ tag: 'latest', releaseTags: RELEASES }).ok).toBe(false);
@@ -52,7 +54,7 @@ describe('RELEASE-TAG-GUARD rules', () => {
 	it('fails an already-claimed git tag when requireUnclaimed', () => {
 		const r = checkReleaseTag({ tag: 'v4.37', releaseTags: RELEASES, existingTags: ['v4.37'], requireUnclaimed: true });
 		expect(r.ok).toBe(false);
-		expect(r.reason).toMatch(/already exists/);
+		expect(reasonOf(r)).toMatch(/already exists/);
 	});
 });
 

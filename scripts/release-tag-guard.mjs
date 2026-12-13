@@ -69,11 +69,14 @@ export function checkReleaseTag({ tag, releaseTags, existingTags = [], requireUn
 	return { ok: true, previous };
 }
 
+/** @param {string} path */
 function readList(path) {
 	return readFileSync(path, 'utf8').split('\n').map((s) => s.trim()).filter(Boolean);
 }
 
+/** @param {string[]} argv */
 function main(argv) {
+	/** @type {Record<string, string>} */
 	const args = {};
 	for (let i = 0; i < argv.length; i += 2) args[argv[i].replace(/^--/, '')] = argv[i + 1];
 	if (!args.tag || !args['releases-file']) {
