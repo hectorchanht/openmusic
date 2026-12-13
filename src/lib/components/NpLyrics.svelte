@@ -55,9 +55,10 @@
 		resetLyricOffset,
 		lyricOffsetVersion,
 		lyricSyncOpen,
-		setLyricSyncOpen
+		setLyricSyncOpen,
+		toggleLyricSyncOpen
 	} from '$lib/stores/lyric-offset.svelte';
-	import { Check, X, RefreshCw, PenLine } from '@lucide/svelte';
+	import { Check, X, RefreshCw, PenLine, Timer, RotateCcw } from '@lucide/svelte';
 	// quick-261120-furi: furigana — the local finite-table readings engine
 	// (services/furigana) + the user's per-song reading pins (Addendum 6).
 	import { annotateLine, ensureFuriganaTables, hasKana, type FuriganaTables } from '$lib/services/furigana';
@@ -1005,11 +1006,21 @@
 	     share one source. quick-260926-vur: the ✕ sits before the full-width native range slider so it
 	     stays on the button line; one-way `value` — the readout/reset/nudges write the store and the
 	     derived feeds the thumb back. -->
+	<!-- quick-261213-offsettitle (Hector 2026-12-13): the lyrics tab's own title toggle for
+	     the offset row — lost in the settings/menu reform, asked back, still missing. Always
+	     visible, one tap shows/hides the offset controls; current offset rides as a pill. -->
+	<button type="button" class="sync-title" aria-expanded={lyricSyncOpen()} onclick={toggleLyricSyncOpen}>
+		<Timer size={13} aria-hidden="true" />
+		<span>{t('menu.lyricsTiming')}</span>
+		<span class="sync-title-value">{formatLyricOffset(lyricOffset)}</span>
+	</button>
 	{#if lyricSyncOpen()}
 	<div class="sync">
 		<button type="button" onclick={() => nudgeOffset(-0.5)} aria-label={t('lyrics.offsetEarlier')}>−0.5s</button>
 		<button type="button" class="readout" onclick={resetOffset} aria-label={t('lyrics.offsetReset', { value: formatLyricOffset(lyricOffset) })}>{formatLyricOffset(lyricOffset)}</button>
 		<button type="button" onclick={() => nudgeOffset(0.5)} aria-label={t('lyrics.offsetLater')}>+0.5s</button>
+		<!-- quick-261213-offsettitle: explicit one-click reset (the readout tap alone was undiscoverable). -->
+		<button type="button" class="reset" onclick={resetOffset} aria-label={t('lyrics.offsetResetButton')}><RotateCcw size={12} aria-hidden="true" />{t('lyrics.offsetResetButton')}</button>
 		<!-- quick-260926-mzn: provenance — shown only while the listeners' consensus is what's applied. -->
 		{#if offsetShared}<span class="shared">{t('lyrics.offsetShared')}</span>{/if}
 		<button type="button" class="close" onclick={() => setLyricSyncOpen(false)} aria-label={t('menu.lyricsTimingHide')}><X size={14} /></button>
@@ -1233,9 +1244,12 @@
 	/* quick-260926-mis: quiet offset row. In normal flow above `.lyrics`, so it shifts every line by the
 	   same amount and anchorActiveLine (live rects) still lands exactly. Opaque --color-bg (what .np /
 	   .sheet paint) keeps it legible over lyrics scrolling beneath it. */
+	.sync-title { display: flex; align-items: center; gap: 6px; margin: 2px auto 0; background: none; border: none; color: var(--color-text-muted); font: inherit; font-size: 0.6875rem; padding: 4px 10px; min-height: 28px; cursor: pointer; }
+	.sync-title-value { font-variant-numeric: tabular-nums; border: 1px dashed var(--color-text-muted); border-radius: 999px; padding: 0 7px; }
 	.sync { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 4px 0 6px; font-size: 0.6875rem; color: var(--color-text-muted); background: var(--color-bg); }
 	.sync button { background: none; border: 1px solid var(--color-text-muted); border-radius: 999px; color: inherit; font: inherit; padding: 2px 8px; min-width: 44px; min-height: 24px; cursor: pointer; }
 	.sync .readout { font-variant-numeric: tabular-nums; border-style: dashed; }
+	.sync .reset { display: inline-flex; align-items: center; gap: 4px; }
 	/* quick-260926-vur: own full-width line (flex-basis 100%, like the old hint). `touch-action: none`
 	   keeps a slightly diagonal thumb drag a slider drag instead of a `.panel` vertical scroll on Android. */
 	.sync .slider { flex-basis: 100%; margin: 2px 0 0; accent-color: var(--color-primary); touch-action: none; }

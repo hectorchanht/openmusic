@@ -154,3 +154,15 @@ describe('re-centre after layout changes (quick-261213-recenter)', () => {
 		expect(lyr).toContain('document.fonts.ready');
 	});
 });
+
+describe('lyrics offset title toggle + one-click reset (quick-261213-offsettitle)', () => {
+	it('lyrics tab carries its own always-visible timing title toggle', () => {
+		expect(lyr).toContain('class="sync-title"');
+		expect(lyr).toContain('onclick={toggleLyricSyncOpen}');
+		expect(lyr).toContain('aria-expanded={lyricSyncOpen()}');
+	});
+	it('sync row has an explicit reset button, not only the readout tap', () => {
+		expect(lyr).toContain('class="reset" onclick={resetOffset}');
+		expect(lyr).toContain("t('lyrics.offsetResetButton')");
+	});
+});
