@@ -779,6 +779,19 @@ export interface Run {
 	trace?: Record<number, import('$lib/services/songbeat-trace').TraceProgress>;
 }
 
+/** quick-261213-dynamic: splice a full chart into a run that started on head-only
+ *  (partial) features. Notes before `spliceT` keep their identity AND their judged state
+ *  (the player may already have played them); notes from `spliceT` on come from the full
+ *  chart, pending. The visible/approach window is never rewritten under the player. */
+export function spliceRunChart(run: Run, full: Chart, spliceT: number): Run {
+	const kept = run.chart.notes.filter((n) => n.t < spliceT);
+	const appended = full.notes.filter((n) => n.t >= spliceT);
+	const chart: Chart = { ...full, notes: [...kept, ...appended] };
+	const next = createRun(chart, run.difficulty, run.challenge);
+	for (let i = 0; i < kept.length; i++) next.notes[i] = run.notes[i];
+	return next;
+}
+
 export function createRun(chart: Chart, difficulty: Difficulty, challenge: boolean): Run {
 	return {
 		chart,

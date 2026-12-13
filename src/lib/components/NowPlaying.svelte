@@ -84,6 +84,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	// openmusic-genius-annotations: the lyrics MEANING layer, swapped in place of the synced pane.
 	import NpMeanings from '$lib/components/NpMeanings.svelte';
 	import NpGame from '$lib/components/NpGame.svelte';
+	import { analysisUrls, loadFeatures } from '$lib/services/songbeat-audio-source';
 	import { sheetPinnedByGame } from '$lib/services/songbeat-scroll-lock';
 	import NpRelated from '$lib/components/NpRelated.svelte';
 	// quick-260926-nsz: per-song comments — the 3rd tab on a phone, and the Comments | Related
@@ -177,6 +178,16 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	// quick-261115-likeid: song-level identity (library.isLikedTrack) — the same song liked
 	// under another resolver must light this heart, and the toast must read the same answer.
 	const currentLiked = $derived(player.current ? library.isLikedTrack(player.current) : false);
+	// quick-261213-dynamic: prefetch Song Beat's music analysis the moment a track loads —
+	// in the background, whatever tab is open — so opening the game is instant instead of
+	// waiting on fetch+decode+analysis. Session-cached per uid; failures retry on game open.
+	let prefetchedUid = '';
+	$effect(() => {
+		const tr = player.current;
+		if (!tr || prefetchedUid === tr.uid) return;
+		prefetchedUid = tr.uid;
+		untrack(() => void loadFeatures(tr.uid, analysisUrls(player.analysisSrc(), tr)));
+	});
 	function toggleCurrentLike() {
 		if (!player.current) return;
 		hapticTick();

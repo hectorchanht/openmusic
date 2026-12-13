@@ -27,6 +27,7 @@
 	import {
 		generateChart,
 		createRun,
+		spliceRunChart,
 		visibleNotes,
 		generateCharChart,
 		charChartToNoteChart,
@@ -96,7 +97,7 @@
 	import { kick, snare, pluck, shaker } from '$lib/util/haptics';
 	// quick-261130-audiogen: the game grows out of the music — analysis is precomputed per
 	// track BEFORE the run starts (never mid-run), then feeds the same generateChart.
-	import { analysisUrls, loadFeatures } from '$lib/services/songbeat-audio-source';
+	import { analysisUrls, loadFeatures, PARTIAL_HEAD_SEC } from '$lib/services/songbeat-audio-source';
 	import { sectionAt, contourOf, type AudioFeatures } from '$lib/services/songbeat-audio';
 	// quick-261130-modes: GAME MODES — one engine, many modes. A mode is a layout + renderer
 	// over the SAME core chart (services/songbeat-modes.ts); judgment stays the core's.
@@ -216,7 +217,7 @@
 	// 'analyzing' holds the run back so the whole chart exists before play is judged;
 	// 'failed' is honest — the HUD says the chart fell back to lyric/grid timing.
 	let features = $state<AudioFeatures | null>(null);
-	let analysis = $state<'idle' | 'analyzing' | 'ready' | 'failed'>('idle');
+	let analysis = $state<'idle' | 'analyzing' | 'partial' | 'ready' | 'failed'>('idle');
 	let analysisFor = '';
 	const audioReady = $derived(!!track && player.duration > 0);
 	$effect(() => {
@@ -228,10 +229,31 @@
 			features = null;
 			analysis = 'analyzing';
 			const urls = analysisUrls(player.analysisSrc(), tr);
-			void loadFeatures(tr.uid, urls).then((f) => {
+			void loadFeatures(tr.uid, urls, (head) => {
+				// quick-261213-dynamic: head features land first — the game becomes playable
+				// on the real audio chart while the rest of the song analyses behind it.
+				if (analysisFor !== tr.uid || analysis === 'ready') return;
+				features = head;
+				analysis = 'partial';
+			}).then((f) => {
 				if (analysisFor !== tr.uid) return; // a newer track won
+				const wasPartial = analysis === 'partial';
 				features = f;
 				analysis = f ? 'ready' : 'failed';
+				// Splice the full chart into a run that started on the head: played notes keep
+				// their judgments, the rest of the song appends. Note family only — trace/char
+				// rebuild through the run effect as before.
+				if (wasPartial && f && run && chart && chartFamily === 'note' && !endState) {
+					const lines = beat.musicOnly ? [] : chartLines;
+					const full = generateChart(lines, player.duration, beat.difficulty, songHash, undefined, f);
+					const spliceT = Math.max(PARTIAL_HEAD_SEC - 5, player.liveTime() + beat.approachSec + 2);
+					const next = spliceRunChart(run, gameMode === 'classic' ? full : judgeChart(full), spliceT);
+					chart = full;
+					runChart = next.chart;
+					run = next;
+					seekRun(run, player.liveTime());
+					stats = modeRunStats(gameMode, run);
+				}
 			});
 		});
 	});
@@ -301,7 +323,8 @@
 		const phase = analysis;
 		const feats = features;
 		if (!key || !songHash) return;
-		// Precompute rule: no run is created while the music is still being analysed.
+		// Dynamic loading (quick-261213-dynamic): 'partial' head features already make a
+		// real chart — the run starts; the full chart splices in when analysis completes.
 		if (phase === 'analyzing' || phase === 'idle') return;
 		// The chart's INPUTS ride at the end of the park key (settleParked's indices hold):
 		// m = music-only, a = audio features present; then the game mode (part 8).

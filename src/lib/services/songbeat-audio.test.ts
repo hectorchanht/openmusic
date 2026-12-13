@@ -6,7 +6,7 @@
 //  - lyrics + audio              → the same engine, lyric line starts become snapped anchors
 import { describe, it, expect } from 'vitest';
 import { analyzeSamples, loudnessAt, parseFeatures, ANALYSIS_RATE, type AudioFeatures } from './songbeat-audio';
-import { generateChart, createRun, tapDown, tapUp, advanceRun, runStats, parseChart, serializeChart, CHART_VERSION, estimateBeatGrid, snapToBeatGrid } from './songbeat';
+import { generateChart, createRun, tapDown, tapUp, advanceRun, runStats, parseChart, serializeChart, CHART_VERSION, estimateBeatGrid, snapToBeatGrid, spliceRunChart, type Chart } from './songbeat';
 
 const SR = ANALYSIS_RATE;
 
@@ -287,5 +287,19 @@ describe('beat grid (quick-261213-beatgrid)', () => {
 	});
 	it('too few onsets → null', () => {
 		expect(estimateBeatGrid([{ t: 1, strength: 1 }])).toBeNull();
+	});
+});
+
+describe('dynamic loading splice (quick-261213-dynamic)', () => {
+	it('played head notes keep judgments; the full chart appends after the splice', () => {
+		const mk = (ts: number[]): Chart => ({ source: 'lyric-audio', version: 1, notes: ts.map((t) => ({ t, lane: 0, type: 'tap' as const, dur: 0, anchor: false })) });
+		const run = createRun(mk([1, 2, 3, 50]), 'standard', false);
+		run.notes[0] = { state: 'hit', judgment: 'perfect', weight: 1, broke: false, holdStart: null };
+		run.notes[1] = { state: 'missed', judgment: 'miss', weight: 0, broke: false, holdStart: null };
+		const next = spliceRunChart(run, mk([1, 2, 3, 41, 42, 43]), 40);
+		expect(next.chart.notes.map((n) => n.t)).toEqual([1, 2, 3, 41, 42, 43]);
+		expect(next.notes[0].judgment).toBe('perfect');
+		expect(next.notes[1].judgment).toBe('miss');
+		expect(next.notes[3].state).toBe('pending');
 	});
 });
