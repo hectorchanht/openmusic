@@ -25,7 +25,7 @@
      and save() immediately, exactly as the old Settings page did. -->
 <script lang="ts">
 	import { fly } from 'svelte/transition';
-	import { Check, ChevronLeft, ChevronRight, Mic2, Pencil, RefreshCw, Sparkles, X } from '@lucide/svelte';
+	import { Check, ChevronLeft, ChevronRight, Mic2, Pencil, RefreshCw, RotateCcw, Sparkles, X } from '@lucide/svelte';
 	import { t } from '$lib/i18n';
 	import { settings, effectiveTarget, FONT_SCALE_MIN, FONT_SCALE_MAX, type LyricsLang, type SourceLang, type TranslateMode } from '$lib/stores/settings.svelte';
 	import { lyricsTranslation } from '$lib/stores/lyrics-translation.svelte';
@@ -393,6 +393,8 @@
 				<button type="button" onclick={() => nudge(-0.1)} aria-label={t('lyrics.offsetEarlier')} use:tapBounce>−0.1s</button>
 				<button type="button" class="readout" onclick={resetOffset} aria-label={t('lyrics.offsetReset', { value: formatLyricOffset(offset) })} use:tapBounce>{formatLyricOffset(offset)}</button>
 				<button type="button" onclick={() => nudge(0.1)} aria-label={t('lyrics.offsetLater')} use:tapBounce>+0.1s</button>
+				<!-- quick-261213-offsettitle: explicit one-click reset here too — readout tap alone is undiscoverable. -->
+				<button type="button" class="offset-reset" onclick={resetOffset} aria-label={t('lyrics.offsetResetButton')} use:tapBounce><RotateCcw size={12} aria-hidden="true" />{t('lyrics.offsetResetButton')}</button>
 			</div>
 			<p class="hint">{t('lyricsSettings.perLineHint')}</p>
 		{/if}
