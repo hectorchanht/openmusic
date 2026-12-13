@@ -8,11 +8,11 @@ import { playbackRank } from '$lib/sources/source-order';
 import { makeUid, type ResolveOpts, type SourceId, type Track, type SettledSourceResult } from '$lib/sources/types';
 import type { DefaultQuality } from '$lib/stores/settings.svelte';
 import { sleep } from '$lib/proxy/http';
-import { cached, evictCached, __clearSearchCache } from './ttl-cache';
+import { cached, evictCached, peekCached, putCached, __clearSearchCache } from './ttl-cache';
 import { matchKey, cjkSearchQuery } from './dedupe';
 import { scoreMatch } from './score-match';
 import { lyricsOvhLrc } from './lyrics-ovh';
-import { walkSource } from './fallback';
+import { walkSource, huntAuthentic, DEGRADED_PRIORITY_WINDOW_MS } from './fallback';
 import { readResolveCache, registerServedResolve } from './resolve-cache-client';
 import { logAction } from '$lib/stores/actionLog.svelte';
 import { isTrackReady } from './track-ready';
@@ -240,6 +240,32 @@ function interleave(perSource: SettledSourceResult[]): Track[] {
 }
 
 /**
+ * conv-452 (Hector 2026-10-21, Dawn-App-Playbook §F "Live/DJ top hit ≠ no audio") — the bound on
+ * the authentic hunt inside resolveNameStub. When the walk's first playable hit is a Live/DJ/short
+ * variant, the sources it has not asked yet race (fallback.huntAuthentic) for the authentic cut for
+ * AT MOST this long, then the held variant plays. It REUSES the race's DEGRADED window — the same
+ * question ("how long may a variant wait for the original?") gets the same answer everywhere.
+ */
+export const AUTHENTIC_HUNT_MS = DEGRADED_PRIORITY_WINDOW_MS;
+
+/**
+ * conv-452 / conv-445: the hunt never pushes a name-stub resolve past this many ms from the walk's
+ * start, so the held variant is always delivered inside the player's RESOLVE_WATCHDOG_MS (6000;
+ * plus ≤400ms edge-cache read ahead of the walk) — the hunt can shorten, never extend, a play.
+ */
+export const NAME_STUB_HUNT_CEILING_MS = 4500;
+
+/** conv-452: the hunt's settled answer is search METADATA (which row won), so it shares the search
+ *  TTL and the search cache store — `__clearSearchCache` / `evictCached` reach it too. */
+const AUTHENTIC_MEMO_TTL_MS = SEARCH_TTL_MS;
+interface AuthenticMemo {
+	stub: Track;
+	mismatch: boolean;
+}
+const authenticMemoKey = (artist: string, title: string) =>
+	`authentic|${(artist ?? '').trim().toLowerCase()}|${(title ?? '').trim().toLowerCase()}|`;
+
+/**
  * RESOLVE-02 (POLICY.md / spikes 001+002+004): resolve a sourceless name-only stub (`{artist,title}`
  * — the shape Plan 26-03's Last.fm `track.getSimilar` Up-Next emits) to a playable Track by walking
  * the PLAYBACK_ORDER (quick-261102-sqn) ONE source at a time through fallback.ts walkSource
@@ -299,12 +325,46 @@ export async function resolveNameStub(
 	// per-candidate continue-on-throw, same verdicts. This loop is the sequential exhaustive pass:
 	// every eligible source gets one genuine attempt, so a name stub is never called unplayable
 	// because a source merely errored.
+	// conv-452 MEMO READ: a previous resolve already ran the authentic hunt for this song and
+	// recorded which row won. Replay ONLY that row — zero searches, zero hunt resolves. A replay
+	// that no longer plays evicts the memo and falls through to the full walk below (a memo can
+	// never make a resolve worse than a miss).
+	const memoKey = authenticMemoKey(artist, title);
+	const memo = peekCached<AuthenticMemo>(memoKey);
+	if (memo) {
+		const replay = await ensureTrackDetails({ ...memo.stub }, sig).catch(() => null);
+		if (sig.aborted) return null;
+		if (replay?.audioUrl) {
+			if (memo.mismatch) replay.versionMismatch = true;
+			return replay;
+		}
+		evictCached(memoKey);
+	}
+	const startedAt = Date.now();
 	const walkAll = async (q: string): Promise<Track | null> => {
-		for (const src of order) {
+		for (let i = 0; i < order.length; i++) {
 			if (sig.aborted) return null;
-			const attempt = await walkSource(src, q, want, sig);
+			const attempt = await walkSource(order[i], q, want, sig);
 			if (sig.aborted) return null;
-			if (attempt.hit) return attempt.hit.track;
+			const hit = attempt.hit;
+			if (!hit) continue;
+			if (hit.tier === 0) return hit.track;
+			// conv-452 AUTHENTIC HUNT: the first playable hit is a Live/DJ/short variant. Hold it and
+			// give every source NOT asked yet one bounded parallel chance at the authentic cut before
+			// settling — never a 'no audio' while a variant plays, never a long stall (conv-445).
+			const bound = Math.min(AUTHENTIC_HUNT_MS, NAME_STUB_HUNT_CEILING_MS - (Date.now() - startedAt));
+			const hunt = await huntAuthentic(order.slice(i + 1), q, want, bound, sig);
+			if (sig.aborted) return null;
+			const winner = hunt.hit ?? hit;
+			// Memo only a SETTLED answer: an authentic winner, or a conclusive "no authentic anywhere".
+			// A hunt the bound cut short is not memoised — the slow source gets its chance next time.
+			if (winner.stub && (hunt.hit || hunt.conclusive)) {
+				putCached<AuthenticMemo>(memoKey, AUTHENTIC_MEMO_TTL_MS, {
+					stub: { ...winner.stub },
+					mismatch: Boolean(winner.track.versionMismatch)
+				});
+			}
+			return winner.track;
 		}
 		return null;
 	};
