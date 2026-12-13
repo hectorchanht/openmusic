@@ -1,5 +1,12 @@
 // promoShare store — clipboard, persistence and counting pins (quick-261122-sharefeed).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { warmModuleGraph } from '$lib/testing/warm-imports';
+
+// Tests here import after vi.resetModules(); transform that graph once, outside the 5 s test budget.
+warmModuleGraph(
+	() => import('./promoShare.svelte'),
+	() => import('./settings.svelte')
+);
 
 vi.mock('$app/environment', () => ({ browser: true }));
 const pings: Array<{ url: string; body: Record<string, unknown> }> = [];

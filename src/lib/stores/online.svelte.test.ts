@@ -1,4 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { warmModuleGraph } from '$lib/testing/warm-imports';
+
+// Tests here import after vi.resetModules(); transform that graph once, outside the 5 s test budget.
+warmModuleGraph(() => import('./online.svelte'));
 
 // OFFL-03: the online store's init() is browser-guarded (reads `browser` from
 // $app/environment). The node test project sets browser=false, so to exercise the

@@ -16,6 +16,11 @@ import { SOURCES } from '$lib/sources/registry';
 import { makeUid, type SourceId, type Track } from '$lib/sources/types';
 import { RESOLVE_URL_TTL_S, type ResolveEntry } from '$lib/proxy/resolve-cache';
 import { deviceUid } from '$lib/services/device-track';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
+
+// Retry backoff / stagger / schedule timers run on setTimeout; run them virtually so full-run load
+// cannot push a test past the 5 s budget. Tests that drive the clock by hand still do so themselves.
+useAutoAdvancingTimers();
 
 // 31-D-08: ensureTrackDetails now reads the edge resolve cache before resolving. Mocked here for
 // the WHOLE file and defaulted to a MISS (null), so every pre-existing suite keeps asserting the

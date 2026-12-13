@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Env } from '$lib/proxy/proxy-types';
 import { GET, OPTIONS } from './+server';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
+
+// Code under test waits on real setTimeout (retry backoff / settle delays); run those virtually so
+// full-run load cannot push a test past the 5 s budget.
+useAutoAdvancingTimers();
 
 // /api/deezer/search (quick-260606-wv8) is a no-secret Deezer cover/search edge proxy,
 // modeled on /api/lastfm/discovery. It reshapes Deezer's `data[0]` into { cover,

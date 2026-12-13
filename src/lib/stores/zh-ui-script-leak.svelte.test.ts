@@ -1,6 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { findScriptLeaks, formatScriptLeaks } from '@dawn-studio/zh-convert';
 import { zhLockTarget } from '$lib/services/zh-ui-script';
+import { warmModuleGraph } from '$lib/testing/warm-imports';
+
+// Tests here import after vi.resetModules(); transform that graph once, outside the 5 s test budget.
+warmModuleGraph(
+	() => import('$lib/services/zh-convert'),
+	() => import('$lib/stores/names.svelte'),
+	() => import('$lib/stores/settings.svelte')
+);
 
 // ZH-LEAK-GATE (zh-leak-openmusic-2026-12-13) — the data→UI seam for song / artist / album text.
 //

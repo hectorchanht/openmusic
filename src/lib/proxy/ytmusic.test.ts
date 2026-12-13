@@ -17,6 +17,11 @@ import {
 	metadataPlayerBody,
 	METADATA_PLAYER_CLIENTS
 } from './ytmusic';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
+
+// Code under test waits on real setTimeout (retry backoff / settle delays); run those virtually so
+// full-run load cannot push a test past the 5 s budget.
+useAutoAdvancingTimers();
 
 // A JSON Response with a chosen status (Response body is single-use — build fresh per call).
 function jsonRes(body: unknown, status = 200): Response {

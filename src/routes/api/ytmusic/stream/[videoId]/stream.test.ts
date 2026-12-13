@@ -19,6 +19,11 @@ import {
 	PLAYER_UA
 } from '$lib/proxy/ytmusic';
 import fixture from './__fixtures__/player-response.json';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
+
+// Code under test waits on real setTimeout (retry backoff / settle delays); run those virtually so
+// full-run load cannot push a test past the 5 s budget.
+useAutoAdvancingTimers();
 
 // The itag-140 (AAC-LC / mp4) direct url and the itag-251 (Opus/webm) url from the OK fixture.
 const OK = fixture.ok;

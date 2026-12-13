@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { makeUid, type SourceId, type Track } from '$lib/sources/types';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
+
+// Code under test waits on real setTimeout (retry backoff / settle delays); run those virtually so
+// full-run load cannot push a test past the 5 s budget.
+useAutoAdvancingTimers();
 
 // CR-03 / WR-06 regression. fallbackOrder must EXCLUDE every already-attempted source so a
 // resolve-but-unplayable A↔B ping-pong terminates (the order empties → tryFallback returns null →

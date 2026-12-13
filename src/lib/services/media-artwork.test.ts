@@ -6,6 +6,7 @@ import {
 	MAX_ART_BYTES,
 	OG_MAX_ATTEMPTS
 } from './media-artwork';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
 
 /**
  * quick-260913-artcrash-2. These tests exist because the failure they guard is a HARD CRASH,
@@ -32,6 +33,9 @@ function imageResponse(
 	new Uint8Array(body).set(bytes);
 	return new Response(body, { status: 200, headers: { 'content-type': type, ...extraHeaders } });
 }
+
+// The /api/og leg sleeps 1 s + 2 s between attempts on the real clock; run those virtually.
+useAutoAdvancingTimers();
 
 afterEach(() => {
 	vi.unstubAllGlobals();

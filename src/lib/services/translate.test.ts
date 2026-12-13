@@ -1,4 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
+import { warmModuleGraph } from '$lib/testing/warm-imports';
+
+// Tests here import after vi.resetModules(); transform that graph once, outside the 5 s test budget.
+warmModuleGraph(
+	() => import('./translate'),
+	() => import('./zh-convert')
+);
+
+// Retry backoff / stagger / schedule timers run on setTimeout; run them virtually so full-run load
+// cannot push a test past the 5 s budget. Tests that drive the clock by hand still do so themselves.
+useAutoAdvancingTimers();
 
 // Poison-resistant caching contract for translate.ts (WR / debug:dashboard-liked-not-translated).
 // During the /api/translate echo-mode bug the endpoint returned ORIGINALS as a "success" and the

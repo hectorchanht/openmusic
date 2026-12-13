@@ -197,6 +197,7 @@ import {
 	registerServedResolve,
 	__resetResolveCacheClient
 } from '$lib/services/resolve-cache-client';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
 
 const mockResolve = vi.mocked(resolveStub);
 const mockEnsure = vi.mocked(ensureTrackDetails);
@@ -3405,11 +3406,17 @@ describe('player resilience — loop-guard + skip-on-failure (PLAY-07/08)', () =
 			}
 		} as unknown as AbortController;
 
-		await runFallback(a);
-		await flush();
-
-		expect(player.notice?.kind).toBe('never-stop'); // quiet auto-dismissing indicator, NOT the sticky stop
-		expect(player.notice?.msg).toBe('toast.playbackRetrying');
+		// The retrying notice auto-dismisses after a REAL 2.5 s; hold the clock still across this
+		// window so a starved flush under full-run load cannot outlast it (vitest-load-flaky 2026-12-13).
+		vi.useFakeTimers();
+		try {
+			await runFallback(a);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(player.notice?.kind).toBe('never-stop'); // quiet auto-dismissing indicator, NOT the sticky stop
+			expect(player.notice?.msg).toBe('toast.playbackRetrying');
+		} finally {
+			vi.useRealTimers();
+		}
 		expect(player.notice?.action).toBeUndefined(); // recovery needs no tap — no Retry action
 		expect(player.error).not.toBe('toast.playbackStopped');
 		expect(playSpy).not.toHaveBeenCalled(); // no advance into another streaming resolve burst
@@ -3426,9 +3433,16 @@ describe('player resilience — loop-guard + skip-on-failure (PLAY-07/08)', () =
 		player.current = a;
 		library.downloads = [];
 		setFailoverSkips(Player_SYSTEMIC_SKIP_CAP - 1);
-		await runFallback(a);
-		await flush();
-		expect(player.notice?.msg).toBe('toast.playbackRetrying');
+		// The retrying notice auto-dismisses after a REAL 2.5 s; hold the clock still across this
+		// window so a starved flush under full-run load cannot outlast it (vitest-load-flaky 2026-12-13).
+		vi.useFakeTimers();
+		try {
+			await runFallback(a);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(player.notice?.msg).toBe('toast.playbackRetrying');
+		} finally {
+			vi.useRealTimers();
+		}
 
 		const playSpy = player.play as unknown as ReturnType<typeof vi.fn>;
 		playSpy.mockClear();
@@ -10683,6 +10697,10 @@ describe('43-D-08 — version-mismatch notice: play it, surface it once per uid'
 });
 
 describe('NEVER-STOP buffer gate — China source waits for a head start (Hector 2026-11-19)', () => {
+	// The gate / hold poll on setTimeout and these tests wait with tick(ms): on the real clock a
+	// starved poll under full-run load could miss its window. Virtual timers fire every poll in
+	// order before each tick resolves (openmusic-vitest-load-flaky-timing-2026-12-13).
+	useAutoAdvancingTimers();
 	// A fake audio WITH an observable buffer: `ranges` is mutated by the test to
 	// simulate the CDN filling the element while play() is gated.
 	function makeBufferedAudio(initial: Array<[number, number]>) {
@@ -10752,6 +10770,10 @@ describe('NEVER-STOP buffer gate — China source waits for a head start (Hector
 });
 
 describe('NEVER-STOP resume hysteresis — mid-song stall holds the resume (Hector 2026-11-19)', () => {
+	// The gate / hold poll on setTimeout and these tests wait with tick(ms): on the real clock a
+	// starved poll under full-run load could miss its window. Virtual timers fire every poll in
+	// order before each tick resolves (openmusic-vitest-load-flaky-timing-2026-12-13).
+	useAutoAdvancingTimers();
 	function makeBufferedAudio(initial: Array<[number, number]>) {
 		const base = makeFakeAudio();
 		const state = { ranges: initial };
@@ -11040,11 +11062,33 @@ describe('NO-STOP-EVER: the four old STOP paths divert to interlude / retrying (
 			realPlayForStreams();
 			mockEnsure.mockImplementation(async (t: Track) => explodingResolve(t));
 			(player as unknown as { failoverSkips: number }).failoverSkips = Player_SYSTEMIC_SKIP_CAP - 1;
+			// The retrying notice auto-dismisses after a REAL 2.5 s; under full-run load a starved
+			// flush could outlast it before the assertion. Hold the clock still (manual fake timers)
+			// so only the code path decides (openmusic-vitest-load-flaky-timing-2026-12-13).
+			vi.useFakeTimers();
 			await player.play(a);
-			await flush();
+			await vi.advanceTimersByTimeAsync(0);
 			expect(player.inRetrying).toBe(true);
 			expect(player.notice?.msg).toBe('toast.playbackRetrying');
 			assertNeverStopped();
+		});
+
+		it('a re-entry into retrying re-arms the notice dismiss — an older timer cannot cut the new notice short', async () => {
+			vi.useFakeTimers();
+			const p = player as unknown as {
+				enterRetryingState(): void;
+				clearNsRetry(): void;
+				nsRetrying: boolean;
+			};
+			p.enterRetryingState(); // dismiss timer #1 due at 2500
+			await vi.advanceTimersByTimeAsync(2000);
+			p.enterRetryingState(); // fresh notice: its own full window, due at 4500
+			await vi.advanceTimersByTimeAsync(600); // past #1's due time
+			expect(player.notice?.msg).toBe('toast.playbackRetrying');
+			await vi.advanceTimersByTimeAsync(2000); // past #2's due time
+			expect(player.notice).toBeNull();
+			p.clearNsRetry();
+			p.nsRetrying = false;
 		});
 
 		it('at the cap WITH Downloads → the local pool plays (interlude)', async () => {

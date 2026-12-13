@@ -10,6 +10,11 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Track } from '$lib/sources/types';
 import { songDownloadState } from './download-state';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
+
+// Settle waits / deadlines run on setTimeout; run those virtually so full-run load cannot push a
+// test past the 5 s budget.
+useAutoAdvancingTimers();
 
 const lib = vi.hoisted(() => ({
 	records: [] as { uid: string; source: string }[],
