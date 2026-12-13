@@ -325,16 +325,17 @@ describe('accent-hover derivation (Phase 17 UX-07)', () => {
 describe('settings.zhScript — Chinese script lock (quick-260919-2jo)', () => {
 	// NO beforeEach reset: the default assertion below must see the untouched $state initializer,
 	// not a value this suite wrote. The mutating cases run after it and end on resetTranslation().
-	it("defaults to 'zh-Hant' — quick-260925-vtg: the user's exported settings adopted as the defaults", () => {
-		expect(settings.zhScript).toBe('zh-Hant');
+	// zh-leak-openmusic-2026-12-13: 'auto' = follow appLang (zh-Hans UI → Simplified, else zh-Hant).
+	it("defaults to 'auto' — follow the UI language", () => {
+		expect(settings.zhScript).toBe('auto');
 	});
 
 	// quick-260925-vtg: start from 'zh-Hans' — it must differ from the new default or the case
 	// proves nothing about reset.
-	it("resetTranslation() returns it to 'zh-Hant' (quick-260925-vtg)", () => {
+	it("resetTranslation() returns it to 'auto'", () => {
 		settings.zhScript = 'zh-Hans';
 		settings.resetTranslation();
-		expect(settings.zhScript).toBe('zh-Hant');
+		expect(settings.zhScript).toBe('auto');
 	});
 
 	it('accepts both script targets', () => {

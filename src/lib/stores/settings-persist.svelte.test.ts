@@ -559,7 +559,7 @@ describe('one-time home layout switch (39-D-40 / P39-06)', () => {
 	it('a blob already at version 3 is untouched and load() does not write', async () => {
 		// quick-261116-srchrank: the fixture is current on BOTH one-time migrations — the
 		// sources-defaults marker rides along, or that migration (correctly) writes.
-		const raw = JSON.stringify({ ...OLD_BLOB, homeLayoutVersion: 3, sourcesDefaultsVersion: 1 });
+		const raw = JSON.stringify({ ...OLD_BLOB, homeLayoutVersion: 3, sourcesDefaultsVersion: 1, zhScriptDefaultsVersion: 1 });
 		memStore.set(KEY, raw);
 		const settings = await freshSettings();
 		settings.load();
@@ -726,12 +726,36 @@ describe('settings persistence — zhScript survives load (quick-260925-vtg)', (
 		expect((await loadWith({ zhScript: 'off' })).zhScript).toBe('off');
 	});
 
-	it("a blob without the key loads the default 'zh-Hant'", async () => {
-		expect((await loadWith({})).zhScript).toBe('zh-Hant');
+	// zh-leak-openmusic-2026-12-13: the default is now 'auto' (follow appLang).
+	it("a blob without the key loads the default 'auto'", async () => {
+		expect((await loadWith({})).zhScript).toBe('auto');
 	});
 
-	it("a garbage value ('bogus') loads the default 'zh-Hant'", async () => {
-		expect((await loadWith({ zhScript: 'bogus' })).zhScript).toBe('zh-Hant');
+	it("a garbage value ('bogus') loads the default 'auto'", async () => {
+		expect((await loadWith({ zhScript: 'bogus' })).zhScript).toBe('auto');
+	});
+
+	it("a persisted 'auto' loads as 'auto'", async () => {
+		expect((await loadWith({ zhScript: 'auto', zhScriptDefaultsVersion: 1 })).zhScript).toBe('auto');
+	});
+
+	// The one-shot migration: a pre-marker 'zh-Hant' is the auto-saved old default → 'auto', and
+	// the marker is written so a later explicit 繁體中文 pick survives every later load.
+	it("a pre-marker 'zh-Hant' migrates to 'auto' once and persists the marker", async () => {
+		const s = await loadWith({ appLang: 'zh-Hans', zhScript: 'zh-Hant' });
+		expect(s.zhScript).toBe('auto');
+		const blob = JSON.parse(localStorage.getItem(KEY) as string);
+		expect(blob.zhScript).toBe('auto');
+		expect(blob.zhScriptDefaultsVersion).toBe(1);
+	});
+
+	it("a post-marker 'zh-Hant' is an explicit pick and is kept", async () => {
+		expect((await loadWith({ appLang: 'zh-Hans', zhScript: 'zh-Hant', zhScriptDefaultsVersion: 1 })).zhScript).toBe('zh-Hant');
+	});
+
+	it("the migration leaves an explicit 'zh-Hans' / 'off' alone", async () => {
+		expect((await loadWith({ zhScript: 'zh-Hans' })).zhScript).toBe('zh-Hans');
+		expect((await loadWith({ zhScript: 'off' })).zhScript).toBe('off');
 	});
 });
 

@@ -166,8 +166,13 @@ export const TRANSLATION_DEFAULTS = {
 	 *  as the defaults. Existing users are still untouched: load() now accepts a persisted 'off'
 	 *  as a real value (see the zhScript guard in settings.svelte.ts), so only a fresh install or
 	 *  Reset lands on 'zh-Hant'.
+	 *  zh-leak-openmusic-2026-12-13 flips it to 'auto' = follow appLang (zh-Hans UI → Simplified,
+	 *  every other UI → zh-Hant, i.e. unchanged); see $lib/services/zh-ui-script.
 	 *  WR-10: this literal lives HERE and nowhere else. */
-	zhScript: 'zh-Hant' as ZhScriptSetting,
+	zhScript: 'auto' as ZhScriptSetting,
+	/** Bumped when the zhScript DEFAULT changes in a way existing blobs must follow (load() migrates
+	 *  a persisted 'zh-Hant' → 'auto' once, when the stored marker is below this). */
+	zhScriptDefaultsVersion: 1,
 	/** Hide translations for lyrics lines extracted from a `(...)` clause. Default OFF —
 	 *  parens-translations render alongside the parent line. */
 	lyricsHideParenTranslation: false,

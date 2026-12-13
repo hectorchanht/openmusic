@@ -13,6 +13,7 @@
 	import { support } from '$lib/stores/support.svelte';
 	import { names } from '$lib/stores/names.svelte';
 	import { warmScript } from '$lib/services/zh-convert';
+	import { zhLockTarget } from '$lib/services/zh-ui-script';
 	import { online } from '$lib/stores/online.svelte';
 	import { swUpdate } from '$lib/stores/swUpdate.svelte';
 	import { LANDING_PATHS } from '$lib/services/home-layout';
@@ -251,7 +252,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	//  - afterNavigate + await only, no rAF / tick: the Browser pane's rAF is frozen.
 	// 'off' makes no write at all (names.lockUrl returns the input itself).
 	async function lockAddressBar(): Promise<void> {
-		const target = settings.zhScript;
+		const target = zhLockTarget(settings.zhScript, settings.appLang);
 		if (target !== 'zh-Hant' && target !== 'zh-Hans') return;
 		await warmScript(target); // memoized: instant when warm, never rejects
 		// Read AFTER the await so a navigation that landed meanwhile is the one locked.
