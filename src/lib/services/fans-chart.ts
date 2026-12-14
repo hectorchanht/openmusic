@@ -3,7 +3,8 @@
 // the EXISTING /api/deezer/chart proxy + governed apiFetch + ttl-cache (deezerChart);
 // no new key, no new fan-out. Last good ranking persists to localStorage so the
 // shelf renders stale-but-honest offline instead of hanging/blanking.
-import { deezerChart, type DeezerChartArtist } from '$lib/services/deezer';
+import { deezerChart, deezerArtist, type DeezerChartArtist } from '$lib/services/deezer';
+import { mapWithConcurrency } from '$lib/services/discovery';
 
 export interface FansArtist {
 	name: string;
@@ -55,7 +56,15 @@ export function readCachedFansChart(): FansArtist[] {
 /** Fetch + rank; on empty/failure fall back to the last cached ranking (offline). */
 export async function fetchFansChart(signal?: AbortSignal): Promise<FansArtist[]> {
 	const chart = await deezerChart(50, signal);
-	const ranked = rankByFans(chart.artists);
+	// Live-verified 2026-12-14: Deezer /chart artists carry NO nb_fan (fans:null), so the
+	// counts come from the existing per-artist enrichment (deezerArtist, 7-day cached,
+	// governed) for the top slice only — bounded fan-out, repeat visits are cache hits.
+	const enriched = await mapWithConcurrency(chart.artists.slice(0, 24), 4, async (a) => {
+		if (a.fans != null) return a;
+		const info = await deezerArtist(a.name, signal);
+		return { ...a, fans: info?.fans ?? null, image: a.image ?? info?.picture ?? null };
+	});
+	const ranked = rankByFans(enriched);
 	if (ranked.length) {
 		try {
 			localStorage.setItem(STORE_KEY, JSON.stringify(ranked));
