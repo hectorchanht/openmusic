@@ -114,6 +114,10 @@ describe('language helpers', () => {
 		expect(whisperLanguage('cmn')).toBe('zh');
 		expect(ttsLang('yue', 'zh-Hant')).toBe('zh-HK');
 		expect(ttsLang('en', 'en')).toBe('en');
+		// conv-481: Mandarin read-aloud is a Taiwan voice for both scripts.
+		expect(ttsLang('cmn', 'zh-Hans')).toBe('zh-TW');
+		expect(ttsLang('en', 'zh-Hans')).toBe('zh-TW');
+		expect(ttsLang('cmn', 'zh-Hant')).toBe('zh-TW');
 	});
 	it('prompt names the spoken language and every kind', () => {
 		const p = intentSystemPrompt('yue');

@@ -284,3 +284,15 @@ describe('detectAppLang', () => {
 		expect(detectAppLang(undefined)).toBe('en');
 	});
 });
+
+// conv-481 (Dawn-App-Playbook §E): Mandarin copy — 简体 included — uses Taiwan word choice.
+// Seam test: a mainland-only word creeping back into zh-Hans fails here, not only in the fleet lint.
+describe('zh-Hans uses Taiwan Mandarin word choice', () => {
+	const MAINLAND = ['设置', '搜索', '登录', '默认', '缓存', '信息', '链接', '菜单', '账号', '音频', '界面', '账户', '用户', '反馈', '服务器', '网络', '在线', '屏幕', '邮箱', '实时', '激活', '视频', '软件', '数据库'];
+	it('no zh-Hans value holds a mainland-only word', () => {
+		const bad = Object.entries(dicts['zh-Hans']).flatMap(([k, v]) =>
+			MAINLAND.filter((w) => String(v).includes(w)).map((w) => `${k}: ${w}`)
+		);
+		expect(bad).toEqual([]);
+	});
+});
