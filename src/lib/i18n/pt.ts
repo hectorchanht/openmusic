@@ -88,6 +88,7 @@ const pt: Dict = {
 	"search.stillChecking": "Ainda verificando fontes mais lentas…",
 	"search.noExact": "Nenhuma correspondência exata para “{q}” — resultados mais próximos:",
 	"search.artists": "Artistas",
+	"search.yourLibrary": "Your library",
 	"search.noMore": "Não há mais resultados.",
 	"search.resultsCount": "{n} resultados",
 	"search.recent": "Pesquisas recentes",

@@ -95,6 +95,7 @@ const zhHans: Dict = {
 	"search.stillChecking": "仍在查询较慢的来源…",
 	"search.noExact": "没有完全符合「{q}」的结果，以下为最接近的：",
 	"search.artists": "歌手",
+	"search.yourLibrary": "你的音乐库",
 	"search.noMore": "没有更多结果了。",
 	"search.resultsCount": "{n} 个结果",
 	"search.recent": "最近搜索",

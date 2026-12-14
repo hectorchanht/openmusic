@@ -97,6 +97,6 @@
 	.key { position: absolute; left: 0; right: 0; bottom: 18%; text-align: center; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #fff; opacity: 0.85; }
 	.ka-key { top: 4%; bottom: auto; }
 	@keyframes burst { from { opacity: 1; transform: scale(0.8); } to { opacity: 0; transform: scale(1.3); } }
-	@keyframes popfade { 0% { opacity: 0; scale: 1.45; translate: 0 6px; } 12% { opacity: 1; scale: 1; translate: 0 0; } 55% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 0.96; translate: 0 -12px; } } }
+	@keyframes popfade { 0% { opacity: 0; scale: 1.45; translate: 0 6px; } 12% { opacity: 1; scale: 1; translate: 0 0; } 55% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 0.96; translate: 0 -12px; } }
 	@media (prefers-reduced-motion: reduce) { .burst, .pop { animation-duration: 0.01s; } }
 </style>

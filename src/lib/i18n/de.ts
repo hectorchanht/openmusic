@@ -88,6 +88,7 @@ const de: Dict = {
 	"search.stillChecking": "Langsamere Quellen werden noch geprüft…",
 	"search.noExact": "Kein exakter Treffer für „{q}“ – ähnlichste Ergebnisse:",
 	"search.artists": "Künstler",
+	"search.yourLibrary": "Your library",
 	"search.noMore": "Keine weiteren Ergebnisse.",
 	"search.resultsCount": "{n} Ergebnisse",
 	"search.recent": "Aktuelle Suchanfragen",

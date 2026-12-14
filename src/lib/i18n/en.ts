@@ -139,6 +139,7 @@ const en = {
 	"search.stillChecking": "Still checking slower sources…",
 	"search.noExact": "No exact match for “{q}” — closest results:",
 	"search.artists": "Artists",
+	"search.yourLibrary": "Your library",
 	"search.noMore": "No more results.",
 	"search.resultsCount": "{n} results",
 	"search.recent": "Recent searches",

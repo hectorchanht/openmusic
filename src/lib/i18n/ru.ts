@@ -88,6 +88,7 @@ const ru: Dict = {
 	"search.stillChecking": "Проверяем более медленные источники…",
 	"search.noExact": "Нет точного совпадения для «{q}» — ближайшие результаты:",
 	"search.artists": "Исполнители",
+	"search.yourLibrary": "Your library",
 	"search.noMore": "Больше никаких результатов.",
 	"search.resultsCount": "Результатов: {n}",
 	"search.recent": "Недавние поиски",

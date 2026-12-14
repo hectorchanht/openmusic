@@ -95,6 +95,7 @@ const zhHant: Dict = {
 	"search.stillChecking": "仍在查詢較慢的來源…",
 	"search.noExact": "沒有完全符合「{q}」的結果，以下為最接近的：",
 	"search.artists": "歌手",
+	"search.yourLibrary": "你嘅音樂庫",
 	"search.noMore": "沒有更多結果了。",
 	"search.resultsCount": "{n} 個結果",
 	"search.recent": "最近搜尋",

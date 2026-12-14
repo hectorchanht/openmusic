@@ -88,6 +88,7 @@ const id: Dict = {
 	"search.stillChecking": "Masih memeriksa sumber yang lebih lambat…",
 	"search.noExact": "Tidak ada hasil persis untuk “{q}” — hasil terdekat:",
 	"search.artists": "Artis",
+	"search.yourLibrary": "Your library",
 	"search.noMore": "Tidak ada hasil lagi.",
 	"search.resultsCount": "{n} hasil",
 	"search.recent": "Pencarian terkini",

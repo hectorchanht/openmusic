@@ -88,6 +88,7 @@ const it: Dict = {
 	"search.stillChecking": "Controllo ancora le fonti più lente…",
 	"search.noExact": "Nessuna corrispondenza esatta per “{q}”: risultati più vicini:",
 	"search.artists": "Artisti",
+	"search.yourLibrary": "Your library",
 	"search.noMore": "Niente più risultati.",
 	"search.resultsCount": "{n} risultati",
 	"search.recent": "Ricerche recenti",

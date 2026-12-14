@@ -88,6 +88,7 @@ const tr: Dict = {
 	"search.stillChecking": "Daha yavaş kaynaklar hâlâ kontrol ediliyor…",
 	"search.noExact": "“{q}” için tam eşleşme yok — en yakın sonuçlar:",
 	"search.artists": "Sanatçılar",
+	"search.yourLibrary": "Your library",
 	"search.noMore": "Başka sonuç yok.",
 	"search.resultsCount": "{n} sonuç",
 	"search.recent": "Son aramalar",

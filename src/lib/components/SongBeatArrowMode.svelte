@@ -86,6 +86,6 @@
 	.pop.good { color: var(--color-text-muted); }
 	.pop.miss { color: #e5484d; }
 	@keyframes burst { from { opacity: 1; transform: scale(0.8); } to { opacity: 0; transform: scale(1.25); } }
-	@keyframes popfade { 0% { opacity: 0; scale: 1.45; translate: 0 6px; } 12% { opacity: 1; scale: 1; translate: 0 0; } 55% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 0.96; translate: 0 -12px; } } }
+	@keyframes popfade { 0% { opacity: 0; scale: 1.45; translate: 0 6px; } 12% { opacity: 1; scale: 1; translate: 0 0; } 55% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 0.96; translate: 0 -12px; } }
 	@media (prefers-reduced-motion: reduce) { .burst, .pop { animation-duration: 0.01s; } }
 </style>

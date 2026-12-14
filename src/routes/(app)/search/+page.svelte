@@ -6,6 +6,7 @@
 	import { trackSearchMiss } from '$lib/analytics';
 	import { prewarmTrack } from '$lib/services/prewarm';
 	import { pinOwned } from '$lib/services/search-pin';
+	import { searchLocalLibrary, localSongKey } from '$lib/services/local-search';
 	import { getInputDraft, setInputDraft, SEARCH_DRAFT } from '$lib/services/input-drafts';
 	import { library } from '$lib/stores/library.svelte';
 	import { tokenizeQuery } from '$lib/services/score-context';
@@ -71,6 +72,16 @@
 	});
 	let queryInputEl = $state<HTMLInputElement | null>(null);
 	let results = $state<Track[]>([]);
+	// quick-261213-localsearch (Hector 2026-12-13): liked/downloaded matches render
+	// INSTANTLY from the on-device library as the user types — no submit, no network,
+	// works offline. Online results dedupe against them below.
+	let localResults = $derived(searchLocalLibrary(library.liked, library.downloads, q));
+	let displayResults = $derived.by(() => {
+		if (!localResults.length) return results;
+		const keys = new Set(localResults.map(localSongKey));
+		const uids = new Set(localResults.map((t) => t.uid));
+		return results.filter((t) => !uids.has(t.uid) && !keys.has(localSongKey(t)));
+	});
 	// SRCH-02 / COVER-02 cover resolution (the per-row lazyCover + the shared pickRowCover read
 	// over the reactive cover cache) now lives INSIDE SongRow — quick-260919-l9e — so this page no
 	// longer keeps a uid->url map of its own. The behaviour is unchanged: a cover resolved on any
@@ -466,7 +477,17 @@
 		// OFFL-03 / D-10: SHORT-CIRCUIT when offline — never enter the loading state / fire
 		// searchAll (which would hang on a dead network and strand a spinner). The inline offline
 		// state renders instead (gated on !online.isOnline in the markup). No redirect (D-09).
-		if (!online.isOnline) return;
+		if (!online.isOnline) {
+			// quick-261213-localsearch: offline is not a dead end — commit the query and
+			// let the local liked/downloaded section answer; no fetch, no spinner.
+			committedQ = kw;
+			activeQ = kw;
+			searched = true;
+			results = [];
+			searchHistory.add(kw);
+			queryInputEl?.blur();
+			return;
+		}
 		// quick-260927-dz0: write the committed query to the address bar as ?q=<term>, the write
 		// half of the dh5 deep link — a typed search is now reloadable and shareable. Written only
 		// once a search actually STARTS (past the empty + offline short-circuits), so the URL always
@@ -879,7 +900,7 @@
 
 <!-- OFFL-03 inline offline state: short-circuits the fetch (run() bails when offline) and
      promotes Downloads/Library. No redirect (D-09); reconnect lets the next search run. -->
-{#if !online.isOnline}
+{#if !online.isOnline && localResults.length === 0}
 	<div class="offline-state">
 		<p class="offline-title">{t('offline.title')}</p>
 		<p class="offline-body">{t('offline.body')}</p>
@@ -908,6 +929,21 @@
 	</li>
 {/snippet}
 
+{#if localResults.length}
+	<!-- quick-261213-localsearch: your library first, instantly, online or off. -->
+	<h2 class="artist-row-h local-h">{t('search.yourLibrary')}</h2>
+	<ul class="list">
+		{#each localResults as t (t.uid)}
+			<li class="row-line">
+				<div class="swipe-wrap">
+					<SwipeReveal />
+					<SongRow track={t} smartArtist showAlbumTag={false} onplay={() => player.tapPlay(t)} onrequestmenu={() => { menuTrack = t; menuOpen = true; }} />
+				</div>
+			</li>
+		{/each}
+	</ul>
+{/if}
+
 {#if view === 'skeleton'}
 	<!-- D-01: first-load skeleton. Gated on a dwell-floored flag (NOT raw `loading`/empty)
 	     so a D-04 cache HIT / fast settle can't collapse it below one paint frame.
@@ -916,7 +952,7 @@
 	<ul class="list">
 		{@render skeletonRows(6)}
 	</ul>
-{:else if view === 'empty' || view === 'empty-pending'}
+{:else if (view === 'empty' || view === 'empty-pending') && localResults.length === 0}
 	<div class="no-results">
 		<p class="no-results-title">{t('search.empty')}</p>
 		{#if view === 'empty-pending'}
@@ -957,7 +993,7 @@
 		</div>
 	{/if}
 	<ul class="list">
-		{#each results as t (t.uid)}
+		{#each displayResults as t (t.uid)}
 			<!-- quick-260910-qwt: the shared three-rung row cover read. It must sit directly under the
 			     {#each} — Svelte only allows {@const} as an immediate block child. -->
 			<li class="row-line">

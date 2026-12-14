@@ -88,6 +88,7 @@ const th: Dict = {
 	"search.stillChecking": "ยังตรวจสอบแหล่งที่ช้ากว่าอยู่…",
 	"search.noExact": "ไม่พบผลลัพธ์ที่ตรงกับ “{q}” — ผลลัพธ์ที่ใกล้เคียงที่สุด:",
 	"search.artists": "ศิลปิน",
+	"search.yourLibrary": "Your library",
 	"search.noMore": "ไม่มีผลลัพธ์อีกต่อไป",
 	"search.resultsCount": "{n} ผลลัพธ์",
 	"search.recent": "การค้นหาล่าสุด",

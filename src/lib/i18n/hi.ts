@@ -88,6 +88,7 @@ const hi: Dict = {
 	"search.stillChecking": "धीमे स्रोत अभी भी जाँचे जा रहे हैं…",
 	"search.noExact": "“{q}” का सटीक मिलान नहीं — सबसे नज़दीकी परिणाम:",
 	"search.artists": "कलाकार",
+	"search.yourLibrary": "Your library",
 	"search.noMore": "कोई और परिणाम नहीं.",
 	"search.resultsCount": "{n} परिणाम",
 	"search.recent": "हाल की खोजें",

@@ -88,6 +88,7 @@ const ar: Dict = {
 	"search.stillChecking": "ما زلنا نفحص المصادر الأبطأ…",
 	"search.noExact": "لا توجد نتيجة مطابقة تمامًا لـ «{q}» — أقرب النتائج:",
 	"search.artists": "الفنانون",
+	"search.yourLibrary": "Your library",
 	"search.noMore": "لا مزيد من النتائج.",
 	"search.resultsCount": "{n} نتيجة",
 	"search.recent": "عمليات البحث الأخيرة",

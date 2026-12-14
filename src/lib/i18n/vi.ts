@@ -88,6 +88,7 @@ const vi: Dict = {
 	"search.stillChecking": "Vẫn đang kiểm tra các nguồn chậm hơn…",
 	"search.noExact": "Không có kết quả khớp chính xác cho “{q}” — kết quả gần nhất:",
 	"search.artists": "Nghệ sĩ",
+	"search.yourLibrary": "Your library",
 	"search.noMore": "Không còn kết quả nữa.",
 	"search.resultsCount": "{n} kết quả",
 	"search.recent": "Tìm kiếm gần đây",
