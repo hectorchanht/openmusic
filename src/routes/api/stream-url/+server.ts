@@ -61,7 +61,17 @@ export const GET: RequestHandler = async ({ url, request }) => {
 		// Never 502/504: Cloudflare's edge replaces the body AND headers of any 502/504 from a
 		// Pages Function with its own "error code: 502" text page, so the JSON error would never
 		// reach the client. 503 passes through intact and fits "upstream didn't cooperate".
-		if (!location) return jsonResult({ error: 'no redirect' }, origin, 503);
+		if (!location) {
+			// quick-261214-snu: a 2xx with no Location is Meting's "no playable URL for THIS id"
+			// shape (unlicensed song — live 2026-12-14 id 186016 → 200 + empty body, while licensed
+			// ids still 307). A real per-song answer, so 404, NOT 5xx: apiFetch's circuit breaker
+			// counts every 5xx as an /api/* failure, and unlicensed songs must not trip it.
+			// The client treats any !ok as null either way (stream-url.ts → JBSou / proxy rescue).
+			if (upstream.status >= 200 && upstream.status < 300) {
+				return jsonResult({ error: 'unavailable' }, origin, 404);
+			}
+			return jsonResult({ error: `upstream ${upstream.status}` }, origin, 503);
+		}
 		// Mixed-content guard: Meting answers http:// — an https page must not attach it.
 		const final = location.startsWith('http://') ? `https://${location.slice(7)}` : location;
 		if (!final.startsWith('https://')) return jsonResult({ error: 'not https' }, origin, 503);

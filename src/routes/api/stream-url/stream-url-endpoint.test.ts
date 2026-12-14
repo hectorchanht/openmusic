@@ -84,8 +84,23 @@ describe('GET /api/stream-url', () => {
 		expect(res.status).toBe(400);
 	});
 
-	it('503s when the upstream does not redirect (no Location header)', async () => {
+	// quick-261214-snu: Meting answers 200 + EMPTY body (no Location) for a song Netease holds
+	// no licence for (live 2026-12-14: id 186016 晴天/周杰伦; licensed ids 347230/1974443814 still
+	// 302). That is a real per-song answer, not a pipe failure — it must NOT be a 5xx, because
+	// apiFetch's circuit breaker counts every 5xx as an /api/* failure (api-base.ts).
+	it('404 unavailable when the upstream answers 2xx without a Location (unlicensed song)', async () => {
 		stubUpstream(200, null);
+
+		const res = await GET(fakeGet({ source: 'netease', id: '186016' }) as never);
+		const body = (await res.json()) as { error?: string };
+
+		expect(res.status).toBe(404);
+		expect(body.error).toBe('unavailable');
+		expect(res.headers.get('cache-control')).toBe('no-store');
+	});
+
+	it('503s when the upstream itself fails (5xx/429, no Location)', async () => {
+		stubUpstream(429, null);
 
 		const res = await GET(fakeGet({ source: 'netease', id: '123' }) as never);
 		const body = (await res.json()) as { error?: string };
@@ -93,7 +108,7 @@ describe('GET /api/stream-url', () => {
 		// Never 502/504: Cloudflare's edge replaces the body AND headers of any 502/504 with
 		// its own text page — 503 carries the JSON error through intact.
 		expect(res.status).toBe(503);
-		expect(body.error).toBe('no redirect');
+		expect(body.error).toBe('upstream 429');
 	});
 
 	it('503s when the upstream fetch throws', async () => {
