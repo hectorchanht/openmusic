@@ -18,6 +18,7 @@
 //  - all state is PLAIN — this is a pure `.ts`, not a runes store; the UI never reads any of it.
 
 import { ensureTrackDetails } from '$lib/services/catalog';
+import { cacheSongBundle } from '$lib/services/song-cache';
 import { hasFreshAudioUrl } from '$lib/services/track-ready';
 import type { Track } from '$lib/sources/types';
 
@@ -47,6 +48,7 @@ export function prewarmTrack(track: Track | null | undefined): void {
 	// inline copy of the guard WITHOUT the age check, so it returned early on a url that was already
 	// dead and the prewarm silently did nothing — exactly the case prewarm exists to cover. Shared
 	// guard now, so it cannot drift from ensureTrackDetails again.
+	cacheSongBundle(track);
 	if (hasFreshAudioUrl(track)) return;
 	if (warmed.has(track.uid)) return;
 	if (warmed.size >= MAX_TRACKED_UIDS) warmed.clear();

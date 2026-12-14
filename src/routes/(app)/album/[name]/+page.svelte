@@ -8,6 +8,7 @@
 	import { Play, Download, Share2, Shuffle, Library, Wrench } from '@lucide/svelte';
 	import { player } from '$lib/stores/player.svelte';
 	import { library } from '$lib/stores/library.svelte';
+	import { searchLocalLibrary } from '$lib/services/local-search';
 	import { downloads } from '$lib/stores/downloads.svelte'; // openmusic-download-centre: THE one download-state reader
 	import { names } from '$lib/stores/names.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
@@ -81,6 +82,8 @@
 	// this album's "Download all" job under, so a remounted page finds the job it started.
 	const albumKey = $derived(`${name}|${albumArtist}|${albumDzId}|${albumMbid}`);
 
+	// quick-261213-offnav: your liked/downloaded songs from this album, offline-ready.
+	const localSongs = $derived(searchLocalLibrary(library.liked, library.downloads, name, 50).filter((t) => (t.album ?? '').toLowerCase() === name.toLowerCase()));
 	let tracks = $state<AlbumStub[]>([]);
 	let loading = $state(true);
 	let loadedFor = '';
@@ -690,6 +693,15 @@
 			</li>
 		{/each}
 	</ul>
+{:else if !online.isOnline && !tracks.length && localSongs.length}
+	<section>
+		<h2>{t('search.yourLibrary')}<span class="count">{localSongs.length}</span></h2>
+		<ul class="list">
+			{#each localSongs as track (track.uid)}
+				<li><SongRow {track} smartArtist onplay={() => player.tapPlay(track)} onrequestmenu={() => { menuTrack = track; menuOpen = true; }} /></li>
+			{/each}
+		</ul>
+	</section>
 {:else if !online.isOnline && !tracks.length}
 	<!-- OFFL-03 inline offline state: the tracklist fetch short-circuits when offline (no stuck
 	     skeleton). Promote Downloads/Library; no redirect (D-09). Takes precedence over the

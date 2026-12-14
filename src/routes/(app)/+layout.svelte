@@ -8,6 +8,7 @@
 	import { House, Search, Library, Settings, Heart, ListMusic, Download, Users, Clock, Radio, BookHeadphones, RefreshCw } from '@lucide/svelte';
 	import { player, SKIP_REASON_KEY } from '$lib/stores/player.svelte';
 	import { library } from '$lib/stores/library.svelte';
+	import { cacheLibraryBundles } from '$lib/services/song-cache';
 	import { settings } from '$lib/stores/settings.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { support } from '$lib/stores/support.svelte';
@@ -281,6 +282,9 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 
 	onMount(() => {
 		library.load();
+		// quick-261213-songcache: idle-cache per-song bundles for liked/downloaded songs
+		// so their menu actions + NP tabs work offline before first open.
+		cacheLibraryBundles([...library.downloads, ...library.liked]);
 		settings.load();
 		// quick-261122-pseudo: one session_start per app boot — retention is DERIVED from the
 		// pseudo_id's active days, never a separate tracking mechanism. No-op until
