@@ -109,8 +109,20 @@ function analyzeInWorker(samples: Float32Array): Promise<AudioFeatures> {
 const cache = new Map<string, Promise<AudioFeatures | null>>();
 const CACHE_MAX = 4;
 
-/** Session-cached features for a track. Never throws: null = analysis unavailable. */
-export function loadFeatures(key: string, urls: string[]): Promise<AudioFeatures | null> {
+/** quick-261213-dynamic (Hector 2026-12-13: "can it be faster to be playable, dynamic
+ *  loading not preloading?"): the head of the song is analysed first and handed over as
+ *  partial features, so the game is playable on a real audio chart while the rest of the
+ *  song finishes analysing behind it. The full features then splice in (NpGame). */
+export const PARTIAL_HEAD_SEC = 45;
+
+/** Session-cached features for a track. Never throws: null = analysis unavailable.
+ *  `onPartial` receives head-only features (onsets within PARTIAL_HEAD_SEC, full duration)
+ *  as soon as they exist; the promise still resolves with the complete features. */
+export function loadFeatures(
+	key: string,
+	urls: string[],
+	onPartial?: (f: AudioFeatures) => void
+): Promise<AudioFeatures | null> {
 	const hit = cache.get(key);
 	if (hit) return hit;
 	const ctl = new AbortController();
@@ -122,6 +134,18 @@ export function loadFeatures(key: string, urls: string[]): Promise<AudioFeatures
 			if (!bytes || ctl.signal.aborted) return null;
 			const samples = await decode(bytes);
 			if (!samples || ctl.signal.aborted) return null;
+			// Dynamic loading: head first (playable), full song behind it. A song that fits
+			// in the head window skips the partial — the full pass IS the head pass.
+			if (onPartial && samples.length > PARTIAL_HEAD_SEC * ANALYSIS_RATE * 1.2) {
+				try {
+					const head = await analyzeInWorker(samples.slice(0, PARTIAL_HEAD_SEC * ANALYSIS_RATE));
+					if (!ctl.signal.aborted && head.onsets.length > 0) {
+						onPartial({ ...head, duration: samples.length / ANALYSIS_RATE });
+					}
+				} catch {
+					/* partial is an optimisation; the full pass below is the truth */
+				}
+			}
 			const f = await Promise.race([
 				analyzeInWorker(samples),
 				new Promise<null>((r) => ctl.signal.addEventListener('abort', () => r(null)))

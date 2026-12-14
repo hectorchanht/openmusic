@@ -27,6 +27,8 @@
 //  - This module adds NO secret, NO npm dependency, and NEVER decides CORS — it only builds
 //    the URL. CORS allow-listing lives server-side in hooks.server.ts + proxy/http.ts.
 
+import { THROTTLE_HEADER } from '../proxy/upstream-throttle';
+
 /**
  * Resolve an own-origin `/api/*` path against the configured API base.
  *
@@ -158,6 +160,23 @@ function recordFailure(): void {
 	}
 }
 
+/**
+ * openmusic-gdnetease-cf-edge-429: one breaker classification for every answered fetch.
+ * A 429 our edge marked with THROTTLE_HEADER means one upstream rate-limits Cloudflare's shared
+ * Worker egress (gdstudio → CF error 1015): the proxy is alive and answered, so it must NOT count
+ * toward tripping the breaker — that would fast-reject EVERY /api/* for 10 s because ONE source is
+ * throttled. It is not a success either (the source is not healthy). Neutral; but if it was the
+ * half-open probe, free the probe slot so a real request can decide next.
+ */
+function classifyForBreaker(resp: Response): void {
+	if (resp.status === 429 && resp.headers.get(THROTTLE_HEADER) === '1') {
+		if (halfOpenProbeInFlight) halfOpenProbeInFlight = false;
+		return;
+	}
+	if (resp.status >= 500 || resp.status === 429) recordFailure();
+	else recordSuccess();
+}
+
 /** Fast-reject error while the breaker is OPEN. Named AbortError so the supersede-aware callers treat
  *  it as a transient cancel (they already degrade gracefully) rather than a hard contract failure. */
 function circuitOpenError(): DOMException {
@@ -282,9 +301,9 @@ async function governedFetch(url: string, init: RequestInit | undefined): Promis
 			// through apiFetch would recurse infinitely. The ONE legitimate raw /api fetch on the client.
 			const resp = await fetch(url, { ...(init ?? {}), signal: timeout.signal });
 			// Classify for the breaker: a 5xx/429 is an upstream failure worth backing off; a 2xx/3xx/4xx
-			// is a real answer (the upstream is alive) → success closes/keeps the breaker closed.
-			if (resp.status >= 500 || resp.status === 429) recordFailure();
-			else recordSuccess();
+			// is a real answer (the upstream is alive) → success closes/keeps the breaker closed. A 429
+			// our edge MARKED as an upstream throttle is neutral (classifyForBreaker).
+			classifyForBreaker(resp);
 			return resp;
 		} catch (err) {
 			// A caller-abort (supersede) is an EXPECTED healthy cancel — NEUTRAL: it neither counts
@@ -345,8 +364,7 @@ async function priorityFetch(url: string, init: RequestInit | undefined): Promis
 	}
 	try {
 		const resp = await fetch(url, { ...(init ?? {}), signal: timeout.signal });
-		if (resp.status >= 500 || resp.status === 429) recordFailure();
-		else recordSuccess();
+		classifyForBreaker(resp);
 		return resp;
 	} catch (err) {
 		// A caller-abort is an expected healthy cancel — neutral, like governedFetch.

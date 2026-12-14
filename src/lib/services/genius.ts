@@ -49,7 +49,7 @@ export interface GeniusSong {
  */
 export type GeniusResult =
 	| { status: 'ok'; song: GeniusSong; referents: GeniusReferent[]; searchUrl: string }
-	| { status: 'not-found' | 'unconfigured' | 'error'; searchUrl: string };
+	| { status: 'not-found' | 'unconfigured' | 'error'; searchUrl: string; upstream?: number };
 
 /** genius.com search page for a song — safe to link at all times (no API, no token). */
 export function geniusSearchUrl(artist: string, title: string): string {

@@ -395,6 +395,9 @@ class Player {
 	private nsProbeUid: string | null = null;
 	private nsRetrying = false;
 	private nsRetryTimer: ReturnType<typeof setTimeout> | null = null;
+	/** Auto-dismiss for the retrying notice. Held so a re-entry re-arms it: an older timer
+	 *  still running would otherwise dismiss the NEW notice early (it matches on content). */
+	private nsRetryNoticeTimer: ReturnType<typeof setTimeout> | null = null;
 	/**
 	 * ADAPTIVE PRE-BUFFER state (quick-261116-prebuf, Car Mode plan Phase 2, Q7/Q15).
 	 * All PLAIN fields, same discipline as the never-stop state above.
@@ -7591,7 +7594,9 @@ class Player {
 		logAction('neverstop.retrying.start', {});
 		this.syncTruth(); // PLAY-TRUTH: nothing is sounding while we wait — ▶ everywhere
 		this.notice = { kind: 'never-stop', msg: 'toast.playbackRetrying' };
-		setTimeout(() => {
+		if (this.nsRetryNoticeTimer) clearTimeout(this.nsRetryNoticeTimer);
+		this.nsRetryNoticeTimer = setTimeout(() => {
+			this.nsRetryNoticeTimer = null;
 			if (this.notice?.kind === 'never-stop' && this.notice.msg === 'toast.playbackRetrying')
 				this.notice = null;
 		}, Player.SKIP_BURST_WINDOW_MS);

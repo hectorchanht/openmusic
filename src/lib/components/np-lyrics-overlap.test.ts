@@ -133,3 +133,36 @@ describe('NP-LYRICS-OVERLAP — lyrics never share a rect with cover/transport; 
 		});
 	}
 });
+
+describe('re-centre after layout changes (quick-261213-recenter)', () => {
+	it('anchor reads every height-affecting translation setting', () => {
+		for (const dep of [
+			'settings.lyricsLang',
+			'settings.translateMode',
+			'settings.lyricsHideParenLines',
+			'settings.lyricsHideParenTranslation',
+			'settings.lyricsFurigana',
+			'translated.length'
+		]) {
+			expect(lyr).toContain(`void ${dep};`);
+		}
+	});
+	it('a ResizeObserver re-anchors on lyrics/panel height change (the class, not toggles)', () => {
+		expect(lyr).toContain('new ResizeObserver');
+		expect(lyr).toContain('ro.observe(root)');
+		expect(lyr).toContain("root.closest('.panel')");
+		expect(lyr).toContain('document.fonts.ready');
+	});
+});
+
+describe('lyrics offset title toggle + one-click reset (quick-261213-offsettitle)', () => {
+	it('lyrics tab carries its own always-visible timing title toggle', () => {
+		expect(lyr).toContain('class="sync-title"');
+		expect(lyr).toContain('onclick={toggleLyricSyncOpen}');
+		expect(lyr).toContain('aria-expanded={lyricSyncOpen()}');
+	});
+	it('sync row has an explicit reset button, not only the readout tap', () => {
+		expect(lyr).toContain('class="reset" onclick={resetOffset}');
+		expect(lyr).toContain("t('lyrics.offsetResetButton')");
+	});
+});

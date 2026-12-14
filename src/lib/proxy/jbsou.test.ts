@@ -8,6 +8,11 @@ import {
 	__resetJbsouSession,
 	type JbsouRow
 } from './jbsou';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
+
+// Code under test waits on real setTimeout (retry backoff / settle delays); run those virtually so
+// full-run load cannot push a test past the 5 s budget.
+useAutoAdvancingTimers();
 
 // Fixture shapes captured live from the VM probe 2026-11-01 (values trimmed; the cookie
 // token is a fake stand-in — the real one is a per-visit challenge, never stored).

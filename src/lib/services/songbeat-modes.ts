@@ -28,8 +28,11 @@
 //     instrument lane; holds are drumrolls. The entry mode (fewest decisions).
 //   · 'lane'  — DJMax/Beatmania-family: 4–6 falling lanes (by difficulty) + holds.
 //   · 'arrow' — DDR-family: four direction arrows rising to the receptors + freezes.
-// Later: moving judge line (Arcaea/Phigros), ring (Maimai). 'classic' = the existing 2×2
-// pads + skins family, and stays the default.
+// quick-261213-industry (Hector 2026-12-13: "like industry music games — single press, hold,
+// drag, move around the bar as the track changes; playable and enjoyable, beat accurate,
+// perfect detection good, UIUX great"): the LANE mode is the flagship default — falling
+// notes with tap + hold + DRAG (slide) notes in one chart, and the judge BAR moves/tilts
+// as the track's sections change (Phigros-family). 'classic' pads stay one tap away.
 //
 // Judgment windows: every mode uses the core's windows (±70/130/200ms), which sit
 // between osu! OD4 and OD5 and match Cytus's ±70ms perfect band, so the shared score
@@ -59,18 +62,19 @@ export interface GameModeDef {
 	labelKey: TranslationKey;
 }
 
-/** Shipped modes in picker order. 'classic' is first and the default forever — a user
- *  who never opens the picker keeps the pads exactly (simple default, opt-in detail). */
+/** Shipped modes in picker order. 'lane' is first and the default (quick-261213-industry):
+ *  the industry falling-notes game is what a first-time player meets. A saved mode choice
+ *  always wins over the default. */
 export const GAME_MODES: readonly GameModeDef[] = [
+	{ id: 'lane', labelKey: 'songbeat.mode.lane' },
 	{ id: 'classic', labelKey: 'songbeat.mode.classic' },
 	{ id: 'circle', labelKey: 'songbeat.mode.circle' },
 	{ id: 'scan', labelKey: 'songbeat.mode.scan' },
 	{ id: 'taiko', labelKey: 'songbeat.mode.taiko' },
-	{ id: 'lane', labelKey: 'songbeat.mode.lane' },
 	{ id: 'arrow', labelKey: 'songbeat.mode.arrow' }
 ];
 
-export const DEFAULT_GAME_MODE: GameModeId = 'classic';
+export const DEFAULT_GAME_MODE: GameModeId = 'lane';
 
 /** Own key — the core's settings record is not touched by the mode layer. */
 export const GAME_MODE_KEY = 'openmusic:songbeat:mode:v1';
@@ -409,7 +413,10 @@ export interface LaneObject {
 	index: number;
 	t: number;
 	dur: number;
-	kind: 'tap' | 'hold';
+	kind: 'tap' | 'hold' | 'drag';
+	/** Drag (slide) notes: the column the note slides FROM as it falls; `lane` is where it
+	 *  lands and is judged. The player drags across columns (or presses the landing column). */
+	fromLane?: number;
 	/** Mode lane: Taiko 0 = don (red, inner) / 1 = ka (blue, outer); Lane 0..n−1 left→right;
 	 *  Arrow 0 ← · 1 ↓ · 2 ↑ · 3 → (the DDR order). */
 	lane: number;
@@ -418,6 +425,9 @@ export interface LaneObject {
 export interface LaneLayout {
 	mode: LaneModeId;
 	lanes: number;
+	/** quick-261213-industry: judge-bar keyframes (lane mode) — the bar moves/tilts as the
+	 *  track's sections change. y = share of field height, tilt = degrees. */
+	bar?: { t: number; y: number; tilt: number }[];
 	/** Seconds either side of the note time inside which a press can take it. Never wider
 	 *  than the core GOOD window, so a press laneTarget accepts is always a core hit. */
 	acceptWindow: number;
@@ -498,7 +508,61 @@ export function laneLayout(chart: Chart, difficulty: Difficulty, songHash: strin
 	const lanes = laneCount(difficulty);
 	const rand = mulberry32(chartSeed(songHash, difficulty) ^ 0x1a4e5);
 	const prefer = chart.notes.map((n) => Math.floor(((n.lane % 4) + rand()) * (lanes / 4)));
-	return { mode: 'lane', lanes, acceptWindow: WINDOW_GOOD, objects: toObjects(chart, assignLanes(chart, lanes, (i) => prefer[i])) };
+	const assigned = assignLanes(chart, lanes, (i) => prefer[i]);
+	const objects = toObjects(chart, assigned);
+	// Drag (slide) notes: a melody tap that MOVES to a different column from the previous
+	// melody note becomes a slide — the note visibly travels across as it falls and the
+	// player drags with it. Density-guarded (one per 2s) and never on a line anchor, so
+	// the chart stays readable; judgment is the core's, at the landing column + time.
+	let prevMelody = -1;
+	let lastDragT = -Infinity;
+	for (let i = 0; i < chart.notes.length; i++) {
+		const n = chart.notes[i];
+		const melody = n.lane % 4 >= 2;
+		if (melody && n.type === 'tap' && !n.anchor && prevMelody >= 0) {
+			const gap = n.t - chart.notes[prevMelody].t;
+			if (gap >= 0.18 && gap <= 1.5 && assigned[i] !== assigned[prevMelody] && n.t - lastDragT >= 2) {
+				objects[i] = { ...objects[i], kind: 'drag', fromLane: assigned[prevMelody] };
+				lastDragT = n.t;
+			}
+		}
+		if (melody) prevMelody = i;
+	}
+	// Judge-bar keyframes from section changes: each new section re-seats the bar (height +
+	// tilt cycle), so the bar moves around as the track changes. No sections (lyric-est /
+	// grid charts) → one resting keyframe, bar still.
+	const BAR_Y = [0.86, 0.8, 0.9, 0.83];
+	const BAR_TILT = [0, -3, 2.5, -2];
+	const bar: { t: number; y: number; tilt: number }[] = [{ t: 0, y: BAR_Y[0], tilt: 0 }];
+	let seenSection = chart.notes[0]?.section ?? 0;
+	for (const n of chart.notes) {
+		const sec = n.section ?? seenSection;
+		if (sec !== seenSection) {
+			seenSection = sec;
+			bar.push({ t: n.t, y: BAR_Y[((sec % 4) + 4) % 4], tilt: BAR_TILT[((sec % 4) + 4) % 4] });
+		}
+	}
+	return { mode: 'lane', lanes, acceptWindow: WINDOW_GOOD, objects, bar };
+}
+
+/** Judge-bar position at song time t: smoothstep between keyframes over the 1.5s before
+ *  each section change, so the bar glides to its new seat and is settled when notes land. */
+export function barStateAt(layout: LaneLayout, t: number): { y: number; tilt: number } {
+	const bar = layout.bar;
+	if (!bar || bar.length === 0) return { y: 0.86, tilt: 0 };
+	let cur = bar[0];
+	for (let i = 1; i < bar.length; i++) {
+		const next = bar[i];
+		if (t < next.t - 1.5) break;
+		if (t >= next.t) {
+			cur = next;
+			continue;
+		}
+		const u = (t - (next.t - 1.5)) / 1.5;
+		const e = u * u * (3 - 2 * u);
+		return { y: cur.y + (next.y - cur.y) * e, tilt: cur.tilt + (next.tilt - cur.tilt) * e };
+	}
+	return { y: cur.y, tilt: cur.tilt };
 }
 
 /** Arrow (DDR): four arrows. The instrument lane picks the arrow through a rotation that

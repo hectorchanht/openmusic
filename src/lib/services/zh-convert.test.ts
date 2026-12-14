@@ -10,6 +10,10 @@ import {
 	warmScript,
 	lockScriptSync
 } from './zh-convert';
+import { warmModuleGraph } from '$lib/testing/warm-imports';
+
+// Tests here import after vi.resetModules(); transform that graph once, outside the 5 s test budget.
+warmModuleGraph(() => import('./zh-convert'));
 
 // Pure/node tests (no jsdom, no $app/environment mock, no localStorage): zh-convert is a pure
 // service whose only side effect is a dynamic import() of the tongwen s2t dict, which Vitest

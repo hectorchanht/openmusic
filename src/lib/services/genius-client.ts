@@ -31,9 +31,11 @@ export function loadMeanings(
 		}
 	})();
 	memo.set(key, p);
-	// Errors are not memoised — the next open retries.
+	// Errors are not memoised — the next open retries. Neither is `unconfigured`
+	// (quick-261213-geniusshow): the token may be provisioned mid-session, and a memoised
+	// unconfigured would keep the pane empty until reload even after it lands.
 	void p.then((r) => {
-		if (r.status === 'error') memo.delete(key);
+		if (r.status === 'error' || r.status === 'unconfigured') memo.delete(key);
 	});
 	return p;
 }

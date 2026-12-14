@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { makeUid, type SourceId, type Track } from '$lib/sources/types';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
+
+// Code under test waits on real setTimeout (retry backoff / settle delays); run those virtually so
+// full-run load cannot push a test past the 5 s budget.
+useAutoAdvancingTimers();
 
 // quick-261101-ring1 — REGRESSION for the 2026-11-01 live incident (Hector): playing
 // 陳百強's 偏偏喜歡你 auto-adopted suyin's 偏偏喜歡你（48秒鈴聲版） — a 48-second RINGTONE —

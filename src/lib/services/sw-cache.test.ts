@@ -64,3 +64,29 @@ describe('cacheNameFor', () => {
 		expect(cacheNameFor('abc123')).not.toBe(cacheNameFor('def456'));
 	});
 });
+
+import { isNavigationRequest, SHELL_PATH } from './sw-cache';
+describe('offline navigation fallback (quick-261213-offnav)', () => {
+	it('only document navigations fall back to the shell', () => {
+		expect(isNavigationRequest({ mode: 'navigate' })).toBe(true);
+		expect(isNavigationRequest({ destination: 'document' })).toBe(true);
+		expect(isNavigationRequest({ mode: 'cors', destination: 'script' })).toBe(false);
+		expect(isNavigationRequest({})).toBe(false);
+		expect(SHELL_PATH).toBe('/');
+	});
+});
+
+import { apiCachePolicy } from './sw-cache';
+describe('cache-everything policy (quick-261213-cacheall)', () => {
+	const o = 'https://openmusic.lol';
+	it('metadata GETs are SWR, identity/signed/telemetry never cached', () => {
+		expect(apiCachePolicy(new URL(o + '/api/lastfm?x=1'), { method: 'GET' }, o)).toBe('swr');
+		expect(apiCachePolicy(new URL(o + '/api/lyrics?x=1'), { method: 'GET' }, o)).toBe('swr');
+		expect(apiCachePolicy(new URL(o + '/api/genius?x=1'), { method: 'GET' }, o)).toBe('swr');
+		for (const p of ['/api/auth/session', '/api/me', '/api/resolve', '/api/stream-url', '/api/diag/x', '/api/analytics']) {
+			expect(apiCachePolicy(new URL(o + p), { method: 'GET' }, o), p).toBe('bypass');
+		}
+		expect(apiCachePolicy(new URL(o + '/api/lastfm'), { method: 'POST' }, o)).toBe('bypass');
+		expect(apiCachePolicy(new URL('https://cdn.example/x'), { method: 'GET' }, o)).toBe('bypass');
+	});
+});

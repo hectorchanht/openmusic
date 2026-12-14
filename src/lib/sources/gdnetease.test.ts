@@ -167,3 +167,20 @@ describe('gdnetease health gate (gdnetease-health wiring)', () => {
 		expect(gdneteaseHealth.isGated()).toBe(false);
 	});
 });
+
+// openmusic-gdnetease-cf-edge-429: the edge answers a marked 429 when gdstudio throttles Worker
+// egress. Resolve must hand the song to cross-source fallback (audioUrl null, not loaded) and the
+// lyric leg must never parse the throttle body as lyrics.
+describe('gdnetease.resolve — edge-marked 429 (upstream throttle)', () => {
+	it('leaves the track unresolved (next source) and keeps lrc null', async () => {
+		const { THROTTLE_HEADER } = await import('../proxy/upstream-throttle');
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => new Response('error code: 1015', { status: 429, headers: { [THROTTLE_HEADER]: '1' } }))
+		);
+		const out = await gdnetease.resolve(stubTrack(), ac.signal);
+		expect(out.audioUrl).toBeNull();
+		expect(out.detailsLoaded).toBe(false);
+		expect(out.lrc).toBeNull();
+	});
+});

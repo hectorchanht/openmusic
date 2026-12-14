@@ -3,6 +3,11 @@ import { resolveTrackRecord } from './track-resolve';
 import { getTrackRecord } from './track-record';
 import { setCachedCover, setCrowdCoverByName, getCachedCover } from './cover-cache';
 import { makeUid, type Track } from '$lib/sources/types';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
+
+// Code under test waits on real setTimeout (retry backoff / settle delays); run those virtually so
+// full-run load cannot push a test past the 5 s budget.
+useAutoAdvancingTimers();
 
 // track-resolve (quick-261121-canon, brief §2.2) — the ONE TrackRecord resolver. Pinned
 // here: the local-feeder merge (cache + crowd, crowd outranks auto), the write-through of

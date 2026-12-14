@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { corsHeaders, fetchWithHeadDeadline } from './http';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
+
+// Settle waits / deadlines run on setTimeout; run those virtually so full-run load cannot push a
+// test past the 5 s budget.
+useAutoAdvancingTimers();
 
 describe('corsHeaders (T-01-02 — never an open relay)', () => {
 	it('echoes an allowed own-origin, never `*`', () => {

@@ -2,6 +2,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { MENU_ACTION_GATE, MENU_STATES, silentCells } from './track-menu-action-gate';
 import { MENU_ACTIONS } from '$lib/services/track-menu-order';
+import { warmModuleGraph } from '$lib/testing/warm-imports';
+
+// Tests here import after vi.resetModules(); transform that graph once, outside the 5 s test budget.
+warmModuleGraph(() => import('$lib/stores/overlays.svelte'));
 
 // quick-261201-sharegate — MENU-GATE: the automated TrackMenu action gate (Hector 2026-11-23:
 // "fix and gate with code on all menu function automatically"). Registered in package.json

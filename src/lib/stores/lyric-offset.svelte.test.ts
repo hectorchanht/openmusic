@@ -155,9 +155,9 @@ describe('lyric-offset store (quick-260926-mis)', () => {
 	const posts = (f: ReturnType<typeof vi.fn>) =>
 		f.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method === 'POST');
 
-	it('effective precedence: local > shared > 0, and an explicit local 0 beats shared', async () => {
+	it('effective precedence: local > shared > -0.5s preset, and an explicit local 0 beats shared', async () => {
 		sharedFetch(1.5);
-		expect(getEffectiveLyricOffset(UID)).toBe(0);
+		expect(getEffectiveLyricOffset(UID)).toBe(-0.5); // quick-261213-lyrpreset: global preset
 		expect(isSharedLyricOffset(UID)).toBe(false);
 		await ensureSharedLyricOffset(UID, LRC);
 		expect(getEffectiveLyricOffset(UID)).toBe(1.5);
@@ -278,7 +278,7 @@ describe('lyric-offset store (quick-260926-mis)', () => {
 		expect(posts(f)).toHaveLength(2);
 	});
 
-	it('reset: local → back to shared; shared-only → explicit 0 opt-out; nothing → no-op', async () => {
+	it('reset: local → back to shared; shared-only → explicit preset opt-out; nothing → no-op', async () => {
 		sharedFetch(1.5);
 		await ensureSharedLyricOffset(UID, LRC);
 		setLyricOffset(UID, 2);
@@ -288,14 +288,14 @@ describe('lyric-offset store (quick-260926-mis)', () => {
 		expect(isSharedLyricOffset(UID)).toBe(true);
 
 		resetLyricOffset(UID);
-		expect(JSON.parse(store.getItem(KEY) as string)).toEqual({ [UID]: 0 });
-		expect(getEffectiveLyricOffset(UID)).toBe(0);
+		expect(JSON.parse(store.getItem(KEY) as string)).toEqual({ [UID]: -0.5 });
+		expect(getEffectiveLyricOffset(UID)).toBe(-0.5);
 		expect(isSharedLyricOffset(UID)).toBe(false);
 
 		const before = lyricOffsetVersion();
 		resetLyricOffset('qq:none');
 		expect(lyricOffsetVersion()).toBe(before);
-		expect(JSON.parse(store.getItem(KEY) as string)).toEqual({ [UID]: 0 });
+		expect(JSON.parse(store.getItem(KEY) as string)).toEqual({ [UID]: -0.5 });
 	});
 
 	// Nested so it reuses the MemStorage beforeEach. The flag is module state shared across tests, so

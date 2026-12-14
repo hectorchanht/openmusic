@@ -36,10 +36,13 @@ export const DIFFICULTIES: readonly Difficulty[] = ['relaxed', 'standard', 'feve
 /** Greedy thinning floor: a fill/break candidate survives only if it lands at least
  *  this long after the last kept note. Anchors are exempt (never thinned). */
 export const MIN_INTERVAL: Record<Difficulty, number> = {
-	relaxed: 0.45,
-	standard: 0.3,
-	fever: 0.21,
-	hell: 0.15
+	relaxed: 0.42,
+	standard: 0.26,
+	fever: 0.17,
+	// quick-261213-density (Hector 2026-12-13: even the highest difficulty is too easy,
+	// make it denser): hell at 0.11s ≈ 16th-note streams at ~135 BPM — industry expert
+	// density. The old 0.15 floor, loudness-scaled up to 3x, played like a normal chart.
+	hell: 0.11
 };
 
 // quick-261210-sbtime: v2 — hits sit at each sung unit's ONSET (from the shared character
@@ -314,10 +317,77 @@ export const AUDIO_SILENCE = 0.08;
 /** Lyric line starts snap to an onset within this many seconds. */
 export const LYRIC_SNAP_SEC = 0.25;
 
-/** Loudness-scaled thinning floor: loud = the difficulty floor, silence-adjacent = 3×. */
+/** Loudness-scaled thinning floor: loud = the difficulty floor, quiet stretches thin out.
+ *  The quiet multiplier shrinks with difficulty (quick-261213-density): relaxed verses
+ *  breathe at 3x, hell stays dense even in quieter passages at 1.6x. */
 export function audioMinInterval(difficulty: Difficulty, loud: number): number {
 	const l = loud < 0 ? 0 : loud > 1 ? 1 : loud;
-	return MIN_INTERVAL[difficulty] * (1 + 2 * (1 - l));
+	const quietK = difficulty === 'hell' ? 0.6 : difficulty === 'fever' ? 1.2 : difficulty === 'standard' ? 2.2 : 2.4;
+	return MIN_INTERVAL[difficulty] * (1 + quietK * (1 - l));
+}
+
+// ---- beat grid (quick-261213-beatgrid, Hector 2026-12-13: "if it is not accurate, people
+// will just think it is broken") ----
+// Industry charts sit ON a beat grid; raw spectral-flux onsets jitter ±20-50 ms around the
+// beat (attack shape, mix, hop quantisation), so un-snapped notes feel drunk even when the
+// detection is right. Estimate tempo+phase from the onsets themselves (weighted circular
+// mean per candidate period, log-normal prior centred on 120 BPM), then snap kept notes to
+// the 16th-note subdivision when they land within 40 ms of it. Gated on fit confidence:
+// rubato / free-time songs keep their raw onsets — a wrong grid is worse than none.
+export interface BeatGrid {
+	/** Seconds per beat. */
+	period: number;
+	/** Time of a beat (mod period). */
+	phase: number;
+	/** 0..1 — share of onset strength within 40 ms of the 8th-note grid. */
+	confidence: number;
+}
+
+export function estimateBeatGrid(onsets: readonly { t: number; strength: number }[]): BeatGrid | null {
+	if (onsets.length < 16) return null;
+	const span = onsets[onsets.length - 1].t - onsets[0].t;
+	if (span < 20) return null;
+	const totalW = onsets.reduce((a, o) => a + Math.max(0.05, o.strength), 0);
+	let best: { period: number; phase: number; score: number } | null = null;
+	for (let period = 0.32; period <= 1.001; period += 0.002) {
+		let re = 0;
+		let im = 0;
+		for (const o of onsets) {
+			const w = Math.max(0.05, o.strength);
+			const th = (2 * Math.PI * o.t) / period;
+			re += w * Math.cos(th);
+			im += w * Math.sin(th);
+		}
+		const r = Math.hypot(re, im) / totalW; // phase coherence 0..1
+		// Prior: most pop/hip-hop sits 85-150 BPM; penalise octave-away periods.
+		const prior = Math.exp(-0.5 * Math.pow(Math.log2(period / 0.5) / 0.55, 2));
+		const score = r * (0.55 + 0.45 * prior);
+		if (!best || score > best.score) {
+			let phase = (Math.atan2(im, re) / (2 * Math.PI)) * period;
+			phase = ((phase % period) + period) % period;
+			best = { period, phase, score };
+		}
+	}
+	if (!best) return null;
+	// Confidence is measured at the 8TH-note grid, not the 16th we snap to: at 16ths a
+	// random onset is already within 45 ms of some grid point ~78% of the time, so that
+	// share proves nothing. At 8ths chance is ~36%; a real grid fits most of the strength.
+	const sub = best.period / 2;
+	let onGrid = 0;
+	for (const o of onsets) {
+		const k = Math.round((o.t - best.phase) / sub);
+		if (Math.abs(o.t - (best.phase + k * sub)) <= 0.04) onGrid += Math.max(0.05, o.strength);
+	}
+	const confidence = onGrid / totalW;
+	if (confidence < 0.6) return null;
+	return { period: best.period, phase: best.phase, confidence };
+}
+
+/** Snap a time to the grid's 16th subdivision when within 40 ms; else leave it raw. */
+export function snapToBeatGrid(t: number, grid: BeatGrid): number {
+	const sub = grid.period / 4;
+	const snapped = grid.phase + Math.round((t - grid.phase) / sub) * sub;
+	return Math.abs(snapped - t) <= 0.04 ? Math.round(snapped * 1000) / 1000 : t;
 }
 
 interface AudioCand {
@@ -431,6 +501,18 @@ function generateAudioChart(
 	}
 	kept.sort((a, b) => a.t - b.t);
 
+	// Beat-grid snap (quick-261213-beatgrid): notes land on the musical grid the player
+	// hears, not on detector jitter. Collisions created by snapping keep the anchor /
+	// stronger hit — never a surprise chord the music did not play.
+	const grid = estimateBeatGrid(onsets);
+	if (grid) {
+		for (const c of kept) c.t = snapToBeatGrid(c.t, grid);
+		kept.sort((a, b) => a.t - b.t || Number(b.anchor) - Number(a.anchor) || b.strength - a.strength);
+		for (let i = kept.length - 1; i > 0; i--) {
+			if (Math.abs(kept[i].t - kept[i - 1].t) < 0.001 && kept[i].voice === kept[i - 1].voice) kept.splice(i, 1);
+		}
+	}
+
 	// Pitch → height (dimension 3): song-relative between the 10th and 90th percentile.
 	const pitches = kept.map((c) => c.pitch).filter((p): p is number => p !== null).sort((a, b) => a - b);
 	const pLo = pitches.length ? pitches[Math.floor(0.1 * (pitches.length - 1))] : 0;
@@ -481,9 +563,14 @@ function generateAudioChart(
 			section: sectionAt(f, c.t)
 		});
 		if (c.hold) laneFreeAt[placed] = c.t + c.dur + 0.25;
-		// Fever/Hell doubles: anchors only (§4.1.6's rule), and only where the music is at
-		// its loudest AND hits hardest — a phase change or a sung entry on a big hit.
-		if ((difficulty === 'fever' || difficulty === 'hell') && c.anchor && !c.hold && c.strength >= 0.85 && c.loud >= 0.7) {
+		// Fever/Hell doubles (chords): where the music hits hardest. Fever keeps anchors
+		// only; hell (quick-261213-density) also chords the strongest non-anchor hits —
+		// two-hand hits are core expert-chart vocabulary.
+		if (
+			!c.hold &&
+			((difficulty === 'fever' && c.anchor && c.strength >= 0.8 && c.loud >= 0.65) ||
+				(difficulty === 'hell' && c.strength >= 0.85 && c.loud >= 0.7 && (c.anchor || c.strength >= 0.92)))
+		) {
 			const l2 = placed === 0 ? 1 : 0;
 			if (c.t >= laneFreeAt[l2]) notes.push({ ...notes[notes.length - 1], lane: l2 });
 		}
@@ -701,6 +788,19 @@ export interface Run {
 	/** quick-261130-drag: per-drag corridor progress, keyed by note index — owned and
 	 *  re-derived by services/songbeat-trace.ts; absent on charts without drags. */
 	trace?: Record<number, import('$lib/services/songbeat-trace').TraceProgress>;
+}
+
+/** quick-261213-dynamic: splice a full chart into a run that started on head-only
+ *  (partial) features. Notes before `spliceT` keep their identity AND their judged state
+ *  (the player may already have played them); notes from `spliceT` on come from the full
+ *  chart, pending. The visible/approach window is never rewritten under the player. */
+export function spliceRunChart(run: Run, full: Chart, spliceT: number): Run {
+	const kept = run.chart.notes.filter((n) => n.t < spliceT);
+	const appended = full.notes.filter((n) => n.t >= spliceT);
+	const chart: Chart = { ...full, notes: [...kept, ...appended] };
+	const next = createRun(chart, run.difficulty, run.challenge);
+	for (let i = 0; i < kept.length; i++) next.notes[i] = run.notes[i];
+	return next;
 }
 
 export function createRun(chart: Chart, difficulty: Difficulty, challenge: boolean): Run {

@@ -57,7 +57,7 @@
     import { parseLyrics } from "$lib/stores/lyric-script.svelte";
     import { readLyrics } from "$lib/stores/lyric-pins.svelte";
     import { splitParenLines, reorderPairs } from "$lib/services/lrc";
-    // quick-260926-mzn: the EFFECTIVE offset (local ?? listeners' consensus ?? 0), same as the pane.
+    // quick-260926-mzn: the EFFECTIVE offset (local ?? listeners' consensus ?? -0.5s preset), same as the pane.
     import { getEffectiveLyricOffset, ensureSharedLyricOffset, lyricOffsetVersion } from "$lib/stores/lyric-offset.svelte";
 
     type Variant = "docked" | "embed";

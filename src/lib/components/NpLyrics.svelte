@@ -55,9 +55,10 @@
 		resetLyricOffset,
 		lyricOffsetVersion,
 		lyricSyncOpen,
-		setLyricSyncOpen
+		setLyricSyncOpen,
+		toggleLyricSyncOpen
 	} from '$lib/stores/lyric-offset.svelte';
-	import { Check, X, RefreshCw, PenLine } from '@lucide/svelte';
+	import { Check, X, RefreshCw, PenLine, Timer, RotateCcw } from '@lucide/svelte';
 	// quick-261120-furi: furigana — the local finite-table readings engine
 	// (services/furigana) + the user's per-song reading pins (Addendum 6).
 	import { annotateLine, ensureFuriganaTables, hasKana, type FuriganaTables } from '$lib/services/furigana';
@@ -119,7 +120,7 @@
 	// change / offset write, NOT per timeupdate. activeLineAt still returns the line's OWN time, so
 	// activeLine / activeTime and every consumer below are unchanged.
 	//
-	// quick-260926-mzn: the EFFECTIVE offset (local ?? listeners' consensus ?? 0). Nudges below add
+	// quick-260926-mzn: the EFFECTIVE offset (local ?? listeners' consensus ?? -0.5s preset). Nudges below add
 	// to it, so nudging from a shared value adjusts the listeners' alignment and makes it local.
 	const lyricOffset = $derived(getEffectiveLyricOffset(player.current?.uid));
 	const offsetShared = $derived(isSharedLyricOffset(player.current?.uid));
@@ -328,7 +329,7 @@
 		// quick-260926-mzn: a burst of nudges votes once, with the final value.
 		scheduleLyricOffsetVote(uid, readLyrics(player.current) ?? '');
 	}
-	// quick-260926-mzn: local -> back to the listeners' value (or 0); shared-only -> explicit 0.
+	// quick-260926-mzn: local -> back to the listeners' value (or the -0.5s preset); shared-only -> explicit preset.
 	// Never votes; cancels a pending vote. Semantics documented on resetLyricOffset.
 	function resetOffset() {
 		const uid = player.current?.uid;
@@ -384,6 +385,18 @@
 		// quick-260926-qat: the timing row's height enters/leaves `syncH` when it toggles, so the
 		// effect must re-anchor on the flag; read at the top so the synchronous pass registers it.
 		lyricSyncOpen();
+		// quick-261213-recenter (Hector 2026-12-13): anything that changes line HEIGHTS must
+		// re-centre the highlighted line — translation on/off/mode, translated chunks
+		// arriving, paren-line hiding, furigana, dedupe. Reading them here registers them
+		// as anchor-effect dependencies; the ResizeObserver below catches the rest
+		// (font load, resize/rotation, sheet geometry) as a class.
+		void settings.lyricsLang;
+		void settings.translateMode;
+		void settings.lyricsHideParenLines;
+		void settings.lyricsHideParenTranslation;
+		void settings.lyricsFurigana;
+		void settings.lyricsDedupeIdentical;
+		void translated.length;
 		if (!autoScroll || idx < 0 || !lyricsEl) return;
 		// quick-260618-t7p Task 2: `idx` (activeLine) is an index into the FULL `lines` array, but the
 		// rendered <p> list is FILTERED when settings.lyricsHideParenLines is ON, so a positional
@@ -507,6 +520,41 @@
 		// self-invalidating effect class that froze the app before.
 		const settle = setTimeout(anchorActiveLine, REFLOW_SETTLE_MS);
 		return () => clearTimeout(settle);
+	});
+
+	// quick-261213-recenter: layout-change re-centre, as a CLASS not a list of toggles.
+	// Translation on/off, chunks arriving, furigana tables landing, fonts loading, window
+	// resize/rotation, sheet geometry — all change the lyrics' height or the panel's, and
+	// every one used to leave the highlighted line off-centre until the next line change.
+	// A ResizeObserver on both boxes re-anchors (rAF-debounced) whenever either height
+	// actually changes. anchorActiveLine still gates on autoScroll, so a manual peek is
+	// never yanked back; its own padding write is change-guarded, so this cannot loop.
+	$effect(() => {
+		const root = lyricsEl;
+		if (!root || typeof ResizeObserver === 'undefined') return;
+		const panel = root.closest('.panel');
+		let lastH = -1;
+		let lastPanelH = -1;
+		let raf = 0;
+		const ro = new ResizeObserver(() => {
+			const h = root.offsetHeight;
+			const ph = panel instanceof HTMLElement ? panel.clientHeight : -1;
+			if (Math.abs(h - lastH) < 1 && Math.abs(ph - lastPanelH) < 1) return;
+			lastH = h;
+			lastPanelH = ph;
+			cancelAnimationFrame(raf);
+			raf = requestAnimationFrame(() => anchorActiveLine());
+		});
+		ro.observe(root);
+		if (panel) ro.observe(panel);
+		// Webfont swap changes line heights without necessarily resizing the box first.
+		if (typeof document !== 'undefined' && document.fonts?.ready) {
+			void document.fonts.ready.then(() => anchorActiveLine());
+		}
+		return () => {
+			cancelAnimationFrame(raf);
+			ro.disconnect();
+		};
 	});
 
 	// ---- lyrics translation ----
@@ -958,11 +1006,21 @@
 	     share one source. quick-260926-vur: the ✕ sits before the full-width native range slider so it
 	     stays on the button line; one-way `value` — the readout/reset/nudges write the store and the
 	     derived feeds the thumb back. -->
+	<!-- quick-261213-offsettitle (Hector 2026-12-13): the lyrics tab's own title toggle for
+	     the offset row — lost in the settings/menu reform, asked back, still missing. Always
+	     visible, one tap shows/hides the offset controls; current offset rides as a pill. -->
+	<button type="button" class="sync-title" aria-expanded={lyricSyncOpen()} onclick={toggleLyricSyncOpen}>
+		<Timer size={13} aria-hidden="true" />
+		<span>{t('menu.lyricsTiming')}</span>
+		<span class="sync-title-value">{formatLyricOffset(lyricOffset)}</span>
+	</button>
 	{#if lyricSyncOpen()}
 	<div class="sync">
 		<button type="button" onclick={() => nudgeOffset(-0.5)} aria-label={t('lyrics.offsetEarlier')}>−0.5s</button>
 		<button type="button" class="readout" onclick={resetOffset} aria-label={t('lyrics.offsetReset', { value: formatLyricOffset(lyricOffset) })}>{formatLyricOffset(lyricOffset)}</button>
 		<button type="button" onclick={() => nudgeOffset(0.5)} aria-label={t('lyrics.offsetLater')}>+0.5s</button>
+		<!-- quick-261213-offsettitle: explicit one-click reset (the readout tap alone was undiscoverable). -->
+		<button type="button" class="reset" onclick={resetOffset} aria-label={t('lyrics.offsetResetButton')}><RotateCcw size={12} aria-hidden="true" />{t('lyrics.offsetResetButton')}</button>
 		<!-- quick-260926-mzn: provenance — shown only while the listeners' consensus is what's applied. -->
 		{#if offsetShared}<span class="shared">{t('lyrics.offsetShared')}</span>{/if}
 		<button type="button" class="close" onclick={() => setLyricSyncOpen(false)} aria-label={t('menu.lyricsTimingHide')}><X size={14} /></button>
@@ -1101,22 +1159,26 @@
 	   `overflow: hidden` clip. word-break/overflow-wrap force even unbroken-character runs
 	   (CJK with no spaces, or long URLs) to wrap inside the column instead of being clipped. */
 	.lyrics { text-align: center; line-height: 1.3; }
-	.lyrics p { font-size: calc(1rem * var(--fs-lyrics, 1)); color: var(--color-text-muted); transition: color 0.2s ease, text-shadow 0.2s ease, transform 0.2s ease; margin: 0; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+	/* quick-261213-lyrwhite (Hector 2026-12-13): brightness LADDER — inactive lines dim to 46% of
+	   the text colour (muted #a0a0ad was nearly as bright as the active line, so the centred
+	   highlight did not stand out), the active line's unsung tail sits at 72%, sung glyphs are
+	   pure white (--color-lyric-active). Paint-only, zero layout shift. */
+	.lyrics p { font-size: calc(1rem * var(--fs-lyrics, 1)); color: color-mix(in srgb, var(--color-text) 46%, transparent); transition: color 0.2s ease, text-shadow 0.2s ease, transform 0.2s ease; margin: 0; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
 	/* quick-261201-lyinterlude: the interlude slot (was the cascade bar) — holds the
 	   InterludeRing, centred, no text of its own. */
 	.interlude-slot { margin: 6px 0; }
-	.lyrics p.active { color: var(--color-text); text-shadow: 0 0 0.5px currentColor, 0 0 0.5px currentColor; }
+	.lyrics p.active { color: var(--color-lyric-active); text-shadow: 0 0 0.75px currentColor, 0 0 0.75px currentColor, 0 0 18px color-mix(in srgb, var(--color-lyric-active) 38%, transparent); }
 	/* quick-261122-sweepfix (Hector 2026-11-22): a line carrying the per-character sweep must
 	   NEVER flash fully white when it becomes active — the whole-line colour + faux-bold shadow
 	   above painted every glyph at full strength the moment .active landed, and only then did
-	   the sweep restart from the left. A .sweep line stays at the muted base colour with no
+	   the sweep restart from the left. A .sweep line stays at the 72% unsung colour with no
 	   shadow (its .ch spans carry the ONLY fill, via --p, from 0 at the line's start); the
 	   inherited shadow is also killed on the spans themselves below, since a transparent-fill
 	   glyph would otherwise show the parent's shadow through it. Paint-only, zero layout shift:
 	   no font-weight, no metrics change. Same specificity as p.active, later in the sheet, so
 	   it wins exactly the two properties it sets. Lines WITHOUT a sweep (translations, paren
 	   siblings, replace-mode text, plain fallbacks) keep the .active treatment untouched. */
-	.lyrics p.sweep { color: var(--color-text-muted); text-shadow: none; }
+	.lyrics p.sweep { color: color-mix(in srgb, var(--color-text) 72%, transparent); text-shadow: none; }
 	/* quick-261122-ugcb4 — the per-character sweep. Each character is a text-clipped gradient:
 	   the sung share in full text colour, the rest in the muted ink, with a soft 0.12em feather at
 	   the sweep edge so the fill glides THROUGH a character rather than snapping per glyph. --p is
@@ -1127,8 +1189,8 @@
 		--p: 0;
 		background-image: linear-gradient(
 			90deg,
-			var(--color-text) calc(var(--p) * 100% - 0.12em),
-			color-mix(in srgb, var(--color-text) 42%, transparent) calc(var(--p) * 100% + 0.12em)
+			var(--color-lyric-active) calc(var(--p) * 100% - 0.12em),
+			color-mix(in srgb, var(--color-text) 72%, transparent) calc(var(--p) * 100% + 0.12em)
 		);
 		-webkit-background-clip: text;
 		background-clip: text;
@@ -1140,12 +1202,12 @@
 	/* paren-derived sibling line — slightly smaller / lower contrast than the parent so the
 	   reader can tell "this is the embedded-translation part" at a glance. */
 	.lyrics p.paren { font-size: calc(0.9rem * var(--fs-lyrics, 1)); opacity: 0.85; }
-	.lyrics .tr { display: block; font-size: 0.82em; font-weight: 400; color: var(--color-text-muted); margin-top: 2px; transition: color 0.2s ease, text-shadow 0.2s ease; }
+	.lyrics .tr { display: block; font-size: 0.82em; font-weight: 400; color: color-mix(in srgb, var(--color-text) 46%, transparent); margin-top: 2px; transition: color 0.2s ease, text-shadow 0.2s ease; }
 	/* quick-260618-t7p Task 3 + quick-261019-lyr: the per-line translation inside an active line is a
 	   CHILD .tr span, so the .lyrics p.active emphasis does not reach it. Mirror the active-line
 	   highlight (faux-bold text-shadow, not font-weight 700) so the active moment's translation
 	   reads as highlighted in lockstep with the original — still with zero layout shift. */
-	.lyrics .tr.active { color: var(--color-text); text-shadow: 0 0 0.5px currentColor, 0 0 0.5px currentColor; }
+	.lyrics .tr.active { color: var(--color-lyric-active); text-shadow: 0 0 0.75px currentColor, 0 0 0.75px currentColor, 0 0 18px color-mix(in srgb, var(--color-lyric-active) 38%, transparent); }
 	/* quick-261116-lyrux (Fix 1): a PENDING line's translation slot in show-below mode —
 	   a skeleton bar (the global .sk shimmer) standing where the translation will land,
 	   in place of the duplicate original the placeholder array used to show. Sized off
@@ -1182,9 +1244,12 @@
 	/* quick-260926-mis: quiet offset row. In normal flow above `.lyrics`, so it shifts every line by the
 	   same amount and anchorActiveLine (live rects) still lands exactly. Opaque --color-bg (what .np /
 	   .sheet paint) keeps it legible over lyrics scrolling beneath it. */
+	.sync-title { display: flex; align-items: center; gap: 6px; margin: 2px auto 0; background: none; border: none; color: var(--color-text-muted); font: inherit; font-size: 0.6875rem; padding: 4px 10px; min-height: 28px; cursor: pointer; }
+	.sync-title-value { font-variant-numeric: tabular-nums; border: 1px dashed var(--color-text-muted); border-radius: 999px; padding: 0 7px; }
 	.sync { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 4px 0 6px; font-size: 0.6875rem; color: var(--color-text-muted); background: var(--color-bg); }
 	.sync button { background: none; border: 1px solid var(--color-text-muted); border-radius: 999px; color: inherit; font: inherit; padding: 2px 8px; min-width: 44px; min-height: 24px; cursor: pointer; }
 	.sync .readout { font-variant-numeric: tabular-nums; border-style: dashed; }
+	.sync .reset { display: inline-flex; align-items: center; gap: 4px; }
 	/* quick-260926-vur: own full-width line (flex-basis 100%, like the old hint). `touch-action: none`
 	   keeps a slightly diagonal thumb drag a slider drag instead of a `.panel` vertical scroll on Android. */
 	.sync .slider { flex-basis: 100%; margin: 2px 0 0; accent-color: var(--color-primary); touch-action: none; }
@@ -1199,7 +1264,7 @@
 	.lyrics .fw { background: none; border: none; padding: 0 1px; margin: 0; font: inherit; color: inherit; cursor: pointer; }
 	.lyrics ruby { ruby-position: over; }
 	.lyrics rt { font-size: 0.52em; font-weight: 400; color: var(--color-text-muted); letter-spacing: 0.02em; transition: color 0.2s ease; }
-	.lyrics p.active rt { color: var(--color-text); }
+	.lyrics p.active rt { color: var(--color-lyric-active); }
 	.lyrics rt.est { opacity: 0.55; }
 	.lyrics rt.pinned { color: var(--color-primary); opacity: 1; }
 	/* The variant chooser — the LyricsSettingsSheet sheet idiom at pane scope. */

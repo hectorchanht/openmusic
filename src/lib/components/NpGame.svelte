@@ -19,7 +19,7 @@
 	import { nextScrollLock } from '$lib/services/songbeat-scroll-lock';
 	import { readLyrics } from '$lib/stores/lyric-pins.svelte';
 	import { parseLyrics } from '$lib/stores/lyric-script.svelte';
-	import { getEffectiveLyricOffset } from '$lib/stores/lyric-offset.svelte';
+	import { getTunedLyricOffset } from '$lib/stores/lyric-offset.svelte';
 	import { reorderPairs, splitParenLines, shiftLyricLines, type LyricLine } from '$lib/services/lrc';
 	import { lyricInterludes } from '$lib/services/lyrics-editor';
 	import InterludeRing from '$lib/components/InterludeRing.svelte';
@@ -27,6 +27,7 @@
 	import {
 		generateChart,
 		createRun,
+		spliceRunChart,
 		visibleNotes,
 		generateCharChart,
 		charChartToNoteChart,
@@ -96,7 +97,7 @@
 	import { kick, snare, pluck, shaker } from '$lib/util/haptics';
 	// quick-261130-audiogen: the game grows out of the music — analysis is precomputed per
 	// track BEFORE the run starts (never mid-run), then feeds the same generateChart.
-	import { analysisUrls, loadFeatures } from '$lib/services/songbeat-audio-source';
+	import { analysisUrls, loadFeatures, PARTIAL_HEAD_SEC } from '$lib/services/songbeat-audio-source';
 	import { sectionAt, contourOf, type AudioFeatures } from '$lib/services/songbeat-audio';
 	// quick-261130-modes: GAME MODES — one engine, many modes. A mode is a layout + renderer
 	// over the SAME core chart (services/songbeat-modes.ts); judgment stays the core's.
@@ -175,7 +176,9 @@
 			return splitParenLines(reorderPairs(parseLyrics(src))).filter((l) => !l.isTranslation);
 		})()
 	);
-	const lyricOffset = $derived(getEffectiveLyricOffset(player.current?.uid));
+	// quick-261213-lyrpreset: the game reads the TUNED offset (no -0.5s display preset) —
+	// notes are judged against the audio, so the preset must not shift the chart.
+	const lyricOffset = $derived(getTunedLyricOffset(player.current?.uid));
 	// quick-261210-sbtime: ONE game clock = the AUDIO clock (player.liveTime()). Lyric lines live on
 	// the lyric clock (audio − offset), so the chart is built from the lines moved onto the audio
 	// clock: a lyric note and an audio onset then sit on the same time axis, and the judge never
@@ -214,7 +217,7 @@
 	// 'analyzing' holds the run back so the whole chart exists before play is judged;
 	// 'failed' is honest — the HUD says the chart fell back to lyric/grid timing.
 	let features = $state<AudioFeatures | null>(null);
-	let analysis = $state<'idle' | 'analyzing' | 'ready' | 'failed'>('idle');
+	let analysis = $state<'idle' | 'analyzing' | 'partial' | 'ready' | 'failed'>('idle');
 	let analysisFor = '';
 	const audioReady = $derived(!!track && player.duration > 0);
 	$effect(() => {
@@ -226,10 +229,31 @@
 			features = null;
 			analysis = 'analyzing';
 			const urls = analysisUrls(player.analysisSrc(), tr);
-			void loadFeatures(tr.uid, urls).then((f) => {
+			void loadFeatures(tr.uid, urls, (head) => {
+				// quick-261213-dynamic: head features land first — the game becomes playable
+				// on the real audio chart while the rest of the song analyses behind it.
+				if (analysisFor !== tr.uid || analysis === 'ready') return;
+				features = head;
+				analysis = 'partial';
+			}).then((f) => {
 				if (analysisFor !== tr.uid) return; // a newer track won
+				const wasPartial = analysis === 'partial';
 				features = f;
 				analysis = f ? 'ready' : 'failed';
+				// Splice the full chart into a run that started on the head: played notes keep
+				// their judgments, the rest of the song appends. Note family only — trace/char
+				// rebuild through the run effect as before.
+				if (wasPartial && f && run && chart && chartFamily === 'note' && !endState) {
+					const lines = beat.musicOnly ? [] : chartLines;
+					const full = generateChart(lines, player.duration, beat.difficulty, songHash, undefined, f);
+					const spliceT = Math.max(PARTIAL_HEAD_SEC - 5, player.liveTime() + beat.approachSec + 2);
+					const next = spliceRunChart(run, gameMode === 'classic' ? full : judgeChart(full), spliceT);
+					chart = full;
+					runChart = next.chart;
+					run = next;
+					seekRun(run, player.liveTime());
+					stats = modeRunStats(gameMode, run);
+				}
 			});
 		});
 	});
@@ -299,7 +323,8 @@
 		const phase = analysis;
 		const feats = features;
 		if (!key || !songHash) return;
-		// Precompute rule: no run is created while the music is still being analysed.
+		// Dynamic loading (quick-261213-dynamic): 'partial' head features already make a
+		// real chart — the run starts; the full chart splices in when analysis completes.
 		if (phase === 'analyzing' || phase === 'idle') return;
 		// The chart's INPUTS ride at the end of the park key (settleParked's indices hold):
 		// m = music-only, a = audio features present; then the game mode (part 8).
@@ -485,7 +510,10 @@
 	let seq = 0;
 	function showPop(lane: number, j: Judgment, dt: number): void {
 		seq++;
-		const hint = j !== 'miss' && Math.abs(dt) > 0.04 ? (dt < 0 ? t('songbeat.early') : t('songbeat.late')) : '';
+		// quick-261213-industry: perfect detection must FEEL exact — every hit shows its
+		// signed timing error in ms (early/late word past 40ms), so the player can calibrate.
+		const ms = Math.round(dt * 1000);
+		const hint = j === 'miss' ? '' : Math.abs(dt) > 0.04 ? `${dt < 0 ? t('songbeat.early') : t('songbeat.late')} ${Math.abs(ms)}ms` : `${ms > 0 ? '+' : ''}${ms}ms`;
 		pops = { ...pops, [lane]: { text: t(JUDGE_KEY[j]), cls: j, hint, seq } };
 		flash = { ...flash, [lane]: { j, seq } };
 		tracePop = { text: t(JUDGE_KEY[j]), cls: j, hint, seq };

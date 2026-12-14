@@ -76,4 +76,28 @@ describe('GENIUS-MEANINGS: /api/genius', () => {
 		expect(body.status).toBe('error');
 		expect(body.searchUrl).toBeTruthy();
 	});
+	it('pages through ALL referents (quick-261213-geniusshow): a full page 1 fetches page 2', async () => {
+		const pageOf = (from: number, n: number) => ({
+			response: {
+				referents: Array.from({ length: n }, (_, i) => ({
+					id: from + i,
+					fragment: 'line ' + (from + i),
+					url: 'https://genius.com/' + (from + i),
+					annotations: [{ body: { plain: 'note ' + (from + i) }, verified: false, votes_total: 1 }]
+				}))
+			}
+		});
+		fetchMock.mockImplementation(async (u: string) => {
+			if (u.startsWith('https://api.genius.com/search')) {
+				return ok({ response: { hits: [{ type: 'song', result: { id: 42, title: 'Big Song', url: 'https://genius.com/big', primary_artist: { name: 'Drake' } } }] } });
+			}
+			if (u.includes('page=1')) return ok(pageOf(1, 50));
+			if (u.includes('page=2')) return ok(pageOf(51, 3));
+			throw new Error('unexpected upstream ' + u);
+		});
+		const body = (await (await call({ artist: 'Drake', title: 'Big Song' })).json()) as Body;
+		expect(body.status).toBe('ok');
+		expect(body.referents).toHaveLength(53);
+		expect(body.referents[52].id).toBe(53);
+	});
 });

@@ -505,3 +505,35 @@ describe('apiFetch — pipeline idle seam (quick-261102-idle1)', () => {
 		expect(idle).not.toHaveBeenCalled();
 	});
 });
+
+// openmusic-gdnetease-cf-edge-429: a 429 our edge MARKS (THROTTLE_HEADER) means "this upstream is
+// rate-limiting the shared Worker egress — try the next source". It is a real answer from a live
+// proxy, so it must NOT feed the breaker; an unmarked 429 still does.
+describe('apiFetch — marked upstream throttle is breaker-neutral', () => {
+	it('THRESHOLD+ marked 429s do not open the breaker', async () => {
+		vi.stubEnv('VITE_API_BASE', '');
+		const { THROTTLE_HEADER } = await import('../proxy/upstream-throttle');
+		const throttled = vi.fn(
+			async () => new Response('upstream rate-limited', { status: 429, headers: { [THROTTLE_HEADER]: '1' } })
+		);
+		vi.stubGlobal('fetch', throttled);
+		await Promise.all(
+			Array.from({ length: CIRCUIT_FAILURE_THRESHOLD + 5 }, (_, i) => apiFetch(`/api/gdnetease/url?id=${i}`))
+		);
+		const ok = vi.fn(async () => new Response('{}', { status: 200 }));
+		vi.stubGlobal('fetch', ok);
+		const resp = await apiFetch('/api/x?after-throttle');
+		expect(resp.status).toBe(200);
+		expect(ok).toHaveBeenCalledTimes(1);
+	});
+
+	it('UNMARKED 429s still trip the breaker (unchanged)', async () => {
+		vi.stubEnv('VITE_API_BASE', '');
+		vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 429 })));
+		await Promise.all(Array.from({ length: CIRCUIT_FAILURE_THRESHOLD }, (_, i) => apiFetch(`/api/y?i=${i}`)));
+		const ok = vi.fn(async () => new Response('{}', { status: 200 }));
+		vi.stubGlobal('fetch', ok);
+		await expect(apiFetch('/api/blocked')).rejects.toBeTruthy();
+		expect(ok).not.toHaveBeenCalled();
+	});
+});

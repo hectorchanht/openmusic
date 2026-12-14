@@ -9,6 +9,11 @@
 // Kept in its own file: the $lib/proxy/ytmusic mock below must not leak into stream.test.ts,
 // whose fixtures need the REAL getVisitorData (SEARCH_URL stubbing).
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
+
+// Code under test waits on real setTimeout (retry backoff / settle delays); run those virtually so
+// full-run load cannot push a test past the 5 s budget.
+useAutoAdvancingTimers();
 
 vi.mock('$lib/proxy/ytmusic', async (orig) => ({
 	...(await orig<typeof import('$lib/proxy/ytmusic')>()),

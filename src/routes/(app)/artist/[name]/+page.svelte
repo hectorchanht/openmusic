@@ -13,6 +13,7 @@
 	import { artistLookupCandidates, resolveArtistLookupKey } from '$lib/services/artist-lookup-key';
 	import { player } from '$lib/stores/player.svelte';
 	import { library } from '$lib/stores/library.svelte';
+	import { searchLocalLibrary } from '$lib/services/local-search';
 	import { names } from '$lib/stores/names.svelte';
 	import { toast } from '$lib/stores/toast.svelte';
 	import { online } from '$lib/stores/online.svelte';
@@ -221,6 +222,8 @@
 	// quick-260926-hze: library now repaints ITSELF via foldRev (it warms the fold whenever a
 	// favourite is Chinese, lock on or off), so the zhLock detour is redundant and gone.
 	const favArtist = $derived(library.isFavArtist(name));
+	// quick-261213-offnav: your liked/downloaded songs by this artist, offline-ready.
+	const localSongs = $derived(searchLocalLibrary(library.liked, library.downloads, name, 50).filter((t) => (t.artist ?? '').toLowerCase().includes(name.toLowerCase())));
 
 	// WR-06 / D-15: feedback goes through the GLOBAL toast store (rendered once by ToastHost) —
 	// the local toastMsg/toastTimer copy this page shipped was re-consolidated away.
@@ -615,7 +618,16 @@
 	{/if}
 </div>
 
-{#if !online.isOnline && !rankedSongs.length}
+{#if !online.isOnline && !rankedSongs.length && localSongs.length}
+	<section>
+		<h2>{t('search.yourLibrary')}<span class="count">{localSongs.length}</span></h2>
+		<ul class="list">
+			{#each localSongs as track (track.uid)}
+				<li><SongRow {track} smartArtist onplay={() => player.tapPlay(track)} onrequestmenu={() => { menuTrack = track; menuOpen = true; }} /></li>
+			{/each}
+		</ul>
+	</section>
+{:else if !online.isOnline && !rankedSongs.length}
 	<!-- OFFL-03 inline offline state: artist discovery needs the network — the effects above
 	     short-circuit when offline (no stuck skeletons). Promote Downloads/Library; no redirect
 	     (D-09). Shown only when there's nothing already loaded to interact with. -->

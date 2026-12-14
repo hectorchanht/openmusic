@@ -7,7 +7,7 @@
 // `/api/*` live metadata, cross-origin audio CDN bytes, 206 range streams,
 // non-GET) lives in `shouldBypass`; this file does NOT reimplement it.
 import { build, files, version } from '$service-worker';
-import { shouldBypass, cacheNameFor } from '$lib/services/sw-cache';
+import { shouldBypass, cacheNameFor, isNavigationRequest, SHELL_PATH, apiCachePolicy, isCoverImage, RUNTIME_CACHE, RUNTIME_CACHE_CAP } from '$lib/services/sw-cache';
 
 const sw = globalThis.self as unknown as ServiceWorkerGlobalScope;
 
@@ -37,6 +37,9 @@ sw.addEventListener('install', (event) => {
 		(async () => {
 			const cache = await caches.open(CACHE);
 			await cache.addAll(ASSETS);
+			// quick-261213-offnav: precache the shell document itself — ASSETS is JS/CSS/static
+			// only, so an offline navigation had nothing to fall back to.
+			await cache.add(SHELL_PATH).catch(() => {});
 		})()
 	);
 });
@@ -51,7 +54,7 @@ sw.addEventListener('activate', (event) => {
 	event.waitUntil(
 		(async () => {
 			for (const key of await caches.keys()) {
-				if (key !== CACHE) await caches.delete(key);
+				if (key !== CACHE && key !== RUNTIME_CACHE) await caches.delete(key); // runtime (api/covers) survives deploys
 			}
 			await sw.clients.claim();
 		})()
@@ -73,6 +76,33 @@ sw.addEventListener('message', (event) => {
 // A single early return is the entire contract (T-24-01); no inline bypass branches.
 sw.addEventListener('fetch', (event) => {
 	const url = new URL(event.request.url);
+	// quick-261213-cacheall: metadata SWR + cover cache-first, ahead of the shell bypass.
+	if (apiCachePolicy(url, event.request, sw.location.origin) === 'swr' || isCoverImage(event.request)) {
+		event.respondWith(
+			(async () => {
+				const cache = await caches.open(RUNTIME_CACHE);
+				const hit = await cache.match(event.request);
+				const network = fetch(event.request)
+					.then(async (res) => {
+						if (res.status === 200 || res.type === 'opaque') {
+							await cache.put(event.request, res.clone()).catch(() => {});
+							const keys = await cache.keys();
+							for (let i = 0; i < keys.length - RUNTIME_CACHE_CAP; i++) await cache.delete(keys[i]);
+						}
+						return res;
+					})
+					.catch(() => null);
+				if (hit) {
+					event.waitUntil(network.then(() => {}));
+					return hit;
+				}
+				const res = await network;
+				if (res) return res;
+				throw new Error('offline and not cached');
+			})()
+		);
+		return;
+	}
 	if (shouldBypass(url, event.request, sw.location.origin)) return;
 
 	event.respondWith(
@@ -103,6 +133,12 @@ sw.addEventListener('fetch', (event) => {
 			} catch {
 				const hit = await cache.match(event.request);
 				if (hit) return hit;
+				// quick-261213-offnav: offline navigation → cached shell; the SPA router
+				// renders the deep-linked route from on-device data (library/search work).
+				if (isNavigationRequest(event.request)) {
+					const shell = await cache.match(SHELL_PATH);
+					if (shell) return shell;
+				}
 				throw new Error('offline and not cached');
 			}
 		})()

@@ -3,6 +3,11 @@ import { jooxProxy } from '$lib/proxy/joox';
 import type { Env } from '$lib/proxy/proxy-types';
 import { GET, HEAD } from './[source]/[...path]/+server';
 import { handle } from '../../hooks.server';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
+
+// Code under test waits on real setTimeout (retry backoff / settle delays); run those virtually so
+// full-run load cannot push a test past the 5 s budget.
+useAutoAdvancingTimers();
 
 // The real JOOX token value (from legacy/index.html:2165) must NEVER appear in any
 // client-facing artifact. Tests use a fake token so we can also assert the real value's

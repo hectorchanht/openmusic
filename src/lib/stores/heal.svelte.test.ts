@@ -5,6 +5,11 @@
 // is exercised, not restated.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Track } from '$lib/sources/types';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
+
+// Code under test waits on real setTimeout (retry backoff / settle delays); run those virtually so
+// full-run load cannot push a test past the 5 s budget.
+useAutoAdvancingTimers();
 
 const mocks = vi.hoisted(() => ({
 	has: vi.fn(async (_uid: string) => false),
