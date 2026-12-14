@@ -79,11 +79,11 @@
 	.approach { position: absolute; inset: 6px; border-radius: inherit; background: var(--color-text); opacity: 0.55; pointer-events: none; }
 	.holdbar { position: absolute; width: 14px; margin-left: -7px; border-radius: 7px; background: var(--color-accent, #00c2b8); opacity: 0.35; pointer-events: none; z-index: 1; }
 	.holdbar.held { opacity: 0.7; }
-	.pop { position: absolute; transform: translate(-50%, -160%); z-index: 4; font-size: 15px; font-weight: 900; letter-spacing: 0.06em; pointer-events: none; animation: popfade 0.7s ease-out forwards; white-space: nowrap; }
+	.pop { position: absolute; transform: translate(-50%, -160%); z-index: 4; font-size: 15px; font-weight: 900; letter-spacing: 0.06em; pointer-events: none; animation: popfade 1.4s ease-out forwards /* quick-261213-popfeel: longer hold + fade-out rise (Hector: judgment flashed too briefly) */; white-space: nowrap; }
 	.pop small { display: block; text-align: center; font-size: 10px; font-weight: 600; color: var(--color-text-muted); }
 	.pop.perfect { color: var(--color-accent, #00c2b8); }
 	.pop.great { color: var(--color-text); }
 	.pop.good { color: var(--color-text-muted); }
 	.pop.miss { color: #e5484d; }
-	@keyframes popfade { 0% { opacity: 0; } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+	@keyframes popfade { 0% { opacity: 0; scale: 1.45; translate: 0 6px; } 12% { opacity: 1; scale: 1; translate: 0 0; } 55% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 0.96; translate: 0 -12px; } } }
 </style>

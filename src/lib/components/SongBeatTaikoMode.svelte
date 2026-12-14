@@ -81,7 +81,7 @@
 	.note.roll-head { background: var(--roll); }
 	.roll { position: absolute; top: 50%; height: calc(var(--d) - 10px); margin-top: calc((var(--d) - 10px) / -2); border-radius: 0 999px 999px 0; background: var(--roll); opacity: 0.55; z-index: 1; }
 	.roll.held { opacity: 0.9; }
-	.pop { position: absolute; top: 4px; transform: translateX(-50%); font-size: 13px; font-weight: 900; letter-spacing: 0.04em; white-space: nowrap; pointer-events: none; animation: popfade 0.7s ease-out forwards; z-index: 3; }
+	.pop { position: absolute; top: 4px; transform: translateX(-50%); font-size: 13px; font-weight: 900; letter-spacing: 0.04em; white-space: nowrap; pointer-events: none; animation: popfade 1.4s ease-out forwards /* quick-261213-popfeel: longer hold + fade-out rise (Hector: judgment flashed too briefly) */; z-index: 3; }
 	.pop small { display: inline; margin-left: 4px; font-size: 10px; font-weight: 600; color: var(--color-text-muted); }
 	.pop.perfect { color: var(--roll); }
 	.pop.great { color: var(--color-text); }
@@ -97,6 +97,6 @@
 	.key { position: absolute; left: 0; right: 0; bottom: 18%; text-align: center; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #fff; opacity: 0.85; }
 	.ka-key { top: 4%; bottom: auto; }
 	@keyframes burst { from { opacity: 1; transform: scale(0.8); } to { opacity: 0; transform: scale(1.3); } }
-	@keyframes popfade { 0% { opacity: 0; } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+	@keyframes popfade { 0% { opacity: 0; scale: 1.45; translate: 0 6px; } 12% { opacity: 1; scale: 1; translate: 0 0; } 55% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 0.96; translate: 0 -12px; } } }
 	@media (prefers-reduced-motion: reduce) { .burst, .pop { animation-duration: 0.01s; } }
 </style>
