@@ -99,7 +99,10 @@ export async function guardJsonPost(event: {
 	return { request, origin, env, db };
 }
 
-const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
+const RETRYABLE_STATUS: ReadonlySet<number> = new Set([429, 500, 502, 503, 504]);
+/** openmusic-gdnetease-cf-edge-429: 5xx only — for callers whose upstream rate-limits us. An
+ *  immediate retry of a 429 (150 ms later) only adds hits to the bucket that is already full. */
+export const RETRYABLE_STATUS_NO_429: ReadonlySet<number> = new Set([500, 502, 503, 504]);
 
 /**
  * Fetch with bounded retry on 429/5xx. `retries` is the number of EXTRA attempts
@@ -112,7 +115,8 @@ const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
 export async function fetchWithRetry(
 	url: string,
 	init: RequestInit = {},
-	retries = 2
+	retries = 2,
+	retryStatuses: ReadonlySet<number> = RETRYABLE_STATUS
 ): Promise<Response> {
 	let lastErr: unknown;
 	for (let attempt = 0; attempt <= retries; attempt++) {
@@ -120,7 +124,7 @@ export async function fetchWithRetry(
 			// RAW fetch (not apiFetch — fetch→apiFetch audit): SERVER-SIDE (Cloudflare edge) fetch of the
 			// UPSTREAM source. apiFetch is the CLIENT seam; it does not (and must not) run edge-side.
 			const res = await fetch(url, init);
-			if (RETRYABLE_STATUS.has(res.status) && attempt < retries) {
+			if (retryStatuses.has(res.status) && attempt < retries) {
 				// Drain the body so the connection can be reused, then back off.
 				await res.body?.cancel().catch(() => {});
 				await backoff(attempt);
@@ -151,12 +155,13 @@ const MEDIA_CONTENT_TYPE = /^(audio|video)\/|^application\/octet-stream/i;
 export async function fetchWithHeadDeadline(
 	url: string,
 	ms: number,
-	retries = 2
+	retries = 2,
+	retryStatuses: ReadonlySet<number> = RETRYABLE_STATUS
 ): Promise<Response> {
 	const ctrl = new AbortController();
 	const timer = setTimeout(() => ctrl.abort(), ms);
 	try {
-		const res = await fetchWithRetry(url, { signal: ctrl.signal }, retries);
+		const res = await fetchWithRetry(url, { signal: ctrl.signal }, retries, retryStatuses);
 		if (MEDIA_CONTENT_TYPE.test(res.headers.get('content-type') ?? '')) clearTimeout(timer);
 		return res;
 	} catch (err) {

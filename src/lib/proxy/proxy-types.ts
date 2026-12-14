@@ -123,4 +123,11 @@ export interface ProxyAdapter {
 	 * only the JOOX adapter reads it (to inject the token).
 	 */
 	buildUrl(path: string, searchParams: URLSearchParams, env: Env | undefined): string;
+	/**
+	 * OPTIONAL per-type edge-cache TTL in seconds (openmusic-gdnetease-cf-edge-429). Return a
+	 * number to edge-cache that type's 200 answers, `null` to never cache it. Absent → the
+	 * catch-all's default rule (search 300 s, detail 600 s, everything else uncached). Only for an
+	 * upstream whose `url` leg is a small JSON body — never a raw audio stream.
+	 */
+	cacheTtl?(type: string): number | null;
 }

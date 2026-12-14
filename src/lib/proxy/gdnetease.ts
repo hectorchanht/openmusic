@@ -58,5 +58,20 @@ export const gdneteaseProxy: ProxyAdapter = {
 		}
 
 		return upstream.toString();
+	},
+
+	// openmusic-gdnetease-cf-edge-429: gdstudio rate-limits Cloudflare Worker egress (CF error
+	// 1015), so every answer we can reuse is one fewer hit on a hot bucket. All three legs are
+	// small JSON (the url leg is `{url,br,size}`, NOT audio), so caching them is safe:
+	//   url    300 s  — the signed m*.music.126.net URL lives ~25 min (expiry stamp in its path,
+	//                   probed 2026-12-14), so a 5-min-old copy always still plays; a stale one
+	//                   self-heals via the dead-URL fallback like every CN pipe.
+	//   lrc    86400 s — lyrics do not change.
+	//   search 300 s  — same as the catch-all default.
+	cacheTtl(type: string): number | null {
+		if (type === 'url') return 300;
+		if (type === 'lrc') return 86400;
+		if (type === 'search') return 300;
+		return null;
 	}
 };
