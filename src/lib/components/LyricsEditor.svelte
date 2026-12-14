@@ -1,5 +1,6 @@
 <script lang="ts">
 	import InterludeRing from '$lib/components/InterludeRing.svelte';
+	import ModalScrim from '$lib/components/ModalScrim.svelte';
 	import { fly } from 'svelte/transition';
 	import { X, Clock, Type, FileUp, Eye, Check, ChevronLeft, AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, Link, Unlink, Anchor, LoaderCircle, Trash2, Plus } from '@lucide/svelte';
 	import type { Track } from '$lib/sources/types';
@@ -555,7 +556,7 @@ import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 </script>
 
 {#if open && track}
-	<button class="scrim" aria-label={t('menu.close')} onclick={onclose}></button>
+	<ModalScrim label={t('menu.close')} onclose={onclose} z={90} />
 	<div class="sheet" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose }} use:focusTrap onfocusin={onEditorFocusIn}>
 		<div class="head row">
 			<span>{t('lyricsEditor.title')}</span>
@@ -764,7 +765,6 @@ import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 <style>
 	/* Sheet chrome mirrors the TrackMenu sub-sheet idiom (same scrim / fly / drag-close family),
 	   one step higher so it can open over the menu that launched it. */
-	.scrim { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.45); border: none; }
 	.sheet { position: fixed; left: 12px; right: 12px; bottom: 16px; z-index: 91; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 16px; padding: 8px; max-width: 680px; margin: 0 auto; box-shadow: 0 -10px 40px rgba(0,0,0,0.5); max-height: 90vh; overflow-y: auto; }
 	.head { font-size: calc(0.8125rem * var(--fs-title, 1)); color: var(--color-text-muted); padding: 8px 10px; }
 	.head.row { display: flex; align-items: center; justify-content: space-between; }

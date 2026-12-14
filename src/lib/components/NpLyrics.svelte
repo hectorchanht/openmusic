@@ -1,5 +1,6 @@
 <script module lang="ts">
 	import { scrollBehavior } from '$lib/motion';
+	import ModalScrim from '$lib/components/ModalScrim.svelte';
 	// quick-260625-pzs-03: module-scoped (NOT per-instance) cache of COMPLETE lyric translations,
 	// keyed by the SAME `key` string the translate $effect computes (`${uid}:${lang}:${n}:${skip}`).
 	// Living at module scope means it survives a component remount / re-subscribe, so blurring and
@@ -329,7 +330,7 @@
 		// quick-260926-mzn: a burst of nudges votes once, with the final value.
 		scheduleLyricOffsetVote(uid, readLyrics(player.current) ?? '');
 	}
-	// quick-260926-mzn: local -> back to the listeners' value (or the -0.5s preset); shared-only -> explicit preset.
+	// quick-261214-resetfix: one tap -> explicit -0.5s preset, immediately (see resetLyricOffset).
 	// Never votes; cancels a pending vote. Semantics documented on resetLyricOffset.
 	function resetOffset() {
 		const uid = player.current?.uid;
@@ -1128,7 +1129,7 @@
      every plausible reading is listed; the tap pins it for this song). Sheet
      idiom copied from LyricsSettingsSheet (scrim + sheet tokens). -->
 {#if furiPick}
-	<button class="furi-scrim" aria-label={t('menu.close')} onclick={() => (furiPick = null)}></button>
+	<ModalScrim label={t('menu.close')} onclose={() => (furiPick = null)} z={92} />
 	<div class="furi-sheet" role="dialog" aria-modal="true" aria-label={t('lyrics.furiganaChoose')}>
 		<div class="furi-head">
 			<span class="furi-word">{furiPick.span.surface}</span>
@@ -1163,7 +1164,7 @@
 	   the text colour (muted #a0a0ad was nearly as bright as the active line, so the centred
 	   highlight did not stand out), the active line's unsung tail sits at 72%, sung glyphs are
 	   pure white (--color-lyric-active). Paint-only, zero layout shift. */
-	.lyrics p { font-size: calc(1rem * var(--fs-lyrics, 1)); color: color-mix(in srgb, var(--color-text) 46%, transparent); transition: color 0.2s ease, text-shadow 0.2s ease, transform 0.2s ease; margin: 0; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+	.lyrics p { content-visibility: auto; contain-intrinsic-size: auto 28px; font-size: calc(1rem * var(--fs-lyrics, 1)); color: color-mix(in srgb, var(--color-text) 46%, transparent); transition: color 0.2s ease, text-shadow 0.2s ease, transform 0.2s ease; margin: 0; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
 	/* quick-261201-lyinterlude: the interlude slot (was the cascade bar) — holds the
 	   InterludeRing, centred, no text of its own. */
 	.interlude-slot { margin: 6px 0; }
@@ -1268,7 +1269,6 @@
 	.lyrics rt.est { opacity: 0.55; }
 	.lyrics rt.pinned { color: var(--color-primary); opacity: 1; }
 	/* The variant chooser — the LyricsSettingsSheet sheet idiom at pane scope. */
-	.furi-scrim { position: fixed; inset: 0; z-index: 92; background: rgb(0 0 0 / 0.45); border: none; cursor: pointer; }
 	.furi-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 93; max-height: 70dvh; overflow-y: auto; background: var(--color-bg); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; box-shadow: var(--ui-sheet-shadow); padding: 10px 14px calc(14px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
 	@media (min-width: 640px) { .furi-sheet { left: 50%; right: auto; width: min(420px, calc(100vw - 32px)); transform: translateX(-50%); border-radius: var(--radius-sheet); bottom: 16px; } }
 	.furi-head { display: flex; align-items: center; gap: 8px; min-height: 32px; }

@@ -73,6 +73,9 @@
 	// quick-261116-carmode: the Car Mode entry button (below) flips this store.
 	import { carMode } from '$lib/stores/car-mode.svelte';
 	import { deezerChart } from '$lib/services/deezer';
+	// quick-261214-fans / books-home: Fans chart + long-form entrances.
+	import { fetchFansChart, readCachedFansChart, formatFans, type FansArtist } from '$lib/services/fans-chart';
+	import { BOOK_GENRES, fetchBookShelf, readCachedBookShelf, type BookGenre, type BookShelfSeries } from '$lib/services/books-shelf';
 	import { backfillCovers, backfillArtistCovers } from '$lib/services/cover-backfill';
 	import { lazyCover } from '$lib/actions/lazyCover';
 import { pickRowCover } from '$lib/services/row-cover';
@@ -1068,6 +1071,26 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 	});
 	// quick-261118-free: the FIRST section that actually paints a shelf — the Free band renders
 	// right after it (Hector via Muse: after the first content shelf, never above it / at the top).
+	// quick-261214-fans/books-home: entrance shelves load lazily once revealed (never in the
+	// first burst), seeded instantly from their localStorage stale cache (offline-first).
+	let fansArtists = $state<FansArtist[]>([]);
+	let bookShelves = $state<Partial<Record<string, BookShelfSeries[]>>>({});
+	const entranceLoaded = new Set<string>();
+	$effect(() => {
+		for (const id of ['fans-chart', 'audiobooks', 'radio-drama', 'storytelling'] as const) {
+			if (entranceLoaded.has(id) || settings.homeHidden.includes(id)) continue;
+			if ((shelfBudget.per[id] ?? 0) <= 0) continue;
+			entranceLoaded.add(id);
+			if (id === 'fans-chart') {
+				fansArtists = readCachedFansChart();
+				void fetchFansChart().then((r) => { if (r.length) fansArtists = r; });
+			} else {
+				const genre = BOOK_GENRES.find((g) => g.id === id)!;
+				bookShelves = { ...bookShelves, [id]: readCachedBookShelf(id) };
+				void fetchBookShelf(genre).then((r) => { if (r.length) bookShelves = { ...bookShelves, [id]: r }; });
+			}
+		}
+	});
 	const firstShelf = $derived(
 		firstShelfId(resolveSectionOrder(settings.homeSectionOrder), settings.homeHidden, shelfCount, shelfBudget.per)
 	);
@@ -1327,6 +1350,10 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 				{:else if id === 'chart-songs'}{@render chartSongsBlock()}
 				{:else if id === 'new-releases'}{@render newReleasesBlock()}
 				{:else if id === 'chart-artists'}{@render chartArtistsBlock()}
+				{:else if id === 'fans-chart'}{@render fansChartBlock()}
+				{:else if id === 'audiobooks'}{@render bookGenreBlock(BOOK_GENRES[0])}
+				{:else if id === 'radio-drama'}{@render bookGenreBlock(BOOK_GENRES[1])}
+				{:else if id === 'storytelling'}{@render bookGenreBlock(BOOK_GENRES[2])}
 				{:else if id === 'chart-albums'}{@render chartAlbumsBlock()}
 				{:else if id === 'yt-trending'}{@render ytTrendingBlock()}
 				{:else if id === 'genres'}{@render genresBlock()}
@@ -1444,6 +1471,60 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 	{#if topArtists.length}
 		{@render titleNav(t('home.topArtists'), '/charts/top?tab=artists')}
 		{@render artistShelf(topArtists, densityOf('top-artists'))}
+	{/if}
+{/snippet}
+
+<!-- quick-261214-fans: Fans chart shelf — artist tiles ranked by Deezer fan count. -->
+{#snippet fansChartBlock()}
+	{#if fansArtists.length}
+		{@render titleNav(t('home.fansChart'), '/charts/fans')}
+		{#if densityOf('fans-chart') === 'list'}
+			<CompactPager items={compactSlice(fansArtists)} key={(a) => a.name}>
+				{#snippet row(a: FansArtist)}
+					<CompactRow
+						variant="album"
+						title={names.dnArtist(a.name)}
+						subtitle={a.fans != null ? `${formatFans(a.fans)} ${t('deezer.fans')}` : ''}
+						cover={a.image}
+						seed={a.name}
+						onopen={() => goto(names.artistHref(a.name))}
+					/>
+				{/snippet}
+			</CompactPager>
+		{:else}
+			<div class="albumrow" use:dragScroll>
+				{#each fansArtists as a (a.name)}
+					<button class="album" use:tapBounce onclick={() => goto(names.artistHref(a.name))}>
+						<span class="al-cover round" style:background-image={fallbackCover(a.name)}>
+							{#if a.image}<img class="al-cover-img" src={a.image} loading="lazy" decoding="async" alt="" onerror={hideOnError} />{/if}
+						</span>
+						<span class="al-name center" use:marquee><span class="marquee-inner">{names.dnArtist(a.name)}</span></span>
+						{#if a.fans != null}<span class="al-sub center">{formatFans(a.fans)} {t('deezer.fans')}</span>{/if}
+					</button>
+				{/each}
+			</div>
+			<ShelfChevrons />
+		{/if}
+	{/if}
+{/snippet}
+
+<!-- quick-261214-books-home: one long-form entrance shelf (series tiles -> Books tab genre). -->
+{#snippet bookGenreBlock(genre: BookGenre)}
+	{@const series = bookShelves[genre.id] ?? []}
+	{#if series.length}
+		{@render titleNav(t(genre.label), `/library?tab=books&genre=${encodeURIComponent(genre.q)}`)}
+		<div class="albumrow" use:dragScroll>
+			{#each series as s (s.key)}
+				<button class="album" use:tapBounce onclick={() => goto(`/library?tab=books&genre=${encodeURIComponent(genre.q)}`)}>
+					<span class="al-cover" style:background-image={fallbackCover(s.name)}>
+						{#if s.cover}<img class="al-cover-img" src={s.cover} loading="lazy" decoding="async" alt="" onerror={hideOnError} />{/if}
+					</span>
+					<span class="al-name" use:marquee><span class="marquee-inner">{s.name}</span></span>
+					{#if s.narrator}<span class="al-sub" use:marquee><span class="marquee-inner">{s.narrator}</span></span>{/if}
+				</button>
+			{/each}
+		</div>
+		<ShelfChevrons />
 	{/if}
 {/snippet}
 
@@ -2005,6 +2086,8 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 	   rule remains ONLY for the round artist tiles (a filled circle has no letterbox). */
 	.al-cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 	.al-name { font-size: calc(0.75rem * var(--fs-title, 1)); font-weight: 600; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.al-sub { font-size: 0.72rem; color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+	.al-sub.center { text-align: center; }
 	.al-name.center { text-align: center; }
 	.al-count { font-size: calc(0.6875rem * var(--fs-artist, 1)); color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	/* Marquee animation now lives globally in app.css (transform-based .marquee-inner). The

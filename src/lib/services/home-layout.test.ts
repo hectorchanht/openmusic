@@ -42,7 +42,7 @@ import {
 // render — they clamp / drop / fall back to defaults. These tests are fully deterministic.
 
 describe('HOME_SECTIONS / DEFAULT_SECTION_ORDER', () => {
-	it('is the eighteen home section ids in canonical order (39-D-08: chart block after radio, classic block after charts; songs-of-year added quick-261010-soy)', () => {
+	it('is the twenty-two home section ids in canonical order (39-D-08: chart block after radio, classic block after charts; songs-of-year added quick-261010-soy)', () => {
 		expect(HOME_SECTIONS).toEqual([
 			'liked',
 			'downloads',
@@ -50,6 +50,7 @@ describe('HOME_SECTIONS / DEFAULT_SECTION_ORDER', () => {
 			'chart-songs',
 			'new-releases',
 			'chart-artists',
+			'fans-chart',
 			'chart-albums',
 			'yt-trending',
 			'genres',
@@ -59,6 +60,9 @@ describe('HOME_SECTIONS / DEFAULT_SECTION_ORDER', () => {
 			'tags',
 			'countries',
 			'songs-of-year',
+			'audiobooks',
+			'radio-drama',
+			'storytelling',
 			'fav-artists',
 			'playlists',
 			'history'
@@ -74,6 +78,7 @@ describe('HOME_SECTIONS / DEFAULT_SECTION_ORDER', () => {
 			'regions',
 			'new-releases',
 			'chart-artists',
+			'fans-chart',
 			'chart-albums',
 			'yt-trending',
 			'genres',
@@ -82,15 +87,18 @@ describe('HOME_SECTIONS / DEFAULT_SECTION_ORDER', () => {
 			'tags',
 			'countries',
 			'songs-of-year',
+			'audiobooks',
+			'radio-drama',
+			'storytelling',
 			'fav-artists',
 			'playlists',
 			'history'
 		]);
 	});
 
-	it('DEFAULT_SECTION_ORDER is a permutation of all 18 HOME_SECTIONS ids (quick-260925-vtg — resolveSectionOrder returns it verbatim)', () => {
+	it('DEFAULT_SECTION_ORDER is a permutation of all 22 HOME_SECTIONS (quick-261214-fans/books-home) ids (quick-260925-vtg — resolveSectionOrder returns it verbatim)', () => {
 		expect([...DEFAULT_SECTION_ORDER].sort()).toEqual([...HOME_SECTIONS].sort());
-		expect(new Set(DEFAULT_SECTION_ORDER).size).toBe(18);
+		expect(new Set(DEFAULT_SECTION_ORDER).size).toBe(22);
 	});
 
 	it('DEFAULT_SECTION_ORDER is a distinct array (not the same ref — safe to spread)', () => {
@@ -133,7 +141,7 @@ describe('resolveSectionOrder', () => {
 		expect(resolveSectionOrder(42)).toEqual(DEFAULT_SECTION_ORDER);
 	});
 
-	it('keeps the saved order then appends the 16 missing known ids in canonical order', () => {
+	it('keeps the saved order then appends the 20 missing known ids in canonical order', () => {
 		expect(resolveSectionOrder(['top-hits', 'liked'])).toEqual([
 			'top-hits',
 			'liked',
@@ -143,6 +151,7 @@ describe('resolveSectionOrder', () => {
 			'chart-songs',
 			'new-releases',
 			'chart-artists',
+			'fans-chart',
 			'chart-albums',
 			'yt-trending',
 			'genres',
@@ -151,6 +160,9 @@ describe('resolveSectionOrder', () => {
 			'tags',
 			'countries',
 			'songs-of-year',
+			'audiobooks',
+			'radio-drama',
+			'storytelling',
 			'fav-artists',
 			'playlists',
 			'history'
@@ -166,6 +178,7 @@ describe('resolveSectionOrder', () => {
 			'chart-songs',
 			'new-releases',
 			'chart-artists',
+			'fans-chart',
 			'chart-albums',
 			'yt-trending',
 			'genres',
@@ -174,6 +187,9 @@ describe('resolveSectionOrder', () => {
 			'top-artists',
 			'countries',
 			'songs-of-year',
+			'audiobooks',
+			'radio-drama',
+			'storytelling',
 			'fav-artists',
 			'playlists',
 			'history'
@@ -198,12 +214,16 @@ describe('resolveSectionOrder', () => {
 			'genres',
 			'yt-trending',
 			'chart-albums',
+			'fans-chart',
 			'chart-artists',
 			'new-releases',
 			'chart-songs',
 			'liked',
 			'downloads',
 			'radio',
+			'audiobooks',
+			'radio-drama',
+			'storytelling',
 			'fav-artists',
 			'playlists',
 			'history'
@@ -220,7 +240,7 @@ describe('resolveSectionOrder', () => {
 		// 39-D-08: the chart ids are appended too at render time; migrateHomeLayout (39-D-11) is what
 		// moves them up to the old chart block, once, at load.
 		expect(r.slice(0, legacy.length)).toEqual(legacy);
-		expect(r.slice(legacy.length)).toEqual(['radio', ...CHART_SECTIONS, 'songs-of-year', 'fav-artists']);
+		expect(r.slice(legacy.length)).toEqual(['radio', 'chart-songs', 'new-releases', 'chart-artists', 'fans-chart', 'chart-albums', 'yt-trending', 'genres', 'regions', 'songs-of-year', 'audiobooks', 'radio-drama', 'storytelling', 'fav-artists']);
 	});
 });
 
@@ -753,7 +773,7 @@ describe('reorderListed (39-D-12)', () => {
 
 	it('every classic id keeps its exact index in the full default order', () => {
 		const full = [...DEFAULT_SECTION_ORDER];
-		const r = reorderListed(full, 0, 13);
+		const r = reorderListed(full, 0, 17);
 		for (const id of CLASSIC_SECTIONS) expect(r.indexOf(id)).toBe(full.indexOf(id));
 		expect([...r].sort()).toEqual([...full].sort());
 		// quick-260925-vtg: the default order now starts with 'radio', which moves to the last
@@ -808,7 +828,9 @@ describe('HK / USA / UK default region shelves (quick-261130-hkusauk)', () => {
 
 	it('the frozen v2 snapshot is not the live default (the migration has something to move)', () => {
 		expect([...V2_DEFAULT_SECTION_ORDER]).not.toEqual(DEFAULT_SECTION_ORDER);
-		expect([...V2_DEFAULT_SECTION_ORDER].sort()).toEqual([...HOME_SECTIONS].sort());
+		// v2 is frozen at 18 ids; sections added since (fans-chart, books entrances) append at resolve time.
+		expect(V2_DEFAULT_SECTION_ORDER).toHaveLength(18);
+		for (const id of V2_DEFAULT_SECTION_ORDER) expect(HOME_SECTIONS).toContain(id);
 		expect([...V2_DEFAULT_EXTRA_REGIONS]).toEqual(['us']);
 	});
 

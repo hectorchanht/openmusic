@@ -54,6 +54,8 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	// openmusic-download-centre: the Download Conductor's face — monitor on the Nowbar edge + centre.
 	import DownloadMonitor from '$lib/components/DownloadMonitor.svelte';
 	import DownloadCentre from '$lib/components/DownloadCentre.svelte';
+	import ActionPipelineBar from '$lib/components/ActionPipelineBar.svelte';
+	import { actionPipeline } from '$lib/stores/action-pipeline.svelte';
 	import { downloads } from '$lib/stores/downloads.svelte';
 	// quick-261122-voice: the AI voice button (floating) + its sheet.
 	import VoiceButton from '$lib/components/VoiceButton.svelte';
@@ -381,6 +383,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		// (and the global indicator below) reads a live online.isOnline. init() is a no-op under
 		// SSR and returns a teardown that removes the window listeners on destroy.
 		const teardownOnline = online.init();
+		actionPipeline.init(); // quick-261214-pipe: restore + replay offline-queued actions
 		// quick-260713-7pi: watch for a new service-worker build and surface a Reload prompt
 		// (the .update-bar banner below). No-op on the native build / no-SW browsers.
 		const teardownSwUpdate = swUpdate.init();
@@ -655,6 +658,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		<DownloadMonitor placement={player.expanded ? 'top' : player.current ? 'nowbar' : 'tabbar'} />
 	{/if}
 	<DownloadCentre />
+	{#if !carMode.active}<ActionPipelineBar />{/if}
 
 	<!-- quick-261116-carmode: the Car Mode panel — a fixed full-viewport takeover
 	     (z 60, above the shell; the toast host at z 90 still renders above it so the

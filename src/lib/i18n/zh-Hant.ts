@@ -1265,6 +1265,24 @@ const zhHant: Dict = {
 	"settings.voiceReadAloud": "讀出卡片內容",
 	"settings.voiceReadAloudDesc": "語音助手會讀出卡片內容。",
 
+	"home.fansChart": "粉絲榜",
+	"settings.homeSectionFansChart": "粉絲榜",
+	"settings.homeSectionAudiobooks": "有聲書",
+	"settings.homeSectionRadioDrama": "廣播劇",
+	"settings.homeSectionStorytelling": "說書",
+	"pipeline.title": "活動",
+	"pipeline.open": "開啟活動",
+	"pipeline.queued": "排隊中",
+	"pipeline.working": "處理中…",
+	"pipeline.offlineQueued": "離線排隊",
+	"pipeline.done": "完成",
+	"pipeline.failed": "失敗",
+	"pipeline.cancelled": "已取消",
+	"pipeline.cancel": "取消",
+	"pipeline.clearFinished": "清除已完成",
+	"pipeline.empty": "暫無進行中項目",
+	"pipeline.nextReady": "下一首已就緒",
+	"pipeline.offlineNote": "你已離線 — 操作會喺度排隊，重新連線後自動同步。",
 };
 
 export default zhHant;

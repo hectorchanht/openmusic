@@ -40,6 +40,7 @@ import {
 } from '$lib/services/buffer-gate';
 import { tryFallback } from '$lib/services/fallback';
 import { onApiPipelineIdle } from '$lib/services/api-base';
+import { actionPipeline } from '$lib/stores/action-pipeline.svelte';
 import { reportDeadUrl } from '$lib/services/resolve-cache-client';
 import { reportDeadDirectUrl } from '$lib/services/direct-url-cache';
 import { reportDeadAudioUrl } from '$lib/services/audio-url-cache';
@@ -2754,7 +2755,9 @@ class Player {
 		try {
 			outcome = await waitForBufferGate(el, {
 				targetSec: SLOW_RESUME_TARGET_SEC,
-				timeoutMs: SLOW_RESUME_TIMEOUT_MS,
+				// quick-261214-badnet: with downloaded songs ready, silence is the sin —
+				// cap the hold at 4s then fall to the downloaded interlude path.
+				timeoutMs: library.downloads.length ? 4000 : SLOW_RESUME_TIMEOUT_MS,
 				isSuperseded: () =>
 					gen !== this.playGen || !this.stallHold || this.current?.uid !== uid
 			});
@@ -2773,7 +2776,7 @@ class Player {
 		// skip → Fallback Interlude / retrying).
 		const cur = this.current;
 		if (outcome !== 'ready' && bufferedAheadSec(el) < 0.5 && cur) {
-			if (++this.holdDeadStreak >= Player.HOLD_DEAD_CAP) {
+			if (++this.holdDeadStreak >= (library.downloads.length ? 1 : Player.HOLD_DEAD_CAP)) {
 				this.holdDeadStreak = 0;
 				logAction('buffer.dead', { uid, outcome });
 				this.audibleSinceSrc = false;
@@ -2961,6 +2964,12 @@ class Player {
 
 	/** slow-cold-start-first-playing: Date.now() of the last driveSrc attach (0 = none). Plain field. */
 	private srcSetAt = 0;
+	/** quick-261214-pipe/seamless: pipeline play job + track-boundary gap measurement. */
+	private pipelineJobId: number | null = null;
+	private pipelineStubIntent = false;
+	private endedAt = 0;
+	/** Uid of the next track whose bytes are local-ready (downloaded/prebuffered) — pipeline UI. */
+	nextReadyUid = $state<string | null>(null);
 	/** slow-cold-start-first-playing: media event types already logged for the current src (one-shot
 	 *  per src so `progress`/`suspend`/`waiting` never flood the log). Plain field. */
 	private mediaLogged = new Set<string>();
@@ -3339,6 +3348,8 @@ class Player {
 			this.syncPlaying();
 			this.syncPlaybackState();
 			logAction('playing', { uid: this.current?.uid, ms: this.srcSetAt ? Date.now() - this.srcSetAt : -1 });
+			if (this.pipelineJobId !== null) actionPipeline.finishPlay(this.pipelineJobId, true);
+			if (this.endedAt) { logAction('seamless.gap', { uid: this.current?.uid, ms: Date.now() - this.endedAt }); this.endedAt = 0; }
 			// `playing` is the event that means audio is ACTUALLY producing output (CR-01).
 			// D-13/D-14: mark the src as having played + disarm the initial-load stall watchdog.
 			// ANALYTICS: exactly one play event per track load — the first real audio output.
@@ -3545,6 +3556,7 @@ class Player {
 		el.addEventListener('loadedmetadata', syncDur);
 		el.addEventListener('durationchange', syncDur);
 		el.addEventListener('ended', () => {
+			this.endedAt = Date.now();
 			logAction('ended', { uid: this.current?.uid });
 			this.syncPlaying(); // PLAYSTATE-ICON: element truth, never a bare `false` (quick-261122-npicon)
 			this.syncPlaybackState();
@@ -4335,7 +4347,20 @@ class Player {
 		if (!seedUid) return;
 		const gen = ++this.prefetchArmGen;
 		this.prefetchArmPending = true;
+		// quick-261214-seamless: idle-arm must not wait forever behind downloads/cache
+		// warming — next-track readiness outranks them. Deadline: fire the walk 6s
+		// after arming even if the /api pipeline never drains (governor still caps
+		// concurrency; playback reserve slot protects the current track).
+		const deadline = setTimeout(() => {
+			if (gen !== this.prefetchArmGen || this.current?.uid !== seedUid) return;
+			if (this.prefetchArmedForSrc || this.repeatMode === 'one') return;
+			this.prefetchArmPending = false;
+			this.prefetchArmedForSrc = true;
+			logAction('seamless.prefetch.deadline', { uid: seedUid });
+			void this.prefetchNext();
+		}, 6000);
 		this.prefetchIdleUnsub = onApiPipelineIdle(() => {
+			clearTimeout(deadline);
 			this.prefetchArmPending = false;
 			this.prefetchIdleUnsub = null;
 			if (gen !== this.prefetchArmGen) return; // superseded arm — discard
@@ -4689,6 +4714,7 @@ class Player {
 	}
 
 	private prewarmNextAssets(track: Track) {
+		if (library.downloadUidFor(track)) this.nextReadyUid = track.uid;
 		this.preloadNextCover(track);
 		void this.prebufferNext(track); // bg-lockscreen-stall-noskip: local bytes for the bg src-swap
 	}
@@ -4760,6 +4786,7 @@ class Player {
 			if (sig.aborted) return;
 			if (this.prebufferedBlobUrl) URL.revokeObjectURL(this.prebufferedBlobUrl);
 			this.prebufferedBlobUrl = URL.createObjectURL(blob);
+			this.nextReadyUid = track.uid;
 		} catch {
 			/* abort / CORS / network — uid stays claimed (no re-fetch); play() falls back to the CDN URL */
 		}
@@ -4834,10 +4861,28 @@ class Player {
 		this.error = null;
 
 		let tr: Track | null = null;
-		try {
-			tr = await resolveStub(artist, title);
-		} catch {
-			tr = null; // resolveStub never throws, but stay defensive — never reject.
+		// quick-261214-offline: offline stub tap resolves from local truth only (same as spliceStub).
+		if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+			tr =
+				library.downloads.find((x) => songKey(x.artist, x.title) === key) ??
+				library.liked.find((x) => songKey(x.artist, x.title) === key && library.downloadUidFor(x)) ??
+				null;
+			if (!tr) {
+				this.pendingTrack = null;
+				this.pendingKey = '';
+				this.loading = false;
+				this.error = 'offline.body';
+				return null;
+			}
+		} else {
+			try {
+				const begun = actionPipeline.beginPlay(key, title, artist);
+				this.pipelineJobId = begun.jobId;
+				this.pipelineStubIntent = true;
+				tr = await resolveStub(artist, title, begun.signal);
+			} catch {
+				tr = null; // resolveStub never throws, but stay defensive — never reject.
+			}
 		}
 
 		// Superseded by a newer tap while we were resolving → discard silently. Do NOT touch
@@ -4953,10 +4998,28 @@ class Player {
 		this.error = null;
 
 		let tr: Track | null = null;
-		try {
-			tr = await resolveStub(artist, title);
-		} catch {
-			tr = null; // resolveStub never throws, but stay defensive — never reject.
+		// quick-261214-offline: offline stub tap resolves from local truth only.
+		if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+			tr =
+				library.downloads.find((x) => songKey(x.artist, x.title) === key) ??
+				library.liked.find((x) => songKey(x.artist, x.title) === key && library.downloadUidFor(x)) ??
+				null;
+			if (!tr) {
+				this.pendingTrack = null;
+				this.pendingKey = '';
+				this.loading = false;
+				this.error = 'offline.body';
+				return null;
+			}
+		} else {
+			try {
+				const begun = actionPipeline.beginPlay(key, title, artist);
+				this.pipelineJobId = begun.jobId;
+				this.pipelineStubIntent = true;
+				tr = await resolveStub(artist, title, begun.signal);
+			} catch {
+				tr = null; // resolveStub never throws, but stay defensive — never reject.
+			}
 		}
 		if (gen !== this.pendingGen) return null; // superseded — the newer tap owns the overlay
 
@@ -5062,6 +5125,12 @@ class Player {
 		opts?: { fresh?: boolean; fromFallback?: boolean; context?: QueueContext; sameList?: boolean; forceGenerated?: boolean }
 	) {
 		logAction('play', { uid: track.uid, source: track.source, fresh: !!opts?.fresh });
+		// quick-261214-pipe PLAY lane: latest intent wins — beginPlay aborts the previous
+		// tap's resolve signal for real; fallback continuations are the SAME intent.
+		if (!opts?.fromFallback && !this.pipelineStubIntent) {
+			this.pipelineJobId = actionPipeline.beginPlay(track.uid || `${track.artist} ${track.title}`, track.title, track.artist).jobId;
+		}
+		this.pipelineStubIntent = false;
 		// quick-261116-nstop: a play of a NON-pool streaming track while a Fallback Interlude
 		// is active supersedes the interlude (the user took over) — exit it silently, no
 		// summary. Pool plays and the revival probe (nsProbeUid, set before its play) are the
@@ -5358,6 +5427,21 @@ class Player {
 				this.postPlayQueue(localTrack, opts);
 				return;
 			}
+			// quick-261214-offline: offline + no local bytes = NO network resolve attempt,
+			// no watchdog wait. Queue the download for reconnect (visible in pipeline,
+			// cancellable) and hand straight to the downloaded-queue offline path.
+			if (
+				typeof navigator !== 'undefined' &&
+				navigator.onLine === false &&
+				!(this.prebufferedUid === track.uid && this.prebufferedBlobUrl)
+			) {
+				logAction('offline.play.queued', { uid: track.uid });
+				void import('$lib/stores/downloads.svelte').then((m) => m.downloads.enqueue(track)).catch(() => {});
+				if (this.pipelineJobId !== null) actionPipeline.finishPlay(this.pipelineJobId, false);
+				this.loading = false;
+				this.handleOffline();
+				return;
+			}
 			// RESOLVE-PHASE WATCHDOG (26-06 / gap-1 BLOCKER, RESOLVE-02). The click-to-play network resolve
 			// used to run with NO signal + NO timeout — a stalled upstream (qijieya/qq flake) sat in
 			// `loading` up to apiFetch's ~25s REQUEST_TIMEOUT_MS with no cross-source fallback and no skip
@@ -5378,6 +5462,11 @@ class Player {
 			preconnectForSource(track.source);
 
 			const ac = new AbortController();
+			const pipeSig = actionPipeline.playSignal();
+			if (pipeSig) {
+				if (pipeSig.aborted) ac.abort();
+				else pipeSig.addEventListener('abort', () => ac.abort(), { once: true });
+			}
 			let timedOut = false;
 			// Kick off the resolve WITH the abort signal (ensureTrackDetails threads it to the adapter →
 			// apiFetch). Attach a swallowing .catch up-front: after the watchdog aborts, the in-flight

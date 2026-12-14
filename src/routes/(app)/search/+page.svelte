@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onDestroy, onMount, tick } from 'svelte';
+	import VirtualList from '$lib/components/VirtualList.svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { searchAll } from '$lib/services/catalog';
 	import { searchView, hasExactMatch, EMPTY_DEADLINE_MS } from '$lib/services/search-view';
@@ -933,14 +934,16 @@
 	<!-- quick-261213-localsearch: your library first, instantly, online or off. -->
 	<h2 class="artist-row-h local-h">{t('search.yourLibrary')}</h2>
 	<ul class="list">
-		{#each localResults as t (t.uid)}
+		<VirtualList items={localResults} rowHeight={96} key={(t) => t.uid}>
+				{#snippet row(t)}
 			<li class="row-line">
 				<div class="swipe-wrap">
 					<SwipeReveal />
 					<SongRow track={t} smartArtist showAlbumTag={false} onplay={() => player.tapPlay(t)} onrequestmenu={() => { menuTrack = t; menuOpen = true; }} />
 				</div>
 			</li>
-		{/each}
+		{/snippet}
+			</VirtualList>
 	</ul>
 {/if}
 
@@ -993,7 +996,8 @@
 		</div>
 	{/if}
 	<ul class="list">
-		{#each displayResults as t (t.uid)}
+		<VirtualList items={displayResults} rowHeight={96} key={(t) => t.uid}>
+				{#snippet row(t)}
 			<!-- quick-260910-qwt: the shared three-rung row cover read. It must sit directly under the
 			     {#each} — Svelte only allows {@const} as an immediate block child. -->
 			<li class="row-line">
@@ -1025,7 +1029,8 @@
 					/>
 				</div>
 			</li>
-		{/each}
+		{/snippet}
+			</VirtualList>
 
 		{#if showMoreSkeleton}
 			{@render skeletonRows(4)}

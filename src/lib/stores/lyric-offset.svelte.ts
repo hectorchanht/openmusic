@@ -180,21 +180,21 @@ export async function flushLyricOffsetVote(): Promise<void> {
 }
 
 /**
- * The readout tap. Cancels any pending vote (reset never votes, and must not let a stale nudge vote
- * fire), then:
- *   - a local entry exists  -> clear it (back to the default: the listeners' value if one is
- *     showing, else the -0.5s preset);
- *   - only a shared value   -> store the preset explicitly (opt out of a bad consensus back to
- *     the global -0.5s; survives reload);
- *   - nothing               -> no-op.
- * Two taps from "local 2 over shared 1.5" reach 0: first back to the listeners' value, then force 0.
- * The "Synced by listeners" label tells the user which state they are in.
+ * The readout / Reset-button tap. Cancels any pending vote (reset never votes), then stores
+ * the PRESET explicitly — one tap, immediately effective, survives reload.
+ *
+ * quick-261214-resetfix (Hector, S23): the old two-step semantics (local -> clear -> shared
+ * consensus re-applies) read as "Reset not working, I have to +0.1 to make change": clearing
+ * the local entry let ensureSharedLyricOffset fetch the consensus (often his own earlier
+ * votes, near the value he was resetting FROM), so the readout bounced back to ~the pre-reset
+ * value seconds later. Reset now means reset: explicit LYRIC_OFFSET_PRESET opt-out in one tap,
+ * whether the applied value was local or shared. The consensus still serves songs the user
+ * has never touched.
  */
 export function resetLyricOffset(uid: string): void {
 	pendingVote = null;
 	if (!uid) return;
-	if (typeof readRec()[uid] === 'number') clearLyricOffset(uid);
-	else if (typeof _shared[uid] === 'number') setLyricOffset(uid, LYRIC_OFFSET_PRESET);
+	setLyricOffset(uid, LYRIC_OFFSET_PRESET);
 }
 
 // ---- quick-260926-qat: the timing row's open flag ----

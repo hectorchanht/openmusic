@@ -8,6 +8,7 @@
 	// focusTrap). Cancel and the scrim/drag/back all just close; only the explicit confirm
 	// button fires onconfirm.
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
+	import ModalScrim from '$lib/components/ModalScrim.svelte';
 	import { dragClose } from '$lib/actions/dragClose';
 	import { focusTrap } from '$lib/actions/focusTrap';
 	import { t } from '$lib/i18n';
@@ -38,7 +39,7 @@
 </script>
 
 {#if open}
-	<button class="scrim" aria-label={t('tags.cancel')} onclick={onclose}></button>
+	<ModalScrim label={t('tags.cancel')} onclose={onclose} />
 	<div
 		class="confirm-modal"
 		role="alertdialog"
@@ -73,13 +74,6 @@
 {/if}
 
 <style>
-	.scrim {
-		position: fixed;
-		inset: 0;
-		z-index: 80;
-		background: rgba(0, 0, 0, 0.45);
-		border: none;
-	}
 	.confirm-modal {
 		position: fixed;
 		left: 12px;

@@ -10,6 +10,7 @@
 	// never authored here. Mounted ONCE in (app)/+layout.svelte (SupporterSheet precedent), driven
 	// by promoShare.sheetOpen; same dismiss convergence (scrim / drag / back → overlays.dismiss).
 	import { untrack } from 'svelte';
+	import ModalScrim from '$lib/components/ModalScrim.svelte';
 	import { fly } from '$lib/motion';
 	import { Copy, Check, Link, X, Send } from '@lucide/svelte';
 	import { dragClose } from '$lib/actions/dragClose';
@@ -61,7 +62,7 @@
 </script>
 
 {#if promoShare.sheetOpen}
-	<button class="scrim" aria-label={t('menu.close')} onclick={close}></button>
+	<ModalScrim label={t('menu.close')} onclose={close} />
 	<div
 		class="menu om-ax"
 		data-astryx-theme="dawn"
@@ -155,7 +156,6 @@
 
 <style>
 	/* Scoped copies of the SupporterSheet overlay classes (the sheet is its own component). */
-	.scrim { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,0.45); border: none; }
 	.menu { position: fixed; left: 12px; right: 12px; bottom: 16px; z-index: 81; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 16px; padding: 8px 12px 16px; max-width: 680px; margin: 0 auto; box-shadow: 0 -10px 40px rgba(0,0,0,0.5); max-height: 90vh; overflow-y: auto; box-sizing: border-box; }
 	.menu-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: calc(1rem * var(--fs-title, 1)); font-weight: 700; color: var(--color-text); padding: 10px 4px 2px; }
 	.x { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; border: none; background: transparent; color: var(--color-text-muted); cursor: pointer; }

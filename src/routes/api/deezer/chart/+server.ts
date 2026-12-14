@@ -39,6 +39,8 @@ export interface DeezerChartArtist {
 	name: string;
 	image: string | null;
 	mbid: null;
+	/** quick-261214-fans: Deezer nb_fan when the chart payload carries it (Fans chart). */
+	fans: number | null;
 }
 export interface DeezerChart {
 	tracks: DeezerChartItem[];
@@ -59,6 +61,7 @@ interface DzArtist {
 	name?: string;
 	picture_xl?: string;
 	picture_big?: string;
+	nb_fan?: number;
 }
 interface DzTrack {
 	title?: string;
@@ -94,7 +97,8 @@ function reshapeChart(data: DeezerChartResponse, limit: number): DeezerChart {
 		.map((a) => ({
 			name: (a.name ?? '').trim(),
 			image: safeImageUrl(a.picture_big ?? a.picture_xl),
-			mbid: null as null
+			mbid: null as null,
+			fans: typeof a.nb_fan === 'number' && Number.isFinite(a.nb_fan) ? a.nb_fan : null
 		}))
 		.filter((a) => a.name);
 	return { tracks, artists };

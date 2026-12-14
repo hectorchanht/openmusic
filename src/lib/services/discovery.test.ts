@@ -125,7 +125,7 @@ describe('resolveStub — Last.fm {artist,title} stub → playable Track', () =>
 
 		const out = await resolveStub('周杰伦', '稻香');
 		// quick-261020-speed: tiered search — first call is tier-1 only.
-		expect(spy).toHaveBeenCalledWith('周杰伦 稻香', 1, expect.anything());
+		expect(spy).toHaveBeenCalledWith('周杰伦 稻香', 1, expect.anything(), undefined); // +abort signal (quick-261214-pipe)
 		expect(out).not.toBeNull();
 		expect(out?.uid).toBe(hit.uid);
 	});

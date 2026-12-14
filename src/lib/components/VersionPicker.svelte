@@ -17,6 +17,7 @@
 	// overlays open/dismiss $effect with untrack), so the OS/browser Back gesture closes the sheet
 	// via the SINGLE dismiss path (host $effect cleanup is the ONLY overlays.dismiss caller).
 	import { untrack } from 'svelte';
+	import ModalScrim from '$lib/components/ModalScrim.svelte';
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
 	import { names } from '$lib/stores/names.svelte';
 	import { overlays } from '$lib/stores/overlays.svelte';
@@ -167,7 +168,7 @@
 </script>
 
 {#if open}
-	<button class="scrim" aria-label={t('menu.close')} onclick={onclose}></button>
+	<ModalScrim label={t('menu.close')} onclose={onclose} />
 	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose }} use:focusTrap>
 		<div class="menu-head">{t('versions.title')}</div>
 		{#if loading}
@@ -218,7 +219,6 @@
 
 <style>
 	/* Sheet chrome mirrors TrackMenu (Pitfall-safe: same tokens, same fly, same mobile sizing). */
-	.scrim { position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, 0.45); border: none; }
 	.menu {
 		position: fixed; left: 12px; right: 12px; bottom: 16px; z-index: 81;
 		background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 16px;

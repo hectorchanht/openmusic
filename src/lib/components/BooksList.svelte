@@ -10,6 +10,7 @@
 	// No new route in v1 (the playlist-detail pin precedent): the series view is local state.
 	// No new audio source: the existing searchAll fan-out already carries these catalogues.
 	import { onMount } from 'svelte';
+	import VirtualList from '$lib/components/VirtualList.svelte';
 	import { BookHeadphones, Play, ChevronLeft, ChevronDown, X, Bookmark } from '@lucide/svelte';
 	import { searchAll } from '$lib/services/catalog';
 	import { groupSeries, sortChapters, seriesKey, seriesQuery, chaptersFrom } from '$lib/services/book-chapters';
@@ -27,12 +28,14 @@
 	import type { BookProgress } from '$lib/services/book-progress';
 	import type { TranslationKey } from '$lib/i18n';
 
-	let { onrequestmenu }: { onrequestmenu: (t: Track) => void } = $props();
+	let { onrequestmenu, initialGenre = null }: { onrequestmenu: (t: Track) => void; initialGenre?: string | null } = $props();
 
 	onMount(() => {
 		// history first: a cold first visit seeds the resume rows from what was already played
 		playHistory.load();
 		books.load(playHistory.entries);
+		// quick-261214-books-home: home entrance deep-link (?tab=books&genre=…) opens that genre.
+		if (initialGenre && GENRES.some((g) => g.q === initialGenre)) void pickGenre(initialGenre);
 	});
 
 	/** A series the view can open: identity + display + whatever chapters are already known. */
@@ -190,7 +193,8 @@
 		</header>
 		{#if chapters.length}
 			<ul class="list">
-				{#each chapters as ch (ch.uid)}
+				<VirtualList items={chapters} rowHeight={96} key={(ch) => ch.uid}>
+				{#snippet row(ch)}
 					{@const isResume = resumeRow?.entry.uid === ch.uid}
 					<li class="row-wrap" class:resume={isResume}>
 						{#if isResume}<span class="resume-tag"><Bookmark size={12} /> {t('books.current')}</span>{/if}
@@ -199,7 +203,8 @@
 							<SongRow track={ch} smartArtist onplay={() => playFrom(chapters, ch)} onrequestmenu={() => onrequestmenu(ch)} />
 						</div>
 					</li>
-				{/each}
+				{/snippet}
+			</VirtualList>
 			</ul>
 		{/if}
 		{#if chaptersLoading}

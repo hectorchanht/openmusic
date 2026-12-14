@@ -1233,6 +1233,24 @@ const tr: Dict = {
 	"settings.voiceReadAloud": "Kartı sesli oku",
 	"settings.voiceReadAloudDesc": "Sesli asistan kartını sesli okur.",
 
+	"home.fansChart": "Fans chart",
+	"settings.homeSectionFansChart": "Fans chart",
+	"settings.homeSectionAudiobooks": "Audiobooks",
+	"settings.homeSectionRadioDrama": "Radio drama",
+	"settings.homeSectionStorytelling": "Storytelling",
+	"pipeline.title": "Activity",
+	"pipeline.open": "Open activity",
+	"pipeline.queued": "Queued",
+	"pipeline.working": "Working…",
+	"pipeline.offlineQueued": "Queued offline",
+	"pipeline.done": "Done",
+	"pipeline.failed": "Failed",
+	"pipeline.cancelled": "Cancelled",
+	"pipeline.cancel": "Cancel",
+	"pipeline.clearFinished": "Clear finished",
+	"pipeline.empty": "Nothing in progress",
+	"pipeline.nextReady": "Next song ready",
+	"pipeline.offlineNote": "You're offline — actions queue here and sync when you reconnect.",
 };
 
 export default tr;

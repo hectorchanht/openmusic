@@ -5,6 +5,7 @@
 	// resolved to a playable Track lazily, ON TAP, via resolveStub (D-05/D-03) — the same
 	// resolve-on-tap path the home shelves use.
 	import { page } from '$app/state';
+	import VirtualList from '$lib/components/VirtualList.svelte';
 	import { Play, Download, Share2, Shuffle, Library, Wrench } from '@lucide/svelte';
 	import { player } from '$lib/stores/player.svelte';
 	import { library } from '$lib/stores/library.svelte';
@@ -28,6 +29,9 @@
 	import { downloadAlbum as downloadAlbumTracks } from '$lib/services/download-album';
 	import { downloadLabel } from '$lib/services/download-label';
 	import { readRecordCover } from '$lib/stores/records.svelte';
+	import { pickSharedAlbumCover } from '$lib/services/album-cover';
+	import { readCoverByUidOrName, writeCoverBoth } from '$lib/stores/cover-version.svelte';
+	import { getPinnedCover } from '$lib/services/cover-cache';
 	// quick-261023-bulklock: bulk ZIP downloads are a supporter perk.
 	import { isSupporter } from '$lib/config/sponsored';
 	import { support } from '$lib/stores/support.svelte';
@@ -131,9 +135,41 @@
 	// quick-261121-canon: the first track's canonical RECORD is the next rung — a record
 	// resolved once (played / downloaded / pinned) carries this album's art forever, so the
 	// hero still paints offline after the enrichment caches have expired.
-	const heroImg = $derived(
-		merged.cover ?? (tracks.length ? readRecordCover(tracks[0].artist, tracks[0].title) : null)
-	);
+	// quick-261214-albcover: FIRST COVER UP wins for the whole album. Enrichment is
+	// the official upgrade; until it lands (or if it misses), any already-known
+	// track cover — local liked/downloaded copy, resolved row, cover cache, record,
+	// or the currently-playing track from this album — dresses hero + every row
+	// instantly. One shared value, so the upgrade swaps everywhere at once and a
+	// null/gradient can never degrade a real cover already shown.
+	const heroImg = $derived.by(() => {
+		const candidates: { cover: string | null; artist?: string; album?: string | null; pinned?: boolean }[] = [];
+		for (const s of localSongs) candidates.push({ cover: s.cover, artist: s.artist, album: s.album });
+		for (const tr of resolvedRows) {
+			if (!tr) continue;
+			const pin = getPinnedCover(tr.uid);
+			if (pin) candidates.push({ cover: pin, artist: tr.artist, album: tr.album, pinned: true });
+			candidates.push({ cover: tr.cover ?? readCoverByUidOrName(tr.uid, tr.artist, tr.title), artist: tr.artist, album: tr.album });
+		}
+		if (player.current && (player.current.album ?? '').toLowerCase() === name.toLowerCase())
+			candidates.push({ cover: player.resolvedCover ?? player.current.cover, artist: player.current.artist, album: player.current.album });
+		for (const s of tracks) {
+			candidates.push({ cover: readCoverByUidOrName('', s.artist, s.title) ?? readRecordCover(s.artist, s.title), artist: s.artist });
+			if (candidates.some((c) => c.cover)) break;
+		}
+		return pickSharedAlbumCover({ enrichmentCover: merged.cover, albumName: name, albumArtist, candidates });
+	});
+	// Write-through: the shared cover seeds every track's cover cache so search /
+	// library / nowbar agree (one track, one unified cover). Keyed guard = once
+	// per album+cover, never a per-row fetch chain.
+	let coverSeededFor = '';
+	$effect(() => {
+		const img = heroImg;
+		if (!img || !tracks.length) return;
+		const k = `${albumKey}|${img}`;
+		if (coverSeededFor === k) return;
+		coverSeededFor = k;
+		for (const s of tracks) writeCoverBoth('', s.artist, s.title, img);
+	});
 	// Format Deezer total duration (seconds) → "M:SS" or "H:MM:SS" for the album info row.
 	function fmtDuration(sec: number): string {
 		const h = Math.floor(sec / 3600);
@@ -697,9 +733,11 @@
 	<section>
 		<h2>{t('search.yourLibrary')}<span class="count">{localSongs.length}</span></h2>
 		<ul class="list">
-			{#each localSongs as track (track.uid)}
+			<VirtualList items={localSongs} rowHeight={96} key={(track) => track.uid}>
+				{#snippet row(track)}
 				<li><SongRow {track} smartArtist onplay={() => player.tapPlay(track)} onrequestmenu={() => { menuTrack = track; menuOpen = true; }} /></li>
-			{/each}
+			{/snippet}
+			</VirtualList>
 		</ul>
 	</section>
 {:else if !online.isOnline && !tracks.length}
@@ -753,7 +791,8 @@
 		</div>
 	{/if}
 	<ul class="list">
-		{#each tracks as track, i (i)}
+		<VirtualList items={tracks} rowHeight={96} key={(track, i) => String(i)}>
+				{#snippet row(track, i)}
 			<!-- quick-260919-l9e: the shared row. A tracklist entry is an AlbumStub ({artist,title}),
 			     so it is lifted to a Track through the SAME `nameStub` albumQueue() already uses —
 			     one stub shape for the row and the queue, not two. A stub with an empty field yields
@@ -793,7 +832,8 @@
 					</div>
 				</li>
 			{/if}
-		{/each}
+		{/snippet}
+			</VirtualList>
 	</ul>
 {:else if !albumArtist}
 	<p class="muted">{t('album.openFromArtist')}</p>

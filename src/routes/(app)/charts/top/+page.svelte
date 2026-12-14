@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import VirtualList from '$lib/components/VirtualList.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { pickTab, syncTabUrl } from '$lib/services/url-tab';
@@ -216,7 +217,8 @@
 		<ul class="list">{@render skeletonRows(12, t('charts.topTitle'))}</ul>
 	{:else if tracks.length > 0}
 		<ul class="list">
-			{#each tracks as it (rowKey(it))}
+			<VirtualList items={tracks} rowHeight={96} key={(it) => rowKey(it)}>
+				{#snippet row(it)}
 				<!-- quick-260919-hdr: the shared row, migrated exactly as charts/tags and
 				     charts/countries were (quick-260919-l9e) — same DiscoveryTrack stubs, so the same
 				     four overrides. `onplay` is playStub (not setListQueue + play), `onrequestmenu`
@@ -238,7 +240,8 @@
 						onrequestmenu={() => openMenu(it)}
 					/>
 				</li>
-			{/each}
+			{/snippet}
+			</VirtualList>
 		</ul>
 	{/if}
 {:else if showArtistSkeleton}
@@ -246,7 +249,8 @@
 {:else if artists.length > 0}
 	<!-- Artist rows: round avatar, tap → /artist/{name}; no swipe, no ⋮ (artists aren't tracks, D-09). -->
 	<ul class="list">
-		{#each artists as a (a.name)}
+		<VirtualList items={artists} rowHeight={96} key={(a) => a.name}>
+				{#snippet row(a)}
 			<li>
 				<button class="row" onclick={() => goto(names.artistHref(a.name))} use:tapBounce>
 					<span
@@ -258,7 +262,8 @@
 					</span>
 				</button>
 			</li>
-		{/each}
+		{/snippet}
+			</VirtualList>
 	</ul>
 {/if}
 

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick, untrack, onDestroy } from 'svelte';
+	import ModalScrim from '$lib/components/ModalScrim.svelte';
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
 	import { goto } from '$app/navigation';
 	import { ListStart, ListEnd, Download, Check, Heart, ListPlus, User, Share2, Info, X, Plus, Shuffle, Repeat, Repeat1, Trash2, Moon, Sparkles, Layers, Image as ImageIcon, ChevronDown, Tags, Mic2, EyeOff, Pencil, Disc3, Radio, MessageCircle, ListMusic, ArrowDownToLine, RotateCcw } from '@lucide/svelte';
@@ -1649,7 +1650,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 </script>
 
 {#if open && track}
-	<button class="scrim" aria-label={t('menu.closeMenu')} onclick={close}></button>
+	<ModalScrim label={t('menu.closeMenu')} onclose={close} />
 	<!-- quick-261006-mnu: dragClose is disabled while editing — a reorder drag starts with a
 	     downward-ish finger move on a cell, which the sheet would otherwise read as a close
 	     drag (DRAG_START is 8px, same as the reorder SLOP scale). The action's update() swaps
@@ -2036,7 +2037,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 {/if}
 
 {#if pickerOpen && track}
-	<button class="scrim" aria-label={t('menu.close')} onclick={() => (pickerOpen = false)}></button>
+	<ModalScrim label={t('menu.close')} onclose={() => (pickerOpen = false)} />
 	<div class="menu" role="dialog" aria-modal="true" aria-label={t('menu.addToPlaylist')} transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: () => (pickerOpen = false) }} use:focusTrap>
 		<div class="menu-head">{t('menu.addToPlaylist')}</div>
 		{#each library.playlists as pl (pl.id)}
@@ -2054,7 +2055,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
      converge on `rmOpen = false` through the overlay's close handler: NOTHING is removed on any
      dismiss route, only the explicit Remove button acts. -->
 {#if rmOpen && track}
-	<button class="scrim" aria-label={t('menu.close')} onclick={() => (rmOpen = false)}></button>
+	<ModalScrim label={t('menu.close')} onclose={() => (rmOpen = false)} />
 	<div class="menu" role="dialog" aria-modal="true" aria-label={t('menu.removeDownload')} transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: () => (rmOpen = false) }} use:focusTrap>
 		<div class="menu-head">{t('menu.removeDownload')}</div>
 		<p class="hint">{t('menu.removeDownloadBody')}</p>
@@ -2067,7 +2068,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 {/if}
 
 {#if detailTrack}
-	<button class="scrim" aria-label={t('menu.close')} onclick={() => (detailTrack = null)}></button>
+	<ModalScrim label={t('menu.close')} onclose={() => (detailTrack = null)} />
 	<div class="modal" role="dialog" aria-modal="true" aria-label={t('menu.trackDetail')} transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: () => (detailTrack = null) }} use:focusTrap>
 		<div class="menu-head row"><span>{t('menu.trackDetail')}</span><button class="x" aria-label={t('menu.close')} onclick={() => (detailTrack = null)} use:tapBounce><X size={18} /></button></div>
 		<dl class="detail">
@@ -2122,7 +2123,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
      `<img src>` ATTRIBUTES, never CSS url() (T-rvy-01); every candidate already passed the https
      gate in collectCoverCandidates (T-w4f-01). -->
 {#if coverOpen && track}
-	<button class="scrim" aria-label={t('menu.close')} onclick={closeCoverPicker}></button>
+	<ModalScrim label={t('menu.close')} onclose={closeCoverPicker} />
 	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: closeCoverPicker }} use:focusTrap>
 		<div class="menu-head row"><span>{t('menu.changeCover')}</span><button class="x" aria-label={t('menu.close')} onclick={closeCoverPicker} use:tapBounce><X size={18} /></button></div>
 		{#if coverLoading && !coverCandidates.length}
@@ -2154,7 +2155,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
      feature (T-1we-02). -->
 {#if lyricsOpen && track}
 	{@const pinnedNow = readLyrics(track)}
-	<button class="scrim" aria-label={t('menu.close')} onclick={closeLyricsPicker}></button>
+	<ModalScrim label={t('menu.close')} onclose={closeLyricsPicker} />
 	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: closeLyricsPicker }} use:focusTrap>
 		<div class="menu-head row"><span>{t('menu.fixLyrics')}</span><button class="x" aria-label={t('menu.close')} onclick={closeLyricsPicker} use:tapBounce><X size={18} /></button></div>
 		{#if lyricsLoading && !lyricCandidates.length}
@@ -2216,7 +2217,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
      found, each filling in as its own capped probe lands. A source whose probe came back empty is a
      DISABLED "Unavailable" row — a blocked upstream degrades one row, never the sheet. -->
 {#if dlPickOpen && track}
-	<button class="scrim" aria-label={t('menu.close')} onclick={closeDownloadPicker}></button>
+	<ModalScrim label={t('menu.close')} onclose={closeDownloadPicker} />
 	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: closeDownloadPicker }} use:focusTrap>
 		<div class="menu-head row"><span>{t('menu.downloadFrom')}</span><button class="x" aria-label={t('menu.close')} onclick={closeDownloadPicker} use:tapBounce><X size={18} /></button></div>
 		{#each dlPickList as v (v.uid)}
@@ -2311,7 +2312,6 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 />
 
 <style>
-	.scrim { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,0.45); border: none; }
 	.menu, .modal { position: fixed; left: 12px; right: 12px; bottom: 16px; z-index: 81; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 16px; padding: 8px; max-width: 680px; margin: 0 auto; box-shadow: 0 -10px 40px rgba(0,0,0,0.5); max-height: 90vh; overflow-y: auto; }
 	/* Legacy single-line head — STILL used by the playlist-picker + detail sub-sheets. */
 	.menu-head { font-size: calc(0.8125rem * var(--fs-title, 1)); color: var(--color-text-muted); padding: 8px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

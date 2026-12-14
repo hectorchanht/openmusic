@@ -41,6 +41,7 @@ import { library } from '$lib/stores/library.svelte';
 import { names } from '$lib/stores/names.svelte';
 import { settings } from '$lib/stores/settings.svelte';
 import { logAction } from '$lib/stores/actionLog.svelte';
+import { actionPipeline } from '$lib/stores/action-pipeline.svelte';
 
 /** Per-call options a caller may pass (everything the old direct downloadTrack calls passed). */
 export type EnqueueOpts = Pick<DownloadOpts, 'persist' | 'trackNumber' | 'albumArtist' | 'dir' | 'onSaved'> & {
@@ -205,6 +206,20 @@ class Downloads {
 	 */
 	enqueue(track: Track, o: EnqueueOpts = {}): Promise<FinalResult> {
 		if (!browser || !track?.uid) return Promise.resolve('no-audio');
+		// quick-261214-offline: a download requested offline queues visibly in the
+		// pipeline (persisted, deduped) and replays into the conductor on reconnect —
+		// never a doomed fetch, never silent loss.
+		if (typeof navigator !== 'undefined' && navigator.onLine === false && !o.audioFrom) {
+			actionPipeline.mirrorDownload(track.uid, names.dnTitle(track.title, track.artist), names.dnArtist(track.artist), {
+				track: JSON.parse(JSON.stringify(track)) as Record<string, unknown>
+			});
+			actionPipeline.registerReplay('download', async (job) => {
+				const saved = job.payload?.track as unknown as Track | undefined;
+				if (saved?.uid) await this.enqueue(saved, { replace: true });
+			});
+			return Promise.resolve('cancelled');
+		}
+		actionPipeline.mirrorDownload(track.uid, names.dnTitle(track.title, track.artist), names.dnArtist(track.artist));
 		if (!o.audioFrom && !o.replace && this.stateFor(track) === 'downloaded') return Promise.resolve('saved');
 		// An explicit "Download from…" pick REPLACES an in-flight job for the song (force); any other
 		// request for a busy song joins the existing job and must not swap its track record.
@@ -222,6 +237,7 @@ class Downloads {
 		);
 		logAction('download.enqueue', { uid: track.uid, priority: o.priority ?? 'user', pick: !!o.audioFrom });
 		void promise.then((r) => {
+			actionPipeline.settleDownload(track.uid, r === 'saved', r === 'cancelled');
 			logAction('download.result', { uid: track.uid, result: r });
 			// quick-261020-hqswitch: the PLAYING song saved at a higher tier hot-swaps to the file.
 			// adoptDownloadedCurrent checks uid + tier itself; dynamic import keeps player ↔ store acyclic.

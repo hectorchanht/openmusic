@@ -278,24 +278,23 @@ describe('lyric-offset store (quick-260926-mis)', () => {
 		expect(posts(f)).toHaveLength(2);
 	});
 
-	it('reset: local → back to shared; shared-only → explicit preset opt-out; nothing → no-op', async () => {
+	it('reset: ONE tap -> explicit preset immediately, even with a consensus waiting (quick-261214-resetfix)', async () => {
 		sharedFetch(1.5);
 		await ensureSharedLyricOffset(UID, LRC);
 		setLyricOffset(UID, 2);
+		const before = lyricOffsetVersion();
 		resetLyricOffset(UID);
-		expect(hasLocalLyricOffset(UID)).toBe(false);
-		expect(getEffectiveLyricOffset(UID)).toBe(1.5);
-		expect(isSharedLyricOffset(UID)).toBe(true);
-
-		resetLyricOffset(UID);
-		expect(JSON.parse(store.getItem(KEY) as string)).toEqual({ [UID]: -0.5 });
+		// Hector's exact sequence: no +0.1 nudge needed — effective + persisted + version all move now.
+		expect(lyricOffsetVersion()).toBeGreaterThan(before);
 		expect(getEffectiveLyricOffset(UID)).toBe(-0.5);
 		expect(isSharedLyricOffset(UID)).toBe(false);
-
-		const before = lyricOffsetVersion();
-		resetLyricOffset('qq:none');
-		expect(lyricOffsetVersion()).toBe(before);
 		expect(JSON.parse(store.getItem(KEY) as string)).toEqual({ [UID]: -0.5 });
+
+		// Shared-only reset also lands on the preset in one tap.
+		clearLyricOffset(UID);
+		expect(getEffectiveLyricOffset(UID)).toBe(1.5);
+		resetLyricOffset(UID);
+		expect(getEffectiveLyricOffset(UID)).toBe(-0.5);
 	});
 
 	// Nested so it reuses the MemStorage beforeEach. The flag is module state shared across tests, so

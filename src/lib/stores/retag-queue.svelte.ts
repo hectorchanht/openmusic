@@ -50,6 +50,7 @@ import { browser } from '$app/environment';
 import { retagOne, type RetagEntry, type RetagReport } from '$lib/services/retag';
 import { isDeviceUid } from '$lib/services/device-track';
 import { requestDeviceWriteConsent } from '$lib/services/media-store';
+import { actionPipeline } from '$lib/stores/action-pipeline.svelte';
 
 const QUEUE_KEY = 'openmusic:retag-queue:v1';
 
@@ -128,6 +129,7 @@ class RetagQueue {
 		this.lastReport = null;
 		this.pausedByUser = false;
 		this.consentBypassOnce = opts?.consentBypass === true;
+		actionPipeline.trackExternal('retag', 'retag', `Retag ${list.length}`, list.length ? 'active' : 'done', 0);
 		if (list.length > 0) void this.pump();
 		else this.phase = 'idle';
 	}

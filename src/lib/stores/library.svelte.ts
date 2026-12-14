@@ -3,6 +3,7 @@
 // SSR-guarded. This is a demo-scoped slice of the planned Phase-3 Library.
 import { browser } from '$app/environment';
 import { trackLike } from '$lib/analytics';
+import { actionPipeline } from '$lib/stores/action-pipeline.svelte';
 import { blobStore } from '$lib/services/blob-store';
 import { writeCoverBoth } from '$lib/stores/cover-version.svelte';
 import { hasHttpsScheme } from '$lib/services/url-safety';
@@ -250,9 +251,17 @@ class Library {
 			this.untombstone([tombTrack(t.uid)]);
 		}
 		this.save();
-		// quick-261023-like-dl: identity-linked like/unlike ping — the single convergence
-		// point for every like UI. Fire-and-forget; never affects the toggle.
-		trackLike(t, wasLiked ? 'unlike' : 'like');
+		// quick-261214-pipe LIKE lane: local truth above is already optimistic+persisted;
+		// the pipeline coalesces toggle-spam to ONE final-state ping/sync write, and
+		// offline it persists the intent and replays once on reconnect.
+		actionPipeline.scheduleLike(
+			t.uid,
+			t.title,
+			t.artist,
+			!wasLiked,
+			() => trackLike(t, wasLiked ? 'unlike' : 'like'),
+			{ track: JSON.parse(JSON.stringify(t)) as Record<string, unknown> }
+		);
 	}
 
 	/**
@@ -790,3 +799,9 @@ class Library {
 }
 
 export const library = new Library();
+
+// quick-261214-offline: replay a persisted offline like intent after app kill/reconnect.
+actionPipeline.registerReplay('like', async (job) => {
+	const saved = job.payload?.track as unknown as Track | undefined;
+	if (saved?.uid) trackLike(saved, job.payload?.liked ? 'like' : 'unlike');
+});

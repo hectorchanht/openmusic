@@ -1265,6 +1265,24 @@ const zhHans: Dict = {
 	"settings.voiceReadAloud": "朗读卡片",
 	"settings.voiceReadAloudDesc": "语音助手会朗读卡片内容。",
 
+	"home.fansChart": "粉丝榜",
+	"settings.homeSectionFansChart": "粉丝榜",
+	"settings.homeSectionAudiobooks": "有声书",
+	"settings.homeSectionRadioDrama": "广播剧",
+	"settings.homeSectionStorytelling": "说书",
+	"pipeline.title": "活动",
+	"pipeline.open": "开启活动",
+	"pipeline.queued": "排队中",
+	"pipeline.working": "处理中…",
+	"pipeline.offlineQueued": "离线排队",
+	"pipeline.done": "完成",
+	"pipeline.failed": "失败",
+	"pipeline.cancelled": "已取消",
+	"pipeline.cancel": "取消",
+	"pipeline.clearFinished": "清除已完成",
+	"pipeline.empty": "暂无进行中项目",
+	"pipeline.nextReady": "下一首已就绪",
+	"pipeline.offlineNote": "你已离线 — 操作會喺度排队，重新連線後自動同步。",
 };
 
 export default zhHans;

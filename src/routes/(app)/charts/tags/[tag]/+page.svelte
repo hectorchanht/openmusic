@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import VirtualList from '$lib/components/VirtualList.svelte';
 	import { getTagTopTracks, type DiscoveryTrack } from '$lib/services/lastfm';
 	import { resolveStub } from '$lib/services/discovery';
 	import { player } from '$lib/stores/player.svelte';
@@ -121,7 +122,8 @@
 	<ul class="list">{@render skeletonRows(12, t('charts.tagTitle', { tag }))}</ul>
 {:else if tracks.length > 0}
 	<ul class="list">
-		{#each tracks as it (rowKey(it))}
+		<VirtualList items={tracks} rowHeight={96} key={(it) => rowKey(it)}>
+				{#snippet row(it)}
 			<!-- quick-260919-l9e: the shared row. These rows are DiscoveryTrack STUBS, so every
 			     interaction has to resolve first — which is why all four callbacks are overridden
 			     here rather than taking SongRow's defaults: `onplay` is playStub (not setListQueue
@@ -142,7 +144,8 @@
 					onrequestmenu={() => openMenu(it)}
 				/>
 			</li>
-		{/each}
+		{/snippet}
+			</VirtualList>
 	</ul>
 {/if}
 

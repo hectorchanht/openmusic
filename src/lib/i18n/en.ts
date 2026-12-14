@@ -1281,6 +1281,24 @@ const en = {
 	"settings.voiceReadAloud": "Read the card aloud",
 	"settings.voiceReadAloudDesc": "The voice assistant speaks its card out loud.",
 
+	"home.fansChart": "Fans chart",
+	"settings.homeSectionFansChart": "Fans chart",
+	"settings.homeSectionAudiobooks": "Audiobooks",
+	"settings.homeSectionRadioDrama": "Radio drama",
+	"settings.homeSectionStorytelling": "Storytelling",
+	"pipeline.title": "Activity",
+	"pipeline.open": "Open activity",
+	"pipeline.queued": "Queued",
+	"pipeline.working": "Working…",
+	"pipeline.offlineQueued": "Queued offline",
+	"pipeline.done": "Done",
+	"pipeline.failed": "Failed",
+	"pipeline.cancelled": "Cancelled",
+	"pipeline.cancel": "Cancel",
+	"pipeline.clearFinished": "Clear finished",
+	"pipeline.empty": "Nothing in progress",
+	"pipeline.nextReady": "Next song ready",
+	"pipeline.offlineNote": "You're offline — actions queue here and sync when you reconnect.",
 } as const;
 
 export default en;

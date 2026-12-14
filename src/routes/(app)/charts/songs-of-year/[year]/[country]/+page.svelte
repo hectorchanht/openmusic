@@ -5,6 +5,7 @@
 	// Row pattern mirrors the static 2026 pack pages (stubTrack + resolveStub + SongRow).
 	// No rank numbers (quick-261020-norank — Hector: numbering eats title width on every page).
 	import { page } from '$app/state';
+	import VirtualList from '$lib/components/VirtualList.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SoyYearStrip from '$lib/components/SoyYearStrip.svelte';
 	import SongRow from '$lib/components/SongRow.svelte';
@@ -264,7 +265,8 @@
 	</header>
 
 	<ul class="list">
-		{#each songs as s (s.artist + s.title)}
+		<VirtualList items={songs} rowHeight={96} key={(s) => s.artist + s.title}>
+				{#snippet row(s)}
 			<li>
 				<SongRow
 					track={stubTrack(s)}
@@ -274,7 +276,8 @@
 					onrequestmenu={() => openMenu(s)}
 				/>
 			</li>
-		{/each}
+		{/snippet}
+			</VirtualList>
 	</ul>
 
 	<TrackMenu track={menuTrack} open={menuOpen} loading={menuLoading} onclose={() => (menuOpen = false)} />

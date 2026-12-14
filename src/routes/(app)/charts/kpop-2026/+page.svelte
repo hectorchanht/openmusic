@@ -3,6 +3,7 @@
 	// A static curated list; each row is a stub that resolves through the normal multi-source
 	// search on tap (the charts/top stub pattern), so the pack ships no audio of its own.
 	import PageHeader from '$lib/components/PageHeader.svelte';
+	import VirtualList from '$lib/components/VirtualList.svelte';
 	import SongRow from '$lib/components/SongRow.svelte';
 	import TrackMenu from '$lib/components/TrackMenu.svelte';
 	import YearSelector from '$lib/components/YearSelector.svelte';
@@ -187,7 +188,8 @@
 </header>
 
 <ul class="list">
-	{#each KPOP_2026 as s (s.artist + s.title)}
+	<VirtualList items={KPOP_2026} rowHeight={96} key={(s) => s.artist + s.title}>
+				{#snippet row(s)}
 		<li>
 			<SongRow
 				track={stubTrack(s)}
@@ -197,7 +199,8 @@
 				onrequestmenu={() => openMenu(s)}
 			/>
 		</li>
-	{/each}
+	{/snippet}
+			</VirtualList>
 </ul>
 
 <TrackMenu track={menuTrack} open={menuOpen} loading={menuLoading} onclose={() => (menuOpen = false)} />

@@ -11,6 +11,8 @@
 	// Built on the app's shared sub-sheet idiom (SleepTimerSheet / TrackMenu pickerOpen): scrim +
 	// .menu, dragClose, focusTrap, one overlays entry for the back gesture.
 	import { untrack } from 'svelte';
+	import VirtualList from '$lib/components/VirtualList.svelte';
+	import ModalScrim from '$lib/components/ModalScrim.svelte';
 	import { fly } from '$lib/motion';
 	import { X, RotateCcw, Check, CircleAlert, Download, Loader, Ban, BrushCleaning } from '@lucide/svelte';
 	import { dragClose } from '$lib/actions/dragClose';
@@ -52,6 +54,7 @@
 	});
 
 	// Newest first: what the user just tapped is at the top.
+	let menuEl = $state<HTMLDivElement | undefined>(undefined);
 	const rows = $derived([...downloads.jobs].sort((a, b) => b.id - a.id));
 	const hasFinished = $derived(rows.some((j) => downloads.centreState(j) === 'done' || downloads.centreState(j) === 'cancelled' || downloads.centreState(j) === 'failed'));
 
@@ -69,8 +72,9 @@
 </script>
 
 {#if downloads.centreOpen}
-	<button class="scrim" aria-label={t('menu.close')} onclick={close}></button>
+	<ModalScrim label={t('menu.close')} onclose={close} />
 	<div
+		bind:this={menuEl}
 		class="menu"
 		role="dialog"
 		aria-modal="true"
@@ -103,7 +107,8 @@
 			<p class="empty">{t('downloads.empty')}</p>
 		{:else}
 			<ul class="list">
-				{#each rows as j (j.id)}
+				<VirtualList items={rows} rowHeight={60} gap={2} scroller={menuEl ?? null} key={(j) => String(j.id)}>
+				{#snippet row(j)}
 					{@const st = downloads.centreState(j)}
 					{@const pct = j.progress != null ? Math.round(j.progress * 100) : null}
 					<li class="row {st}">
@@ -138,7 +143,8 @@
 							<span class="bar" class:indet={pct == null} style:--p={pct ?? 0} aria-hidden="true"><i></i></span>
 						{/if}
 					</li>
-				{/each}
+				{/snippet}
+				</VirtualList>
 			</ul>
 		{/if}
 	</div>
@@ -146,7 +152,6 @@
 
 <style>
 	/* The shared sub-sheet shell (kept in visual sync with SleepTimerSheet / TrackMenu). */
-	.scrim { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,0.45); border: none; }
 	.menu { position: fixed; left: 12px; right: 12px; bottom: 16px; z-index: 81; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 16px; padding: 6px 6px 8px; max-width: 680px; margin: 0 auto; box-shadow: 0 -10px 40px rgba(0,0,0,0.5); max-height: 80vh; overflow-y: auto; overscroll-behavior: contain; }
 
 	.head { display: flex; align-items: center; gap: 4px; padding: 6px 4px 8px 10px; }
@@ -163,7 +168,7 @@
 	.empty { margin: 8px 10px 14px; color: var(--color-text-muted); font-size: 0.875rem; }
 
 	.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-	.row { position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 4px 10px 10px; border-radius: 10px; }
+	.row { height: 58px; box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 4px 10px 10px; border-radius: 10px; }
 	.row:hover { background: color-mix(in srgb, var(--color-surface) 70%, transparent); }
 	.glyph { flex: none; display: grid; place-items: center; width: 20px; color: var(--color-text-muted); }
 	.row.done .glyph { color: var(--color-primary); }

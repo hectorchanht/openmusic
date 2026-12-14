@@ -398,6 +398,7 @@ export const HOME_DEFAULTS = {
 		'regions',
 		'new-releases',
 		'chart-artists',
+		'fans-chart', // quick-261214-fans
 		'chart-albums',
 		'yt-trending',
 		'genres',
@@ -407,6 +408,9 @@ export const HOME_DEFAULTS = {
 		'countries',
 		// quick-261010-soy: "Songs of the Year" sits right after the country shelves.
 		'songs-of-year',
+		'audiobooks', // quick-261214-books-home
+		'radio-drama',
+		'storytelling',
 		'fav-artists',
 		'playlists',
 		'history'

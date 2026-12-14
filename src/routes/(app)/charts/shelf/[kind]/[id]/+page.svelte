@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import VirtualList from '$lib/components/VirtualList.svelte';
 	import { goto } from '$app/navigation';
 	import {
 		poolTasks,
@@ -21,6 +22,7 @@
 	import { growOnScroll } from '$lib/actions/growOnScroll';
 	import { LIST_GROW_PAGE, hasMore, nextVisibleCount } from '$lib/services/list-grow';
 	import { player } from '$lib/stores/player.svelte';
+	import { library } from '$lib/stores/library.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
 	import { names } from '$lib/stores/names.svelte';
 	import { toast } from '$lib/stores/toast.svelte';
@@ -174,7 +176,8 @@
 	<ul class="list">{@render skeletonRows(12, title)}</ul>
 {:else if pool.kind === 'songs' && pool.items.length}
 	<ul class="list">
-		{#each visibleSongs as it (rowKey(it))}
+		<VirtualList items={visibleSongs} rowHeight={96} key={(it) => rowKey(it)}>
+				{#snippet row(it)}
 			<!-- Same DiscoveryTrack stub rows as charts/tags (quick-260919-l9e): every interaction
 			     resolves first, and `resolve` lets the inline Like/Download key off the RESOLVED uid. -->
 			{@const stub = stubTrack(it)}
@@ -187,7 +190,8 @@
 					onrequestmenu={() => openMenu(it)}
 				/>
 			</li>
-		{/each}
+		{/snippet}
+			</VirtualList>
 	</ul>
 {:else if pool.kind === 'artists' && pool.items.length}
 	<!-- Round-avatar rows, tap → /artist/{name}; no swipe, no ⋮ (an artist is not a track, D-09). -->
@@ -213,7 +217,7 @@
 			<li>
 				<button class="row" use:tapBounce onclick={() => goto(names.lockUrl(chartAlbumHref(a)))}>
 					<span class="art" style:background-image={coverGradient(a.artist + a.name)}>
-						<CoverArt src={a.image} />
+						<CoverArt src={a.image ?? [...library.downloads, ...library.liked].find((x) => (x.album ?? '').toLowerCase() === a.name.toLowerCase() && x.cover)?.cover ?? null} />
 					</span>
 					<span class="meta">
 						<span class="r-title" use:marquee><span class="marquee-inner">{names.dnTitle(a.name)}</span></span>

@@ -8,6 +8,7 @@
 	// CompactRow); the pager owns only the chunking + the snap track geometry.
 	import type { Snippet } from 'svelte';
 	import { dragScroll } from '$lib/actions/dragScroll';
+	import { virtualWindow } from '$lib/virtual/window';
 
 	interface Props {
 		items: T[];
@@ -32,19 +33,38 @@
 		}
 		return out;
 	});
+	// quick-261214-virt: horizontal windowing. Home mounted ~692 CompactRows across
+	// 29 shelves; each pager now mounts only the visible column ±1 (spacers keep
+	// exact snap geometry), cutting home row mounts ~3x before vertical staging.
+	let pagerEl = $state<HTMLDivElement | undefined>(undefined);
+	let scrollLeft = $state(0);
+	let pagerW = $state(0);
+	const colPitch = $derived(pagerW > 0 ? Math.min(pagerW * 0.9, 420) + 12 : 372);
+	const win = $derived(
+		virtualWindow({ count: columns.length, rowHeight: colPitch, scrollTop: scrollLeft, viewportHeight: pagerW || colPitch, listOffset: 0, overscan: 1 })
+	);
+	const shownCols = $derived(columns.slice(win.start, win.end));
+	function onPagerScroll() {
+		if (!pagerEl) return;
+		scrollLeft = pagerEl.scrollLeft;
+		pagerW = pagerEl.clientWidth;
+	}
+	$effect(() => { onPagerScroll(); });
 </script>
 
 <!-- use:dragScroll — mouse drag-to-pan on desktop, matching .albumrow and HomeGridPager.
      The scrollbar is hidden here too, so without it a pointer user had no way to reach the
      later columns at all. -->
-<div class="pager" use:dragScroll>
-	{#each columns as col, ci (ci)}
+<div class="pager" bind:this={pagerEl} use:dragScroll onscroll={onPagerScroll}>
+	{#if win.topPad > 0}<div class="colpad" style:width="{Math.max(0, win.topPad - 12)}px" aria-hidden="true"></div>{/if}
+	{#each shownCols as col, ci (win.start + ci)}
 		<div class="column">
 			{#each col as item (key(item))}
 				{@render row(item)}
 			{/each}
 		</div>
 	{/each}
+	{#if win.bottomPad > 0}<div class="colpad" style:width="{Math.max(0, win.bottomPad - 12)}px" aria-hidden="true"></div>{/if}
 </div>
 
 <style>
@@ -60,6 +80,7 @@
 	.pager::-webkit-scrollbar {
 		display: none;
 	}
+	.colpad { flex: none; }
 	.column {
 		flex: 0 0 90vw;
 		max-width: 90vw;
@@ -70,7 +91,8 @@
 	}
 	/* On wide (desktop) viewports the page is constrained; cap the column so it doesn't sprawl. */
 	@media (min-width: 640px) {
-		.column {
+		.colpad { flex: none; }
+	.column {
 			flex-basis: 420px;
 			max-width: 420px;
 		}

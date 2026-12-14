@@ -25,6 +25,7 @@
      and save() immediately, exactly as the old Settings page did. -->
 <script lang="ts">
 	import { fly } from 'svelte/transition';
+	import ModalScrim from '$lib/components/ModalScrim.svelte';
 	import { Check, ChevronLeft, ChevronRight, Mic2, Pencil, RefreshCw, RotateCcw, Sparkles, X } from '@lucide/svelte';
 	import { t } from '$lib/i18n';
 	import { settings, effectiveTarget, FONT_SCALE_MIN, FONT_SCALE_MAX, type LyricsLang, type SourceLang, type TranslateMode } from '$lib/stores/settings.svelte';
@@ -242,7 +243,7 @@
 </script>
 
 {#if open && track}
-	<button class="scrim" aria-label={t('menu.close')} onclick={onclose}></button>
+	<ModalScrim label={t('menu.close')} onclose={onclose} z={90} />
 	<div
 		class="sheet"
 		role="dialog"
@@ -413,7 +414,6 @@
 
 <style>
 	/* Sheet family idiom — see LyricsEditor.svelte / TrackMenu .menu (same tokens). */
-	.scrim { position: fixed; inset: 0; z-index: 90; background: rgb(0 0 0 / 0.45); border: none; cursor: pointer; }
 	.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 91; max-height: 86dvh; overflow-y: auto; background: var(--color-bg); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; box-shadow: var(--ui-sheet-shadow); padding: 10px 14px calc(14px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
 	/* quick-261120-segfix: this sheet is a SCROLLING flex column — its children keep
 	   their geometry and the column scrolls. Without this, flex shrink compressed the

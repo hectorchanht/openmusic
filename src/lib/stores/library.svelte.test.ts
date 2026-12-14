@@ -481,15 +481,18 @@ describe('like-state-wrong-track-menu: uid-less tracks cannot be liked or read a
 		expect(memStore.has('openmusic:library:v1')).toBe(false);
 	});
 
-	it('toggleLike fires the identity-linked ping with the action that happened', () => {
+	it('toggleLike coalesces toggle-spam to ONE final-state ping (quick-261214-pipe)', async () => {
+		vi.useFakeTimers();
 		trackLikeMock.mockClear();
 		const t = mk({ uid: 'netease:ping1', artist: 'A', title: 'T' });
-		library.toggleLike(t); // like
+		library.toggleLike(t); // like (optimistic, instant)
+		expect(library.isLiked(t.uid)).toBe(true);
 		library.toggleLike(t); // unlike
-		expect(trackLikeMock).toHaveBeenCalledTimes(2);
-		expect(trackLikeMock.mock.calls[0][0]).toBe(t);
-		expect(trackLikeMock.mock.calls[0][1]).toBe('like');
-		expect(trackLikeMock.mock.calls[1][1]).toBe('unlike');
+		expect(library.isLiked(t.uid)).toBe(false);
+		await vi.advanceTimersByTimeAsync(400);
+		expect(trackLikeMock).toHaveBeenCalledTimes(1);
+		expect(trackLikeMock.mock.calls[0][1]).toBe('unlike');
+		vi.useRealTimers();
 	});
 
 	it('toggleLike on a uid-less stub fires no ping', () => {
@@ -542,13 +545,16 @@ describe('quick-261115-likeid: liked identity is the song, not the resolver', ()
 		expect(library.isLikedTrack(mk({ uid: 'kuwo:9', source: 'kuwo', title: '多远都要在一起 (Live)' }))).toBe(false);
 	});
 
-	it('toggleLike on a cross-resolver twin UNLIKES the song — removes the liked entry, tombstones ITS uid, pings unlike', () => {
+	it('toggleLike on a cross-resolver twin UNLIKES the song — removes the liked entry, tombstones ITS uid, pings unlike', async () => {
+		vi.useFakeTimers();
 		library.liked = [mk({ uid: 'netease:1' })];
 		library.toggleLike(mk({ uid: 'kuwo:9', source: 'kuwo' }));
 		expect(library.liked).toHaveLength(0);
 		expect(tombs().deleted.some((k) => k.includes('netease:1'))).toBe(true);
+		await vi.advanceTimersByTimeAsync(400); // coalesced ping (quick-261214-pipe)
 		const calls = trackLikeMock.mock.calls;
 		expect(calls[calls.length - 1][1]).toBe('unlike');
+		vi.useRealTimers();
 	});
 
 	it('like via one resolver, tap via another: never a duplicate row', () => {

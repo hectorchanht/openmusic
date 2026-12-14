@@ -8,6 +8,7 @@
 	// do nothing; the three buttons are the only exits (they cover every outcome).
 	// Mounted ONCE in the root layout, ungated, driven one-way by auth.firstSyncPreview.
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
+	import ModalScrim from '$lib/components/ModalScrim.svelte';
 	import { focusTrap } from '$lib/actions/focusTrap';
 	import { Button } from '@dawn-studio/astryx-svelte';
 	import { t } from '$lib/i18n';
@@ -142,7 +143,7 @@
 </script>
 
 {#if open && preview}
-	<div class="scrim" aria-hidden="true"></div>
+	<ModalScrim label={t('menu.close')} onclose={() => {}} z={90} opacity={0.55} dismissible={false} />
 	<div
 		class="review-modal"
 		role="alertdialog"
@@ -197,12 +198,6 @@
 {/if}
 
 <style>
-	.scrim {
-		position: fixed;
-		inset: 0;
-		z-index: 90;
-		background: rgba(0, 0, 0, 0.55);
-	}
 	.review-modal {
 		position: fixed;
 		left: 12px;
