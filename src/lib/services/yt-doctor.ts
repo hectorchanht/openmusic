@@ -91,7 +91,26 @@ export function classify(legs: LegResult[]): DoctorVerdict {
 export interface RepairProposal {
 	/** The config-table row that streamed in the repair probe, or null when none did. */
 	row: Record<string, unknown> | null;
+	/** The `player` row the failing leg used. A repair row equal to it is no fix: the failure was
+	 *  transient (RED 2026-12-16 proposed "set player to" the very row already set). */
+	current?: Record<string, unknown>;
 	tried: { client: string; ok: boolean; error?: string }[];
+}
+
+/** Key-order-independent equality of two flat config rows. */
+export function sameRow(a: Record<string, unknown> | null | undefined, b: Record<string, unknown> | null | undefined): boolean {
+	if (!a || !b) return false;
+	const ka = Object.keys(a).sort();
+	const kb = Object.keys(b).sort();
+	return ka.length === kb.length && ka.every((k, i) => k === kb[i] && JSON.stringify(a[k]) === JSON.stringify(b[k]));
+}
+
+/** The live edge failed on YouTube's bot gate while the TubeHaus tier is not switched on in
+ *  production: no client row can fix that from config — the tier needs its production host. */
+export function edgeBotGatedWithoutTubehaus(legs: LegResult[]): boolean {
+	const edge = legs.find((l) => l.leg === 'edge');
+	if (!edge || legState(edge) !== 'dead') return false;
+	return edge.samples.every((s) => /LOGIN_REQUIRED|not a bot/i.test(s.error ?? '') && /tubehaus=unconfigured/.test(s.error ?? ''));
 }
 
 /** The board ticket body for a yellow/red run: which leg, which samples, the upstream error text,
@@ -125,7 +144,24 @@ export function ticketMarkdown(
 	}
 	lines.push('');
 	lines.push('## What to do');
-	if (repair?.row) {
+	if (edgeBotGatedWithoutTubehaus(legs)) {
+		lines.push(
+			'**Live edge:** the production edge\'s own VISIONOS resolve is stopped by YouTube\'s bot gate ' +
+				'(LOGIN_REQUIRED on the Cloudflare egress IP) and the TubeHaus tier is switched off in production ' +
+				'(`TUBEHAUS_BASE_URL` / `TUBEHAUS_AUTH` unset on the openmusic Pages project → `x-ytmusic-tubehaus: unconfigured`). ' +
+				'No client row in yt-clients.json fixes this. The fix is the open human gate ' +
+				'"OpenMusic TubeHaus production host" in ~/agent-board/.planning/todos/HUMAN-GATES.md ' +
+				'(pick the host, then set both Pages secrets); see docs/spikes/tubehaus-2026-12-06/README.md.'
+		);
+		lines.push('');
+	}
+	if (repair?.row && sameRow(repair.row, repair.current)) {
+		lines.push(
+			'The current `player` row streams again on the repair re-probe: the failure above was transient ' +
+				'(e.g. a burst of googlevideo 403s). No config change — re-run `node scripts/yt-doctor.mjs --no-ticket`; ' +
+				'if the leg keeps dying day after day, add a fresh row to `playerCandidates`.'
+		);
+	} else if (repair?.row) {
 		lines.push(
 			'The repair probe found a client row that streams. Config-only fix: set `player` in ' +
 				'`src/lib/proxy/yt-clients.json` to the row below, run `node scripts/yt-doctor.mjs --no-ticket`, ' +

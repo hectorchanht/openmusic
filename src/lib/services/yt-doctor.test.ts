@@ -67,6 +67,49 @@ describe('yt-doctor ticket', () => {
 	});
 });
 
+describe('yt-doctor ticket — no no-op fixes, name the real cause (RED 2026-12-16)', () => {
+	const player = { clientName: 'VISIONOS', clientVersion: '1.02', deviceModel: 'RealityDevice17,1' };
+
+	it('repair row identical to the current player → transient, never "set player to <the same row>"', () => {
+		const legs = [leg('visionos', [fail('JGwWNGJdvx8', 'googlevideo HTTP 403')]), leg('tubehaus', [ok()])];
+		const md = ticketMarkdown(classify(legs), legs, '2026-12-16T15:17:07Z', {
+			row: { ...player },
+			current: { deviceModel: 'RealityDevice17,1', clientVersion: '1.02', clientName: 'VISIONOS' },
+			tried: [{ client: 'VISIONOS 1.02', ok: true }]
+		});
+		expect(md).not.toMatch(/Config-only fix: set `player`/);
+		expect(md).toMatch(/current `player` row streams again/);
+		expect(md).toMatch(/no config change/i);
+	});
+
+	it('a different repair row still carries the config-only fix', () => {
+		const legs = [leg('visionos', [fail('v', 'player HTTP 404')]), leg('tubehaus', [ok()])];
+		const md = ticketMarkdown(classify(legs), legs, '2026-12-16T15:17:07Z', {
+			row: { clientName: 'IOS_PRODUCER', clientVersion: '0.147.945' },
+			current: player,
+			tried: [{ client: 'IOS_PRODUCER 0.147.945', ok: true }]
+		});
+		expect(md).toMatch(/Config-only fix: set `player`/);
+		expect(md).toMatch(/IOS_PRODUCER/);
+	});
+
+	it('edge dead + bot gate + tubehaus=unconfigured → names the switched-off TubeHaus tier and its human gate', () => {
+		const err = 'HTTP 503 LOGIN_REQUIRED Sign in to confirm you?re not a bot tubehaus=unconfigured';
+		const legs = [leg('visionos', [ok()]), leg('tubehaus', [ok()]), leg('edge', [fail('a', err), fail('b', err)])];
+		const md = ticketMarkdown(classify(legs), legs, '2026-12-16T15:17:07Z', null);
+		expect(md).toMatch(/RED/);
+		expect(md).toMatch(/TUBEHAUS_BASE_URL/);
+		expect(md).toMatch(/HUMAN-GATES/);
+		expect(md).toMatch(/bot gate/i);
+	});
+
+	it('edge dead for another reason → no TubeHaus-gate claim', () => {
+		const legs = [leg('edge', [fail('a', 'HTTP 502 tubehaus=down'), fail('b', 'HTTP 502 tubehaus=down')])];
+		const md = ticketMarkdown(classify(legs), legs, '2026-12-16T15:17:07Z', null);
+		expect(md).not.toMatch(/HUMAN-GATES/);
+	});
+});
+
 describe('yt-doctor script mirrors the shared InnerTube constants', () => {
 	it('key / player / search URLs in scripts/yt-doctor.mjs equal ytmusic-innertube.ts', () => {
 		const src = readFileSync(new URL('../../../scripts/yt-doctor.mjs', import.meta.url), 'utf8');

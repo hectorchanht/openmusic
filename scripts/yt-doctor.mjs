@@ -119,7 +119,18 @@ async function legVisionos() {
 		return { leg: 'visionos', probed: true, samples: SAMPLES.map((videoId) => ({ videoId, ok: false, error: errText(e) })) };
 	}
 	const samples = [];
-	for (const id of SAMPLES) samples.push(await playWithRow(TABLE.player, id, vd).catch((e) => ({ videoId: id, ok: false, error: errText(e) })));
+	const play = (id) => playWithRow(TABLE.player, id, vd).catch((e) => ({ videoId: id, ok: false, error: errText(e) }));
+	for (const id of SAMPLES) {
+		// Same rule as the edge leg: googlevideo answers 403 in bursts (RED 2026-12-16: 3/3 × 403, then
+		// the same row streamed seconds later), so a sample fails only when a retry 3 s later fails too.
+		let s = await play(id);
+		if (!s.ok) {
+			await new Promise((r) => setTimeout(r, 3000));
+			const again = await play(id);
+			s = again.ok ? { ...again, via: `${again.via} (retry; 1st: ${s.error})` } : { ...again, error: `${again.error} (and 1st: ${s.error})` };
+		}
+		samples.push(s);
+	}
 	return { leg: 'visionos', probed: true, samples, note: `client ${TABLE.player.clientName} ${TABLE.player.clientVersion} from ${path.basename(CONFIG)}` };
 }
 
@@ -225,9 +236,9 @@ async function repairProbe() {
 	for (const row of TABLE.playerCandidates ?? []) {
 		const r = await playWithRow(row, SAMPLES[0], vd).catch((e) => ({ ok: false, error: errText(e) }));
 		tried.push({ client: `${row.clientName} ${row.clientVersion}`, ok: r.ok, ...(r.ok ? {} : { error: r.error }) });
-		if (r.ok) return { row, tried };
+		if (r.ok) return { row, current: TABLE.player, tried };
 	}
-	return { row: null, tried };
+	return { row: null, current: TABLE.player, tried };
 }
 
 const at = new Date().toISOString();
