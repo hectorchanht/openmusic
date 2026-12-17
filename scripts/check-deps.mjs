@@ -13,6 +13,11 @@
 //   - `github:owner/repo#vX.Y.Z`: installed version == X.Y.Z    (else: stale)
 //   - `X.Y.Z`, `^X.Y.Z`, `~X.Y.Z`: installed version satisfies  (else: stale)
 //   Other specs (tags, ranges, workspace:) only need to be present.
+//   - pnpm-lock.yaml present: a semver dep's installed version == the lockfile's resolved version
+//     (else: stale). openmusic-worktree-stale-shared-node-modules-2026-12-17 — a worktree that
+//     borrows another checkout's node_modules can satisfy package.json's range yet still differ
+//     from its OWN lockfile; `pnpm install --frozen-lockfile` is the only reproducible state.
+//     Git deps resolve to a commit in the lockfile, so they stay on the package.json tag check.
 //
 // CLI: node scripts/check-deps.mjs [root]   exit 1 + one line per problem.
 
@@ -54,6 +59,51 @@ export function satisfies(spec, installed) {
 	return cmp(have, want) === 0;
 }
 
+/**
+ * Resolved versions of the root importer's deps from a pnpm lockfile (v6 / v9 layouts), read
+ * line-by-line so this works with node_modules broken. Peer suffixes `(x@1)` are stripped; git /
+ * link / file resolutions are skipped (not semver).
+ * @param {string} text @returns {Map<string, string>}
+ */
+export function lockVersions(text) {
+	/** @type {Map<string, string>} */
+	const out = new Map();
+	const lines = text.split(/\r?\n/);
+	// v9 nests the root importer under `importers:\n  .:`; v6 single-project puts it at top level.
+	let base = 0;
+	const imp = lines.findIndex((l) => /^importers:\s*$/.test(l));
+	if (imp >= 0) {
+		const dot = lines.findIndex((l, i) => i > imp && /^  ['"]?\.['"]?:\s*$/.test(l));
+		if (dot < 0) return out;
+		base = 4;
+		lines.splice(0, dot + 1);
+	}
+	const pad = ' '.repeat(base);
+	let inBlock = false;
+	let name = '';
+	for (const l of lines) {
+		if (base && l.trim() && !l.startsWith(pad)) break;
+		const body = l.slice(base);
+		if (/^(dependencies|devDependencies|optionalDependencies):\s*$/.test(body)) {
+			inBlock = true;
+			continue;
+		}
+		if (/^\S/.test(body)) {
+			inBlock = false;
+			continue;
+		}
+		if (!inBlock) continue;
+		const key = /^  (?!\s)['"]?(.+?)['"]?:\s*$/.exec(body);
+		if (key) {
+			name = key[1];
+			continue;
+		}
+		const ver = /^    version:\s*['"]?([^'"\s(]+)/.exec(body);
+		if (ver && name && VER.test(ver[1])) out.set(name, ver[1]);
+	}
+	return out;
+}
+
 /** @param {string} root */
 export function installCommand(root) {
 	if (existsSync(join(root, 'pnpm-lock.yaml'))) return 'pnpm install --frozen-lockfile';
@@ -63,10 +113,12 @@ export function installCommand(root) {
 
 /**
  * @param {string} root
- * @returns {{ name: string, kind: 'dependency' | 'devDependency', spec: string, problem: 'missing' | 'stale', installed?: string }[]}
+ * @returns {{ name: string, kind: 'dependency' | 'devDependency', spec: string, problem: 'missing' | 'stale', installed?: string, locked?: string }[]}
  */
 export function checkDeps(root) {
 	const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+	const lockFile = join(root, 'pnpm-lock.yaml');
+	const locked = existsSync(lockFile) ? lockVersions(readFileSync(lockFile, 'utf8')) : new Map();
 	/** @type {ReturnType<typeof checkDeps>} */
 	const out = [];
 	for (const [field, kind] of /** @type {const} */ ([
@@ -82,6 +134,8 @@ export function checkDeps(root) {
 			const installed = String(JSON.parse(readFileSync(file, 'utf8')).version ?? '');
 			if (satisfies(String(spec), installed) === false)
 				out.push({ name, kind, spec: String(spec), problem: 'stale', installed });
+			else if (locked.has(name) && locked.get(name) !== installed)
+				out.push({ name, kind, spec: String(spec), problem: 'stale', installed, locked: locked.get(name) });
 		}
 	}
 	return out;
@@ -94,7 +148,9 @@ export function formatProblems(problems, root) {
 		.map((p) =>
 			p.problem === 'missing'
 				? `check-deps: ${p.kind} "${p.name}" (${p.spec}) is not installed — run: ${cmd}`
-				: `check-deps: ${p.kind} "${p.name}" is ${p.installed}, package.json wants ${p.spec} — run: ${cmd}`
+				: p.locked
+					? `check-deps: stale node_modules — ${p.kind} "${p.name}" is ${p.installed}, pnpm-lock.yaml pins ${p.locked} — run: ${cmd}`
+					: `check-deps: stale node_modules — ${p.kind} "${p.name}" is ${p.installed}, package.json wants ${p.spec} — run: ${cmd}`
 		)
 		.join('\n');
 }

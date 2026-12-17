@@ -56,6 +56,10 @@ export default defineConfig({
 	plugins: [sveltekit(), localeChunkNames()],
 	test: {
 		expect: { requireAssertions: true },
+		// DEVDEPS-GATE (openmusic-worktree-stale-shared-node-modules-2026-12-17): every vitest run
+		// first checks node_modules against package.json + pnpm-lock.yaml and stops with
+		// "stale node_modules — run: pnpm install --frozen-lockfile" instead of a false RED.
+		globalSetup: ['./scripts/vitest-deps-preflight.mjs'],
 		projects: [
 			{
 				extends: './vite.config.ts',
