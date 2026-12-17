@@ -1,0 +1,666 @@
+{
+ "query": "我曾經跨過山和大海也穿過人山人海",
+ "capturedAt": "2026-12-17T13:31:34.391Z",
+ "origin": "https://openmusic.lol",
+ "ask": {
+  "title": "平凡之路",
+  "contenders": [
+   {
+    "key": "朴树",
+    "artist": "朴树"
+   },
+   {
+    "key": "华晨宇",
+    "artist": "华晨宇"
+   }
+  ]
+ },
+ "mb": [
+  {
+   "a": "朴树",
+   "t": "平凡之路",
+   "d": "2017-11-15"
+  },
+  {
+   "a": "朴树",
+   "t": "平凡之路",
+   "d": "2014-07-16"
+  },
+  {
+   "a": "朴树",
+   "t": "平凡之路（live）",
+   "d": "2019-08-26"
+  }
+ ],
+ "pool": [
+  {
+   "uid": "kuwo:5960811",
+   "source": "kuwo",
+   "songid": "5960811",
+   "title": "平凡之路",
+   "artist": "朴树",
+   "album": "猎户星座"
+  },
+  {
+   "uid": "kugou:2BE5DE80E68B3346918D38CF7527D979",
+   "source": "kugou",
+   "songid": "2BE5DE80E68B3346918D38CF7527D979",
+   "title": "平凡之路",
+   "artist": "朴树",
+   "album": "猎户星座",
+   "duration": 301
+  },
+  {
+   "uid": "suyin:8242816",
+   "source": "suyin",
+   "songid": "8242816",
+   "title": "平凡之路 + Faded",
+   "artist": "7妹",
+   "album": "",
+   "duration": 238
+  },
+  {
+   "uid": "ytmusic:6q5Syk54i9U",
+   "source": "ytmusic",
+   "songid": "6q5Syk54i9U",
+   "title": "平凡之路",
+   "artist": "朴树",
+   "album": "猎户星座",
+   "duration": 301
+  },
+  {
+   "uid": "kuwo:300458968",
+   "source": "kuwo",
+   "songid": "300458968",
+   "title": "平凡之路 (3D环绕版)",
+   "artist": "朴树",
+   "album": ""
+  },
+  {
+   "uid": "kugou:8663900E88504215D8ACB0F9A4815FCC",
+   "source": "kugou",
+   "songid": "8663900E88504215D8ACB0F9A4815FCC",
+   "title": "平凡之路 (雷鬼版)",
+   "artist": "白兰的",
+   "album": "夏日预热雷鬼合集",
+   "duration": 283
+  },
+  {
+   "uid": "ytmusic:OvTrmXMmL3E",
+   "source": "ytmusic",
+   "songid": "OvTrmXMmL3E",
+   "title": "平凡之路 (Live)",
+   "artist": "华晨宇",
+   "album": "歌手2018 (第十一期 Live)",
+   "duration": 414
+  },
+  {
+   "uid": "kuwo:97041203",
+   "source": "kuwo",
+   "songid": "97041203",
+   "title": "平凡之路",
+   "artist": "谢霆锋&王俊凯&萧敬腾",
+   "album": "乐队无限公司 第7期"
+  },
+  {
+   "uid": "kugou:54392738C775BB51A8D44DC664949D50",
+   "source": "kugou",
+   "songid": "54392738C775BB51A8D44DC664949D50",
+   "title": "平凡之路 (DJ谢子卫版)",
+   "artist": "朴树",
+   "album": "中文DJ",
+   "duration": 312
+  },
+  {
+   "uid": "ytmusic:lez9M_2Zsv8",
+   "source": "ytmusic",
+   "songid": "lez9M_2Zsv8",
+   "title": "穿过山越过海",
+   "artist": "吕嘉慧",
+   "album": "穿过山越过海",
+   "duration": 216
+  },
+  {
+   "uid": "kuwo:13713131",
+   "source": "kuwo",
+   "songid": "13713131",
+   "title": "平凡之路",
+   "artist": "周深",
+   "album": "平凡之路"
+  },
+  {
+   "uid": "kugou:7A5318831F6EF6D81A24D8536E0F35DA",
+   "source": "kugou",
+   "songid": "7A5318831F6EF6D81A24D8536E0F35DA",
+   "title": "平凡之路 (DJ小阿龙版)",
+   "artist": "打扰一下乐团",
+   "album": "不想你那是假的",
+   "duration": 401
+  },
+  {
+   "uid": "ytmusic:Mxotah1ogV4",
+   "source": "ytmusic",
+   "songid": "Mxotah1ogV4",
+   "title": "平凡之路 (Live)",
+   "artist": "朴树",
+   "album": "乐人·Live：朴树\"好好地II\"巡回演唱会上海站 (Live)",
+   "duration": 305
+  },
+  {
+   "uid": "kuwo:63286820",
+   "source": "kuwo",
+   "songid": "63286820",
+   "title": "平凡之路",
+   "artist": "沈腾",
+   "album": "平凡之路"
+  },
+  {
+   "uid": "kugou:5911C8E1E1F661478FEB4A9F241E7C52",
+   "source": "kugou",
+   "songid": "5911C8E1E1F661478FEB4A9F241E7C52",
+   "title": "平凡之路 (Live)",
+   "artist": "谢霆锋、王俊凯、萧敬腾",
+   "album": "乐队无限公司 第7期",
+   "duration": 168
+  },
+  {
+   "uid": "ytmusic:Ojt9R5B-gxQ",
+   "source": "ytmusic",
+   "songid": "Ojt9R5B-gxQ",
+   "title": "平凡之路 (电影《四海》伙伴的歌)",
+   "artist": "韩寒",
+   "album": "平凡之路 (电影《四海》伙伴的歌)",
+   "duration": 294
+  },
+  {
+   "uid": "kuwo:33849066",
+   "source": "kuwo",
+   "songid": "33849066",
+   "title": "平凡之路",
+   "artist": "朴树",
+   "album": "猎户星座实体CD版"
+  },
+  {
+   "uid": "kugou:07ECF6DFECF63177406F19A98552294A",
+   "source": "kugou",
+   "songid": "07ECF6DFECF63177406F19A98552294A",
+   "title": "平凡之路 (Live)",
+   "artist": "LOKEY低调组合",
+   "album": "中国新歌声 第11期",
+   "duration": 244
+  },
+  {
+   "uid": "ytmusic:Gx5aOZABSm4",
+   "source": "ytmusic",
+   "songid": "Gx5aOZABSm4",
+   "title": "平凡之路 (Live)",
+   "artist": "低调组合",
+   "album": "中国新歌声 第一季 第11期 (Live)",
+   "duration": 245
+  },
+  {
+   "uid": "kuwo:299982158",
+   "source": "kuwo",
+   "songid": "299982158",
+   "title": "平凡之路 (Live)",
+   "artist": "Westlife",
+   "album": ""
+  },
+  {
+   "uid": "kugou:AAB7BF32165B8F658450AC35550570E2",
+   "source": "kugou",
+   "songid": "AAB7BF32165B8F658450AC35550570E2",
+   "title": "平凡之路 (舒缓版)",
+   "artist": "打扰一下乐团",
+   "album": "翻唱歌曲合辑",
+   "duration": 237
+  },
+  {
+   "uid": "ytmusic:PWjCjxLlKH8",
+   "source": "ytmusic",
+   "songid": "PWjCjxLlKH8",
+   "title": "我曾经",
+   "artist": "王沐宸",
+   "album": "碎片",
+   "duration": 219
+  },
+  {
+   "uid": "kuwo:526779486",
+   "source": "kuwo",
+   "songid": "526779486",
+   "title": "平凡之路 (2025声生不息·华流季第5期现场)",
+   "artist": "A-Lin&李佳薇&汪苏泷&Eric周兴哲&黄霄雲&张远",
+   "album": ""
+  },
+  {
+   "uid": "kugou:E9978C91F3D49AD6FEB61D2A2C640228",
+   "source": "kugou",
+   "songid": "E9978C91F3D49AD6FEB61D2A2C640228",
+   "title": "平凡之路",
+   "artist": "Westlife",
+   "album": "平凡之路",
+   "duration": 251
+  },
+  {
+   "uid": "ytmusic:VnQWBaJJcq0",
+   "source": "ytmusic",
+   "songid": "VnQWBaJJcq0",
+   "title": "亲爱的你啊（电视剧《无尽的尽头》主题曲）",
+   "artist": "任素汐",
+   "album": "亲爱的你啊（电视剧《无尽的尽头》主题曲）",
+   "duration": 236
+  },
+  {
+   "uid": "kuwo:211647058",
+   "source": "kuwo",
+   "songid": "211647058",
+   "title": "平凡之路",
+   "artist": "韩寒&刘昊然&刘浩存&沈腾&乔杉&周奇&冯绍峰&张本煜&尤长靖&棱镜乐队&昨夜派对（L.N Party）&房东的猫",
+   "album": "平凡之路"
+  },
+  {
+   "uid": "kugou:F0A71694F8414251F9359B6F0290A1ED",
+   "source": "kugou",
+   "songid": "F0A71694F8414251F9359B6F0290A1ED",
+   "title": "平凡之路 (Remix)",
+   "artist": "苏同学",
+   "album": "重置混音",
+   "duration": 361
+  },
+  {
+   "uid": "ytmusic:LfOI102Pf4Y",
+   "source": "ytmusic",
+   "songid": "LfOI102Pf4Y",
+   "title": "我曾经跨过山和大海",
+   "artist": "胆大王",
+   "album": "孤单的方向",
+   "duration": 276
+  },
+  {
+   "uid": "kuwo:40916404",
+   "source": "kuwo",
+   "songid": "40916404",
+   "title": "平凡之路 (Live)",
+   "artist": "华晨宇",
+   "album": "歌手第二季 第11期"
+  },
+  {
+   "uid": "kugou:61782985E68B44986F39220C40EFA3ED",
+   "source": "kugou",
+   "songid": "61782985E68B44986F39220C40EFA3ED",
+   "title": "平凡之路",
+   "artist": "沈腾",
+   "album": "平凡之路",
+   "duration": 187
+  },
+  {
+   "uid": "ytmusic:qMIcITtFI4Q",
+   "source": "ytmusic",
+   "songid": "qMIcITtFI4Q",
+   "title": "我们跨过山和海",
+   "artist": "宋威龙",
+   "album": "我们跨过山和海",
+   "duration": 238
+  },
+  {
+   "uid": "kugou:717B36004C333F83FF47F1FD3D046D67",
+   "source": "kugou",
+   "songid": "717B36004C333F83FF47F1FD3D046D67",
+   "title": "平凡之路 (Live)",
+   "artist": "狮子LION、徐佳莹、吴建豪",
+   "album": "歌手2017 歌王之战",
+   "duration": 304
+  },
+  {
+   "uid": "ytmusic:ZYdfQtT8aiU",
+   "source": "ytmusic",
+   "songid": "ZYdfQtT8aiU",
+   "title": "穿过人山人海再相逢",
+   "artist": "林雨",
+   "album": "穿过人山人海再相逢",
+   "duration": 218
+  },
+  {
+   "uid": "kugou:C91C28CB4D4D52441553C9D460DB309D",
+   "source": "kugou",
+   "songid": "C91C28CB4D4D52441553C9D460DB309D",
+   "title": "平凡之路 (降速版)",
+   "artist": "朴树",
+   "album": "平凡之路_朴树平凡之路_华晨宇平凡之路_周深",
+   "duration": 308
+  },
+  {
+   "uid": "ytmusic:PgxESr0Op5Y",
+   "source": "ytmusic",
+   "songid": "PgxESr0Op5Y",
+   "title": "平凡之路（r&b氛围版）",
+   "artist": "大头针",
+   "album": "平凡之路（r&b氛围版）",
+   "duration": 237
+  },
+  {
+   "uid": "kugou:EA5777F3EA0AB4D80D4F887818A40C09",
+   "source": "kugou",
+   "songid": "EA5777F3EA0AB4D80D4F887818A40C09",
+   "title": "平凡之路 (Live)",
+   "artist": "华晨宇",
+   "album": "歌手第二季 第十一期",
+   "duration": 413
+  },
+  {
+   "uid": "ytmusic:9d4st79TFrY",
+   "source": "ytmusic",
+   "songid": "9d4st79TFrY",
+   "title": "我一个人翻过山越过海｜城市R&B｜独自远行版｜推荐版｜一个人也能走过山海",
+   "artist": "江芝竹",
+   "album": "我一个人翻过山越过海｜城市R&B｜独自远行版｜推荐版｜一个人也能走过山海",
+   "duration": 233
+  },
+  {
+   "uid": "kugou:DFCB1B37FA3C9A065E59404F30EEE8C4",
+   "source": "kugou",
+   "songid": "DFCB1B37FA3C9A065E59404F30EEE8C4",
+   "title": "平凡之路 (Live)",
+   "artist": "朴树",
+   "album": "朴树 猎户星座·专场",
+   "duration": 301
+  },
+  {
+   "uid": "ytmusic:OaQlTi-8-SY",
+   "source": "ytmusic",
+   "songid": "OaQlTi-8-SY",
+   "title": "剛好遇見你",
+   "artist": "李玉刚",
+   "album": "剛好遇見你",
+   "duration": 202
+  },
+  {
+   "uid": "kugou:BF403BA4ADFC4B37834E475711875A87",
+   "source": "kugou",
+   "songid": "BF403BA4ADFC4B37834E475711875A87",
+   "title": "平凡之路 + See You Again (Live)",
+   "artist": "张信哲",
+   "album": "我是歌手第四季 第九期: 踢馆赛",
+   "duration": 281
+  },
+  {
+   "uid": "ytmusic:yov7SJrzwa8",
+   "source": "ytmusic",
+   "songid": "yov7SJrzwa8",
+   "title": "挪威的森林",
+   "artist": "伍佰 & China Blue",
+   "album": "愛情的盡頭",
+   "duration": 392
+  },
+  {
+   "uid": "kugou:3EA949F123AC770BF57BFD7279D4D1EF",
+   "source": "kugou",
+   "songid": "3EA949F123AC770BF57BFD7279D4D1EF",
+   "title": "平凡之路 (咚鼓版)(DJ宋瑞版)",
+   "artist": "朴树",
+   "album": "全凭实力",
+   "duration": 161
+  },
+  {
+   "uid": "ytmusic:9UobA746Cv4",
+   "source": "ytmusic",
+   "songid": "9UobA746Cv4",
+   "title": "淋雨一直走 - Keep Walking",
+   "artist": "Angela Chang",
+   "album": "Visible Wings",
+   "duration": 205
+  },
+  {
+   "uid": "kugou:2CDBB5AE07BC3CD9711E8265BB0DFAD7",
+   "source": "kugou",
+   "songid": "2CDBB5AE07BC3CD9711E8265BB0DFAD7",
+   "title": "平凡之路 (Remix)",
+   "artist": "林清樱",
+   "album": "迷幻竹子鼓",
+   "duration": 238
+  },
+  {
+   "uid": "ytmusic:2NuC4r69iGQ",
+   "source": "ytmusic",
+   "songid": "2NuC4r69iGQ",
+   "title": "平凡之路 (朴)",
+   "artist": "Alex",
+   "album": "平凡之路",
+   "duration": 303
+  },
+  {
+   "uid": "kugou:CCF2AE2D739A7D544AAD29115F512F9B",
+   "source": "kugou",
+   "songid": "CCF2AE2D739A7D544AAD29115F512F9B",
+   "title": "我曾经跨过山和大海也穿过人山人海",
+   "artist": "林惠颖",
+   "album": "我曾经跨过山和大海也穿过人山人海",
+   "duration": 95
+  },
+  {
+   "uid": "ytmusic:2-wpRKxuWIE",
+   "source": "ytmusic",
+   "songid": "2-wpRKxuWIE",
+   "title": "像我这样的人",
+   "artist": "毛不易",
+   "album": "平凡的一天",
+   "duration": 208
+  },
+  {
+   "uid": "kugou:AEBEE33F480FB492CBA0582EE36EF4DC",
+   "source": "kugou",
+   "songid": "AEBEE33F480FB492CBA0582EE36EF4DC",
+   "title": "我曾经跨过山和大海也穿过人山人海",
+   "artist": "阿三解说",
+   "album": "情书",
+   "duration": 262
+  },
+  {
+   "uid": "ytmusic:CQeVNy1IlJ4",
+   "source": "ytmusic",
+   "songid": "CQeVNy1IlJ4",
+   "title": "不难 (Live)",
+   "artist": "徐佳莹",
+   "album": "歌手·当打之年 (第六期 Live)",
+   "duration": 296
+  },
+  {
+   "uid": "kugou:E137DE9FDD0054FB7C5E0542C446E457",
+   "source": "kugou",
+   "songid": "E137DE9FDD0054FB7C5E0542C446E457",
+   "title": "【朴树-平凡之路】我曾经跨过山和大海 也穿过人山人海",
+   "artist": "清qqq-",
+   "album": "",
+   "duration": 93
+  },
+  {
+   "uid": "ytmusic:BpYTDIYJzL4",
+   "source": "ytmusic",
+   "songid": "BpYTDIYJzL4",
+   "title": "山海不说话（我路过山 山不说话）",
+   "artist": "陳鴨梨Charlie",
+   "album": "山海不说话（我路过山 山不说话）",
+   "duration": 211
+  },
+  {
+   "uid": "ytmusic:ecTSlaNM0Z0",
+   "source": "ytmusic",
+   "songid": "ecTSlaNM0Z0",
+   "title": "朴树《平凡之路》Official MV",
+   "artist": "Zihao Chen",
+   "album": "",
+   "duration": 306
+  },
+  {
+   "uid": "ytmusic:EB9G8vMWlDc",
+   "source": "ytmusic",
+   "songid": "EB9G8vMWlDc",
+   "title": "平凡之路 - 朴樹 ♬",
+   "artist": "mindCN 🚩",
+   "album": "",
+   "duration": 302
+  },
+  {
+   "uid": "ytmusic:YNiRyBfJSvU",
+   "source": "ytmusic",
+   "songid": "YNiRyBfJSvU",
+   "title": "朴樹《平凡之路》絕美AI女聲版｜「我曾經跨過山和大海」雪山公路電影感MV（歌詞字幕）｜9萬里AI明星",
+   "artist": "瀟灑有走一回 滄海一生笑",
+   "album": "",
+   "duration": 30
+  },
+  {
+   "uid": "ytmusic:o63Fy36jZUk",
+   "source": "ytmusic",
+   "songid": "o63Fy36jZUk",
+   "title": "《平凡之路》”我曾经跨过山和大海“【突然听懂】",
+   "artist": "fdsfsdfsdfds",
+   "album": "",
+   "duration": 303
+  },
+  {
+   "uid": "ytmusic:1q80IQBvjvE",
+   "source": "ytmusic",
+   "songid": "1q80IQBvjvE",
+   "title": "我曾经跨过山和大海，也穿过人山人海#路人视角#音乐 现场#吉他 弹唱@阿看",
+   "artist": "洒落凡尘的雨MW0A",
+   "album": "",
+   "duration": 287
+  },
+  {
+   "uid": "ytmusic:Q2Qio5nvKkY",
+   "source": "ytmusic",
+   "songid": "Q2Qio5nvKkY",
+   "title": "超好听的音乐改编《平凡之路》",
+   "artist": "读者 深夜讀書",
+   "album": "",
+   "duration": 215
+  },
+  {
+   "uid": "ytmusic:KjZE4O2vDCI",
+   "source": "ytmusic",
+   "songid": "KjZE4O2vDCI",
+   "title": "(抖音）朴树 平凡之路 top10 best mobile for tiktok 动态歌词lyrics",
+   "artist": "edhaw ady",
+   "album": "",
+   "duration": 299
+  },
+  {
+   "uid": "ytmusic:hKyalgvS16g",
+   "source": "ytmusic",
+   "songid": "hKyalgvS16g",
+   "title": "10月17日承认自己的平凡  朴树《平凡之路》  每周一歌 赵星帆",
+   "artist": "天天天粮",
+   "album": "",
+   "duration": 2481
+  },
+  {
+   "uid": "ytmusic:gZx5YBnrNx0",
+   "source": "ytmusic",
+   "songid": "gZx5YBnrNx0",
+   "title": "平凡之路",
+   "artist": "ohh",
+   "album": "",
+   "duration": 301
+  },
+  {
+   "uid": "ytmusic:Uv9LrtXmlfI",
+   "source": "ytmusic",
+   "songid": "Uv9LrtXmlfI",
+   "title": "《平凡之路》-朴樹（沸騰著的 不安著的 你要去哪 via via）",
+   "artist": "U2B Music Beauty",
+   "album": "",
+   "duration": 306
+  },
+  {
+   "uid": "ytmusic:mqDrOP1c5KY",
+   "source": "ytmusic",
+   "songid": "mqDrOP1c5KY",
+   "title": "朴树 - 平凡之路 《沙画》  （后会无期 主题歌） （简体歌词）（Pu Shu - Ping Fan Zhi Lu/The Ordinary Road  -  Sand Art)",
+   "artist": "沙娱",
+   "album": "",
+   "duration": 303
+  },
+  {
+   "uid": "ytmusic:xxdX7JIcde0",
+   "source": "ytmusic",
+   "songid": "xxdX7JIcde0",
+   "title": "平凡之路 朴树  cover 朝晖",
+   "artist": "Musicmtom",
+   "album": "",
+   "duration": 191
+  },
+  {
+   "uid": "ytmusic:t-ixZxQNhts",
+   "source": "ytmusic",
+   "songid": "t-ixZxQNhts",
+   "title": "平凡之路 PING FAN ZHI LU 【DJ WINWAY】 『我曾经跨过山和大海 也穿过人山人海』 （DJ Remix 版本）",
+   "artist": "DJ WINWAY",
+   "album": "",
+   "duration": 336
+  },
+  {
+   "uid": "ytmusic:zaQWvntyQgk",
+   "source": "ytmusic",
+   "songid": "zaQWvntyQgk",
+   "title": "朴樹 - 平凡之路 [歌詞字幕][電影《後會無期》主題曲][完整高清音質] The Continent Theme Song - The Ordinary Road (Pu Shu)",
+   "artist": "CC咔",
+   "album": "",
+   "duration": 298
+  },
+  {
+   "uid": "ytmusic:CyYW566DNMw",
+   "source": "ytmusic",
+   "songid": "CyYW566DNMw",
+   "title": "The Ordinary Road平凡之路(Ping Fan Zhi Lu) 朴樹 翻唱 cover:張美如~小美M.Y.我曾经跨过山和大海也穿过人山人海我曾经拥有着的一切转眼都飘散如烟",
+   "artist": "小美  Janet 張美如",
+   "album": "",
+   "duration": 299
+  },
+  {
+   "uid": "ytmusic:TVMSWXwOSBs",
+   "source": "ytmusic",
+   "songid": "TVMSWXwOSBs",
+   "title": "《平凡之路》DJ 中英文歌曲",
+   "artist": "y k",
+   "album": "",
+   "duration": 331
+  },
+  {
+   "uid": "ytmusic:ntkVHSwj6Ho",
+   "source": "ytmusic",
+   "songid": "ntkVHSwj6Ho",
+   "title": "Lyreec :  Pu Shu 朴树 - Ordinary Road 平凡之路 (EngSub) Lyrics",
+   "artist": "Lyreec",
+   "album": "",
+   "duration": 300
+  },
+  {
+   "uid": "ytmusic:oxX69PvZsbw",
+   "source": "ytmusic",
+   "songid": "oxX69PvZsbw",
+   "title": "平凡之路",
+   "artist": "北極熊兄弟",
+   "album": "",
+   "duration": 305
+  },
+  {
+   "uid": "ytmusic:w9qGuJYkK1o",
+   "source": "ytmusic",
+   "songid": "w9qGuJYkK1o",
+   "title": "Nightcore - 平凡之路",
+   "artist": "Eris Nightcore",
+   "album": "",
+   "duration": 252
+  },
+  {
+   "uid": "ytmusic:fO4a1tMcdvA",
+   "source": "ytmusic",
+   "songid": "fO4a1tMcdvA",
+   "title": "《平凡之路》-朴树｜Cover by Passion Family Band 酷爱乐队",
+   "artist": "Hooising Lim",
+   "album": "",
+   "duration": 211
+  }
+ ]
+}

@@ -1,0 +1,678 @@
+{
+ "query": "我是一隻小小小小鳥想要飛卻怎麼樣也飛不高",
+ "capturedAt": "2026-12-17T13:32:36.190Z",
+ "origin": "https://openmusic.lol",
+ "ask": {
+  "title": "我是一只小小鸟",
+  "contenders": [
+   {
+    "key": "张杰",
+    "artist": "张杰"
+   },
+   {
+    "key": "赵传",
+    "artist": "赵传"
+   }
+  ]
+ },
+ "mb": [
+  {
+   "a": "趙傳",
+   "t": "我是一只小小鸟",
+   "d": "1994"
+  },
+  {
+   "a": "趙傳",
+   "t": "我是一只小小鸟",
+   "d": "2002"
+  },
+  {
+   "a": "趙傳",
+   "t": "我是一隻小小鳥",
+   "d": "1997"
+  },
+  {
+   "a": "趙傳",
+   "t": "我是一只小小鸟",
+   "d": "2014"
+  },
+  {
+   "a": "趙傳",
+   "t": "我是一隻小小鳥",
+   "d": "1990-08"
+  },
+  {
+   "a": "趙傳",
+   "t": "我是一只小小鳥",
+   "d": "1996"
+  },
+  {
+   "a": "趙傳",
+   "t": "我是一隻小小鳥",
+   "d": "2022-11-11"
+  },
+  {
+   "a": "趙傳",
+   "t": "我是一隻小小鳥",
+   "d": "1991-02"
+  },
+  {
+   "a": "趙傳",
+   "t": "我是一隻小小鳥",
+   "d": "1991"
+  },
+  {
+   "a": "趙傳",
+   "t": "我是一隻小小鳥",
+   "d": "2026-04-10"
+  },
+  {
+   "a": "趙傳",
+   "t": "我是一只小小鸟(Live)",
+   "d": "2023-03-30"
+  }
+ ],
+ "pool": [
+  {
+   "uid": "kuwo:285414",
+   "source": "kuwo",
+   "songid": "285414",
+   "title": "我是一只小小鸟",
+   "artist": "张杰",
+   "album": ""
+  },
+  {
+   "uid": "kugou:CC4A4696475A7406C78D6BBFC3E7A0F7",
+   "source": "kugou",
+   "songid": "CC4A4696475A7406C78D6BBFC3E7A0F7",
+   "title": "我是一只小小鸟 (Live)",
+   "artist": "张杰",
+   "album": "华语流行现场1",
+   "duration": 129
+  },
+  {
+   "uid": "suyin:326628371",
+   "source": "suyin",
+   "songid": "326628371",
+   "title": "《我是一只小小鸟》张钰琪：我是一只小小小小鸟，想要飞呀飞 (长音频)",
+   "artist": "卿听盲盒",
+   "album": "",
+   "duration": 221
+  },
+  {
+   "uid": "ytmusic:JYUDfIFIeAo",
+   "source": "ytmusic",
+   "songid": "JYUDfIFIeAo",
+   "title": "我是一只小小鸟",
+   "artist": "赵传",
+   "album": "我是一只小小鸟",
+   "duration": 284
+  },
+  {
+   "uid": "kuwo:152881272",
+   "source": "kuwo",
+   "songid": "152881272",
+   "title": "我是一只小小鸟 (Live)",
+   "artist": "张杰",
+   "album": ""
+  },
+  {
+   "uid": "kugou:FB0307E04DC4EC2870BEFAA7A7C8F439",
+   "source": "kugou",
+   "songid": "FB0307E04DC4EC2870BEFAA7A7C8F439",
+   "title": "再见吧 喵小姐+我是一只小小鸟 (2014中国好歌曲全球巡演澳门站现场)",
+   "artist": "王晓天",
+   "album": "",
+   "duration": 259
+  },
+  {
+   "uid": "ytmusic:q8iZ5fkxzss",
+   "source": "ytmusic",
+   "songid": "q8iZ5fkxzss",
+   "title": "想做一只小鸟",
+   "artist": "左柚",
+   "album": "总差一步明白",
+   "duration": 124
+  },
+  {
+   "uid": "kuwo:417771585",
+   "source": "kuwo",
+   "songid": "417771585",
+   "title": "飞上寒枝",
+   "artist": "安之若素",
+   "album": "YY志平"
+  },
+  {
+   "uid": "kugou:342C80D10D91361660CEDC1A66E8F631",
+   "source": "kugou",
+   "songid": "342C80D10D91361660CEDC1A66E8F631",
+   "title": "我是一只小小鸟",
+   "artist": "赵传",
+   "album": "我是一只小小鸟",
+   "duration": 281
+  },
+  {
+   "uid": "ytmusic:2mVE0oyTEFo",
+   "source": "ytmusic",
+   "songid": "2mVE0oyTEFo",
+   "title": "小花朵",
+   "artist": "好好(张轩睿)",
+   "album": "小花朵",
+   "duration": 136
+  },
+  {
+   "uid": "kuwo:407686693",
+   "source": "kuwo",
+   "songid": "407686693",
+   "title": "身系之舟",
+   "artist": "An宝莉",
+   "album": "身系之舟"
+  },
+  {
+   "uid": "kugou:797062244874F88103DCD08BED6B86FE",
+   "source": "kugou",
+   "songid": "797062244874F88103DCD08BED6B86FE",
+   "title": "我是一只小小鸟 (r&b版)",
+   "artist": "澈明",
+   "album": "我是一只小小鸟(r&b版)",
+   "duration": 207
+  },
+  {
+   "uid": "ytmusic:s3LhZomcyPU",
+   "source": "ytmusic",
+   "songid": "s3LhZomcyPU",
+   "title": "小鸟飞",
+   "artist": "非凡乐社",
+   "album": "婺城区首届外婆童谣创作大赛“金茶花奖”作品",
+   "duration": 156
+  },
+  {
+   "uid": "kuwo:407182893",
+   "source": "kuwo",
+   "songid": "407182893",
+   "title": "身世浮沉雨打萍",
+   "artist": "思为宏岩",
+   "album": "Aa美好的时光"
+  },
+  {
+   "uid": "kugou:C030983A0392C6A963ACF7AF3BB24D8D",
+   "source": "kugou",
+   "songid": "C030983A0392C6A963ACF7AF3BB24D8D",
+   "title": "我是一只小小鸟 (Live)",
+   "artist": "李宗盛",
+   "album": "理性与感性 作品音乐会",
+   "duration": 252
+  },
+  {
+   "uid": "ytmusic:0l0PDMGA870",
+   "source": "ytmusic",
+   "songid": "0l0PDMGA870",
+   "title": "飞不高的鸟",
+   "artist": "许先",
+   "album": "飞不高的鸟",
+   "duration": 232
+  },
+  {
+   "uid": "kuwo:505349001",
+   "source": "kuwo",
+   "songid": "505349001",
+   "title": "《我是一只小小鸟》白百何：我是一只小小小小鸟，想要飞呀飞却飞也飞不高 (伴奏)",
+   "artist": "宝藏挖掘机",
+   "album": ""
+  },
+  {
+   "uid": "kugou:095E83DAE8B07BD7F920438D91FBF6CC",
+   "source": "kugou",
+   "songid": "095E83DAE8B07BD7F920438D91FBF6CC",
+   "title": "我是一只小小鸟",
+   "artist": "谭艳",
+   "album": "听爱",
+   "duration": 295
+  },
+  {
+   "uid": "ytmusic:BDd81j-N2_g",
+   "source": "ytmusic",
+   "songid": "BDd81j-N2_g",
+   "title": "飞不高的鸟 (和声伴奏版)",
+   "artist": "许先",
+   "album": "飞不高的鸟",
+   "duration": 232
+  },
+  {
+   "uid": "kuwo:400897504",
+   "source": "kuwo",
+   "songid": "400897504",
+   "title": "浮沉宦海如鸥鸟",
+   "artist": "Aiun",
+   "album": "Aiun原创专辑01"
+  },
+  {
+   "uid": "kugou:6988CC74F867727DF10BE1BE7C52AF1C",
+   "source": "kugou",
+   "songid": "6988CC74F867727DF10BE1BE7C52AF1C",
+   "title": "我是一只小小鸟 (雷鬼版)",
+   "artist": "白兰的",
+   "album": "夏日雷鬼翻唱集",
+   "duration": 247
+  },
+  {
+   "uid": "ytmusic:FRdEsVS83mY",
+   "source": "ytmusic",
+   "songid": "FRdEsVS83mY",
+   "title": "我是一隻小小鳥 (Live)",
+   "artist": "顏聯武",
+   "album": "莫旭秋友愛長存演唱會 (Live)",
+   "duration": 338
+  },
+  {
+   "uid": "kuwo:539154060",
+   "source": "kuwo",
+   "songid": "539154060",
+   "title": "我是一只小小鸟(想要飞呀飞却飞也飞不高)",
+   "artist": "烟嗓大叔",
+   "album": "我是一只小小鸟(想要飞呀飞却飞也飞不高)"
+  },
+  {
+   "uid": "kugou:E75F3122C9D68D29A2125A00DE7AD1D3",
+   "source": "kugou",
+   "songid": "E75F3122C9D68D29A2125A00DE7AD1D3",
+   "title": "我是一只小小鸟",
+   "artist": "任贤齐",
+   "album": "滚石国语1歌",
+   "duration": 229
+  },
+  {
+   "uid": "ytmusic:W70qLt6IveM",
+   "source": "ytmusic",
+   "songid": "W70qLt6IveM",
+   "title": "正视女生的青春期小秘密 第055集 她总是一厢情愿的喜欢他：单恋(3).3 & 正视女生的青春期小秘密 第056集 爱情的小鸟飞走了：失恋[1].1 - 我的青春怎么了",
+   "artist": "刘颖",
+   "album": "",
+   "duration": 126
+  },
+  {
+   "uid": "kuwo:558324461",
+   "source": "kuwo",
+   "songid": "558324461",
+   "title": "我是一只小小鸟（想要飞呀飞却飞也飞不高）",
+   "artist": "茶野小叔",
+   "album": "我是一只小小鸟（想要飞呀飞却飞也不高）"
+  },
+  {
+   "uid": "kugou:BFBD9F167DCA4D67D8BD24651CDE72E0",
+   "source": "kugou",
+   "songid": "BFBD9F167DCA4D67D8BD24651CDE72E0",
+   "title": "我是一只小小鸟",
+   "artist": "南北组合",
+   "album": "我是一只小小鸟",
+   "duration": 230
+  },
+  {
+   "uid": "ytmusic:JZGe26Qtzys",
+   "source": "ytmusic",
+   "songid": "JZGe26Qtzys",
+   "title": "我想变只小鸟",
+   "artist": "刘未",
+   "album": "祖国多美好",
+   "duration": 120
+  },
+  {
+   "uid": "kuwo:551514597",
+   "source": "kuwo",
+   "songid": "551514597",
+   "title": "我是一只小小鸟（想要飞呀飞却飞也不高）",
+   "artist": "陈以默",
+   "album": "我是一只小小鸟（想要飞呀飞却飞也不高）"
+  },
+  {
+   "uid": "kugou:D0AE21AF0229EC183DA9A0E988CD0C58",
+   "source": "kugou",
+   "songid": "D0AE21AF0229EC183DA9A0E988CD0C58",
+   "title": "我是一只小小鸟 (烟嗓版)",
+   "artist": "高跷妹",
+   "album": "我是一只小小鸟（烟嗓版)",
+   "duration": 243
+  },
+  {
+   "uid": "ytmusic:O0tbC_yCino",
+   "source": "ytmusic",
+   "songid": "O0tbC_yCino",
+   "title": "高飞",
+   "artist": "张杰",
+   "album": "最接近天堂的地方",
+   "duration": 278
+  },
+  {
+   "uid": "kugou:0F974BBD1FFD904B78956B5E78CE8B96",
+   "source": "kugou",
+   "songid": "0F974BBD1FFD904B78956B5E78CE8B96",
+   "title": "我是一只小小鸟 (DJ卡仔)",
+   "artist": "南北组合",
+   "album": "我是一只小小鸟 (DJ版)",
+   "duration": 488
+  },
+  {
+   "uid": "ytmusic:LnNpwnA1DYs",
+   "source": "ytmusic",
+   "songid": "LnNpwnA1DYs",
+   "title": "有一只小鸟在我窗外徘徊",
+   "artist": "何命焉为",
+   "album": "有一只小鸟在我窗外徘徊",
+   "duration": 235
+  },
+  {
+   "uid": "kugou:9691872A83CF66785421FFA1A6C8386A",
+   "source": "kugou",
+   "songid": "9691872A83CF66785421FFA1A6C8386A",
+   "title": "我是一只小小鸟",
+   "artist": "王理事",
+   "album": "我是一只小小鸟（释怀版）",
+   "duration": 246
+  },
+  {
+   "uid": "ytmusic:8KcWmPGeToA",
+   "source": "ytmusic",
+   "songid": "8KcWmPGeToA",
+   "title": "爱上你是一个错 (深情女生版)",
+   "artist": "姜小小",
+   "album": "爱上你是一个错 (深情女生版)",
+   "duration": 253
+  },
+  {
+   "uid": "kugou:925E6A05E9CE8709BF4EEB473AEBF2C5",
+   "source": "kugou",
+   "songid": "925E6A05E9CE8709BF4EEB473AEBF2C5",
+   "title": "我是一只小小鸟",
+   "artist": "丁当",
+   "album": "【下一站，天后】自选+精选",
+   "duration": 289
+  },
+  {
+   "uid": "ytmusic:Qoffmj69t7U",
+   "source": "ytmusic",
+   "songid": "Qoffmj69t7U",
+   "title": "飞到远方",
+   "artist": "张永秀",
+   "album": "喇叭",
+   "duration": 171
+  },
+  {
+   "uid": "kugou:49E5EA30C3154D980678F874A387AD00",
+   "source": "kugou",
+   "songid": "49E5EA30C3154D980678F874A387AD00",
+   "title": "我是一只小小鸟",
+   "artist": "吉萍",
+   "album": "我是一只小小鸟",
+   "duration": 232
+  },
+  {
+   "uid": "ytmusic:Xb21q9cDz20",
+   "source": "ytmusic",
+   "songid": "Xb21q9cDz20",
+   "title": "迎风的小鸟 (伴奏)",
+   "artist": "蓉宝儿",
+   "album": "迎风的小鸟",
+   "duration": 244
+  },
+  {
+   "uid": "kugou:51B4B0773F2B933DDA985D67025C1497",
+   "source": "kugou",
+   "songid": "51B4B0773F2B933DDA985D67025C1497",
+   "title": "我是一只小小鸟",
+   "artist": "任贤齐、李宗盛",
+   "album": "认真 精选辑",
+   "duration": 229
+  },
+  {
+   "uid": "ytmusic:I3ZvqwxQrkc",
+   "source": "ytmusic",
+   "songid": "I3ZvqwxQrkc",
+   "title": "飞鸟爱上了鱼 (我们本就不应该相爱)",
+   "artist": "宁小泽",
+   "album": "飞鸟爱上了鱼",
+   "duration": 210
+  },
+  {
+   "uid": "kugou:3AD1EE939985F8AE150FCC08A6633491",
+   "source": "kugou",
+   "songid": "3AD1EE939985F8AE150FCC08A6633491",
+   "title": "我是一只小小鸟 (女声版)",
+   "artist": "张大曦",
+   "album": "我是一只小小鸟",
+   "duration": 252
+  },
+  {
+   "uid": "ytmusic:iWWQYx49NFY",
+   "source": "ytmusic",
+   "songid": "iWWQYx49NFY",
+   "title": "小鸟你往哪里飞去了",
+   "artist": "成方圆",
+   "album": "微风细雨",
+   "duration": 170
+  },
+  {
+   "uid": "kugou:387EFBC9FA4EDA156268F593C69FB96B",
+   "source": "kugou",
+   "songid": "387EFBC9FA4EDA156268F593C69FB96B",
+   "title": "丁当翻唱的我是一只小小鸟,想要飞却怎么样也飞不高!",
+   "artist": "希纯小筑",
+   "album": "",
+   "duration": 289
+  },
+  {
+   "uid": "ytmusic:ore85dWlUbE",
+   "source": "ytmusic",
+   "songid": "ore85dWlUbE",
+   "title": "不会飞的鸟",
+   "artist": "格雷西西西",
+   "album": "不会飞的鸟",
+   "duration": 240
+  },
+  {
+   "uid": "ytmusic:Lv7wkJfFUt0",
+   "source": "ytmusic",
+   "songid": "Lv7wkJfFUt0",
+   "title": "小小的肩膀 (和声伴奏版)",
+   "artist": "龚俊",
+   "album": "小小的肩膀",
+   "duration": 229
+  },
+  {
+   "uid": "ytmusic:Q4EaHFTkouM",
+   "source": "ytmusic",
+   "songid": "Q4EaHFTkouM",
+   "title": "中国人能飞 (魔性黑人小哥版)",
+   "artist": "勤政DJ",
+   "album": "中国人能飞 (魔性黑人小哥版）",
+   "duration": 101
+  },
+  {
+   "uid": "ytmusic:qO0gUOLZWfs",
+   "source": "ytmusic",
+   "songid": "qO0gUOLZWfs",
+   "title": "小小的太阳",
+   "artist": "刘紫玲",
+   "album": "又见知音Vol.1",
+   "duration": 337
+  },
+  {
+   "uid": "ytmusic:c06l41KOWy8",
+   "source": "ytmusic",
+   "songid": "c06l41KOWy8",
+   "title": "[Karaoke] 我是一只小小鸟 - 赵传（伴奏版）",
+   "artist": "Karaoke",
+   "album": "",
+   "duration": 246
+  },
+  {
+   "uid": "ytmusic:yRqy0wEgQmg",
+   "source": "ytmusic",
+   "songid": "yRqy0wEgQmg",
+   "title": "萨克斯《我是一只小小鸟》想要飞却却怎么也飞不高，太好听了",
+   "artist": "大春萨克斯",
+   "album": "",
+   "duration": 150
+  },
+  {
+   "uid": "ytmusic:5vAo2VL1wLs",
+   "source": "ytmusic",
+   "songid": "5vAo2VL1wLs",
+   "title": "Wo Shi Yi Zhi Xiao Xiao Niao【我是一只小小鸟】 Huang Jia Mei - 黄家美",
+   "artist": "Desy Huang Jia Mei",
+   "album": "",
+   "duration": 294
+  },
+  {
+   "uid": "ytmusic:YQT1kxw_BJQ",
+   "source": "ytmusic",
+   "songid": "YQT1kxw_BJQ",
+   "title": "趙傳經典金曲 (1)（内附歌詞）01 我是一隻小小鳥；02 我終於失去了你；03 愛要怎麽説出口；04 我很醜可是我很溫柔",
+   "artist": "真愛音樂Music-Love-Peace-Joy",
+   "album": "",
+   "duration": 1089
+  },
+  {
+   "uid": "ytmusic:WvHO62LPLd8",
+   "source": "ytmusic",
+   "songid": "WvHO62LPLd8",
+   "title": "Wo shi Yi Zhi Xiao Xiao Niao 我是一只小小鸟 / I'm A Little Bird /（任贤齐）",
+   "artist": "ChineseHaifa",
+   "album": "",
+   "duration": 227
+  },
+  {
+   "uid": "ytmusic:ZcHMBkVCIuc",
+   "source": "ytmusic",
+   "songid": "ZcHMBkVCIuc",
+   "title": "年份不详    一个小女孩演唱   - 「一只小小鸟 」",
+   "artist": "doreenchoo",
+   "album": "",
+   "duration": 171
+  },
+  {
+   "uid": "ytmusic:uzMLJNtXZqI",
+   "source": "ytmusic",
+   "songid": "uzMLJNtXZqI",
+   "title": "澈明 - 我是一只小小鸟 (R&B版) | Aku adalah seekor burung kecil, yang ingin terbang bebas dan damai @TuneBoxId",
+   "artist": "TuneBox Id",
+   "album": "",
+   "duration": 209
+  },
+  {
+   "uid": "ytmusic:mN4YKurLWr0",
+   "source": "ytmusic",
+   "songid": "mN4YKurLWr0",
+   "title": "我 是 一 只 小  小  小  小  鸟 - 叮当 wo shi yi zhi xiao xiao niao",
+   "artist": "Albert999",
+   "album": "",
+   "duration": 290
+  },
+  {
+   "uid": "ytmusic:-L1aRSNM_D4",
+   "source": "ytmusic",
+   "songid": "-L1aRSNM_D4",
+   "title": "叮当 我是一只小小鸟 Pinyin Karaoke 拼音卡拉OK伴奏 KTV with Pinyin Lyrics",
+   "artist": "Jwee Karaoke Music - 卡拉OK背景音乐",
+   "album": "",
+   "duration": 291
+  },
+  {
+   "uid": "ytmusic:udJo6t7Vn4A",
+   "source": "ytmusic",
+   "songid": "udJo6t7Vn4A",
+   "title": "我是一只小小鸟（KTV）",
+   "artist": "away",
+   "album": "",
+   "duration": 251
+  },
+  {
+   "uid": "ytmusic:6TznTPY0EgY",
+   "source": "ytmusic",
+   "songid": "6TznTPY0EgY",
+   "title": "-  I'm Just A Little Bird - Che Ming | 我是一只小小鸟 - R&B Cover | English Lyrics",
+   "artist": "AY Verse_",
+   "album": "",
+   "duration": 209
+  },
+  {
+   "uid": "ytmusic:5gBmuz6sEQo",
+   "source": "ytmusic",
+   "songid": "5gBmuz6sEQo",
+   "title": "【 我是一隻小小鳥 】新版#改編搖滾#好聽 #rock #music #song#搖滾",
+   "artist": "jo-music",
+   "album": "",
+   "duration": 253
+  },
+  {
+   "uid": "ytmusic:17iWY_etdi4",
+   "source": "ytmusic",
+   "songid": "17iWY_etdi4",
+   "title": "趙傳：我是一隻小小鳥 MV - 480P",
+   "artist": "電視懷舊台",
+   "album": "",
+   "duration": 249
+  },
+  {
+   "uid": "ytmusic:g1mEFVxt-ZU",
+   "source": "ytmusic",
+   "songid": "g1mEFVxt-ZU",
+   "title": "我是一隻小小鳥 - 黃綺珊『我是一隻小小小小鳥』【動態歌詞Lyrics】",
+   "artist": "春韵音樂 Chimusic",
+   "album": "",
+   "duration": 283
+  },
+  {
+   "uid": "ytmusic:6k63nMDTm18",
+   "source": "ytmusic",
+   "songid": "6k63nMDTm18",
+   "title": "「我是一隻小小小小鳥 想要飛呀飛卻飛也飛不高」趙傳＆任賢齊微博音樂盛典合唱《我是一隻小小鳥》高清直拍！ #趙傳#任賢齊#我是一隻小小鳥#微博音樂盛典",
+   "artist": "daan brookside",
+   "album": "",
+   "duration": 26
+  },
+  {
+   "uid": "ytmusic:UpBpmtp_zp8",
+   "source": "ytmusic",
+   "songid": "UpBpmtp_zp8",
+   "title": "我是一只小小鸟 DJ REMIX - (MC Music Studio)",
+   "artist": "MC Music Studio",
+   "album": "",
+   "duration": 273
+  },
+  {
+   "uid": "ytmusic:9X_a0SxRNPk",
+   "source": "ytmusic",
+   "songid": "9X_a0SxRNPk",
+   "title": "丁噹-我是一隻小小鳥-超高音震撼版",
+   "artist": "LTS2009YTVIDEO",
+   "album": "",
+   "duration": 159
+  },
+  {
+   "uid": "ytmusic:QFzvkxPq9aA",
+   "source": "ytmusic",
+   "songid": "QFzvkxPq9aA",
+   "title": "我是一隻小小鳥 Wo Shi Yi Zhi Xiao Xiao Niao - 艾芯Cori｜平凡靈魂的吶喊 [EN/CN Subs]",
+   "artist": "Oct 23",
+   "album": ""
+  },
+  {
+   "uid": "ytmusic:9eazSTKejQY",
+   "source": "ytmusic",
+   "songid": "9eazSTKejQY",
+   "title": "我是一只小小鸟 - Thomas Lim",
+   "artist": "Thomas Lim",
+   "album": "",
+   "duration": 276
+  },
+  {
+   "uid": "ytmusic:qIXl7t_Bp00",
+   "source": "ytmusic",
+   "songid": "qIXl7t_Bp00",
+   "title": "中年好聲音3｜重炮手劉洋再創佳績！憑《我是一隻小小鳥》超高感情奪得97分！｜車婉婉｜肥媽｜張佳添｜周國豐｜黎瑞恩｜伍樂城｜TVBUSA",
+   "artist": "TVB USA Official",
+   "album": "",
+   "duration": 339
+  }
+ ]
+}

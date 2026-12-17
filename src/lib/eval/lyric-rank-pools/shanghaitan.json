@@ -1,0 +1,602 @@
+{
+ "query": "浪奔浪流萬里滔滔江水永不休",
+ "capturedAt": "2026-12-17T13:32:45.371Z",
+ "origin": "https://openmusic.lol",
+ "ask": null,
+ "mb": [],
+ "pool": [
+  {
+   "uid": "kuwo:666052",
+   "source": "kuwo",
+   "songid": "666052",
+   "title": "上海滩",
+   "artist": "叶丽仪",
+   "album": "上海滩"
+  },
+  {
+   "uid": "kugou:82C977BBB2B99C832F42314B39038E69",
+   "source": "kugou",
+   "songid": "82C977BBB2B99C832F42314B39038E69",
+   "title": "上海滩",
+   "artist": "叶丽仪",
+   "album": "上海滩",
+   "duration": 194
+  },
+  {
+   "uid": "suyin:286485393",
+   "source": "suyin",
+   "songid": "286485393",
+   "title": "上海滩",
+   "artist": "华语群星",
+   "album": "粤语不朽名曲 Vol.1",
+   "duration": 198
+  },
+  {
+   "uid": "ytmusic:YXv0xgkMenU",
+   "source": "ytmusic",
+   "songid": "YXv0xgkMenU",
+   "title": "上海灘 - Shang Hai Tan",
+   "artist": "Andy Lau",
+   "album": "Xin Shang Hai Tan Dian Ying Yuan Sheng Da Die",
+   "duration": 195
+  },
+  {
+   "uid": "kuwo:445910992",
+   "source": "kuwo",
+   "songid": "445910992",
+   "title": "上海滩 (Live)",
+   "artist": "容祖儿&薛凯琪&卫兰&李宇春&周笔畅&欧阳震华&黄雅莉",
+   "album": "声生不息·大湾区季 第3期"
+  },
+  {
+   "uid": "kugou:E2B9DD7891C774D17F1E23E457745D7C",
+   "source": "kugou",
+   "songid": "E2B9DD7891C774D17F1E23E457745D7C",
+   "title": "上海滩",
+   "artist": "汪明荃",
+   "album": "在线热搜歌曲系列9",
+   "duration": 198
+  },
+  {
+   "uid": "ytmusic:30xejccRrgY",
+   "source": "ytmusic",
+   "songid": "30xejccRrgY",
+   "title": "上海灘 (無線電視劇[上海灘]主題曲)",
+   "artist": "葉麗儀",
+   "album": "群星金曲回顧 [Denon Mastersonic]",
+   "duration": 194
+  },
+  {
+   "uid": "kuwo:19092852",
+   "source": "kuwo",
+   "songid": "19092852",
+   "title": "上海滩 (钢琴版)",
+   "artist": "叶丽仪",
+   "album": ""
+  },
+  {
+   "uid": "kugou:F53DB6EBA8B87E9EF34E26A85FC89604",
+   "source": "kugou",
+   "songid": "F53DB6EBA8B87E9EF34E26A85FC89604",
+   "title": "上海滩 (Live)",
+   "artist": "容祖儿、薛凯琪、卫兰、李宇春、周笔畅、欧阳震华、黄雅莉",
+   "album": "声生不息·大湾区季 第3期",
+   "duration": 190
+  },
+  {
+   "uid": "ytmusic:stkZSCxqzFI",
+   "source": "ytmusic",
+   "songid": "stkZSCxqzFI",
+   "title": "Safety Zone",
+   "artist": "JO1",
+   "album": "The Star",
+   "duration": 207
+  },
+  {
+   "uid": "kuwo:40371905",
+   "source": "kuwo",
+   "songid": "40371905",
+   "title": "上海滩",
+   "artist": "叶丽仪",
+   "album": "宝丽金30年精选集"
+  },
+  {
+   "uid": "kugou:E19C8D0BF92AC10F8DFEEABFB29BE2AD",
+   "source": "kugou",
+   "songid": "E19C8D0BF92AC10F8DFEEABFB29BE2AD",
+   "title": "上海滩 (Live)",
+   "artist": "费玉清",
+   "album": "天籁之战第二季 第9期",
+   "duration": 219
+  },
+  {
+   "uid": "ytmusic:3BNQGHonGFQ",
+   "source": "ytmusic",
+   "songid": "3BNQGHonGFQ",
+   "title": "上海滩 (Live)",
+   "artist": "容祖儿",
+   "album": "声生不息·大湾区季 (第三期 Live)",
+   "duration": 191
+  },
+  {
+   "uid": "kuwo:684172344",
+   "source": "kuwo",
+   "songid": "684172344",
+   "title": "上海滩 (cover: 叶丽仪)",
+   "artist": "暖宝",
+   "album": "暖宝翻唱集"
+  },
+  {
+   "uid": "kugou:D05029368A23D8C1FB7B96A458534D35",
+   "source": "kugou",
+   "songid": "D05029368A23D8C1FB7B96A458534D35",
+   "title": "上海滩 (Live)",
+   "artist": "赵雅芝",
+   "album": "",
+   "duration": 177
+  },
+  {
+   "uid": "ytmusic:ywESbIV9glc",
+   "source": "ytmusic",
+   "songid": "ywESbIV9glc",
+   "title": "時の流れに身をまかせ",
+   "artist": "テレサ・テン",
+   "album": "Kyou, Kun Sairai Suisan Toei Aizou Tokuten",
+   "duration": 252
+  },
+  {
+   "uid": "kuwo:37981939",
+   "source": "kuwo",
+   "songid": "37981939",
+   "title": "上海滩 (Live)",
+   "artist": "费玉清",
+   "album": "天籁之战第二季 第9期"
+  },
+  {
+   "uid": "kugou:9D9B2BEA0DC9B6300422C277C36ED470",
+   "source": "kugou",
+   "songid": "9D9B2BEA0DC9B6300422C277C36ED470",
+   "title": "上海滩 (怀旧合唱版)",
+   "artist": "DJ铁柱、DJ老板",
+   "album": "上海滩（怀旧合唱版）",
+   "duration": 225
+  },
+  {
+   "uid": "ytmusic:jzp-MaN2EAs",
+   "source": "ytmusic",
+   "songid": "jzp-MaN2EAs",
+   "title": "UNDEAD-NOID",
+   "artist": "伊東歌詞太郎",
+   "album": "UNDEAD-NOID",
+   "duration": 215
+  },
+  {
+   "uid": "kuwo:28487794",
+   "source": "kuwo",
+   "songid": "28487794",
+   "title": "上海滩 (Encore|Live)",
+   "artist": "叶丽仪",
+   "album": "叶丽仪45年香港情演唱会"
+  },
+  {
+   "uid": "kugou:AADE5F47BB358597A38622102C25C52B",
+   "source": "kugou",
+   "songid": "AADE5F47BB358597A38622102C25C52B",
+   "title": "上海滩 (Live)",
+   "artist": "古巨基",
+   "album": "声生不息·家年华 第1期",
+   "duration": 229
+  },
+  {
+   "uid": "ytmusic:rLHBM33rA6U",
+   "source": "ytmusic",
+   "songid": "rLHBM33rA6U",
+   "title": "鬼 - Oni",
+   "artist": "Kayoko Yoshizawa",
+   "album": "Oni",
+   "duration": 185
+  },
+  {
+   "uid": "kuwo:547970889",
+   "source": "kuwo",
+   "songid": "547970889",
+   "title": "上海滩 (R&B氛围宿命感)",
+   "artist": "Bobo博",
+   "album": "那就这样吧(R&B氛围宿命感)"
+  },
+  {
+   "uid": "kugou:1DFB7E4B8B7F78D23B713896888234D6",
+   "source": "kugou",
+   "songid": "1DFB7E4B8B7F78D23B713896888234D6",
+   "title": "上海滩 (Live)",
+   "artist": "花姐",
+   "album": "",
+   "duration": 187
+  },
+  {
+   "uid": "ytmusic:kOAu_VojTpw",
+   "source": "ytmusic",
+   "songid": "kOAu_VojTpw",
+   "title": "新上海滩 (国语版)",
+   "artist": "叶丽仪",
+   "album": "新上海滩",
+   "duration": 206
+  },
+  {
+   "uid": "kuwo:183751704",
+   "source": "kuwo",
+   "songid": "183751704",
+   "title": "上海滩（国语男版） (cover: 叶丽仪)",
+   "artist": "信晗",
+   "album": "经典流行翻唱"
+  },
+  {
+   "uid": "kugou:FB92214F7AD9B9DD2EC8123AB0AE725E",
+   "source": "kugou",
+   "songid": "FB92214F7AD9B9DD2EC8123AB0AE725E",
+   "title": "上海滩 (2024湾区升明月大湾区电影音乐晚会现场)",
+   "artist": "叶丽仪",
+   "album": "",
+   "duration": 193
+  },
+  {
+   "uid": "ytmusic:BSHiKNI-0pw",
+   "source": "ytmusic",
+   "songid": "BSHiKNI-0pw",
+   "title": "上海灘 (無線電視劇集《上海灘》主題曲)",
+   "artist": "葉麗儀",
+   "album": "笑迎人生 新曲+精選",
+   "duration": 218
+  },
+  {
+   "uid": "kuwo:544276934",
+   "source": "kuwo",
+   "songid": "544276934",
+   "title": "上海滩 (雷鬼版)",
+   "artist": "VI电台",
+   "album": "上海滩(雷鬼版)"
+  },
+  {
+   "uid": "kugou:F762A1A227F8CEFB0065A017ED04DACE",
+   "source": "kugou",
+   "songid": "F762A1A227F8CEFB0065A017ED04DACE",
+   "title": "上海滩 (Live)",
+   "artist": "叶丽仪",
+   "album": "叶丽仪'83演唱会",
+   "duration": 215
+  },
+  {
+   "uid": "ytmusic:BNq-kC7z41k",
+   "source": "ytmusic",
+   "songid": "BNq-kC7z41k",
+   "title": "上海灘 (SHANGHAI TAN)",
+   "artist": "Frances Yip",
+   "album": "葉麗儀-FRANICES YIP 48週年",
+   "duration": 200
+  },
+  {
+   "uid": "kugou:29DFA5750029C5B720D94976F6470960",
+   "source": "kugou",
+   "songid": "29DFA5750029C5B720D94976F6470960",
+   "title": "上海滩 (Live)",
+   "artist": "郑少秋",
+   "album": "家传户晓演唱会2005",
+   "duration": 134
+  },
+  {
+   "uid": "ytmusic:wcrqvgRuDdk",
+   "source": "ytmusic",
+   "songid": "wcrqvgRuDdk",
+   "title": "浪奔浪流 (纯情版)",
+   "artist": "张迎丹",
+   "album": "颂今通俗新作",
+   "duration": 262
+  },
+  {
+   "uid": "kugou:9BE09044531C02F7105FEA33BBF479D3",
+   "source": "kugou",
+   "songid": "9BE09044531C02F7105FEA33BBF479D3",
+   "title": "上海滩 (童声合唱版)",
+   "artist": "一颗香菜",
+   "album": "发财一直被爱童心快乐依然在",
+   "duration": 213
+  },
+  {
+   "uid": "ytmusic:hEIEO83sbyI",
+   "source": "ytmusic",
+   "songid": "hEIEO83sbyI",
+   "title": "浪奔浪流 (抒情版)",
+   "artist": "姜宇",
+   "album": "颂今通俗新作",
+   "duration": 262
+  },
+  {
+   "uid": "kugou:9E7DA293E3AB20BE0EA9896EFC25DE78",
+   "source": "kugou",
+   "songid": "9E7DA293E3AB20BE0EA9896EFC25DE78",
+   "title": "上海滩 (2026 XICREATE ft. YOU此间有你演唱会成都站)",
+   "artist": "丁禹兮、赵雅芝",
+   "album": "",
+   "duration": 206
+  },
+  {
+   "uid": "ytmusic:4Bn8QgKg7Y8",
+   "source": "ytmusic",
+   "songid": "4Bn8QgKg7Y8",
+   "title": "萬般情 (LOTS OF LOVE)",
+   "artist": "Frances Yip",
+   "album": "葉麗儀-FRANICES YIP 48週年",
+   "duration": 212
+  },
+  {
+   "uid": "kugou:8C8B3DAB306BFB3550D6E75991CCB984",
+   "source": "kugou",
+   "songid": "8C8B3DAB306BFB3550D6E75991CCB984",
+   "title": "上海滩 (Live)",
+   "artist": "王靖堂",
+   "album": "",
+   "duration": 177
+  },
+  {
+   "uid": "ytmusic:8NWBxPoH0yw",
+   "source": "ytmusic",
+   "songid": "8NWBxPoH0yw",
+   "title": "上海灘 (Encore)",
+   "artist": "葉麗儀",
+   "album": "葉麗儀 45年香港情演唱會",
+   "duration": 355
+  },
+  {
+   "uid": "kugou:2008013FCBB2DA44F5ECA4E0F801ABE5",
+   "source": "kugou",
+   "songid": "2008013FCBB2DA44F5ECA4E0F801ABE5",
+   "title": "上海滩 (伴奏)",
+   "artist": "费玉清",
+   "album": "",
+   "duration": 219
+  },
+  {
+   "uid": "ytmusic:B0guD9H59bI",
+   "source": "ytmusic",
+   "songid": "B0guD9H59bI",
+   "title": "上海灘龍虎鬥 (無線電視劇集《上海灘龍虎鬥》主題曲)",
+   "artist": "葉麗儀",
+   "album": "笑迎人生 新曲+精選",
+   "duration": 194
+  },
+  {
+   "uid": "kugou:1EDFACACA8CDAB2FAE26284D49ED979D",
+   "source": "kugou",
+   "songid": "1EDFACACA8CDAB2FAE26284D49ED979D",
+   "title": "这个影帝要加钱0334狼奔，浪流，万里滔滔江水永不休",
+   "artist": "喜马拉雅",
+   "album": "这个影帝要加钱|华娱|居士|笑哭了|解压|明星|绣春刀|真人多播|娱乐圈|多人有声剧",
+   "duration": 492
+  },
+  {
+   "uid": "ytmusic:Q74hfOFcxMs",
+   "source": "ytmusic",
+   "songid": "Q74hfOFcxMs",
+   "title": "上海滩（粤语）",
+   "artist": "钟伟Zhong Wei",
+   "album": "走过路过不要错过",
+   "duration": 192
+  },
+  {
+   "uid": "ytmusic:iNXZdeyHe_c",
+   "source": "ytmusic",
+   "songid": "iNXZdeyHe_c",
+   "title": "最愛上海灘 - Zui Ai Shang Hai Tan",
+   "artist": "Andy Lau",
+   "album": "Xin Shang Hai Tan Dian Ying Yuan Sheng Da Die",
+   "duration": 195
+  },
+  {
+   "uid": "ytmusic:XmvqjQHnJBQ",
+   "source": "ytmusic",
+   "songid": "XmvqjQHnJBQ",
+   "title": "上海灘龍虎鬥 (SHANGHAI TAN 2)",
+   "artist": "Frances Yip",
+   "album": "葉麗儀-FRANICES YIP 48週年",
+   "duration": 156
+  },
+  {
+   "uid": "ytmusic:vPyPEqTItg8",
+   "source": "ytmusic",
+   "songid": "vPyPEqTItg8",
+   "title": "上海灘龍虎鬥 (無綫電視劇《上海灘龍虎鬥》主題曲)",
+   "artist": "葉麗儀",
+   "album": "笑傲歌壇 黃霑傳世經典 萬載千秋縱橫特藏",
+   "duration": 150
+  },
+  {
+   "uid": "ytmusic:gRpQKpqqrkE",
+   "source": "ytmusic",
+   "songid": "gRpQKpqqrkE",
+   "title": "萬般情 (無線電視劇[上海灘續集]主題曲)",
+   "artist": "葉麗儀",
+   "album": "笑傲歌壇 黃霑傳世經典 萬載千秋縱橫特藏",
+   "duration": 208
+  },
+  {
+   "uid": "ytmusic:PpVNdL9Wz_M",
+   "source": "ytmusic",
+   "songid": "PpVNdL9Wz_M",
+   "title": "葉麗儀丨上海灘丨HKPO & Frances Yip 港樂葉麗儀 DIVA",
+   "artist": "環星音樂 / 環星娛樂 WSM Music HK",
+   "album": "",
+   "duration": 219
+  },
+  {
+   "uid": "ytmusic:4tNg5N6hi1k",
+   "source": "ytmusic",
+   "songid": "4tNg5N6hi1k",
+   "title": "1980版\"上海滩\"主题曲原声版",
+   "artist": "murmur liu (onlyistranger)",
+   "album": "",
+   "duration": 200
+  },
+  {
+   "uid": "ytmusic:t2xycSX6VE4",
+   "source": "ytmusic",
+   "songid": "t2xycSX6VE4",
+   "title": "秒杀所有翻唱，原唱叶丽仪《上海滩》，这样的经典老歌才是百听不厌",
+   "artist": "Xiaobao Yinyue",
+   "album": "",
+   "duration": 196
+  },
+  {
+   "uid": "ytmusic:pS8AS-Y4Ng0",
+   "source": "ytmusic",
+   "songid": "pS8AS-Y4Ng0",
+   "title": "葉麗儀   上海灘 無損音樂FLAC 歌詞LYRICS 純享",
+   "artist": "MusicDelta",
+   "album": "",
+   "duration": 192
+  },
+  {
+   "uid": "ytmusic:ju20SawI1vc",
+   "source": "ytmusic",
+   "songid": "ju20SawI1vc",
+   "title": "《上海滩》唢呐版 |1980年电视剧的主题曲，粤语流行音乐殿堂级经典| #经典电视剧 #经典音乐 #解压音乐 #放松音乐 #粤语怀旧金曲",
+   "artist": "中國風解压放松音樂",
+   "album": "",
+   "duration": 66
+  },
+  {
+   "uid": "ytmusic:_aD6VtyWD9M",
+   "source": "ytmusic",
+   "songid": "_aD6VtyWD9M",
+   "title": "洋澜一 ～ 上海滩 2023 04 05",
+   "artist": "洋澜一",
+   "album": "",
+   "duration": 197
+  },
+  {
+   "uid": "ytmusic:4NNdFTifY9Q",
+   "source": "ytmusic",
+   "songid": "4NNdFTifY9Q",
+   "title": "姚贝娜 《万里滔滔江水永不休》",
+   "artist": "Lucy Lou",
+   "album": "",
+   "duration": 113
+  },
+  {
+   "uid": "ytmusic:o79ST_fDNzo",
+   "source": "ytmusic",
+   "songid": "o79ST_fDNzo",
+   "title": "Shanghai Tan 上海滩",
+   "artist": "wheresurdaddy",
+   "album": "",
+   "duration": 219
+  },
+  {
+   "uid": "ytmusic:APrxwXSIISk",
+   "source": "ytmusic",
+   "songid": "APrxwXSIISk",
+   "title": "Shang Hai Tan",
+   "artist": "Helen Huang",
+   "album": "",
+   "duration": 203
+  },
+  {
+   "uid": "ytmusic:BUIhR5QPLyo",
+   "source": "ytmusic",
+   "songid": "BUIhR5QPLyo",
+   "title": "李键莨 - 上海滩",
+   "artist": "Steven Yap 叶勇胜",
+   "album": "",
+   "duration": 203
+  },
+  {
+   "uid": "ytmusic:kCRv1vZIErE",
+   "source": "ytmusic",
+   "songid": "kCRv1vZIErE",
+   "title": "上海灘     主題曲作詞：黃霑作曲：顧嘉煇編曲：顧嘉輝",
+   "artist": "TAIWAN SEVENPIANO",
+   "album": "",
+   "duration": 192
+  },
+  {
+   "uid": "ytmusic:jiBkb6j4P9o",
+   "source": "ytmusic",
+   "songid": "jiBkb6j4P9o",
+   "title": "钟伟ZHONG WEI I 上海滩 I （粤语）I 官方MV全球大首播 I (Official Video)",
+   "artist": "NSR Chinese - New Southern Records Malaysia",
+   "album": "",
+   "duration": 196
+  },
+  {
+   "uid": "ytmusic:9sNhO3182Hw",
+   "source": "ytmusic",
+   "songid": "9sNhO3182Hw",
+   "title": "上海滩 Long Version 2 (怪俠一條毛清唱)",
+   "artist": "FairyDisenchantment",
+   "album": "",
+   "duration": 169
+  },
+  {
+   "uid": "ytmusic:LtdkS7CSnQw",
+   "source": "ytmusic",
+   "songid": "LtdkS7CSnQw",
+   "title": "劉德華：上海灘—Covered by LUCY Zhong",
+   "artist": "LUCY ZHONG - Official",
+   "album": "",
+   "duration": 198
+  },
+  {
+   "uid": "ytmusic:lwb7jOZdc7Q",
+   "source": "ytmusic",
+   "songid": "lwb7jOZdc7Q",
+   "title": "上海滩   (怪俠一條毛清唱)",
+   "artist": "jimcurry6571",
+   "album": "",
+   "duration": 111
+  },
+  {
+   "uid": "ytmusic:AATh1sDTpd4",
+   "source": "ytmusic",
+   "songid": "AATh1sDTpd4",
+   "title": "新上海灘 ( 國語版 ) - 葉麗儀 【xin shang hai tan  - ye li yi】",
+   "artist": "Mia Music",
+   "album": "",
+   "duration": 214
+  },
+  {
+   "uid": "ytmusic:1GT-GO27T_4",
+   "source": "ytmusic",
+   "songid": "1GT-GO27T_4",
+   "title": "《上海滩》QINQIN GUZHENG 七月琴音",
+   "artist": "QINQIN GUZHENG 七月琴音",
+   "album": "",
+   "duration": 188
+  },
+  {
+   "uid": "ytmusic:-W-6ItadlpA",
+   "source": "ytmusic",
+   "songid": "-W-6ItadlpA",
+   "title": "費玉清 《上海灘》浪奔浪流  萬里濤濤江水永不休... ♥ ♪♫*•",
+   "artist": "歲月如歌",
+   "album": "",
+   "duration": 235
+  },
+  {
+   "uid": "ytmusic:gXdDmdSrDp4",
+   "source": "ytmusic",
+   "songid": "gXdDmdSrDp4",
+   "title": "【单曲纯享】费玉清《上海滩》—《天籁之战2》第9期【东方卫视官方高清】",
+   "artist": "SMG上海电视台官方频道 SMG Shanghai TV Official Channel",
+   "album": "",
+   "duration": 215
+  },
+  {
+   "uid": "ytmusic:JuULEYQ5zaU",
+   "source": "ytmusic",
+   "songid": "JuULEYQ5zaU",
+   "title": "上海滩。钢琴弹唱：張瑞徳。Shanghai Bund, Cantonese song. Piano and vocals by Tich Tang.  Bên Thưởng Hại.",
+   "artist": "Tich TANG  張瑞德",
+   "album": "",
+   "duration": 257
+  }
+ ]
+}

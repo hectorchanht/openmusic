@@ -11,7 +11,8 @@
 	import { getInputDraft, setInputDraft, SEARCH_DRAFT } from '$lib/services/input-drafts';
 	import { library } from '$lib/stores/library.svelte';
 	import { tokenizeQuery } from '$lib/services/score-context';
-	import { rankSearchResults } from '$lib/services/search-rank';
+	import { rankSearchResults, lyricOriginalAsk } from '$lib/services/search-rank';
+	import { resolveLyricOriginal } from '$lib/services/lyric-original';
 	import type { FameIndex } from '$lib/services/fame';
 	// quick-260910-qwt: the shared row cover read (resolved → track.cover → the shared cache).
 	import { enrichArtist } from '$lib/services/lastfm';
@@ -331,6 +332,9 @@
 	// quick-261210-fame: the ARTISTS row derivation lives in artist-tiles.ts (deriveArtistTiles) —
 	// same fame signal as the song ranker (lastFame, set by rankList from the raw pool).
 	let lastFame: FameIndex | undefined;
+	// conv-524: the settled query's MusicBrainz original pick (split lyric pools only), reused by
+	// loadMore so a later page ranks with the same original. Plain — the UI never reads it.
+	let lyricHint: string | null = null;
 
 	async function refreshArtistTiles(query: string, rows: Track[]) {
 		const tiles = deriveArtistTiles(rows, query, lastFame);
@@ -431,7 +435,7 @@
 	// quick-261210-fame: rankList now takes the RAW interleaved pool — rankSearchResults (THE one
 	// search ranker, shared with voice) dedupes it and reads its cross-source fame for the tie-break.
 	function rankList(raw: Track[], query: string): Track[] {
-		const ranked = rankSearchResults(raw, query, settings.preferredSource);
+		const ranked = rankSearchResults(raw, query, settings.preferredSource, lyricHint);
 		lastFame = ranked.fame;
 		// STANDING RULE (Hector 2026-11-21, quick-261122-rules): downloaded / liked songs pin to the
 		// TOP of the results. Applied HERE — the one funnel every commit path (each streamed partial,
@@ -513,6 +517,7 @@
 		queryInputEl?.blur();
 		ac = new AbortController();
 		const myAc = ac; // capture for the onPartial stale-guard (survives a later ac swap)
+		lyricHint = null; // conv-524: a new query's partials rank on the pool alone
 		// D-05: record the user-intent query on submit (even a zero-result one, so a
 		// typo'd query the user wants to retry is still listed). De-dupe/cap are in the store.
 		searchHistory.add(kw);
@@ -544,6 +549,13 @@
 				// partial returns above before ever reaching here).
 				results = rankList(partial.interleaved, kw);
 			});
+			// conv-524 (Dawn-App-Playbook §F "Lyric search: original artist, original song, rank one"):
+			// a lyric query whose pool is SPLIT on the original artist asks MusicBrainz for the first
+			// release BEFORE the terminal ranking — bounded wait, edge-cached — so the settle stays the
+			// one terminal ranking event (DECISIONS.md §4: no second re-rank after first paint). Every
+			// other search answers null from lyricOriginalAsk and costs nothing.
+			lyricHint = await resolveLyricOriginal(lyricOriginalAsk(interleaved, kw, settings.preferredSource));
+			if (myAc.signal.aborted) throw new DOMException('superseded', 'AbortError');
 			// Final value is authoritative — re-derive from the complete superset, then re-sort.
 			results = rankList(interleaved, kw);
 			// kyf: derive artist tiles from the settled result set (race-guarded inside).

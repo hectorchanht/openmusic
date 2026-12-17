@@ -155,7 +155,16 @@ describe('FAME-GATE ONE ranking path (quick-261210-fame spec #4)', () => {
 		expect(page).not.toMatch(/computeSetContext\(|scoreMatch\(/);
 	});
 	it('voice search returns rankSearchResults order (top-1 = what plays)', () => {
-		expect(voice).toMatch(/return rankSearchResults\(latest, query, settings\.preferredSource\)\.tracks/);
+		// conv-524: + the split-lyric-pool MusicBrainz hint, the same one the page applies.
+		expect(voice).toMatch(/return rankSearchResults\(latest, query, settings\.preferredSource, hint\)\.tracks/);
+		expect(voice).toMatch(/const hint = await resolveLyricOriginal\(lyricOriginalAsk\(latest, query, settings\.preferredSource\)\)/);
 		expect(voice).not.toMatch(/return dedupeBest\(/);
+	});
+	it('LYRIC-RANK-EVAL: the page resolves the lyric original BEFORE its terminal ranking (conv-524)', () => {
+		expect(page).toContain('rankSearchResults(raw, query, settings.preferredSource, lyricHint)');
+		const ask = page.indexOf('lyricHint = await resolveLyricOriginal(lyricOriginalAsk(interleaved, kw');
+		const settle = page.indexOf('results = rankList(interleaved, kw);');
+		expect(ask).toBeGreaterThan(-1);
+		expect(settle).toBeGreaterThan(ask);
 	});
 });

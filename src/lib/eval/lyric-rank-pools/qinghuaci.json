@@ -1,0 +1,837 @@
+{
+ "query": "天青色等煙雨而我在等你",
+ "capturedAt": "2026-12-17T13:31:00.329Z",
+ "origin": "https://openmusic.lol",
+ "ask": null,
+ "mb": [],
+ "pool": [
+  {
+   "uid": "joox:Z335078E696644",
+   "source": "joox",
+   "songid": "Z335078E696644",
+   "title": "青花瓷",
+   "artist": "周杰倫",
+   "album": "我很忙"
+  },
+  {
+   "uid": "kuwo:324244",
+   "source": "kuwo",
+   "songid": "324244",
+   "title": "青花瓷",
+   "artist": "周杰伦",
+   "album": "我很忙"
+  },
+  {
+   "uid": "kugou:37A8F50A9EC3B267C3CC6BEC633D9C4A",
+   "source": "kugou",
+   "songid": "37A8F50A9EC3B267C3CC6BEC633D9C4A",
+   "title": "青花瓷",
+   "artist": "周杰伦",
+   "album": "我很忙",
+   "duration": 239
+  },
+  {
+   "uid": "gdnetease:259138",
+   "source": "gdnetease",
+   "songid": "259138",
+   "title": "青花瓷",
+   "artist": "刘芳",
+   "album": "再醉一次.精选二"
+  },
+  {
+   "uid": "suyin:283065109",
+   "source": "suyin",
+   "songid": "283065109",
+   "title": "青花瓷",
+   "artist": "旺仔小乔",
+   "album": "",
+   "duration": 155
+  },
+  {
+   "uid": "ytmusic:DxpndDEAqGk",
+   "source": "ytmusic",
+   "songid": "DxpndDEAqGk",
+   "title": "青花瓷",
+   "artist": "周杰倫",
+   "album": "我很忙",
+   "duration": 240
+  },
+  {
+   "uid": "joox:Z10DF0936421EA",
+   "source": "joox",
+   "songid": "Z10DF0936421EA",
+   "title": "青花瓷",
+   "artist": "周杰倫",
+   "album": "K情歌10"
+  },
+  {
+   "uid": "kuwo:283065604",
+   "source": "kuwo",
+   "songid": "283065604",
+   "title": "青花瓷 (2015江苏卫视新年演唱会)",
+   "artist": "周杰伦",
+   "album": ""
+  },
+  {
+   "uid": "kugou:BE2AF9EF319D299A1C12AB71F067E867",
+   "source": "kugou",
+   "songid": "BE2AF9EF319D299A1C12AB71F067E867",
+   "title": "天青色等烟雨 (戏曲DJ版)",
+   "artist": "Shake99",
+   "album": "天青色等烟雨 (戏曲DJ版)",
+   "duration": 198
+  },
+  {
+   "uid": "gdnetease:1381373695",
+   "source": "gdnetease",
+   "songid": "1381373695",
+   "title": "青花瓷 (Live)",
+   "artist": "李文豹",
+   "album": "声入人心第一季 第2期"
+  },
+  {
+   "uid": "ytmusic:-5p1FeOisCM",
+   "source": "ytmusic",
+   "songid": "-5p1FeOisCM",
+   "title": "天青色．等煙雨．等妳",
+   "artist": "林知夏 Livia Lin",
+   "album": "天青色．等煙雨．等妳",
+   "duration": 294
+  },
+  {
+   "uid": "joox:ZD579F44AA2456",
+   "source": "joox",
+   "songid": "ZD579F44AA2456",
+   "title": "青花瓷",
+   "artist": "周杰倫",
+   "album": "愛在飛翔"
+  },
+  {
+   "uid": "kuwo:507412753",
+   "source": "kuwo",
+   "songid": "507412753",
+   "title": "青花瓷",
+   "artist": "华语群星",
+   "album": ""
+  },
+  {
+   "uid": "kugou:E07851601900C99C5226F070A19568C3",
+   "source": "kugou",
+   "songid": "E07851601900C99C5226F070A19568C3",
+   "title": "青花瓷 (戏腔版)",
+   "artist": "张曦匀",
+   "album": "青花瓷 (戏腔版)",
+   "duration": 180
+  },
+  {
+   "uid": "gdnetease:167850",
+   "source": "gdnetease",
+   "songid": "167850",
+   "title": "庐州月",
+   "artist": "许嵩",
+   "album": "寻雾启示"
+  },
+  {
+   "uid": "ytmusic:iCfkqKZC30M",
+   "source": "ytmusic",
+   "songid": "iCfkqKZC30M",
+   "title": "青衫烟雨 (催眠曲5分钟入睡)",
+   "artist": "罗慕泽",
+   "album": "阿尔法波催眠曲5分钟入睡 助眠减压轻音乐3分钟入睡",
+   "duration": 142
+  },
+  {
+   "uid": "joox:Z35769D35CBAEF",
+   "source": "joox",
+   "songid": "Z35769D35CBAEF",
+   "title": "説好的幸福呢＋淘汰＋青花瓷 (Live)",
+   "artist": "周杰倫",
+   "album": "超時代演唱會"
+  },
+  {
+   "uid": "kuwo:200962771",
+   "source": "kuwo",
+   "songid": "200962771",
+   "title": "白山茶 + 玫瑰少年 + 剑伤 + 明明就 + 为敌 + 青花瓷 + 云水谣 (网友自制)",
+   "artist": "旺仔小乔",
+   "album": ""
+  },
+  {
+   "uid": "kugou:A42A079F5309A3B28ACB90F45DFDD228",
+   "source": "kugou",
+   "songid": "A42A079F5309A3B28ACB90F45DFDD228",
+   "title": "滕王阁",
+   "artist": "DJ写情诗",
+   "album": "滕王阁",
+   "duration": 219
+  },
+  {
+   "uid": "gdnetease:3348195863",
+   "source": "gdnetease",
+   "songid": "3348195863",
+   "title": "青花瓷",
+   "artist": "茉莉",
+   "album": "青花瓷"
+  },
+  {
+   "uid": "ytmusic:MT-kpk0tlQ4",
+   "source": "ytmusic",
+   "songid": "MT-kpk0tlQ4",
+   "title": "平凡日子泛着光",
+   "artist": "四十出头",
+   "album": "平凡日子泛着光",
+   "duration": 220
+  },
+  {
+   "uid": "joox:ZB3194437D4B28",
+   "source": "joox",
+   "songid": "ZB3194437D4B28",
+   "title": "說好的幸福呢＋淘汰＋青花瓷 (Live)",
+   "artist": "周杰倫",
+   "album": "超時代演唱會"
+  },
+  {
+   "uid": "kuwo:517585900",
+   "source": "kuwo",
+   "songid": "517585900",
+   "title": "青花瓷 (戏腔版)",
+   "artist": "张曦匀",
+   "album": "青花瓷 (戏腔版)"
+  },
+  {
+   "uid": "kugou:C45FD29684C7782124746C845A39C739",
+   "source": "kugou",
+   "songid": "C45FD29684C7782124746C845A39C739",
+   "title": "青花瓷 (女声版)",
+   "artist": "梦笙",
+   "album": "",
+   "duration": 235
+  },
+  {
+   "uid": "gdnetease:27571867",
+   "source": "gdnetease",
+   "songid": "27571867",
+   "title": "倾尽天下",
+   "artist": "河图",
+   "album": "倾尽天下"
+  },
+  {
+   "uid": "ytmusic:7nh0WBBuXAs",
+   "source": "ytmusic",
+   "songid": "7nh0WBBuXAs",
+   "title": "牡丹亭 (伴奏)",
+   "artist": "浅影阿",
+   "album": "牡丹亭",
+   "duration": 181
+  },
+  {
+   "uid": "joox:ZD47D51209B875",
+   "source": "joox",
+   "songid": "ZD47D51209B875",
+   "title": "青花瓷 (Live)",
+   "artist": "周杰倫",
+   "album": "周杰倫魔天倫世界巡迴演唱會"
+  },
+  {
+   "uid": "kuwo:283065638",
+   "source": "kuwo",
+   "songid": "283065638",
+   "title": "青花瓷 (戏曲版|Live)",
+   "artist": "一棵小葱&李宗南&张曦匀&戚琦",
+   "album": ""
+  },
+  {
+   "uid": "kugou:73479814DEF261196710A554CDA0B7CE",
+   "source": "kugou",
+   "songid": "73479814DEF261196710A554CDA0B7CE",
+   "title": "青花瓷 (Live)",
+   "artist": "余超颖",
+   "album": "",
+   "duration": 222
+  },
+  {
+   "uid": "gdnetease:2731712155",
+   "source": "gdnetease",
+   "songid": "2731712155",
+   "title": "天青色等烟雨 (DJ版)",
+   "artist": "水冰月",
+   "album": "弹奏神曲"
+  },
+  {
+   "uid": "ytmusic:FpxxT3FcctQ",
+   "source": "ytmusic",
+   "songid": "FpxxT3FcctQ",
+   "title": "怎麼說我不愛你 - How to say I don't love you",
+   "artist": "Jam Hsiao",
+   "album": "WILD DREAMS",
+   "duration": 276
+  },
+  {
+   "uid": "joox:Z1AB88ECCFB8CA",
+   "source": "joox",
+   "songid": "Z1AB88ECCFB8CA",
+   "title": "青花瓷 (Live)",
+   "artist": "周杰倫",
+   "album": "臺北小巨蛋音樂會"
+  },
+  {
+   "uid": "kuwo:289398322",
+   "source": "kuwo",
+   "songid": "289398322",
+   "title": "青花瓷 (温柔女声版)",
+   "artist": "王一只",
+   "album": "青花瓷 (温柔女声版)"
+  },
+  {
+   "uid": "kugou:312AF76BCEB98F2BBED1C4A4D2C82F25",
+   "source": "kugou",
+   "songid": "312AF76BCEB98F2BBED1C4A4D2C82F25",
+   "title": "青花瓷 (DJ戏曲版)",
+   "artist": "T.G.A.阿航",
+   "album": "青花瓷 (抖音DJ戏曲版)",
+   "duration": 360
+  },
+  {
+   "uid": "gdnetease:2063003384",
+   "source": "gdnetease",
+   "songid": "2063003384",
+   "title": "天青色等烟雨而我在等你 (DJ弹鼓版)",
+   "artist": "少亮",
+   "album": "回到见你第一面"
+  },
+  {
+   "uid": "ytmusic:FXmhP88MTWo",
+   "source": "ytmusic",
+   "songid": "FXmhP88MTWo",
+   "title": "若今生已无缘",
+   "artist": "洋澜一",
+   "album": "若今生已无缘",
+   "duration": 249
+  },
+  {
+   "uid": "joox:Z935A1AB038868",
+   "source": "joox",
+   "songid": "Z935A1AB038868",
+   "title": "青花瓷 (Live)",
+   "artist": "周杰倫",
+   "album": "周杰倫地表最強世界巡迴演唱會"
+  },
+  {
+   "uid": "kuwo:389480921",
+   "source": "kuwo",
+   "songid": "389480921",
+   "title": "青花瓷 (2023嘉年华世界巡回演唱会太原站)",
+   "artist": "周杰伦&郎朗",
+   "album": ""
+  },
+  {
+   "uid": "kugou:B409287A9DA30E7AC5CE6996CA30A898",
+   "source": "kugou",
+   "songid": "B409287A9DA30E7AC5CE6996CA30A898",
+   "title": "青花瓷滕王阁 (DJ慢摇氛围版)",
+   "artist": "陈亦若",
+   "album": "自以为是的蠢货",
+   "duration": 270
+  },
+  {
+   "uid": "gdnetease:2154383025",
+   "source": "gdnetease",
+   "songid": "2154383025",
+   "title": "天青色等烟雨而我在等你（DJ版）",
+   "artist": "Mr.Feng",
+   "album": "妖精吃不惯和尚的斋"
+  },
+  {
+   "uid": "ytmusic:AfOmPuAQqg0",
+   "source": "ytmusic",
+   "songid": "AfOmPuAQqg0",
+   "title": "壮志在我胸 (DJ京仔版)",
+   "artist": "四十出头",
+   "album": "壮志在我胸(DJ京仔版)",
+   "duration": 272
+  },
+  {
+   "uid": "joox:Z1EACAE5713BB7",
+   "source": "joox",
+   "songid": "Z1EACAE5713BB7",
+   "title": "青花瓷 (DJ版)",
+   "artist": "搖滾大排檔",
+   "album": "青花瓷 (DJ版)"
+  },
+  {
+   "uid": "kuwo:283065109",
+   "source": "kuwo",
+   "songid": "283065109",
+   "title": "青花瓷",
+   "artist": "旺仔小乔",
+   "album": ""
+  },
+  {
+   "uid": "kugou:D89EFC4F198C5E5BAC6ED455EE4ABD0C",
+   "source": "kugou",
+   "songid": "D89EFC4F198C5E5BAC6ED455EE4ABD0C",
+   "title": "青花瓷 (Single Version)",
+   "artist": "周杰伦",
+   "album": "中国好声音第四季荣耀之战原唱曲目",
+   "duration": 239
+  },
+  {
+   "uid": "gdnetease:28754846",
+   "source": "gdnetease",
+   "songid": "28754846",
+   "title": "卷珠帘",
+   "artist": "霍尊",
+   "album": "天韵·霍尊"
+  },
+  {
+   "uid": "ytmusic:DV387bX13js",
+   "source": "ytmusic",
+   "songid": "DV387bX13js",
+   "title": "绝弦",
+   "artist": "御鹿神谷",
+   "album": "绝弦",
+   "duration": 259
+  },
+  {
+   "uid": "joox:Z2F8EE97365C7C",
+   "source": "joox",
+   "songid": "Z2F8EE97365C7C",
+   "title": "青花瓷 (純音樂)",
+   "artist": "周杰倫",
+   "album": "鋼琴心情 101"
+  },
+  {
+   "uid": "kuwo:207237926",
+   "source": "kuwo",
+   "songid": "207237926",
+   "title": "青花瓷（女声版）",
+   "artist": "林儿",
+   "album": "青花瓷（女声版）"
+  },
+  {
+   "uid": "kugou:087A8ACC8BA5FBEC92ECCE442100F22F",
+   "source": "kugou",
+   "songid": "087A8ACC8BA5FBEC92ECCE442100F22F",
+   "title": "青花瓷 (戏腔DJ版)",
+   "artist": "陈毅、谭晓晨",
+   "album": "我好像在哪见过你(弹鼓版)",
+   "duration": 85
+  },
+  {
+   "uid": "gdnetease:32897777",
+   "source": "gdnetease",
+   "songid": "32897777",
+   "title": "年轮",
+   "artist": "汪苏泷",
+   "album": "花千骨 电视原声带"
+  },
+  {
+   "uid": "ytmusic:-1Rwrud7uZM",
+   "source": "ytmusic",
+   "songid": "-1Rwrud7uZM",
+   "title": "青花瓷",
+   "artist": "周杰倫",
+   "album": "周杰倫地表最強世界巡迴演唱會",
+   "duration": 240
+  },
+  {
+   "uid": "joox:Z81F56616E407A",
+   "source": "joox",
+   "songid": "Z81F56616E407A",
+   "title": "青花瓷 (純音樂)",
+   "artist": "周杰倫",
+   "album": "至 Hit 流行精選 4 周杰倫 跨時代 2001-2010 Instrumental Version"
+  },
+  {
+   "uid": "kugou:424F3AF7A3E1EC97D7F1ACE6F97ACD3B",
+   "source": "kugou",
+   "songid": "424F3AF7A3E1EC97D7F1ACE6F97ACD3B",
+   "title": "青花瓷 (Live)",
+   "artist": "周杰伦",
+   "album": "周杰伦魔天伦世界巡回演唱会",
+   "duration": 238
+  },
+  {
+   "uid": "ytmusic:CqkLWBwGrp0",
+   "source": "ytmusic",
+   "songid": "CqkLWBwGrp0",
+   "title": "青花瓷 Blue and White Porcelain",
+   "artist": "FM Station",
+   "album": "青花瓷 Blue and White Porcelain",
+   "duration": 230
+  },
+  {
+   "uid": "joox:Z8A271A9E88B47",
+   "source": "joox",
+   "songid": "Z8A271A9E88B47",
+   "title": "青花瓷 (2026 Rock Jay Chou Cover)",
+   "artist": "重塑伝説",
+   "album": "Qing Hua Ci (2026 Rock Jay Chou Cover)"
+  },
+  {
+   "uid": "kugou:EF4C6753B2A56CCCBF748140D05F7436",
+   "source": "kugou",
+   "songid": "EF4C6753B2A56CCCBF748140D05F7436",
+   "title": "青花瓷滕王阁 (DJ戏曲版)",
+   "artist": "AKirac",
+   "album": "青花瓷滕王阁(DJ戏曲版)",
+   "duration": 266
+  },
+  {
+   "uid": "ytmusic:rVT480tVGaQ",
+   "source": "ytmusic",
+   "songid": "rVT480tVGaQ",
+   "title": "晚风再吹",
+   "artist": "四十出头",
+   "album": "晚风再吹",
+   "duration": 201
+  },
+  {
+   "uid": "joox:ZD409E3D65D0C5",
+   "source": "joox",
+   "songid": "ZD409E3D65D0C5",
+   "title": "如果當初勇敢一點 (完整版)",
+   "artist": "唐曉苑",
+   "album": "天青色等煙雨而我在等你"
+  },
+  {
+   "uid": "kugou:75E660DA1B6F63710BA1EC1898E16D7D",
+   "source": "kugou",
+   "songid": "75E660DA1B6F63710BA1EC1898E16D7D",
+   "title": "青花瓷 (温暖男声版)",
+   "artist": "Alan顾城",
+   "album": "青花瓷",
+   "duration": 235
+  },
+  {
+   "uid": "ytmusic:PnZXiCJ5Hj0",
+   "source": "ytmusic",
+   "songid": "PnZXiCJ5Hj0",
+   "title": "如果有一天",
+   "artist": "四十出头",
+   "album": "如果有一天",
+   "duration": 195
+  },
+  {
+   "uid": "joox:Zb5dd882da327f",
+   "source": "joox",
+   "songid": "Zb5dd882da327f",
+   "title": "特別的人 (新版)",
+   "artist": "Feayo",
+   "album": "天青色等煙雨而我在等你"
+  },
+  {
+   "uid": "kugou:C4327C3E787B50ED3FB91698CF9FC2C1",
+   "source": "kugou",
+   "songid": "C4327C3E787B50ED3FB91698CF9FC2C1",
+   "title": "青花瓷 (温柔女声版)",
+   "artist": "王一只",
+   "album": "青花瓷 (温柔女声版)",
+   "duration": 231
+  },
+  {
+   "uid": "ytmusic:C4PZvgYr8_Y",
+   "source": "ytmusic",
+   "songid": "C4PZvgYr8_Y",
+   "title": "心動",
+   "artist": "歐天勇",
+   "album": "觸到的感覺: 鋼琴演奏系列",
+   "duration": 223
+  },
+  {
+   "uid": "joox:ZAE4233A39405E",
+   "source": "joox",
+   "songid": "ZAE4233A39405E",
+   "title": "青花瓷",
+   "artist": "一葦渡江",
+   "album": "青花瓷"
+  },
+  {
+   "uid": "kugou:8CB24FB8837F41E15E30B662785C7089",
+   "source": "kugou",
+   "songid": "8CB24FB8837F41E15E30B662785C7089",
+   "title": "天青色等烟雨而我在等你",
+   "artist": "Thalya万、DJ 小韵韵",
+   "album": "幻大唐盛夜+琵琶行",
+   "duration": 154
+  },
+  {
+   "uid": "ytmusic:9KM9zo0XHbI",
+   "source": "ytmusic",
+   "songid": "9KM9zo0XHbI",
+   "title": "盛夏的果实",
+   "artist": "王小草",
+   "album": "盛夏的果实",
+   "duration": 238
+  },
+  {
+   "uid": "kugou:EDFD2FD326E6931A45D4B8EAE893048D",
+   "source": "kugou",
+   "songid": "EDFD2FD326E6931A45D4B8EAE893048D",
+   "title": "天青色等烟雨而我在等你 (Live)",
+   "artist": "骚东",
+   "album": "一念永恒",
+   "duration": 110
+  },
+  {
+   "uid": "ytmusic:eO52z54kAdI",
+   "source": "ytmusic",
+   "songid": "eO52z54kAdI",
+   "title": "cold",
+   "artist": "Gaorui",
+   "album": "cold",
+   "duration": 164
+  },
+  {
+   "uid": "kugou:81AB339BBE90B40A2AD1198212774956",
+   "source": "kugou",
+   "songid": "81AB339BBE90B40A2AD1198212774956",
+   "title": "青花瓷",
+   "artist": "旺仔小乔",
+   "album": "",
+   "duration": 155
+  },
+  {
+   "uid": "ytmusic:U0lqF7LI0sQ",
+   "source": "ytmusic",
+   "songid": "U0lqF7LI0sQ",
+   "title": "无情之梦",
+   "artist": "楊燦明",
+   "album": "浪漫钢琴 Vol.9",
+   "duration": 308
+  },
+  {
+   "uid": "kugou:0C3786E039AB69E06CC695AC563D49C2",
+   "source": "kugou",
+   "songid": "0C3786E039AB69E06CC695AC563D49C2",
+   "title": "天青色等烟雨而我在等你",
+   "artist": "Y2002",
+   "album": "爱粉",
+   "duration": 219
+  },
+  {
+   "uid": "ytmusic:FlihYgN98z0",
+   "source": "ytmusic",
+   "songid": "FlihYgN98z0",
+   "title": "卷珠帘（她眷恋梨花泪） (DJ版)",
+   "artist": "小瑞",
+   "album": "卷珠帘（她眷恋梨花泪） (DJ版)",
+   "duration": 216
+  },
+  {
+   "uid": "kugou:039D8D609A2E34F922BEB147D0CBCEB7",
+   "source": "kugou",
+   "songid": "039D8D609A2E34F922BEB147D0CBCEB7",
+   "title": "说好的幸福呢+淘汰+青花瓷 (Live)",
+   "artist": "周杰伦",
+   "album": "The Era 2010 超时代演唱会",
+   "duration": 224
+  },
+  {
+   "uid": "ytmusic:cdRiVrHhu7s",
+   "source": "ytmusic",
+   "songid": "cdRiVrHhu7s",
+   "title": "雾里看花",
+   "artist": "指尖笑",
+   "album": "雾里看花",
+   "duration": 170
+  },
+  {
+   "uid": "kugou:C32DC6F71E98F7263BC76D32F4A203EA",
+   "source": "kugou",
+   "songid": "C32DC6F71E98F7263BC76D32F4A203EA",
+   "title": "青花瓷 (2023江苏卫视跨年晚会现场)",
+   "artist": "鞠婧祎、曾舜晞",
+   "album": "",
+   "duration": 212
+  },
+  {
+   "uid": "ytmusic:r_kUQR7aS0E",
+   "source": "ytmusic",
+   "songid": "r_kUQR7aS0E",
+   "title": "等你回来",
+   "artist": "徐旌耀",
+   "album": "等你回来",
+   "duration": 235
+  },
+  {
+   "uid": "ytmusic:Z8Mqw0b9ADs",
+   "source": "ytmusic",
+   "songid": "Z8Mqw0b9ADs",
+   "title": "青花瓷",
+   "artist": "Jay Chou",
+   "album": "",
+   "duration": 244
+  },
+  {
+   "uid": "ytmusic:uf8HHCcbpFc",
+   "source": "ytmusic",
+   "songid": "uf8HHCcbpFc",
+   "title": "周杰倫 青花瓷 歌詞",
+   "artist": "陳歆",
+   "album": "",
+   "duration": 236
+  },
+  {
+   "uid": "ytmusic:LIfhQzYR3cE",
+   "source": "ytmusic",
+   "songid": "LIfhQzYR3cE",
+   "title": "Esse Cover 周杰倫《青花瓷》天青色等烟雨，而我在等你 ，17年前的歌曲到現在仍可以震撼亞洲 #songcover #翻唱 #華語音樂",
+   "artist": "Esse.ai",
+   "album": "",
+   "duration": 235
+  },
+  {
+   "uid": "ytmusic:OTjN9bE8tdg",
+   "source": "ytmusic",
+   "songid": "OTjN9bE8tdg",
+   "title": "Simyee陳芯怡 - 青花瓷(粵語版)『天青色配煙雲 隨月海上行，燈火中照伊人 原是你獨行。』【高音質|動態歌詞Lyrics】♫",
+   "artist": "抖音热门音乐",
+   "album": "",
+   "duration": 203
+  },
+  {
+   "uid": "ytmusic:SMTpKStUW48",
+   "source": "ytmusic",
+   "songid": "SMTpKStUW48",
+   "title": "SimYee陳芯怡《青花瓷》粵語版-  丨天青色等煙雨 而我在等你#古风音乐 ##青花瓷粤语版 #青花瓷粤语完整版#情感古风  #国风古韵#simyee陈芯怡#mv #音乐",
+   "artist": "木兮-Chinese music",
+   "album": "",
+   "duration": 201
+  },
+  {
+   "uid": "ytmusic:-UnwO3V49Q0",
+   "source": "ytmusic",
+   "songid": "-UnwO3V49Q0",
+   "title": "【青花瓷】天青色等烟雨，而我在等你！",
+   "artist": "抖音TikTok",
+   "album": "",
+   "duration": 158
+  },
+  {
+   "uid": "ytmusic:a7eUkB9YKKU",
+   "source": "ytmusic",
+   "songid": "a7eUkB9YKKU",
+   "title": "《青花瓷》《Blue And White Porcelain》|原唱:周傑倫  Jay Zhou|古箏 純箏 Chinese Zither|翻奏 崔江卉 Coverd by Cuijianghui",
+   "artist": "崔江卉古筝",
+   "album": "",
+   "duration": 202
+  },
+  {
+   "uid": "ytmusic:GVD7lxZRhok",
+   "source": "ytmusic",
+   "songid": "GVD7lxZRhok",
+   "title": "天青色等烟雨，是瓷的耐心；而我在等你，是我的浪漫～用古筝演绎一曲中国风，莫过于这首《青花瓷》，即兴版本，诸君共赏❤️#青花瓷古筝版#韩小仙的古筝课 #古筝入门 #古筝教学 #古筝流行曲",
+   "artist": "韩小仙的古筝课",
+   "album": "",
+   "duration": 84
+  },
+  {
+   "uid": "ytmusic:NzLZwBG0uT0",
+   "source": "ytmusic",
+   "songid": "NzLZwBG0uT0",
+   "title": "周杰伦《青花瓷》女声翻唱 完整版，#中国风歌曲 #歌曲改编 #治愈女声 #空灵女声 #翻唱cover",
+   "artist": "chole(AI singer)",
+   "album": "",
+   "duration": 245
+  },
+  {
+   "uid": "ytmusic:jnUX95IF3gg",
+   "source": "ytmusic",
+   "songid": "jnUX95IF3gg",
+   "title": "天青色等烟雨，而我在等Baby。 #piano #pianomusic #music #soothingmusic  #playpiano #bgm #beautiful",
+   "artist": "跳绳活力派-Jump Rope Vibes",
+   "album": "",
+   "duration": 108
+  },
+  {
+   "uid": "ytmusic:GqOz3ktE3nQ",
+   "source": "ytmusic",
+   "songid": "GqOz3ktE3nQ",
+   "title": "当周杰伦的《青花瓷》被翻唱成粤语，本以为会翻车，没想到惊艳全场！",
+   "artist": "蘑菇头音乐",
+   "album": "",
+   "duration": 200
+  },
+  {
+   "uid": "ytmusic:K-hl2HDWixE",
+   "source": "ytmusic",
+   "songid": "K-hl2HDWixE",
+   "title": "天青色等烟雨，而我在等你#全抖音都在催更周杰伦 #抖音音乐新风向 #音乐就要这么玩#周杰伦艺考大赛",
+   "artist": "琵琶李阳",
+   "album": "",
+   "duration": 76
+  },
+  {
+   "uid": "ytmusic:j--rSKi-kUg",
+   "source": "ytmusic",
+   "songid": "j--rSKi-kUg",
+   "title": "【戏腔仙嗓版青花瓷】听完想去亲眼看看此间美景【一棵小葱填翻】",
+   "artist": "FresherEveryday",
+   "album": "",
+   "duration": 258
+  },
+  {
+   "uid": "ytmusic:xjDr7HJ2LVQ",
+   "source": "ytmusic",
+   "songid": "xjDr7HJ2LVQ",
+   "title": "【开场表演】费玉清《青花瓷》《中国新歌声》第7期 SING!CHINA EP.7 20160826 [浙江卫视官方超清1080P]",
+   "artist": "ZJSTV Music Channel-Welcome to subscribe-",
+   "album": "",
+   "duration": 231
+  },
+  {
+   "uid": "ytmusic:qq4CUElCTW0",
+   "source": "ytmusic",
+   "songid": "qq4CUElCTW0",
+   "title": "青花瓷  (R&B Ver.)｜Hao Cover｜原唱 周杰倫 ｜「天青色等煙雨 而我在等妳炊煙裊裊昇起 隔江千萬里」",
+   "artist": "May 16",
+   "album": ""
+  },
+  {
+   "uid": "ytmusic:mO1Inr_0BiQ",
+   "source": "ytmusic",
+   "songid": "mO1Inr_0BiQ",
+   "title": "《抖音热歌》《戏曲版》青花瓷 - Sứ Thanh Hoa - Châu Kiệt Luân",
+   "artist": "Cao Lãng 高 朗 ♪",
+   "album": "",
+   "duration": 206
+  },
+  {
+   "uid": "ytmusic:qTwJu3OI4Uw",
+   "source": "ytmusic",
+   "songid": "qTwJu3OI4Uw",
+   "title": "🎵 文艺复兴No.13｜周杰伦《青花瓷》中国风R&B改编｜千禧年华语经典重现 #中国风 #经典改编",
+   "artist": "千禧时光里的回响",
+   "album": "",
+   "duration": 90
+  },
+  {
+   "uid": "ytmusic:u3kYBz4TRyk",
+   "source": "ytmusic",
+   "songid": "u3kYBz4TRyk",
+   "title": "“天青色等烟雨 而我在富士山等你” #富士山下 #青花瓷 #钢琴",
+   "artist": "陈相瑶Rowlett",
+   "album": "",
+   "duration": 100
+  },
+  {
+   "uid": "ytmusic:3aAQHsKelfo",
+   "source": "ytmusic",
+   "songid": "3aAQHsKelfo",
+   "title": "“天青色等烟雨，而我在等你……”#青花瓷 #周杰伦#金晨青花瓷跳舞 #新的一年再唱一遍青花瓷 #再听一遍青花瓷敬我们初相识",
+   "artist": "Thần Hiểu - 晨晓",
+   "album": "",
+   "duration": 17
+  },
+  {
+   "uid": "ytmusic:KhmP-h7UFU0",
+   "source": "ytmusic",
+   "songid": "KhmP-h7UFU0",
+   "title": "《青花瓷》天青色等烟雨，而我在等你。",
+   "artist": "琵琶朱文婧",
+   "album": "",
+   "duration": 223
+  }
+ ]
+}

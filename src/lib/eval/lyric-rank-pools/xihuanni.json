@@ -1,0 +1,650 @@
+{
+ "query": "喜歡你那雙眼動人笑聲更迷人",
+ "capturedAt": "2026-12-17T13:32:15.295Z",
+ "origin": "https://openmusic.lol",
+ "ask": {
+  "title": "喜欢你 (Live)",
+  "contenders": [
+   {
+    "key": "beyond",
+    "artist": "BEYOND"
+   },
+   {
+    "key": "gem邓紫棋",
+    "artist": "G.E.M.邓紫棋"
+   }
+  ]
+ },
+ "mb": [],
+ "pool": [
+  {
+   "uid": "kuwo:5245130",
+   "source": "kuwo",
+   "songid": "5245130",
+   "title": "喜欢你",
+   "artist": "G.E.M.邓紫棋",
+   "album": "喜欢你"
+  },
+  {
+   "uid": "kugou:426D6BC62A73DF288F55CB3FCA8D2A62",
+   "source": "kugou",
+   "songid": "426D6BC62A73DF288F55CB3FCA8D2A62",
+   "title": "喜欢你",
+   "artist": "G.E.M.邓紫棋",
+   "album": "喜欢你",
+   "duration": 239
+  },
+  {
+   "uid": "suyin:1033485",
+   "source": "suyin",
+   "songid": "1033485",
+   "title": "喜欢你 (Live)",
+   "artist": "BEYOND",
+   "album": "Beyond Live 1991 生命接触演唱会",
+   "duration": 285
+  },
+  {
+   "uid": "ytmusic:ZPHQnHNyBM8",
+   "source": "ytmusic",
+   "songid": "ZPHQnHNyBM8",
+   "title": "喜歡你",
+   "artist": "G.E.M.",
+   "album": "Like You",
+   "duration": 270
+  },
+  {
+   "uid": "kuwo:174051",
+   "source": "kuwo",
+   "songid": "174051",
+   "title": "喜欢你",
+   "artist": "BEYOND",
+   "album": "正东 10 X 10 我至爱唱片 - BEYOND‘秘密警察’"
+  },
+  {
+   "uid": "kugou:807EDAEF56D81A0D49CE55908D10E107",
+   "source": "kugou",
+   "songid": "807EDAEF56D81A0D49CE55908D10E107",
+   "title": "喜欢你",
+   "artist": "BEYOND",
+   "album": "秘密警察",
+   "duration": 273
+  },
+  {
+   "uid": "ytmusic:xh1m2lyKlJc",
+   "source": "ytmusic",
+   "songid": "xh1m2lyKlJc",
+   "title": "喜歡妳",
+   "artist": "Beyond",
+   "album": "秘密警察 (正東 10 x 10 我至愛唱片)",
+   "duration": 274
+  },
+  {
+   "uid": "kuwo:7187376",
+   "source": "kuwo",
+   "songid": "7187376",
+   "title": "喜欢你",
+   "artist": "黄家驹",
+   "album": ""
+  },
+  {
+   "uid": "kugou:A545ADB924F24206F1EE30D6508942C2",
+   "source": "kugou",
+   "songid": "A545ADB924F24206F1EE30D6508942C2",
+   "title": "喜欢你",
+   "artist": "落日微醺",
+   "album": "再回首",
+   "duration": 222
+  },
+  {
+   "uid": "ytmusic:B40t6Paa_48",
+   "source": "ytmusic",
+   "songid": "B40t6Paa_48",
+   "title": "骗我",
+   "artist": "欧姐",
+   "album": "骗我",
+   "duration": 287
+  },
+  {
+   "uid": "kuwo:409275717",
+   "source": "kuwo",
+   "songid": "409275717",
+   "title": "80年代经典老歌500首 (31-40) (Single Version)",
+   "artist": "华语群星",
+   "album": ""
+  },
+  {
+   "uid": "kugou:AA4D82A7506DE809B7A89F91B73F3E1E",
+   "source": "kugou",
+   "songid": "AA4D82A7506DE809B7A89F91B73F3E1E",
+   "title": "喜欢你 (G.E.M.重生版)",
+   "artist": "G.E.M.邓紫棋",
+   "album": "I AM GLORIA",
+   "duration": 242
+  },
+  {
+   "uid": "ytmusic:ZgMSIdgYN8Q",
+   "source": "ytmusic",
+   "songid": "ZgMSIdgYN8Q",
+   "title": "喜歡妳",
+   "artist": "Beyond",
+   "album": "K2HD Beyond Live 91",
+   "duration": 285
+  },
+  {
+   "uid": "kuwo:676511085",
+   "source": "kuwo",
+   "songid": "676511085",
+   "title": "喜欢你",
+   "artist": "BEYOND",
+   "album": "粤听粤经典"
+  },
+  {
+   "uid": "kugou:2868FC2E2097ED78168BE6D0E3A6BF2C",
+   "source": "kugou",
+   "songid": "2868FC2E2097ED78168BE6D0E3A6BF2C",
+   "title": "喜欢你 (Live)",
+   "artist": "BEYOND",
+   "album": "Beyond Live 1991 生命接触演唱会",
+   "duration": 285
+  },
+  {
+   "uid": "ytmusic:GdFG1x6qBWc",
+   "source": "ytmusic",
+   "songid": "GdFG1x6qBWc",
+   "title": "女孩 (祖师爷童锦程)",
+   "artist": "沈城吴少",
+   "album": "祖师爷童锦程",
+   "duration": 207
+  },
+  {
+   "uid": "kuwo:478175184",
+   "source": "kuwo",
+   "songid": "478175184",
+   "title": "喜欢你 (G.E.M.重生版)",
+   "artist": "G.E.M.邓紫棋",
+   "album": "I AM GLORIA"
+  },
+  {
+   "uid": "kugou:A5016CCFB082F5F321E4EB4A49BE7457",
+   "source": "kugou",
+   "songid": "A5016CCFB082F5F321E4EB4A49BE7457",
+   "title": "喜欢你 (旋律DJ)",
+   "artist": "DreamSky",
+   "album": "9.0抖音热歌合集",
+   "duration": 139
+  },
+  {
+   "uid": "ytmusic:CRMmm2w_T5Q",
+   "source": "ytmusic",
+   "songid": "CRMmm2w_T5Q",
+   "title": "迷幻记忆",
+   "artist": "李颜超",
+   "album": "夜店劲爆电音 夜店蹦迪DJ 酒吧迪斯科DJ 劲爆舞曲",
+   "duration": 136
+  },
+  {
+   "uid": "kuwo:184058403",
+   "source": "kuwo",
+   "songid": "184058403",
+   "title": "喜欢妳",
+   "artist": "BEYOND",
+   "album": "Beyond 怀旧经典金曲 Vol. 2"
+  },
+  {
+   "uid": "kugou:83E53E35D8AA90FAE7508ABA2B74B1BE",
+   "source": "kugou",
+   "songid": "83E53E35D8AA90FAE7508ABA2B74B1BE",
+   "title": "喜欢你 (港风女声版)",
+   "artist": "嘉欣",
+   "album": "喜欢你",
+   "duration": 269
+  },
+  {
+   "uid": "ytmusic:pIsv-CehtGU",
+   "source": "ytmusic",
+   "songid": "pIsv-CehtGU",
+   "title": "Amazing World",
+   "artist": "Alex Angel",
+   "album": "Amazing World",
+   "duration": 85
+  },
+  {
+   "uid": "kuwo:79090",
+   "source": "kuwo",
+   "songid": "79090",
+   "title": "喜欢你",
+   "artist": "BEYOND",
+   "album": "黄家驹原作精选集"
+  },
+  {
+   "uid": "kugou:67C232F7C6FEBEF709B9DD121DC5C70F",
+   "source": "kugou",
+   "songid": "67C232F7C6FEBEF709B9DD121DC5C70F",
+   "title": "喜欢你 (Live)",
+   "artist": "G.E.M.邓紫棋",
+   "album": "我是歌手第二季 第六期",
+   "duration": 259
+  },
+  {
+   "uid": "ytmusic:-CMcbPtIbhE",
+   "source": "ytmusic",
+   "songid": "-CMcbPtIbhE",
+   "title": "满天星辰不及你 (女声版伴奏)",
+   "artist": "章磊",
+   "album": "满天星辰不及你",
+   "duration": 200
+  },
+  {
+   "uid": "kuwo:4012051",
+   "source": "kuwo",
+   "songid": "4012051",
+   "title": "喜欢你 (Live)-原唱：Beyond",
+   "artist": "G.E.M.邓紫棋",
+   "album": "我是歌手第二季 第6期"
+  },
+  {
+   "uid": "kugou:7080107D4C2EDA69A8062F20D3A40B63",
+   "source": "kugou",
+   "songid": "7080107D4C2EDA69A8062F20D3A40B63",
+   "title": "喜欢你 (晚安0.8x版)",
+   "artist": "G.E.M.邓紫棋",
+   "album": "所以爱究竟是什么",
+   "duration": 297
+  },
+  {
+   "uid": "ytmusic:P7VChMx49xc",
+   "source": "ytmusic",
+   "songid": "P7VChMx49xc",
+   "title": "伤心泪 (伴奏)",
+   "artist": "邹超龙",
+   "album": "反串发如雪Vol.10",
+   "duration": 275
+  },
+  {
+   "uid": "kuwo:157538582",
+   "source": "kuwo",
+   "songid": "157538582",
+   "title": "喜欢你 (DJ小江版)",
+   "artist": "G.E.M.邓紫棋",
+   "album": ""
+  },
+  {
+   "uid": "kugou:CA1F5658A82FEEAB43E0F9A56A8A7175",
+   "source": "kugou",
+   "songid": "CA1F5658A82FEEAB43E0F9A56A8A7175",
+   "title": "喜欢妳 (Live in Hong Kong / 1991)",
+   "artist": "BEYOND",
+   "album": "Beyond The Stage",
+   "duration": 275
+  },
+  {
+   "uid": "ytmusic:qH0VLpuYQsc",
+   "source": "ytmusic",
+   "songid": "qH0VLpuYQsc",
+   "title": "喜欢你 (G.E.M.重生版) - Xi Huan Ni (G.E.M. Version)",
+   "artist": "G.E.M.",
+   "album": "I AM GLORIA",
+   "duration": 243
+  },
+  {
+   "uid": "kugou:26C66BDA03EC53E3C0C05012072CBF8A",
+   "source": "kugou",
+   "songid": "26C66BDA03EC53E3C0C05012072CBF8A",
+   "title": "喜欢你 (致敬版)",
+   "artist": "吉他的天空",
+   "album": "喜欢你(致敬版)",
+   "duration": 260
+  },
+  {
+   "uid": "ytmusic:h5rLDTxUoR0",
+   "source": "ytmusic",
+   "songid": "h5rLDTxUoR0",
+   "title": "喜歡妳",
+   "artist": "Beyond",
+   "album": "BEYOND祕密警察(超越時代紀念版)",
+   "duration": 255
+  },
+  {
+   "uid": "kugou:49BCFFCDE5966C0CFB2CAACEB6043F62",
+   "source": "kugou",
+   "songid": "49BCFFCDE5966C0CFB2CAACEB6043F62",
+   "title": "喜欢你 (3D环绕版)",
+   "artist": "G.E.M.邓紫棋",
+   "album": "",
+   "duration": 237
+  },
+  {
+   "uid": "ytmusic:ktNYoFNHZGU",
+   "source": "ytmusic",
+   "songid": "ktNYoFNHZGU",
+   "title": "喜歡你是你",
+   "artist": "許志安",
+   "album": "Come On許志安2015演唱會",
+   "duration": 283
+  },
+  {
+   "uid": "kugou:F682A7704FD3DED095E641C770727970",
+   "source": "kugou",
+   "songid": "F682A7704FD3DED095E641C770727970",
+   "title": "喜欢你 (动感氛围版)",
+   "artist": "叶子舒、Zxxy",
+   "album": "喜欢你 (动感氛围版)",
+   "duration": 145
+  },
+  {
+   "uid": "ytmusic:sXycD7GyIIs",
+   "source": "ytmusic",
+   "songid": "sXycD7GyIIs",
+   "title": "喜欢你（r&b氛围版）",
+   "artist": "大头针",
+   "album": "喜欢你（r&b氛围版）",
+   "duration": 60
+  },
+  {
+   "uid": "kugou:85C59FEDD59C3D862F6EB3E71CAE7ACE",
+   "source": "kugou",
+   "songid": "85C59FEDD59C3D862F6EB3E71CAE7ACE",
+   "title": "喜欢你 (粤语女声DJ弹鼓版))(DJ心兮版)",
+   "artist": "心兮、DJ、华语群星、群星",
+   "album": "无尽空虚",
+   "duration": 373
+  },
+  {
+   "uid": "ytmusic:_7XFXYIx8Q0",
+   "source": "ytmusic",
+   "songid": "_7XFXYIx8Q0",
+   "title": "喜歡妳",
+   "artist": "Beyond",
+   "album": "BEYOND音樂大全 101",
+   "duration": 274
+  },
+  {
+   "uid": "kugou:3F5330D9F479215851B253B12749B47D",
+   "source": "kugou",
+   "songid": "3F5330D9F479215851B253B12749B47D",
+   "title": "喜欢你 那双眼动人 笑声更迷人 (DJ版)",
+   "artist": "LINGDURemix、花北席",
+   "album": "大雾四起",
+   "duration": 454
+  },
+  {
+   "uid": "ytmusic:3Leg20hKDLs",
+   "source": "ytmusic",
+   "songid": "3Leg20hKDLs",
+   "title": "喜歡你",
+   "artist": "BEYOND",
+   "album": "BEYOND的精彩LIVE & BASIC(香港版)",
+   "duration": 330
+  },
+  {
+   "uid": "kugou:CD25178822788CAD49F5DB5E89C47D47",
+   "source": "kugou",
+   "songid": "CD25178822788CAD49F5DB5E89C47D47",
+   "title": "喜欢你，那双眼动人，笑声更迷人",
+   "artist": "张嘉",
+   "album": "",
+   "duration": 214
+  },
+  {
+   "uid": "ytmusic:T4lw7f9axYs",
+   "source": "ytmusic",
+   "songid": "T4lw7f9axYs",
+   "title": "喜歡妳 (Live)",
+   "artist": "Beyond",
+   "album": "Live Must Go On Series : Beyond 超越 Beyond Live 03 - Since 1983 (Live)",
+   "duration": 522
+  },
+  {
+   "uid": "kugou:08F905218D1BA620569AA7F4B79AEE0E",
+   "source": "kugou",
+   "songid": "08F905218D1BA620569AA7F4B79AEE0E",
+   "title": "喜欢你,那双眼动人,笑声更迷人",
+   "artist": "微音",
+   "album": "",
+   "duration": 269
+  },
+  {
+   "uid": "ytmusic:qqlHjP9J0Is",
+   "source": "ytmusic",
+   "songid": "qqlHjP9J0Is",
+   "title": "好喜歡你",
+   "artist": "劉芊螢",
+   "album": "好喜歡你",
+   "duration": 243
+  },
+  {
+   "uid": "kugou:57C8D29A6AF2C0491C6037B5DC35CF4E",
+   "source": "kugou",
+   "songid": "57C8D29A6AF2C0491C6037B5DC35CF4E",
+   "title": "喜欢你-邓紫棋（随心音乐坊）喜欢你那双眼动人 笑声更迷人 (喜欢的可以订阅收藏哦~)",
+   "artist": "栀夏暖音",
+   "album": "",
+   "duration": 311
+  },
+  {
+   "uid": "ytmusic:eqjs4iiqw6c",
+   "source": "ytmusic",
+   "songid": "eqjs4iiqw6c",
+   "title": "喜欢你",
+   "artist": "Kelly凯丽",
+   "album": "喜欢你",
+   "duration": 250
+  },
+  {
+   "uid": "kugou:CB3B656F6D1C7BA95D726B1F67F000E3",
+   "source": "kugou",
+   "songid": "CB3B656F6D1C7BA95D726B1F67F000E3",
+   "title": "【鄧紫棋喜歡你】那雙眼動人笑聲更迷人*",
+   "artist": "任又北c",
+   "album": "",
+   "duration": 250
+  },
+  {
+   "uid": "ytmusic:64wvITW-3Ls",
+   "source": "ytmusic",
+   "songid": "64wvITW-3Ls",
+   "title": "喜歡一個人(粵)",
+   "artist": "BEYOND",
+   "album": "滾石香港黃金十年-BEYOND精選",
+   "duration": 260
+  },
+  {
+   "uid": "kugou:2E114CA81D79C6521E1EF2D1CED0DBE1",
+   "source": "kugou",
+   "songid": "2E114CA81D79C6521E1EF2D1CED0DBE1",
+   "title": "第356集 喜欢你，那双眼动人，笑声更迷人",
+   "artist": "播音酷言",
+   "album": "火爆娱乐圈，你管这叫一点点爱好-AI播讲",
+   "duration": 458
+  },
+  {
+   "uid": "ytmusic:v4P1TUjWFHw",
+   "source": "ytmusic",
+   "songid": "v4P1TUjWFHw",
+   "title": "喜歡最喜歡你",
+   "artist": "彭羚",
+   "album": "完全因你 彭羚精選 (Remastered 2026)",
+   "duration": 255
+  },
+  {
+   "uid": "ytmusic:U-bvp_hsinw",
+   "source": "ytmusic",
+   "songid": "U-bvp_hsinw",
+   "title": "喜歡妳 (Official Music Video)",
+   "artist": "Beyond",
+   "album": "",
+   "duration": 271
+  },
+  {
+   "uid": "ytmusic:3ivLDs4TXr0",
+   "source": "ytmusic",
+   "songid": "3ivLDs4TXr0",
+   "title": "《喜欢你》0.8降调版-每晚夜里自我独行 随处荡 多冰冷 以往为了自我挣扎 从不知 她的痛苦 喜欢你 你双眼动人 笑声更迷人...",
+   "artist": "欣欣相淅",
+   "album": "",
+   "duration": 299
+  },
+  {
+   "uid": "ytmusic:4OqXWzekVw4",
+   "source": "ytmusic",
+   "songid": "4OqXWzekVw4",
+   "title": "喜欢你 (G.E.M.重生版) - Xi Huan Ni (G.E.M. Version)",
+   "artist": "G.E.M.",
+   "album": "",
+   "duration": 270
+  },
+  {
+   "uid": "ytmusic:5Ki7qpl7bec",
+   "source": "ytmusic",
+   "songid": "5Ki7qpl7bec",
+   "title": "《喜欢你》G.E.M. 邓紫棋      芒果TV我是歌手",
+   "artist": "miracle zhao",
+   "album": "",
+   "duration": 245
+  },
+  {
+   "uid": "ytmusic:Sp4vX4smCdc",
+   "source": "ytmusic",
+   "songid": "Sp4vX4smCdc",
+   "title": "[原版伴奏] Beyond 喜歡你 (KTV 純音樂伴奏)",
+   "artist": "Karaoke Party",
+   "album": "",
+   "duration": 242
+  },
+  {
+   "uid": "ytmusic:lnzV0c1tFCM",
+   "source": "ytmusic",
+   "songid": "lnzV0c1tFCM",
+   "title": "喜欢你 那双眼动人，黄家驹经典《喜欢你》",
+   "artist": "粤姑娘",
+   "album": "",
+   "duration": 42
+  },
+  {
+   "uid": "ytmusic:OnAghg94drI",
+   "source": "ytmusic",
+   "songid": "OnAghg94drI",
+   "title": "G.E.M. 鄧紫棋 - 喜歡你 ||  (抖音DJ版 2024) “NDH-DJMIX” 【 喜歡你 那雙眼動人 笑聲更迷人願再可 輕撫你 那可愛面容 】Remix Douyin",
+   "artist": "NDH-DJMIX",
+   "album": "",
+   "duration": 424
+  },
+  {
+   "uid": "ytmusic:TXQ9Y2j4gAs",
+   "source": "ytmusic",
+   "songid": "TXQ9Y2j4gAs",
+   "title": "Beyond - 喜歡你 MV",
+   "artist": "My Music My Life",
+   "album": "",
+   "duration": 270
+  },
+  {
+   "uid": "ytmusic:BDNB9cTPHIs",
+   "source": "ytmusic",
+   "songid": "BDNB9cTPHIs",
+   "title": "喜欢你-邓紫棋-G.E.M-无损高品质经典老歌流行歌曲音乐经典粤语歌",
+   "artist": "一起听歌吧",
+   "album": "",
+   "duration": 261
+  },
+  {
+   "uid": "ytmusic:Jv0HsyWY9c4",
+   "source": "ytmusic",
+   "songid": "Jv0HsyWY9c4",
+   "title": "喜歡妳 DJ Remix｜完整版｜RIN(凜) AI Cover Full Version #黃家駒 #beyond #aicover #cover #edm #edmmusic",
+   "artist": "RIN (凛)",
+   "album": "",
+   "duration": 267
+  },
+  {
+   "uid": "ytmusic:SljSxxcg5Ts",
+   "source": "ytmusic",
+   "songid": "SljSxxcg5Ts",
+   "title": "喜欢你 - Beyond (吉他弹唱 )",
+   "artist": "Albert Loo",
+   "album": "",
+   "duration": 251
+  },
+  {
+   "uid": "ytmusic:AMwf4JqyXlU",
+   "source": "ytmusic",
+   "songid": "AMwf4JqyXlU",
+   "title": "喜欢你-G.E.M. 邓紫棋 (原唱：Beyond) (Piano Cover by Jerry)",
+   "artist": "Jerry Low Yi Kai",
+   "album": "",
+   "duration": 276
+  },
+  {
+   "uid": "ytmusic:x1fo5Os33o8",
+   "source": "ytmusic",
+   "songid": "x1fo5Os33o8",
+   "title": "《喜欢你》G.E.M❤️",
+   "artist": "Me&You",
+   "album": "",
+   "duration": 219
+  },
+  {
+   "uid": "ytmusic:mP_pdyWf7zE",
+   "source": "ytmusic",
+   "songid": "mP_pdyWf7zE",
+   "title": "王水璋-喜歡你",
+   "artist": "peterscwong",
+   "album": "",
+   "duration": 268
+  },
+  {
+   "uid": "ytmusic:E-P9bAhR2fA",
+   "source": "ytmusic",
+   "songid": "E-P9bAhR2fA",
+   "title": "【TikTok#Cover】日本女大学生#日文翻唱#黄家驹的经典《#喜欢你》，唱的很好听，很悦耳！",
+   "artist": "TiKToK Leaderboard抖音綜合排行榜",
+   "album": "",
+   "duration": 261
+  },
+  {
+   "uid": "ytmusic:CE64PpVtb-E",
+   "source": "ytmusic",
+   "songid": "CE64PpVtb-E",
+   "title": "冯提莫《喜欢你》粤语",
+   "artist": "Feng Timo Fans Channel",
+   "album": "",
+   "duration": 253
+  },
+  {
+   "uid": "ytmusic:YzwdOVjCD3o",
+   "source": "ytmusic",
+   "songid": "YzwdOVjCD3o",
+   "title": "喜欢你。 1 May 2017 3:51:23 PM",
+   "artist": "kc chen",
+   "album": "",
+   "duration": 250
+  },
+  {
+   "uid": "ytmusic:CbXp33QpkYE",
+   "source": "ytmusic",
+   "songid": "CbXp33QpkYE",
+   "title": "『 喜歡你 』依拉 - 翻唱 ( 声音加强版 )",
+   "artist": "YourLifePartnerMusic",
+   "album": "",
+   "duration": 247
+  },
+  {
+   "uid": "ytmusic:PFRfYLYhYF0",
+   "source": "ytmusic",
+   "songid": "PFRfYLYhYF0",
+   "title": "喜欢你-邓紫棋[G.E.M]",
+   "artist": "taynungto้",
+   "album": "",
+   "duration": 270
+  },
+  {
+   "uid": "ytmusic:siYDPB2K0t0",
+   "source": "ytmusic",
+   "songid": "siYDPB2K0t0",
+   "title": "黃家駒 Beyond - 喜欢你 (with lyrics sing along)",
+   "artist": "lifeisgood181",
+   "album": "",
+   "duration": 274
+  }
+ ]
+}

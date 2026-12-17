@@ -1,0 +1,638 @@
+{
+ "query": "故事的小黃花從出生那年就飄著",
+ "capturedAt": "2026-12-17T13:31:23.273Z",
+ "origin": "https://openmusic.lol",
+ "ask": null,
+ "mb": [],
+ "pool": [
+  {
+   "uid": "kuwo:228908",
+   "source": "kuwo",
+   "songid": "228908",
+   "title": "晴天",
+   "artist": "周杰伦",
+   "album": "叶惠美"
+  },
+  {
+   "uid": "kugou:B3A52A7A958BF0AED0EBFBA2E9A818B7",
+   "source": "kugou",
+   "songid": "B3A52A7A958BF0AED0EBFBA2E9A818B7",
+   "title": "晴天",
+   "artist": "周杰伦",
+   "album": "叶惠美",
+   "duration": 269
+  },
+  {
+   "uid": "suyin:468697796",
+   "source": "suyin",
+   "songid": "468697796",
+   "title": "晴天",
+   "artist": "王俊凯",
+   "album": "",
+   "duration": 118
+  },
+  {
+   "uid": "ytmusic:SJKoWAd5ySo",
+   "source": "ytmusic",
+   "songid": "SJKoWAd5ySo",
+   "title": "晴天",
+   "artist": "周杰倫",
+   "album": "葉惠美",
+   "duration": 270
+  },
+  {
+   "uid": "kuwo:78932517",
+   "source": "kuwo",
+   "songid": "78932517",
+   "title": "晴天",
+   "artist": "蓝心羽",
+   "album": ""
+  },
+  {
+   "uid": "kugou:50D0FC30AD9803FE29D4D7A175398FB5",
+   "source": "kugou",
+   "songid": "50D0FC30AD9803FE29D4D7A175398FB5",
+   "title": "晴天 (DJ版)",
+   "artist": "ProdbyMend",
+   "album": "抖音流行热歌DJ榜1.0",
+   "duration": 144
+  },
+  {
+   "uid": "ytmusic:lT6PsoqdTsg",
+   "source": "ytmusic",
+   "songid": "lT6PsoqdTsg",
+   "title": "晴天",
+   "artist": "周杰倫",
+   "album": "2004無與倫比演唱會",
+   "duration": 300
+  },
+  {
+   "uid": "kuwo:539121879",
+   "source": "kuwo",
+   "songid": "539121879",
+   "title": "晴天 (女声治愈版)",
+   "artist": "何老希",
+   "album": "晴天 (女声治愈版)"
+  },
+  {
+   "uid": "kugou:48C685F679FFC7CF08B8A8341CA9DB44",
+   "source": "kugou",
+   "songid": "48C685F679FFC7CF08B8A8341CA9DB44",
+   "title": "晴天",
+   "artist": "蓝心羽",
+   "album": "网瘾少女叽",
+   "duration": 176
+  },
+  {
+   "uid": "ytmusic:LI_udsc_Cc8",
+   "source": "ytmusic",
+   "songid": "LI_udsc_Cc8",
+   "title": "晴天",
+   "artist": "周杰倫",
+   "album": "周杰倫地表最強世界巡迴演唱會",
+   "duration": 250
+  },
+  {
+   "uid": "kuwo:443391658",
+   "source": "kuwo",
+   "songid": "443391658",
+   "title": "晴天 (深情版)",
+   "artist": "Lucky小爱",
+   "album": "晴天 (深情版)"
+  },
+  {
+   "uid": "kugou:91A662A6DD6F74A96B0A7609EAEFDF3A",
+   "source": "kugou",
+   "songid": "91A662A6DD6F74A96B0A7609EAEFDF3A",
+   "title": "晴天 (温柔女声版)",
+   "artist": "吉拉朵",
+   "album": "晴天 (温柔女声版)",
+   "duration": 130
+  },
+  {
+   "uid": "ytmusic:4R4eT_xPzy8",
+   "source": "ytmusic",
+   "songid": "4R4eT_xPzy8",
+   "title": "晴天（故事的小黄花）",
+   "artist": "Davi刁少志",
+   "album": "晴天（故事的小黄花）",
+   "duration": 250
+  },
+  {
+   "uid": "kuwo:80456317",
+   "source": "kuwo",
+   "songid": "80456317",
+   "title": "晴天 (Live)",
+   "artist": "周杰伦",
+   "album": "周杰伦地表最强世界巡回演唱会"
+  },
+  {
+   "uid": "kugou:EB2CD30DD7258994F008E6DBDCE79024",
+   "source": "kugou",
+   "songid": "EB2CD30DD7258994F008E6DBDCE79024",
+   "title": "晴天 (Live)",
+   "artist": "周杰伦",
+   "album": "周杰伦 2004 无与伦比 演唱会 Live CD",
+   "duration": 299
+  },
+  {
+   "uid": "ytmusic:JdsKtCenXco",
+   "source": "ytmusic",
+   "songid": "JdsKtCenXco",
+   "title": "故事里的小黄花",
+   "artist": "牧云先生",
+   "album": "故事里的小黄花",
+   "duration": 275
+  },
+  {
+   "uid": "kuwo:6239986",
+   "source": "kuwo",
+   "songid": "6239986",
+   "title": "晴天",
+   "artist": "刘瑞琦",
+   "album": "再次寻找周杰伦"
+  },
+  {
+   "uid": "kugou:890C1ABD4E0DB65377582EFB502D3405",
+   "source": "kugou",
+   "songid": "890C1ABD4E0DB65377582EFB502D3405",
+   "title": "晴天",
+   "artist": "刘瑞琦",
+   "album": "再次寻找周杰伦",
+   "duration": 286
+  },
+  {
+   "uid": "ytmusic:_mr8RmLS1Vg",
+   "source": "ytmusic",
+   "songid": "_mr8RmLS1Vg",
+   "title": "星晴",
+   "artist": "周杰倫",
+   "album": "杰倫",
+   "duration": 260
+  },
+  {
+   "uid": "kuwo:200402404",
+   "source": "kuwo",
+   "songid": "200402404",
+   "title": "晴天 (女声独唱版)",
+   "artist": "梅菜扣肉肉",
+   "album": "晴天 (独唱版)"
+  },
+  {
+   "uid": "kugou:80E0B5BDD9ACFDF9532F6D4733A26F67",
+   "source": "kugou",
+   "songid": "80E0B5BDD9ACFDF9532F6D4733A26F67",
+   "title": "晴天 (合唱版Live)",
+   "artist": "易广成",
+   "album": "",
+   "duration": 64
+  },
+  {
+   "uid": "ytmusic:lNCQbx-y9V8",
+   "source": "ytmusic",
+   "songid": "lNCQbx-y9V8",
+   "title": "那天下雨了",
+   "artist": "周杰倫",
+   "album": "太陽之子",
+   "duration": 224
+  },
+  {
+   "uid": "kuwo:51685512",
+   "source": "kuwo",
+   "songid": "51685512",
+   "title": "晴天 (KTV版伴奏)",
+   "artist": "周杰伦",
+   "album": ""
+  },
+  {
+   "uid": "kugou:0DF69FAEAEAC7358E4665BC7ACD72B5F",
+   "source": "kugou",
+   "songid": "0DF69FAEAEAC7358E4665BC7ACD72B5F",
+   "title": "晴天 (女声独唱版)",
+   "artist": "梅菜扣肉肉",
+   "album": "晴天 (独唱版)",
+   "duration": 268
+  },
+  {
+   "uid": "ytmusic:B2QoeaMJfps",
+   "source": "ytmusic",
+   "songid": "B2QoeaMJfps",
+   "title": "太陽之子",
+   "artist": "周杰倫",
+   "album": "太陽之子",
+   "duration": 298
+  },
+  {
+   "uid": "kuwo:500184293",
+   "source": "kuwo",
+   "songid": "500184293",
+   "title": "晴天 (2025 5/5·ONE有引力演唱会)",
+   "artist": "TOP登陆少年组合",
+   "album": ""
+  },
+  {
+   "uid": "kugou:F476A064C6F4DB292B1B327A4A709314",
+   "source": "kugou",
+   "songid": "F476A064C6F4DB292B1B327A4A709314",
+   "title": "晴天",
+   "artist": "庄云霄",
+   "album": "继续寻找周杰伦",
+   "duration": 269
+  },
+  {
+   "uid": "ytmusic:l6a5D6yxqEU",
+   "source": "ytmusic",
+   "songid": "l6a5D6yxqEU",
+   "title": "稻香",
+   "artist": "周杰倫",
+   "album": "魔杰座",
+   "duration": 224
+  },
+  {
+   "uid": "kuwo:324937",
+   "source": "kuwo",
+   "songid": "324937",
+   "title": "晴天 (Live)",
+   "artist": "周杰伦",
+   "album": "周杰伦 2004 无与伦比 演唱会 Live CD"
+  },
+  {
+   "uid": "kugou:25401378AF7F84258A60D2A3FB3463D3",
+   "source": "kugou",
+   "songid": "25401378AF7F84258A60D2A3FB3463D3",
+   "title": "晴天",
+   "artist": "欧阳耀莹",
+   "album": "欧阳耀莹 Cover合辑",
+   "duration": 144
+  },
+  {
+   "uid": "ytmusic:KQBTBBxVyEI",
+   "source": "ytmusic",
+   "songid": "KQBTBBxVyEI",
+   "title": "小黄花",
+   "artist": "梁玉莹",
+   "album": "小黄花",
+   "duration": 257
+  },
+  {
+   "uid": "kugou:D609A88B8D2EFD95EAE05598BE5F9E83",
+   "source": "kugou",
+   "songid": "D609A88B8D2EFD95EAE05598BE5F9E83",
+   "title": "晴天 (Live)",
+   "artist": "关诗敏",
+   "album": "中国好声音第四季 第十二期",
+   "duration": 232
+  },
+  {
+   "uid": "ytmusic:MOP73a3Ekho",
+   "source": "ytmusic",
+   "songid": "MOP73a3Ekho",
+   "title": "晴天",
+   "artist": "dayou",
+   "album": "晴天",
+   "duration": 259
+  },
+  {
+   "uid": "kugou:8B2C5D1579E713082CEB649B3AA76768",
+   "source": "kugou",
+   "songid": "8B2C5D1579E713082CEB649B3AA76768",
+   "title": "晴天",
+   "artist": "阿福Fuzzi",
+   "album": "阿福Fuzzi的奇妙音乐之旅",
+   "duration": 136
+  },
+  {
+   "uid": "ytmusic:1ZKGZ141H7c",
+   "source": "ytmusic",
+   "songid": "1ZKGZ141H7c",
+   "title": "Qing Tian (2026 Rock Jay Chou Cover)",
+   "artist": "Re-Shape Legends",
+   "album": "Qing Tian (2026 Rock Jay Chou Cover)",
+   "duration": 272
+  },
+  {
+   "uid": "kugou:76C14324B1002D980ED411EA486F2E13",
+   "source": "kugou",
+   "songid": "76C14324B1002D980ED411EA486F2E13",
+   "title": "晴天 (DJ版)",
+   "artist": "XINGWAMIX、怒仙",
+   "album": "她比悲伤更悲伤",
+   "duration": 297
+  },
+  {
+   "uid": "ytmusic:tx29aGb8k5s",
+   "source": "ytmusic",
+   "songid": "tx29aGb8k5s",
+   "title": "晴天（氛围版）",
+   "artist": "啊澈",
+   "album": "晴天（氛围版）",
+   "duration": 253
+  },
+  {
+   "uid": "kugou:B0A02AE53ABA9C9354C415CF0CEE713B",
+   "source": "kugou",
+   "songid": "B0A02AE53ABA9C9354C415CF0CEE713B",
+   "title": "晴天 (2017周杰伦地表最强演唱会台北站)",
+   "artist": "周杰伦、林俊杰",
+   "album": "",
+   "duration": 239
+  },
+  {
+   "uid": "ytmusic:N81PNwhqXzM",
+   "source": "ytmusic",
+   "songid": "N81PNwhqXzM",
+   "title": "折风渡夜 (DJ双柱版)",
+   "artist": "陈泽同学",
+   "album": "折风渡夜",
+   "duration": 245
+  },
+  {
+   "uid": "kugou:E11A6CE70BBBBCF600FE61CA2F34D6D5",
+   "source": "kugou",
+   "songid": "E11A6CE70BBBBCF600FE61CA2F34D6D5",
+   "title": "晴天 (Live)",
+   "artist": "关诗敏",
+   "album": "CCTV音乐频道全球中文音乐榜上榜合辑",
+   "duration": 224
+  },
+  {
+   "uid": "ytmusic:Ge48ET1nSxM",
+   "source": "ytmusic",
+   "songid": "Ge48ET1nSxM",
+   "title": "晴天 (梦田 Livehouse版)",
+   "artist": "LightKeys",
+   "album": "周杰伦钢琴合集 Vol.1",
+   "duration": 106
+  },
+  {
+   "uid": "kugou:94B82CF6963B4830467EC84D48438C06",
+   "source": "kugou",
+   "songid": "94B82CF6963B4830467EC84D48438C06",
+   "title": "故事的小黄花 (DJ版)",
+   "artist": "匠妹",
+   "album": "故事的小黄花",
+   "duration": 155
+  },
+  {
+   "uid": "ytmusic:SzqP1bTnsPY",
+   "source": "ytmusic",
+   "songid": "SzqP1bTnsPY",
+   "title": "Mauve  (piano improvisation)",
+   "artist": "Amicus Music Duo",
+   "album": "Purple Patches",
+   "duration": 197
+  },
+  {
+   "uid": "kugou:26929B5181793A339C84C4F8FC81B734",
+   "source": "kugou",
+   "songid": "26929B5181793A339C84C4F8FC81B734",
+   "title": "晴天 (史诗版)",
+   "artist": "陆江屿",
+   "album": "晴天（史诗版）",
+   "duration": 262
+  },
+  {
+   "uid": "ytmusic:I9RpeqJJ36o",
+   "source": "ytmusic",
+   "songid": "I9RpeqJJ36o",
+   "title": "天地懂我心 (DJ涵涵版)",
+   "artist": "黄琪琪",
+   "album": "天地懂我心",
+   "duration": 158
+  },
+  {
+   "uid": "kugou:E85676EB22076192B28E5EF6D8E00A63",
+   "source": "kugou",
+   "songid": "E85676EB22076192B28E5EF6D8E00A63",
+   "title": "消失的下雨天",
+   "artist": "DJ风筝",
+   "album": "DJ风筝翻唱集",
+   "duration": 217
+  },
+  {
+   "uid": "ytmusic:jlk0TJ-QLb4",
+   "source": "ytmusic",
+   "songid": "jlk0TJ-QLb4",
+   "title": "冬眠说唱 (DJ阿智版)",
+   "artist": "DJ阿智",
+   "album": "DJ阿智Remix 5 (DJ阿智 Remix版)",
+   "duration": 94
+  },
+  {
+   "uid": "kugou:2857AE2896ABF8F20569B4519DA25484",
+   "source": "kugou",
+   "songid": "2857AE2896ABF8F20569B4519DA25484",
+   "title": "故事的小黄花，从出生那年就飘着~",
+   "artist": "小mmmmmm同学",
+   "album": "",
+   "duration": 70
+  },
+  {
+   "uid": "ytmusic:7VTaiUtdJOI",
+   "source": "ytmusic",
+   "songid": "7VTaiUtdJOI",
+   "title": "左手和右手 (DJ版)",
+   "artist": "毛省曈",
+   "album": "左手和右手",
+   "duration": 225
+  },
+  {
+   "uid": "kugou:50DB0F9C7726F80CAD2322101328B9AE",
+   "source": "kugou",
+   "songid": "50DB0F9C7726F80CAD2322101328B9AE",
+   "title": "故事的小黄花从出生那年就飘着",
+   "artist": "舔奶盖的仙女耶",
+   "album": "",
+   "duration": 151
+  },
+  {
+   "uid": "ytmusic:Ch6LDB84cNI",
+   "source": "ytmusic",
+   "songid": "Ch6LDB84cNI",
+   "title": "Mauve",
+   "artist": "David Rivera",
+   "album": "Piano In Colors - Beautiful Melodies",
+   "duration": 215
+  },
+  {
+   "uid": "ytmusic:3-DteAHyRnI",
+   "source": "ytmusic",
+   "songid": "3-DteAHyRnI",
+   "title": "晴天 周杰伦 (歌词版)",
+   "artist": "GM Lyric",
+   "album": "",
+   "duration": 270
+  },
+  {
+   "uid": "ytmusic:DYptgVvkVLQ",
+   "source": "ytmusic",
+   "songid": "DYptgVvkVLQ",
+   "title": "晴天 - Sunny Day",
+   "artist": "Jay Chou",
+   "album": "",
+   "duration": 319
+  },
+  {
+   "uid": "ytmusic:_5WBFPAA3z4",
+   "source": "ytmusic",
+   "songid": "_5WBFPAA3z4",
+   "title": "[Vietsub] Ngày nắng (晴天 Sunny Day) - Châu Kiệt Luân (周杰伦)",
+   "artist": "Chanh Dây",
+   "album": "",
+   "duration": 270
+  },
+  {
+   "uid": "ytmusic:y2vQ8db1CcE",
+   "source": "ytmusic",
+   "songid": "y2vQ8db1CcE",
+   "title": "「VIETSUB+KARA」Ngày nắng - Châu Kiệt Luân | 晴天 - 周杰伦 (Jay Chou)",
+   "artist": "LOVOTEVN - Tình Nhỏ Thanh Xuân",
+   "album": "",
+   "duration": 271
+  },
+  {
+   "uid": "ytmusic:lQ3SND8iyEs",
+   "source": "ytmusic",
+   "songid": "lQ3SND8iyEs",
+   "title": "晴天 (抖音DJ版) - 周杰伦「故事的小黄花，从出生那年就飘着。」♪ || 流行歌曲 | 抖音歌曲 | 抖音热门歌曲 | TikTok & Douyin ♪",
+   "artist": "Impeccable Music Station",
+   "album": "",
+   "duration": 356
+  },
+  {
+   "uid": "ytmusic:juQDm2RMqHs",
+   "source": "ytmusic",
+   "songid": "juQDm2RMqHs",
+   "title": "周杰伦 - 刘瑞琦 Cover - 晴天 [完整女版]『刮风这天，我试过握着你手，但偏偏，雨渐渐，大到我看你不见。。』【動態歌詞】",
+   "artist": "WEN Music Channel",
+   "album": "",
+   "duration": 289
+  },
+  {
+   "uid": "ytmusic:z_g3B4Brss4",
+   "source": "ytmusic",
+   "songid": "z_g3B4Brss4",
+   "title": "2024嘉年华演唱会 晴天",
+   "artist": "Zhuifeng Ren",
+   "album": "",
+   "duration": 76
+  },
+  {
+   "uid": "ytmusic:DxpnEwdQ9J8",
+   "source": "ytmusic",
+   "songid": "DxpnEwdQ9J8",
+   "title": "故事的小黄花，从出生那年就飘着……",
+   "artist": "去种田的向凹凸",
+   "album": "",
+   "duration": 258
+  },
+  {
+   "uid": "ytmusic:d1Uq2sMJvPU",
+   "source": "ytmusic",
+   "songid": "d1Uq2sMJvPU",
+   "title": "晴天 (抖音DJ版) - 梅菜扣肉肉「故事的小黄花，从出生那年就飘着。」♪ || 年度最佳抖音歌曲 | 最火最热门洗脑抖音歌曲 | 抖音 | TikTok ♪",
+   "artist": "Legend Music Pulse",
+   "album": "",
+   "duration": 357
+  },
+  {
+   "uid": "ytmusic:7V68pYthp6s",
+   "source": "ytmusic",
+   "songid": "7V68pYthp6s",
+   "title": "晴天 Qing Tian [hari cerah] || Jaychou [Cover] || Lirik terjemahan indonesia",
+   "artist": "Red Music Lyrics",
+   "album": "",
+   "duration": 251
+  },
+  {
+   "uid": "ytmusic:I0TbFinnidI",
+   "source": "ytmusic",
+   "songid": "I0TbFinnidI",
+   "title": "冯提莫翻唱周杰伦《晴天》 Sunny Days",
+   "artist": "Feng Timo Fans Channel",
+   "album": "",
+   "duration": 267
+  },
+  {
+   "uid": "ytmusic:fp_E1ptqIgo",
+   "source": "ytmusic",
+   "songid": "fp_E1ptqIgo",
+   "title": "周杰伦 - 晴天 (Piano Cover)",
+   "artist": "Faith | Hope | Love",
+   "album": "",
+   "duration": 164
+  },
+  {
+   "uid": "ytmusic:Z1Gz84O2Y08",
+   "source": "ytmusic",
+   "songid": "Z1Gz84O2Y08",
+   "title": "【晴天 Sunny - 刘瑞琦】Piano vers. 钢琴版",
+   "artist": "XiiaoNg 肖恩",
+   "album": "",
+   "duration": 286
+  },
+  {
+   "uid": "ytmusic:AkW9n3ifRYg",
+   "source": "ytmusic",
+   "songid": "AkW9n3ifRYg",
+   "title": "周杰倫 - 晴天 【Piano Cover】",
+   "artist": "蘿拉拉",
+   "album": "",
+   "duration": 254
+  },
+  {
+   "uid": "ytmusic:zKtOoqLQXwM",
+   "source": "ytmusic",
+   "songid": "zKtOoqLQXwM",
+   "title": "晴天 \"Qing Tian\" Cover",
+   "artist": "qcash3",
+   "album": "",
+   "duration": 193
+  },
+  {
+   "uid": "ytmusic:XSoPn7HB8fw",
+   "source": "ytmusic",
+   "songid": "XSoPn7HB8fw",
+   "title": "周杰伦 - 晴天 (抖音DJ版)『故事的小黄花，从出生那年就飘着，童年的荡秋千，随记忆一直晃到现在』抖音｜TikTok｜最红的网络歌曲抖音",
+   "artist": "BGM 24H",
+   "album": "",
+   "duration": 305
+  },
+  {
+   "uid": "ytmusic:6Y3ivAaCtz4",
+   "source": "ytmusic",
+   "songid": "6Y3ivAaCtz4",
+   "title": "【伴柏】向阳故事的小黄花，从出生那年就飘着",
+   "artist": "伴柏BAMBOO",
+   "album": "",
+   "duration": 244
+  },
+  {
+   "uid": "ytmusic:5zDWwHdcZk0",
+   "source": "ytmusic",
+   "songid": "5zDWwHdcZk0",
+   "title": "周杰伦 - 晴天 (抖音DJ女版) Ngày Nắng (Remix) - Châu Kiệt Luân『故事的小黄花，从出生那年就飘着，童年的荡秋千』抖音2022热听 | 抖音DJ热搜原版",
+   "artist": "Douyin LĐT",
+   "album": "",
+   "duration": 213
+  },
+  {
+   "uid": "ytmusic:NhbeJzftKhc",
+   "source": "ytmusic",
+   "songid": "NhbeJzftKhc",
+   "title": "周杰倫 - 晴天（純享版）「從前從前有個人愛你很久」【完整版】動態歌詞LyricsVideo 治癒向 無損音質",
+   "artist": "真好听 Real Music",
+   "album": "",
+   "duration": 267
+  },
+  {
+   "uid": "ytmusic:6ReSnfnA_2k",
+   "source": "ytmusic",
+   "songid": "6ReSnfnA_2k",
+   "title": "周杰伦 晴天 钢琴",
+   "artist": "Miao Yang",
+   "album": "",
+   "duration": 270
+  }
+ ]
+}

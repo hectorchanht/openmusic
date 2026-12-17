@@ -1,0 +1,638 @@
+{
+ "query": "後來我總算學會了如何去愛",
+ "capturedAt": "2026-12-17T13:31:52.723Z",
+ "origin": "https://openmusic.lol",
+ "ask": null,
+ "mb": [],
+ "pool": [
+  {
+   "uid": "kuwo:96765035",
+   "source": "kuwo",
+   "songid": "96765035",
+   "title": "后来",
+   "artist": "刘若英",
+   "album": "2020 刘若英陪你 献上录音专辑"
+  },
+  {
+   "uid": "kugou:C4904D4E3BBA872D41D3BDBF597E2B18",
+   "source": "kugou",
+   "songid": "C4904D4E3BBA872D41D3BDBF597E2B18",
+   "title": "后来",
+   "artist": "刘若英",
+   "album": "收获 新歌+精选",
+   "duration": 338
+  },
+  {
+   "uid": "suyin:312068672",
+   "source": "suyin",
+   "songid": "312068672",
+   "title": "后来",
+   "artist": "刘若 英",
+   "album": "电视剧《真情》片尾曲 后来我们的爱 后来的我们 后来刘若英",
+   "duration": 323
+  },
+  {
+   "uid": "ytmusic:LA6NautJv98",
+   "source": "ytmusic",
+   "songid": "LA6NautJv98",
+   "title": "後來",
+   "artist": "劉若英",
+   "album": "我等你",
+   "duration": 342
+  },
+  {
+   "uid": "kuwo:58550",
+   "source": "kuwo",
+   "songid": "58550",
+   "title": "后来",
+   "artist": "刘若英",
+   "album": "我等你"
+  },
+  {
+   "uid": "kugou:EE10AB6321EB056161CAEAC9E949BB8B",
+   "source": "kugou",
+   "songid": "EE10AB6321EB056161CAEAC9E949BB8B",
+   "title": "后来",
+   "artist": "半吨兄弟",
+   "album": "后来",
+   "duration": 248
+  },
+  {
+   "uid": "ytmusic:3knNXwT08zc",
+   "source": "ytmusic",
+   "songid": "3knNXwT08zc",
+   "title": "原來你也在這裡",
+   "artist": "劉若英",
+   "album": "我的失敗與偉大",
+   "duration": 220
+  },
+  {
+   "uid": "kuwo:433231772",
+   "source": "kuwo",
+   "songid": "433231772",
+   "title": "后来 (原唱刘若英)",
+   "artist": "刘若英",
+   "album": ""
+  },
+  {
+   "uid": "kugou:B523BFEC46717771BE79C8F5C6277388",
+   "source": "kugou",
+   "songid": "B523BFEC46717771BE79C8F5C6277388",
+   "title": "后来 (DJ祁闻冥轩版)",
+   "artist": "DJ阿轩、刘若英",
+   "album": "经典歌曲",
+   "duration": 333
+  },
+  {
+   "uid": "ytmusic:CDfgW9W65hE",
+   "source": "ytmusic",
+   "songid": "CDfgW9W65hE",
+   "title": "新疆Cypher",
+   "artist": "AThree",
+   "album": "新疆Cypher",
+   "duration": 423
+  },
+  {
+   "uid": "kuwo:269286662",
+   "source": "kuwo",
+   "songid": "269286662",
+   "title": "后来",
+   "artist": "半吨兄弟",
+   "album": "后来"
+  },
+  {
+   "uid": "kugou:28F479703EF212C244DB607FF48328E3",
+   "source": "kugou",
+   "songid": "28F479703EF212C244DB607FF48328E3",
+   "title": "后来 (合唱版)",
+   "artist": "派大星",
+   "album": "听到自己老去的步伐",
+   "duration": 96
+  },
+  {
+   "uid": "ytmusic:BPo_kYCxF30",
+   "source": "ytmusic",
+   "songid": "BPo_kYCxF30",
+   "title": "以后的以后 (DJ九零版)",
+   "artist": "洋澜一",
+   "album": "以后的以后",
+   "duration": 317
+  },
+  {
+   "uid": "kuwo:225319258",
+   "source": "kuwo",
+   "songid": "225319258",
+   "title": "后来 (2010音乐万万岁现场)",
+   "artist": "刘若英",
+   "album": ""
+  },
+  {
+   "uid": "kugou:554147F2E80461319E43332DC9B1E64B",
+   "source": "kugou",
+   "songid": "554147F2E80461319E43332DC9B1E64B",
+   "title": "后来 (Live)",
+   "artist": "刘若英",
+   "album": "脱掉高跟鞋 世界巡回演唱会",
+   "duration": 310
+  },
+  {
+   "uid": "ytmusic:IrEnzCV6qNo",
+   "source": "ytmusic",
+   "songid": "IrEnzCV6qNo",
+   "title": "月半小夜曲",
+   "artist": "阿梨粤",
+   "album": "最爱",
+   "duration": 315
+  },
+  {
+   "uid": "kuwo:56191027",
+   "source": "kuwo",
+   "songid": "56191027",
+   "title": "后来 (Live)",
+   "artist": "刘若英",
+   "album": "脱掉高跟鞋世界巡回演唱会"
+  },
+  {
+   "uid": "kugou:F80BF6DF8D8B4F6BC8A35097C0B852B5",
+   "source": "kugou",
+   "songid": "F80BF6DF8D8B4F6BC8A35097C0B852B5",
+   "title": "后来 (Live)",
+   "artist": "李晓东",
+   "album": "歌手第二季 第一期",
+   "duration": 298
+  },
+  {
+   "uid": "ytmusic:29mfIHOJdck",
+   "source": "ytmusic",
+   "songid": "29mfIHOJdck",
+   "title": "默契",
+   "artist": "阿梨粤",
+   "album": "默契",
+   "duration": 227
+  },
+  {
+   "uid": "kuwo:619009",
+   "source": "kuwo",
+   "songid": "619009",
+   "title": "后来",
+   "artist": "张敬轩",
+   "album": "张敬轩UNPLUGGED第一乐章音乐会"
+  },
+  {
+   "uid": "kugou:2DDA5DFDA185ACC0E2759A0208FBF162",
+   "source": "kugou",
+   "songid": "2DDA5DFDA185ACC0E2759A0208FBF162",
+   "title": "为爱启程",
+   "artist": "杨丞琳",
+   "album": "为爱启丞演唱会影音双抢先听版",
+   "duration": 435
+  },
+  {
+   "uid": "ytmusic:4pGuU6XXaeA",
+   "source": "ytmusic",
+   "songid": "4pGuU6XXaeA",
+   "title": "Ai Li",
+   "artist": "Narchy Wof",
+   "album": "Hip-Hop Box Vol.2 Heart",
+   "duration": 138
+  },
+  {
+   "uid": "kuwo:151747475",
+   "source": "kuwo",
+   "songid": "151747475",
+   "title": "后来(CCTV音乐频道）",
+   "artist": "刘若英",
+   "album": ""
+  },
+  {
+   "uid": "kugou:0E21DBA56CB8674176B11E40295C3285",
+   "source": "kugou",
+   "songid": "0E21DBA56CB8674176B11E40295C3285",
+   "title": "后来",
+   "artist": "刘大壮",
+   "album": "后来",
+   "duration": 326
+  },
+  {
+   "uid": "ytmusic:I-53ZI6xZiQ",
+   "source": "ytmusic",
+   "songid": "I-53ZI6xZiQ",
+   "title": "爱过",
+   "artist": "饭思思",
+   "album": "爱过",
+   "duration": 260
+  },
+  {
+   "uid": "kuwo:453328319",
+   "source": "kuwo",
+   "songid": "453328319",
+   "title": "后来 (cover: 刘若英) (Live)",
+   "artist": "牛笑笑",
+   "album": "90后经典"
+  },
+  {
+   "uid": "kugou:EFA362403AB5D8A2BFCC249DA7E2985B",
+   "source": "kugou",
+   "songid": "EFA362403AB5D8A2BFCC249DA7E2985B",
+   "title": "后来 (大合唱版)",
+   "artist": "华语群星",
+   "album": "",
+   "duration": 194
+  },
+  {
+   "uid": "ytmusic:keqJkD4U-I8",
+   "source": "ytmusic",
+   "songid": "keqJkD4U-I8",
+   "title": "主演",
+   "artist": "李学仕",
+   "album": "主演",
+   "duration": 227
+  },
+  {
+   "uid": "kuwo:165941",
+   "source": "kuwo",
+   "songid": "165941",
+   "title": "后来",
+   "artist": "刘若英",
+   "album": "滚石香港黄金十年 刘若英精选"
+  },
+  {
+   "uid": "kugou:52E3D0FA926A85296DD503862E7ABD1E",
+   "source": "kugou",
+   "songid": "52E3D0FA926A85296DD503862E7ABD1E",
+   "title": "后来",
+   "artist": "刘思思",
+   "album": "后来 (我总算学会了如何去爱)",
+   "duration": 215
+  },
+  {
+   "uid": "ytmusic:fnZfQOtsr3w",
+   "source": "ytmusic",
+   "songid": "fnZfQOtsr3w",
+   "title": "爱管不管",
+   "artist": "斯丹曼簇",
+   "album": "爱管不管",
+   "duration": 235
+  },
+  {
+   "uid": "kugou:FDD5909BDFCF233AA663BFF33A459358",
+   "source": "kugou",
+   "songid": "FDD5909BDFCF233AA663BFF33A459358",
+   "title": "后来 (烟嗓版)",
+   "artist": "郑大钱",
+   "album": "后来 (烟嗓版)",
+   "duration": 238
+  },
+  {
+   "uid": "ytmusic:eHHLovixUus",
+   "source": "ytmusic",
+   "songid": "eHHLovixUus",
+   "title": "Xin Tong De Jie Kou (Remix)",
+   "artist": "Nakedsins",
+   "album": "Xin Tong De Jie Kou (Remix)",
+   "duration": 292
+  },
+  {
+   "uid": "kugou:F5A4B14BCAFA9B92EE9B174115EF5DB7",
+   "source": "kugou",
+   "songid": "F5A4B14BCAFA9B92EE9B174115EF5DB7",
+   "title": "2018车载中文DJ (DJ版)",
+   "artist": "小洲",
+   "album": "2018车载中文",
+   "duration": 3269
+  },
+  {
+   "uid": "ytmusic:Gdt4XejRsIY",
+   "source": "ytmusic",
+   "songid": "Gdt4XejRsIY",
+   "title": "选对了人才会幸福",
+   "artist": "田妤",
+   "album": "选对了人才会幸福",
+   "duration": 210
+  },
+  {
+   "uid": "kugou:0FA7484E73A18FC4736B7B6670D61F05",
+   "source": "kugou",
+   "songid": "0FA7484E73A18FC4736B7B6670D61F05",
+   "title": "后来",
+   "artist": "张敬轩",
+   "album": "张敬轩UNPLUGGED第一乐章音乐会",
+   "duration": 359
+  },
+  {
+   "uid": "ytmusic:zcVPei7BB3I",
+   "source": "ytmusic",
+   "songid": "zcVPei7BB3I",
+   "title": "我能感应",
+   "artist": "李学仕",
+   "album": "我能感应",
+   "duration": 229
+  },
+  {
+   "uid": "kugou:ECF162F090EA10992B402D62A13A7953",
+   "source": "kugou",
+   "songid": "ECF162F090EA10992B402D62A13A7953",
+   "title": "后来 (Remix)",
+   "artist": "小叹",
+   "album": "后来",
+   "duration": 252
+  },
+  {
+   "uid": "ytmusic:RNm05SsMUIY",
+   "source": "ytmusic",
+   "songid": "RNm05SsMUIY",
+   "title": "还要等多久",
+   "artist": "张晓明",
+   "album": "还要等多久",
+   "duration": 278
+  },
+  {
+   "uid": "kugou:4CF1833EF2A7DB2AB5C1F63C68E3B836",
+   "source": "kugou",
+   "songid": "4CF1833EF2A7DB2AB5C1F63C68E3B836",
+   "title": "后来 (DJ豪大大版)",
+   "artist": "半吨兄弟",
+   "album": "后来",
+   "duration": 235
+  },
+  {
+   "uid": "ytmusic:r2z2KSxAPnQ",
+   "source": "ytmusic",
+   "songid": "r2z2KSxAPnQ",
+   "title": "Ain’t Gonna Learn",
+   "artist": "HotHotNeighbros",
+   "album": "Hot Hot Neighbros",
+   "duration": 297
+  },
+  {
+   "uid": "kugou:1728E1A6DA07B44B73404099B6D21ADB",
+   "source": "kugou",
+   "songid": "1728E1A6DA07B44B73404099B6D21ADB",
+   "title": "后来",
+   "artist": "田园",
+   "album": "后来",
+   "duration": 265
+  },
+  {
+   "uid": "ytmusic:72qe8mvDWYc",
+   "source": "ytmusic",
+   "songid": "72qe8mvDWYc",
+   "title": "天下",
+   "artist": "LF路飞",
+   "album": "天下",
+   "duration": 233
+  },
+  {
+   "uid": "kugou:EC4FEE393554A5A86C773B0E232B8FEC",
+   "source": "kugou",
+   "songid": "EC4FEE393554A5A86C773B0E232B8FEC",
+   "title": "圆梦 (DJ版)",
+   "artist": "道义",
+   "album": "<em>后来我总算学会了如何去爱</em>",
+   "duration": 66
+  },
+  {
+   "uid": "ytmusic:T_tO2ao2T5Q",
+   "source": "ytmusic",
+   "songid": "T_tO2ao2T5Q",
+   "title": "成瘾",
+   "artist": "李学仕",
+   "album": "成瘾",
+   "duration": 166
+  },
+  {
+   "uid": "kugou:D692BA949702E163251D00E2C00BCAB7",
+   "source": "kugou",
+   "songid": "D692BA949702E163251D00E2C00BCAB7",
+   "title": "后来",
+   "artist": "飘渺哥",
+   "album": "<em>后来</em>(<em>我总算学会了如何去爱</em>)",
+   "duration": 272
+  },
+  {
+   "uid": "ytmusic:xFR9MzJMyHk",
+   "source": "ytmusic",
+   "songid": "xFR9MzJMyHk",
+   "title": "情歌 (DJ阿布版)",
+   "artist": "DJ阿布",
+   "album": "情歌 (DJ阿布版)",
+   "duration": 308
+  },
+  {
+   "uid": "kugou:34ADAA1AA325392A9CD3850B7CA587A2",
+   "source": "kugou",
+   "songid": "34ADAA1AA325392A9CD3850B7CA587A2",
+   "title": "后来我总算学会了如何去爱 (DJ舞曲版)",
+   "artist": "DJ铁柱、浪子康、DJ歌者达达、歌者达达",
+   "album": "d j 劲爆车载2026",
+   "duration": 275
+  },
+  {
+   "uid": "ytmusic:1P6nLPHBSks",
+   "source": "ytmusic",
+   "songid": "1P6nLPHBSks",
+   "title": "再见都没机会说",
+   "artist": "莫默",
+   "album": "再见都没机会说",
+   "duration": 158
+  },
+  {
+   "uid": "kugou:9723BB2A5407B149EDD476A7D49F43B7",
+   "source": "kugou",
+   "songid": "9723BB2A5407B149EDD476A7D49F43B7",
+   "title": "后来 (Remix)",
+   "artist": "HouZ、杨晓雨TuTu",
+   "album": "后来 Remix",
+   "duration": 253
+  },
+  {
+   "uid": "ytmusic:lucNRVKccDc",
+   "source": "ytmusic",
+   "songid": "lucNRVKccDc",
+   "title": "哭砂 (DJ沈念版)",
+   "artist": "韓寶儀",
+   "album": "哭砂 (DJ沈念版)",
+   "duration": 321
+  },
+  {
+   "uid": "ytmusic:t0igPuDjYUE",
+   "source": "ytmusic",
+   "songid": "t0igPuDjYUE",
+   "title": "後來 - Later",
+   "artist": "劉若英",
+   "album": "",
+   "duration": 341
+  },
+  {
+   "uid": "ytmusic:dcIFiz8u84I",
+   "source": "ytmusic",
+   "songid": "dcIFiz8u84I",
+   "title": "劉大壯 《後來/后来》『後來 我總算學會了如何去愛』 動態歌詞",
+   "artist": "蟲貳Music",
+   "album": "",
+   "duration": 327
+  },
+  {
+   "uid": "ytmusic:Ed-GK8mjFPc",
+   "source": "ytmusic",
+   "songid": "Ed-GK8mjFPc",
+   "title": "刘若英演唱会版 后来 好听而怀念的歌曲",
+   "artist": "奇奇视野（奇奇视野）",
+   "album": "",
+   "duration": 353
+  },
+  {
+   "uid": "ytmusic:e7JNcLALP5g",
+   "source": "ytmusic",
+   "songid": "e7JNcLALP5g",
+   "title": "後來 [伴奏] Hou Lai (Kemudian) [no vocal]",
+   "artist": "wijaya karaoke",
+   "album": "",
+   "duration": 339
+  },
+  {
+   "uid": "ytmusic:G9evMJYtRVg",
+   "source": "ytmusic",
+   "songid": "G9evMJYtRVg",
+   "title": "René劉若英 [ 後來 Later ] Official Live Video",
+   "artist": "相信音樂BinMusic",
+   "album": "",
+   "duration": 302
+  },
+  {
+   "uid": "ytmusic:ehN8YEJmh0U",
+   "source": "ytmusic",
+   "songid": "ehN8YEJmh0U",
+   "title": "後來 劉若英【創作MV】",
+   "artist": "Music Selection",
+   "album": "",
+   "duration": 308
+  },
+  {
+   "uid": "ytmusic:nmJwLOz8CkY",
+   "source": "ytmusic",
+   "songid": "nmJwLOz8CkY",
+   "title": "刘若英 - 《后来》 [歌词]",
+   "artist": "Lyrics Music Chinese",
+   "album": "",
+   "duration": 326
+  },
+  {
+   "uid": "ytmusic:Tx4nLFGZy_g",
+   "source": "ytmusic",
+   "songid": "Tx4nLFGZy_g",
+   "title": "冯提莫翻唱刘若英《后来》 (English subtitles)",
+   "artist": "Feng Timo Fans Channel",
+   "album": "",
+   "duration": 334
+  },
+  {
+   "uid": "ytmusic:9qdYgiOa3iE",
+   "source": "ytmusic",
+   "songid": "9qdYgiOa3iE",
+   "title": "刘若英 - 《后来》 [歌词]",
+   "artist": "佳选歌曲 - 纯享歌词版好歌　(JiaXuan Nice Songs - Lyrics Video)",
+   "album": "",
+   "duration": 336
+  },
+  {
+   "uid": "ytmusic:xOseSncR9IQ",
+   "source": "ytmusic",
+   "songid": "xOseSncR9IQ",
+   "title": "Sau này 后来 Hòu lái – Lưu Nhược Anh 刘若英《后来我总算学会了如何去爱可惜你早已远去消失在人海》vietsub",
+   "artist": "Weimusic",
+   "album": "",
+   "duration": 333
+  },
+  {
+   "uid": "ytmusic:geXIW8Uf078",
+   "source": "ytmusic",
+   "songid": "geXIW8Uf078",
+   "title": "後來 | Hòu Lái – New Remix 2026『后来 我总算学会了 如何去爱。』 TikTok热门歌 – Febry Remix",
+   "artist": "Febry Remix",
+   "album": "",
+   "duration": 351
+  },
+  {
+   "uid": "ytmusic:-JEdcDjvkHM",
+   "source": "ytmusic",
+   "songid": "-JEdcDjvkHM",
+   "title": "Hou Lai - Rene Liu Ruo Ying (后来 - 刘若英) Lyrics pinyin and Eng translation",
+   "artist": "StarLightMusicChannel",
+   "album": "",
+   "duration": 330
+  },
+  {
+   "uid": "ytmusic:rVQ5shbFENo",
+   "source": "ytmusic",
+   "songid": "rVQ5shbFENo",
+   "title": "后来，我总算学会了如何去爱..《后来》cover刘若英",
+   "artist": "Xiaoqi's site",
+   "album": "",
+   "duration": 158
+  },
+  {
+   "uid": "ytmusic:i3TGhxlCz-k",
+   "source": "ytmusic",
+   "songid": "i3TGhxlCz-k",
+   "title": "后来》 Hòulái - 刘若英 René Liu | Acoustic Lounge Cover | MetzTone",
+   "artist": "MetzTone",
+   "album": "",
+   "duration": 297
+  },
+  {
+   "uid": "ytmusic:qyh7B57vkuo",
+   "source": "ytmusic",
+   "songid": "qyh7B57vkuo",
+   "title": "劉若英 (Rene Liu) - 後來 (Hou Lai) | An Emotional Acoustic Cover by FM Station",
+   "artist": "FM Station",
+   "album": "",
+   "duration": 284
+  },
+  {
+   "uid": "ytmusic:C-4x9R4ApWo",
+   "source": "ytmusic",
+   "songid": "C-4x9R4ApWo",
+   "title": "【2014*新歌*】张智霖 后来 (原唱：刘若英)",
+   "artist": "【冷門歌地帶】TheJoyfulmelody",
+   "album": "",
+   "duration": 254
+  },
+  {
+   "uid": "ytmusic:5kmAtMKv2Ec",
+   "source": "ytmusic",
+   "songid": "5kmAtMKv2Ec",
+   "title": "后来-刘大壮「后来，我总算学会了如何去爱，可惜你早已远去，消失在人海。」【🎧AI高质音乐/拼音动态歌词 Lyrics】 ENGLISH TRANSLATION INCLUDED",
+   "artist": "酷听音乐 Cool Music 1881",
+   "album": "",
+   "duration": 327
+  },
+  {
+   "uid": "ytmusic:h8U2uQVEItw",
+   "source": "ytmusic",
+   "songid": "h8U2uQVEItw",
+   "title": "《后来》刘若英｜当你终于学会去爱，却早已错过那个人·电影感钢琴克制版 (Cover by T-Kong Music)",
+   "artist": "T-Kong Music",
+   "album": "",
+   "duration": 299
+  },
+  {
+   "uid": "ytmusic:1pP3362r2WQ",
+   "source": "ytmusic",
+   "songid": "1pP3362r2WQ",
+   "title": "【后来 - 半吨兄弟】‘’后来 我总算学会了 如何去爱 可惜你 早已远去消失在人海‘’  ♪动态歌词-Pinyin Lyrics♪",
+   "artist": "",
+   "album": "",
+   "duration": 259
+  },
+  {
+   "uid": "ytmusic:lnnAphGz-_w",
+   "source": "ytmusic",
+   "songid": "lnnAphGz-_w",
+   "title": "後來 - Later",
+   "artist": "劉若英",
+   "album": "",
+   "duration": 340
+  }
+ ]
+}

@@ -1,0 +1,638 @@
+{
+ "query": "原諒我這一生不羈放縱愛自由",
+ "capturedAt": "2026-12-17T13:32:01.846Z",
+ "origin": "https://openmusic.lol",
+ "ask": null,
+ "mb": [],
+ "pool": [
+  {
+   "uid": "kuwo:5886682",
+   "source": "kuwo",
+   "songid": "5886682",
+   "title": "海阔天空",
+   "artist": "BEYOND",
+   "album": "乐与怒"
+  },
+  {
+   "uid": "kugou:C41E80A18D1448FA47086372999C7F43",
+   "source": "kugou",
+   "songid": "C41E80A18D1448FA47086372999C7F43",
+   "title": "海阔天空",
+   "artist": "BEYOND",
+   "album": "乐与怒",
+   "duration": 324
+  },
+  {
+   "uid": "suyin:144014981",
+   "source": "suyin",
+   "songid": "144014981",
+   "title": "海阔天空 (1993年度叱咤乐坛颁奖典礼现场)",
+   "artist": "BEYOND",
+   "album": "",
+   "duration": 343
+  },
+  {
+   "uid": "ytmusic:PUO36ew8LoE",
+   "source": "ytmusic",
+   "songid": "PUO36ew8LoE",
+   "title": "海闊天空",
+   "artist": "BEYOND",
+   "album": "BEYOND",
+   "duration": 325
+  },
+  {
+   "uid": "kuwo:19528080",
+   "source": "kuwo",
+   "songid": "19528080",
+   "title": "海阔天空",
+   "artist": "黄家驹",
+   "album": ""
+  },
+  {
+   "uid": "kugou:823C8AA881215AA6E4162CA7C7DB50CD",
+   "source": "kugou",
+   "songid": "823C8AA881215AA6E4162CA7C7DB50CD",
+   "title": "海阔天空",
+   "artist": "G.E.M.邓紫棋",
+   "album": "T.I.M.E.",
+   "duration": 266
+  },
+  {
+   "uid": "ytmusic:laK9icG56kw",
+   "source": "ytmusic",
+   "songid": "laK9icG56kw",
+   "title": "Fly Away",
+   "artist": "F.I.R.",
+   "album": "F.I.R.",
+   "duration": 278
+  },
+  {
+   "uid": "kuwo:155169760",
+   "source": "kuwo",
+   "songid": "155169760",
+   "title": "海阔天空 (chunk 1)",
+   "artist": "BEYOND&黄家驹",
+   "album": ""
+  },
+  {
+   "uid": "kugou:75052CBA3C86FA65D2AC3985D4E98B4A",
+   "source": "kugou",
+   "songid": "75052CBA3C86FA65D2AC3985D4E98B4A",
+   "title": "海阔天空 (DJ版)",
+   "artist": "ProdbyMend",
+   "album": "2025抖音流行",
+   "duration": 210
+  },
+  {
+   "uid": "ytmusic:6l6QgOMEsWw",
+   "source": "ytmusic",
+   "songid": "6l6QgOMEsWw",
+   "title": "今天的我 (電影《冠軍之路》主題曲)",
+   "artist": "滅火器",
+   "album": "今天的我 (電影《冠軍之路》主題曲)",
+   "duration": 219
+  },
+  {
+   "uid": "kuwo:319933051",
+   "source": "kuwo",
+   "songid": "319933051",
+   "title": "海阔天空",
+   "artist": "G.E.M.邓紫棋",
+   "album": "T.I.M.E."
+  },
+  {
+   "uid": "kugou:CE4D12A6E2409AC81710690F05943B61",
+   "source": "kugou",
+   "songid": "CE4D12A6E2409AC81710690F05943B61",
+   "title": "海阔天空 (DJ铁柱版)",
+   "artist": "DJ铁柱、DJ阿金、DJ阿喵",
+   "album": "d j 劲爆车载2026",
+   "duration": 196
+  },
+  {
+   "uid": "ytmusic:uuNhRrlO81I",
+   "source": "ytmusic",
+   "songid": "uuNhRrlO81I",
+   "title": "放过自己 (粤语R&B版)",
+   "artist": "车厘子的车车",
+   "album": "放过自己(粤语R&B版)",
+   "duration": 219
+  },
+  {
+   "uid": "kuwo:174250",
+   "source": "kuwo",
+   "songid": "174250",
+   "title": "海阔天空",
+   "artist": "BEYOND",
+   "album": "华纳至尊金曲"
+  },
+  {
+   "uid": "kugou:96C0A6F07BA1B5BA06C9EA777192CFEF",
+   "source": "kugou",
+   "songid": "96C0A6F07BA1B5BA06C9EA777192CFEF",
+   "title": "海阔天空 (DJ版)",
+   "artist": "P.W.W.画风风",
+   "album": "落差",
+   "duration": 301
+  },
+  {
+   "uid": "ytmusic:5CXHhp5Xes0",
+   "source": "ytmusic",
+   "songid": "5CXHhp5Xes0",
+   "title": "天涯（R&B微醺版）",
+   "artist": "行走的音乐磁带",
+   "album": "天涯（R&B微醺版）",
+   "duration": 235
+  },
+  {
+   "uid": "kuwo:275594931",
+   "source": "kuwo",
+   "songid": "275594931",
+   "title": "海阔天空 (1993劲歌金曲季选现场)",
+   "artist": "BEYOND",
+   "album": ""
+  },
+  {
+   "uid": "kugou:745844CCC88CA039FF77EA30D54DBA40",
+   "source": "kugou",
+   "songid": "745844CCC88CA039FF77EA30D54DBA40",
+   "title": "海阔天空 (氛围版)",
+   "artist": "瑞-Gary",
+   "album": "海阔天空",
+   "duration": 299
+  },
+  {
+   "uid": "ytmusic:9sBvKDPEUWs",
+   "source": "ytmusic",
+   "songid": "9sBvKDPEUWs",
+   "title": "虞兮叹",
+   "artist": "闻人听書_",
+   "album": "虞兮叹",
+   "duration": 210
+  },
+  {
+   "uid": "kuwo:218006855",
+   "source": "kuwo",
+   "songid": "218006855",
+   "title": "海阔天空 (Live)",
+   "artist": "叶蒨文&杨千嬅&周笔畅&单依纯&刘惜君&安崎&炎明熹&CoCo李玟",
+   "album": "声生不息 第1期"
+  },
+  {
+   "uid": "kugou:8B8156B8745FB3A32B5D2E2235321B99",
+   "source": "kugou",
+   "songid": "8B8156B8745FB3A32B5D2E2235321B99",
+   "title": "海阔天空 (女生Remix现场版)",
+   "artist": "周小冉",
+   "album": "海阔天空（女生Remix现场版）",
+   "duration": 260
+  },
+  {
+   "uid": "ytmusic:sQUlM2hipFE",
+   "source": "ytmusic",
+   "songid": "sQUlM2hipFE",
+   "title": "天空海闊 - Tian Kong Hai Kuo",
+   "artist": "Hacken Lee",
+   "album": "Yi Sheng Xiang Ni",
+   "duration": 196
+  },
+  {
+   "uid": "kuwo:4952331",
+   "source": "kuwo",
+   "songid": "4952331",
+   "title": "海阔天空(中文DJ版)",
+   "artist": "Beyond",
+   "album": ""
+  },
+  {
+   "uid": "kugou:1C504C269892C27C2AF0F626ED028EA4",
+   "source": "kugou",
+   "songid": "1C504C269892C27C2AF0F626ED028EA4",
+   "title": "海阔天空 (DJ版)",
+   "artist": "过气的DJ·CHEN、DJ铁柱Remix",
+   "album": "谁伴我闯荡",
+   "duration": 206
+  },
+  {
+   "uid": "ytmusic:ZPHQnHNyBM8",
+   "source": "ytmusic",
+   "songid": "ZPHQnHNyBM8",
+   "title": "喜歡你",
+   "artist": "G.E.M.",
+   "album": "Like You",
+   "duration": 270
+  },
+  {
+   "uid": "kuwo:321946135",
+   "source": "kuwo",
+   "songid": "321946135",
+   "title": "海阔天空 (Live)-时光音乐会",
+   "artist": "G.E.M.邓紫棋",
+   "album": ""
+  },
+  {
+   "uid": "kugou:C000D2D3FAC3B46B4DE49338733ACB69",
+   "source": "kugou",
+   "songid": "C000D2D3FAC3B46B4DE49338733ACB69",
+   "title": "海阔天空 (Live)",
+   "artist": "叶蒨文、杨千嬅、周笔畅、单依纯、刘惜君、安崎、炎明熹、CoCo李玟",
+   "album": "声生不息 第1期",
+   "duration": 291
+  },
+  {
+   "uid": "ytmusic:zAAkt6KdfTI",
+   "source": "ytmusic",
+   "songid": "zAAkt6KdfTI",
+   "title": "我想爱你一万年 (Dj可乐版)",
+   "artist": "安儿陈",
+   "album": "我想爱你一万年",
+   "duration": 229
+  },
+  {
+   "uid": "kuwo:21765238",
+   "source": "kuwo",
+   "songid": "21765238",
+   "title": "海阔天空",
+   "artist": "BEYOND",
+   "album": "Words & Music Final Live With 家驹"
+  },
+  {
+   "uid": "kugou:62BF22C2333588D47E7FA5C07B7964D4",
+   "source": "kugou",
+   "songid": "62BF22C2333588D47E7FA5C07B7964D4",
+   "title": "金曲大放送",
+   "artist": "黄楚权",
+   "album": "金曲大放送",
+   "duration": 487
+  },
+  {
+   "uid": "ytmusic:Nh7xeMJ5pBg",
+   "source": "ytmusic",
+   "songid": "Nh7xeMJ5pBg",
+   "title": "海阔天空 - Infinite",
+   "artist": "G.E.M.",
+   "album": "T.I.M.E.",
+   "duration": 267
+  },
+  {
+   "uid": "kugou:FDF51FF53314085168FB9506F0F33328",
+   "source": "kugou",
+   "songid": "FDF51FF53314085168FB9506F0F33328",
+   "title": "海阔天空 (Live)",
+   "artist": "伍珂玥",
+   "album": "2021中国好声音 第8期",
+   "duration": 268
+  },
+  {
+   "uid": "ytmusic:tyXCJrZoa-o",
+   "source": "ytmusic",
+   "songid": "tyXCJrZoa-o",
+   "title": "天空海阔 (合唱版)",
+   "artist": "广东吴勇",
+   "album": "天空海阔",
+   "duration": 249
+  },
+  {
+   "uid": "kugou:305B66E80B49A6B5B4DFEA2990EF63CA",
+   "source": "kugou",
+   "songid": "305B66E80B49A6B5B4DFEA2990EF63CA",
+   "title": "海阔天空 (大马版28/05/93 Live)",
+   "artist": "BEYOND",
+   "album": "Words & Music: Final Live With 家驹",
+   "duration": 375
+  },
+  {
+   "uid": "ytmusic:mA9EfofuDLU",
+   "source": "ytmusic",
+   "songid": "mA9EfofuDLU",
+   "title": "痴心绝对 (r&b新版)",
+   "artist": "Lyra星",
+   "album": "痴心绝对（r&b新版）",
+   "duration": 234
+  },
+  {
+   "uid": "kugou:ABF84407074B2D6C600EA1AC846E14A4",
+   "source": "kugou",
+   "songid": "ABF84407074B2D6C600EA1AC846E14A4",
+   "title": "海阔天空 (8bit)",
+   "artist": "13C",
+   "album": "<em>原谅我这一生不羁放纵爱自由</em>",
+   "duration": 100
+  },
+  {
+   "uid": "ytmusic:NXN815JQSsY",
+   "source": "ytmusic",
+   "songid": "NXN815JQSsY",
+   "title": "当 (R&B女生版)",
+   "artist": "周小冉",
+   "album": "当 (R&B女生版)",
+   "duration": 262
+  },
+  {
+   "uid": "kugou:F7C76B8188AF5EACAC84B6AF7186E502",
+   "source": "kugou",
+   "songid": "F7C76B8188AF5EACAC84B6AF7186E502",
+   "title": "Vast Sea",
+   "artist": "还有什么值得期待呢",
+   "album": "Visions of Gideon",
+   "duration": 148
+  },
+  {
+   "uid": "ytmusic:LgJiHPNQU5w",
+   "source": "ytmusic",
+   "songid": "LgJiHPNQU5w",
+   "title": "雨天（R&B粤语版）",
+   "artist": "大头针",
+   "album": "雨天（R&B粤语版）",
+   "duration": 239
+  },
+  {
+   "uid": "kugou:A6B1B9D5A72546994ED1E599C647BB76",
+   "source": "kugou",
+   "songid": "A6B1B9D5A72546994ED1E599C647BB76",
+   "title": "海阔天空 (Live)",
+   "artist": "BEYOND",
+   "album": "The Story Live 2005",
+   "duration": 369
+  },
+  {
+   "uid": "ytmusic:IDqgYnTE0Cs",
+   "source": "ytmusic",
+   "songid": "IDqgYnTE0Cs",
+   "title": "爱敌不过自由",
+   "artist": "苏星婕",
+   "album": "爱敌不过自由",
+   "duration": 149
+  },
+  {
+   "uid": "kugou:F3126635AE2953D92D2DB93445ACEED4",
+   "source": "kugou",
+   "songid": "F3126635AE2953D92D2DB93445ACEED4",
+   "title": "海阔天空",
+   "artist": "DJ铁柱",
+   "album": "海阔天空(原谅我这一生不羁放纵爱自由)",
+   "duration": 183
+  },
+  {
+   "uid": "ytmusic:25XPZb4YxdQ",
+   "source": "ytmusic",
+   "songid": "25XPZb4YxdQ",
+   "title": "Beyond (Remix)",
+   "artist": "Coalescence Cascade",
+   "album": "Beyond (Remix)",
+   "duration": 260
+  },
+  {
+   "uid": "kugou:8361BBD627865E9D6B58ECC6C56AA47A",
+   "source": "kugou",
+   "songid": "8361BBD627865E9D6B58ECC6C56AA47A",
+   "title": "海阔天空",
+   "artist": "梁湘宁",
+   "album": "海阔天空（原谅我这一生不羁放纵爱自由）",
+   "duration": 153
+  },
+  {
+   "uid": "ytmusic:HiNYxWcy23g",
+   "source": "ytmusic",
+   "songid": "HiNYxWcy23g",
+   "title": "今天我决定离开你",
+   "artist": "姚晓棠",
+   "album": "今天我决定离开你",
+   "duration": 218
+  },
+  {
+   "uid": "kugou:BB1B58368CA96E9F4DBE89FF9A178407",
+   "source": "kugou",
+   "songid": "BB1B58368CA96E9F4DBE89FF9A178407",
+   "title": "原谅我这一生不羁放纵爱自由",
+   "artist": "听风人",
+   "album": "是我乏味人生的执迷",
+   "duration": 83
+  },
+  {
+   "uid": "ytmusic:hegh_XFv1Ww",
+   "source": "ytmusic",
+   "songid": "hegh_XFv1Ww",
+   "title": "当 (粤语女声版)",
+   "artist": "亮声open",
+   "album": "当 (粤语女声版)",
+   "duration": 258
+  },
+  {
+   "uid": "kugou:41C4153134A6BA4D38E54E62F16C4E0F",
+   "source": "kugou",
+   "songid": "41C4153134A6BA4D38E54E62F16C4E0F",
+   "title": "海阔天空_吉他演奏",
+   "artist": "黄程",
+   "album": "",
+   "duration": 324
+  },
+  {
+   "uid": "ytmusic:H55rs40Hp1I",
+   "source": "ytmusic",
+   "songid": "H55rs40Hp1I",
+   "title": "海阔 尾奏 (旋律纯享版)",
+   "artist": "黄古占",
+   "album": "我明明还是会突然想起你",
+   "duration": 120
+  },
+  {
+   "uid": "kugou:196D8CC927F026AEAACC70F18CACD156",
+   "source": "kugou",
+   "songid": "196D8CC927F026AEAACC70F18CACD156",
+   "title": "海阔天空",
+   "artist": "王者风范",
+   "album": "",
+   "duration": 232
+  },
+  {
+   "uid": "ytmusic:MV-f_p5Wq0g",
+   "source": "ytmusic",
+   "songid": "MV-f_p5Wq0g",
+   "title": "自由的飞 (Live)",
+   "artist": "爽子",
+   "album": "上春晚 (Live)",
+   "duration": 269
+  },
+  {
+   "uid": "ytmusic:8F_91_S5Sno",
+   "source": "ytmusic",
+   "songid": "8F_91_S5Sno",
+   "title": "灰色轨迹 Beyond (歌词版)",
+   "artist": "GM Lyric",
+   "album": "",
+   "duration": 325
+  },
+  {
+   "uid": "ytmusic:9sYHMIgQcHw",
+   "source": "ytmusic",
+   "songid": "9sYHMIgQcHw",
+   "title": "原谅我这一生不羁放纵爱自由｜一支原创短片，致敬你可能很陌生的80年代青春与理想",
+   "artist": "木生心",
+   "album": "",
+   "duration": 79
+  },
+  {
+   "uid": "ytmusic:gmej4KgAzJw",
+   "source": "ytmusic",
+   "songid": "gmej4KgAzJw",
+   "title": "Beyond - 海闊天空『背棄了理想 誰人都可以』【動態歌詞Lyrics】",
+   "artist": "Music Channel HM",
+   "album": "",
+   "duration": 323
+  },
+  {
+   "uid": "ytmusic:51jd6aB5Mbg",
+   "source": "ytmusic",
+   "songid": "51jd6aB5Mbg",
+   "title": "永远怀念：原谅我这一生不羁放纵爱自由",
+   "artist": "KA I NG",
+   "album": "",
+   "duration": 211
+  },
+  {
+   "uid": "ytmusic:Ypb2oC-BPZg",
+   "source": "ytmusic",
+   "songid": "Ypb2oC-BPZg",
+   "title": "G.E.M.邓紫棋 - 海阔天空 DJ-MJ Electro Remix【原谅我这一生不羁放纵爱自由 也会怕有一天会跌倒】🔥🔥 4K Music Video",
+   "artist": "DJ-MJ Official",
+   "album": "",
+   "duration": 336
+  },
+  {
+   "uid": "ytmusic:8BmdkkcMJug",
+   "source": "ytmusic",
+   "songid": "8BmdkkcMJug",
+   "title": "【那些熟悉的歌】《Canto POP》Beyond《 海阔天空 》",
+   "artist": "love80s music",
+   "album": "",
+   "duration": 325
+  },
+  {
+   "uid": "ytmusic:xzJEXkVeeBE",
+   "source": "ytmusic",
+   "songid": "xzJEXkVeeBE",
+   "title": "原谅我这一生不羁放纵爱自由也会怕有一天会跌倒#前奏一响拾起多少人的回忆 #海阔天空 #吉他 #毕业季 #高考",
+   "artist": "杨楚骁开课中",
+   "album": "",
+   "duration": 39
+  },
+  {
+   "uid": "ytmusic:C3AA5AgDzbQ",
+   "source": "ytmusic",
+   "songid": "C3AA5AgDzbQ",
+   "title": "Ru《海阔天空》文少 Electro Rmx KTV 导唱字幕 （备有伴奏视频）",
+   "artist": "海歌",
+   "album": "",
+   "duration": 268
+  },
+  {
+   "uid": "ytmusic:-obQ12UWZgQ",
+   "source": "ytmusic",
+   "songid": "-obQ12UWZgQ",
+   "title": "海闊天空",
+   "artist": "Beyond",
+   "album": "",
+   "duration": 411
+  },
+  {
+   "uid": "ytmusic:VqOjxcy3mLU",
+   "source": "ytmusic",
+   "songid": "VqOjxcy3mLU",
+   "title": "怀旧金曲 | 八组歌手演唱BEYOND《海阔天空》盘点 原谅我这一生不羁放纵爱自由 怀念经典！ #音乐盘点#BEYOND#粤语",
+   "artist": "逆水寒绾宝",
+   "album": "",
+   "duration": 274
+  },
+  {
+   "uid": "ytmusic:q8rbR6Zer_0",
+   "source": "ytmusic",
+   "songid": "q8rbR6Zer_0",
+   "title": "Jia Yin练习记录 - Beyond《海阔天空》",
+   "artist": "江湖娱乐",
+   "album": "",
+   "duration": 335
+  },
+  {
+   "uid": "ytmusic:6ZhTRW79JNA",
+   "source": "ytmusic",
+   "songid": "6ZhTRW79JNA",
+   "title": "海阔天空",
+   "artist": "Kitty Box",
+   "album": "",
+   "duration": 318
+  },
+  {
+   "uid": "ytmusic:XewIbNGFxnE",
+   "source": "ytmusic",
+   "songid": "XewIbNGFxnE",
+   "title": "《海阔天空》黄家驹 Beyond (Hold On To My Dream) 古筝",
+   "artist": "一记",
+   "album": "",
+   "duration": 270
+  },
+  {
+   "uid": "ytmusic:Uy_t2xkQ_Fg",
+   "source": "ytmusic",
+   "songid": "Uy_t2xkQ_Fg",
+   "title": "原谅我这一生不羁放纵爱自由",
+   "artist": "Klavierstimmer",
+   "album": "",
+   "duration": 107
+  },
+  {
+   "uid": "ytmusic:E_4mqUdtrzk",
+   "source": "ytmusic",
+   "songid": "E_4mqUdtrzk",
+   "title": "Beyond - 海闊天空 (Student Cover Song) Acoustic version",
+   "artist": "Timeless Music Hong Kong天碟",
+   "album": "",
+   "duration": 278
+  },
+  {
+   "uid": "ytmusic:jRrUNiwPrUA",
+   "source": "ytmusic",
+   "songid": "jRrUNiwPrUA",
+   "title": "【海阔天空·Beyond】为自由·争正义 🎸翻唱by｜许博士吉他弹唱🎸#drxusings #drxuguitar剑羚吉他弹唱",
+   "artist": "🎸许博士吉他弹唱Dr Xu Sings: Guitar Cover Songs",
+   "album": "",
+   "duration": 178
+  },
+  {
+   "uid": "ytmusic:-MSeoMkyO-w",
+   "source": "ytmusic",
+   "songid": "-MSeoMkyO-w",
+   "title": "海阔天空 - Beyond 翻唱 Cover (by Cover Sixth) | Live Band 版",
+   "artist": "Cover Sixth Band Music",
+   "album": "",
+   "duration": 394
+  },
+  {
+   "uid": "ytmusic:OfIFA-V6Zec",
+   "source": "ytmusic",
+   "songid": "OfIFA-V6Zec",
+   "title": "G.E.M.鄧紫棋【海闊天空 Infinite】LIVE現場版 (時光音樂會 · 老友記 EP.12)",
+   "artist": "G.E.M.",
+   "album": "",
+   "duration": 268
+  },
+  {
+   "uid": "ytmusic:V4GUy2EHMMs",
+   "source": "ytmusic",
+   "songid": "V4GUy2EHMMs",
+   "title": "海闊天空 - Sky",
+   "artist": "Beyond",
+   "album": "",
+   "duration": 327
+  },
+  {
+   "uid": "ytmusic:uM7AREmjmak",
+   "source": "ytmusic",
+   "songid": "uM7AREmjmak",
+   "title": "Beyond - 海闊天空 Hai Kuo Tian Kong | Lyric Video | 中英歌詞",
+   "artist": "Boba Beats",
+   "album": "",
+   "duration": 325
+  }
+ ]
+}

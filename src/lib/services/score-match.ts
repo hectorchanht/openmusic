@@ -357,7 +357,29 @@ function isMislabeledLyricTitle(
 	if (!ctx.lyricMode || !ctx.lyricConsensus) return false;
 	const qk = titleKey(query.title);
 	const ck = titleKey(candidate.title);
-	return !!qk && qk === ck && ck !== ctx.lyricConsensus;
+	// conv-524: CONTAINS, not only equals. A lyric video / audiobook episode titles itself with the
+	// whole line plus decoration (`《青花瓷》天青色等烟雨，而我在等你。`, `第356集 喜欢你，那双眼动人…`)
+	// — live 2026-12-17 these took rank 1 for 5 of 12 lyric queries. Carrying the pasted line is
+	// what makes it an upload about the song, not the song.
+	return !!qk && !!ck && ck !== ctx.lyricConsensus && (qk === ck || ck.includes(qk));
+}
+
+/**
+ * conv-524 (Dawn-App-Playbook §F "Lyric search: original artist, original song, rank one"): the
+ * consensus song by the artist the pool unanimously names as its original (score-context
+ * electLyricOriginal) outranks every cover of it. Sized to clear what a cover can gain over the
+ * original inside the consensus bucket — ARTIST_FREQ_BOOST (2) + the < 1 fame band — so the
+ * original wins on presence alone; still below SIM_EXACT so it never outranks an exact
+ * title/artist hit, and only lyric mode with an elected original awards it. Covers keep the
+ * consensus boost (they ARE that song, just not first); a live take of the original keeps it
+ * too but stays in rankPool's variant pool, below the studio cut.
+ */
+export const LYRIC_ORIGINAL_BOOST = ARTIST_FREQ_BOOST + 2; // = 4
+
+function lyricOriginalBoost(candidate: Scorable, ctx: SetContext): number {
+	if (!ctx.lyricMode || !ctx.lyricConsensus || !ctx.lyricOriginal) return 0;
+	if (titleKey(candidate.title) !== ctx.lyricConsensus) return 0;
+	return normField(candidate.artist ?? '') === ctx.lyricOriginal ? LYRIC_ORIGINAL_BOOST : 0;
 }
 
 /**
@@ -577,6 +599,7 @@ export function scoreMatch(
 		const namesake = isQueryNamedNamesake(candidate, ctx);
 		if (!namesake) score += artistFrequencyBoost(candidate, ctx);
 		score += lyricConsensusBoost(candidate, ctx);
+		score += lyricOriginalBoost(candidate, ctx);
 		// quick-261024-cig: an artist-name query lifts that artist's whole catalogue above
 		// title-collision impostors (see ARTIST_INTENT_BOOST).
 		if (!namesake) score += artistIntentBoost(candidate, ctx);

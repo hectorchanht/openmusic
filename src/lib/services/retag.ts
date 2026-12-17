@@ -106,7 +106,11 @@ export type RetagItemResult =
 export interface RetagReport {
 	total: number;
 	tagged: number;
-	skipped: Partial<Record<Exclude<RetagItemResult, 'tagged'>, number>> & { 'denied-batch'?: number };
+	skipped: Partial<Record<Exclude<RetagItemResult, 'tagged'>, number>> & {
+		'denied-batch'?: number;
+		/** conv-523: queue-level — rows with no metadata source record (retag-gate), never written. */
+		'no-metadata'?: number;
+	};
 }
 
 /**

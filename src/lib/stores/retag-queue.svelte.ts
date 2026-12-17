@@ -49,6 +49,7 @@
 import { browser } from '$app/environment';
 import { retagOne, type RetagEntry, type RetagReport } from '$lib/services/retag';
 import { isDeviceUid } from '$lib/services/device-track';
+import { gateRetagEntries } from '$lib/services/retag-gate';
 import { requestDeviceWriteConsent } from '$lib/services/media-store';
 import { actionPipeline } from '$lib/stores/action-pipeline.svelte';
 
@@ -215,6 +216,18 @@ class RetagQueue {
 		this.phase = 'running';
 		const report: RetagReport = { total: this.pending.length, tagged: 0, skipped: {} };
 		try {
+			// conv-523 METADATA GATE (Dawn-App-Playbook §F "Retag only with real metadata"). Runs
+			// FIRST at every pump start — enqueue, boot-resume, manual resume — so whatever built the
+			// list (or an older app version's persisted queue), a row with no metadata source record
+			// never reaches retagOne. Dropped rows are counted in `no-metadata`, never guessed. It
+			// sits before the consent gate so a no-source device file never earns a system dialog.
+			const gated = gateRetagEntries(this.pending);
+			if (gated.noMetadata.length > 0) {
+				this.pending = gated.eligible;
+				persist(this.pending);
+				report.skipped['no-metadata'] = (report.skipped['no-metadata'] ?? 0) + gated.noMetadata.length;
+				this.done += gated.noMetadata.length;
+			}
 			// quick-261020-rtg: CONSENT GATE. Runs at EVERY pump start — enqueue, boot-resume
 			// and manual resume alike. Before this gate, resume() pumped leftover device entries
 			// with no batch grant and each one hit writeInPlace's per-file consent rung: one

@@ -41,7 +41,7 @@
 	import { type RetagEntry, type RetagReport } from '$lib/services/retag';
 	import { retagQueue } from '$lib/stores/retag-queue.svelte';
 	import { requestDeviceWriteConsent } from '$lib/services/media-store';
-	import { hasTaggableMeta } from '$lib/services/non-song';
+	import { gateRetagEntries } from '$lib/services/retag-gate';
 	import { deviceImport } from '$lib/stores/device-import.svelte';
 	import { readExclusions, unexcludeUid } from '$lib/services/import-exclusions';
 	// quick-260919-3j1: the PURE pin read, not the `.svelte.ts` reactive wrapper — this is an onMount
@@ -65,6 +65,8 @@
 
 	let msg = $state('');
 	let eligible = $state<RetagEntry[]>([]);
+	/** conv-523: rows with no metadata source record — handed to the queue only to be counted. */
+	let noMetadata: RetagEntry[] = [];
 	// Progress lives in the retag-queue STORE, not page-local state: navigating away must not
 	// cancel the job, coming back must re-attach to it, and a queue resumed on boot must render
 	// here (same contract as the device-import scan above).
@@ -202,7 +204,13 @@
 		// 2026-10-06, Hector: "only tag songs that we have meta info of". A device file with no real
 		// title (or a non-song filename stem like PTT-/Recording) is skipped — retagging it would
 		// stamp junk tags onto a voice note. App downloads always carry catalog metadata.
-		eligible = out.filter((e) => hasTaggableMeta(e));
+		// conv-523: the ONE gate (retag-gate.ts) — a row needs a metadata SOURCE RECORD (catalog row,
+		// or an imported file's own tags / parsed name with title AND artist). The no-source rows
+		// ride along to the queue, which drops them before any write and counts them `no-metadata`
+		// in its report — skipped and counted, never guessed.
+		const gated = gateRetagEntries(out);
+		eligible = gated.eligible;
+		noMetadata = gated.noMetadata;
 	});
 
 	// quick-260919-ejm: how many of the files about to be rewritten are the USER'S OWN. Note there
@@ -255,7 +263,7 @@
 		// quick-261020-rtg: consentBypass — this tap flow ALREADY ran the batch ask above (and
 		// dropped the device files on deny), so the queue's own gate must not pop a second system
 		// dialog for the same files. Boot-resume never bypasses: it always re-gates.
-		retagQueue.enqueue(list, { consentBypass: true });
+		retagQueue.enqueue([...list, ...noMetadata], { consentBypass: true });
 	}
 
 	// Completion flash. The queue may finish while this page is mounted, or it may have finished

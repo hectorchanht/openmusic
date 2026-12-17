@@ -1,0 +1,63 @@
+# Lyric-search ranking eval — nightly, against the DEPLOYED edge (conv-524, Dawn-App-Playbook §F
+# "Lyric search: original artist, original song, rank one").
+#
+# WHY NIGHTLY when the same eval already gates every deploy (`pnpm test:gate` LYRIC-RANK-EVAL,
+# replaying recorded pools): the upstream catalogs drift every day while our code does not — a
+# source re-orders its lyric matches, a cover goes viral, a source drops the original. The gate
+# proves the ranker on yesterday's pools; this job proves it on today's.
+#
+# What it runs: src/lib/eval/lyric-rank.test.ts in LIVE mode — every case in lyric-rank-set.ts is
+# searched through the real searchAll against https://openmusic.lol, split pools ask the deployed
+# /api/musicbrainz/original, the real ranker ranks, and any case whose rank 1 is not the original
+# artist's original song FAILS the job (red). The JSON report (Success@1, MRR, per-case rank and
+# top-1) is the run summary and an artifact, so a red night says exactly which line slipped.
+name: Lyric rank nightly
+
+on:
+  schedule:
+    # 06:35 UTC daily, after upstream-health (06:15) so a dead upstream is already named.
+    - cron: '35 6 * * *'
+  workflow_dispatch:
+    inputs:
+      origin:
+        description: 'Deployed origin to evaluate'
+        required: false
+        default: 'https://openmusic.lol'
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Live lyric-rank eval
+        env:
+          LYRIC_EVAL_LIVE: '1'
+          LYRIC_EVAL_ORIGIN: ${{ github.event.inputs.origin || 'https://openmusic.lol' }}
+          LYRIC_EVAL_OUT: lyric-rank-report.json
+        run: pnpm vitest --run src/lib/eval/lyric-rank.test.ts
+      - name: Publish report
+        if: always()
+        run: |
+          {
+            echo '## Lyric rank (original at rank 1)'
+            echo
+            echo '```json'
+            cat lyric-rank-report.json || echo '(the eval produced no report)'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lyric-rank-report
+          path: lyric-rank-report.json
+          if-no-files-found: warn
