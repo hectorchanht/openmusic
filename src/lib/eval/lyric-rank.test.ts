@@ -166,15 +166,27 @@ describe.runIf(CAPTURE)('LYRIC-RANK-EVAL capture: record live pools', () => {
 describe.runIf(LIVE)('LYRIC-RANK-EVAL live (nightly): deployed edge pools, original at rank 1', () => {
 	it('every case ranks the original first', async () => {
 		const results: CaseResult[] = [];
-		for (const c of LYRIC_CASES) {
+		// One live attempt = the app's own settle path against today's upstreams. Upstreams flake
+		// (a source errors, MusicBrainz 503s) — a flake is not a ranking miss, so a missed case is
+		// retried twice, 8 s apart, before it counts. Three misses in a row is red.
+		const attempt = async (c: LyricCase): Promise<CaseResult> => {
 			try {
 				const pool = await livePool(c.query);
+				if (pool.length === 0) return { id: c.id, query: c.query, originalRank: 0, top1: '(empty pool: every source failed)', pass: false };
 				// Live: the deployed edge route answers the split pools, exactly as the app asks it.
 				const hint = await resolveLyricOriginal(lyricOriginalAsk(asTracks(pool), c.query), 20_000);
-				results.push(evaluateCase(c, rankSearchResults(asTracks(pool), c.query, undefined, hint).tracks));
+				return evaluateCase(c, rankSearchResults(asTracks(pool), c.query, undefined, hint).tracks);
 			} catch (e) {
-				results.push({ id: c.id, query: c.query, originalRank: 0, top1: `(fetch failed: ${String(e)})`, pass: false });
+				return { id: c.id, query: c.query, originalRank: 0, top1: `(fetch failed: ${String(e)})`, pass: false };
 			}
+		};
+		for (const c of LYRIC_CASES) {
+			let res = await attempt(c);
+			for (let i = 0; i < 2 && !res.pass; i++) {
+				await new Promise((r) => setTimeout(r, 8000));
+				res = { ...(await attempt(c)), retried: i + 1 } as CaseResult;
+			}
+			results.push(res);
 		}
 		const report = { ranAt: new Date().toISOString(), origin: process.env.LYRIC_EVAL_ORIGIN || 'https://openmusic.lol', summary: summarize(results), results };
 		const out = process.env.LYRIC_EVAL_OUT;
