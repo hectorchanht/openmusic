@@ -12,7 +12,8 @@
 // Verdict + ticket text: src/lib/services/yt-doctor.ts (pure, unit-tested).
 // YELLOW / RED → a board ticket in ~/agent-board/.planning/todos/pending/ with the evidence; when the
 // visionos leg is dead the repair probe tries every `playerCandidates` row and proposes the first one
-// that streams (a config-only change; the fix counts only after a GREEN re-run).
+// that streams (a config-only change; the fix counts only after a GREEN re-run). A run held by the open
+// TubeHaus human gate (edge egress refused + tubehaus=unconfigured) goes to parked/ once, with a GATE line.
 //
 // Run:  node scripts/yt-doctor.mjs [--tubehaus http://100.67.23.125:3010] [--config path.json]
 //       [--origin https://openmusic.lol] [--todos ~/agent-board/.planning/todos/pending]
@@ -24,7 +25,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { classify, ticketMarkdown } from '../src/lib/services/yt-doctor.ts';
+import { classify, ticketMarkdown, ticketTarget } from '../src/lib/services/yt-doctor.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const arg = (name, dflt) => {
@@ -261,12 +262,19 @@ if (out) fs.writeFileSync(out, JSON.stringify(report, null, 2));
 
 if (verdict.level !== 'green' && !flag('no-ticket')) {
 	const day = new Date().toLocaleDateString('sv'); // local YYYY-MM-DD (board todo naming)
-	const file = path.join(TODOS, `openmusic-yt-doctor-${verdict.level}-${day}.md`);
-	if (fs.existsSync(path.dirname(file))) {
-		fs.writeFileSync(file, ticketMarkdown(verdict, legs, at, repair));
+	const target = ticketTarget(verdict, legs, day);
+	// --todos names the pending column; a gate-held run goes to its sibling parked/ under one stable
+	// name, and is not filed again while that ticket is still open in pending/doing/parked.
+	const dir = target.column === 'pending' ? TODOS : path.join(path.dirname(TODOS), target.column);
+	const file = path.join(dir, target.name);
+	const open = target.gated ? ['pending', 'doing', 'parked'].map((c) => path.join(path.dirname(TODOS), c, target.name)).find((f) => fs.existsSync(f)) : null;
+	if (open) {
+		console.log('  held by an open human gate, ticket already open:', open);
+	} else if (fs.existsSync(dir)) {
+		fs.writeFileSync(file, ticketMarkdown(verdict, legs, at, repair), { flag: target.gated ? 'wx' : 'w' });
 		console.log('  ticket:', file);
 	} else {
-		console.log('  ticket dir missing, not filed:', path.dirname(file));
+		console.log('  ticket dir missing, not filed:', dir);
 	}
 }
 process.exit(verdict.level === 'green' ? 0 : verdict.level === 'yellow' ? 1 : 2);

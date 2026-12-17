@@ -2,7 +2,7 @@
 // (yellow) must read apart; a green total over a dead leg is never green.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { classify, legState, ticketMarkdown, type LegResult } from './yt-doctor';
+import { classify, legState, ticketMarkdown, ticketTarget, type LegResult } from './yt-doctor';
 import { PLAYER_URL, SEARCH_URL, WEB_REMIX_KEY } from '$lib/proxy/ytmusic-innertube';
 
 const ok = (videoId = 'v1') => ({ videoId, ok: true, bytes: 2_097_152 });
@@ -107,6 +107,71 @@ describe('yt-doctor ticket — no no-op fixes, name the real cause (RED 2026-12-
 		const legs = [leg('edge', [fail('a', 'HTTP 502 tubehaus=down'), fail('b', 'HTTP 502 tubehaus=down')])];
 		const md = ticketMarkdown(classify(legs), legs, '2026-12-16T15:17:07Z', null);
 		expect(md).not.toMatch(/HUMAN-GATES/);
+	});
+});
+
+describe('yt-doctor ticket — edge egress 403 is the same TubeHaus gate (RED 2026-12-17)', () => {
+	// Verbatim from the 2026-12-17 run: VISIONOS resolved on the edge, googlevideo refused the bytes.
+	const err403 = 'HTTP 403 tubehaus=unconfigured (and 1st: HTTP 403 tubehaus=unconfigured)';
+	const legs403 = () => [
+		leg('search', [ok('q')]),
+		leg('visionos', [ok('a'), ok('b'), ok('c')]),
+		leg('tubehaus', [ok('a'), ok('b'), ok('c')]),
+		leg('edge', ['a', 'b', 'c'].map((id) => ({ ...fail(id, err403), via: 'visionos' })))
+	];
+
+	it('names the TubeHaus gate with a GATE line, never just "look at the failing leg"', () => {
+		const legs = legs403();
+		const md = ticketMarkdown(classify(legs), legs, '2026-12-17T15:17:06Z', null);
+		expect(md).toMatch(/RED/);
+		expect(md).toMatch(/^> GATE: OpenMusic TubeHaus production host/m);
+		expect(md).toMatch(/TUBEHAUS_BASE_URL/);
+		expect(md).toMatch(/googlevideo 403/);
+		expect(md).not.toMatch(/Look at the failing leg above/);
+	});
+
+	it('files a gate-held RED to parked/ under one stable name (no daily pending ticket)', () => {
+		const legs = legs403();
+		const t = ticketTarget(classify(legs), legs, '2026-12-17');
+		expect(t).toEqual({ column: 'parked', name: 'openmusic-yt-doctor-tubehaus-gate.md', gated: true });
+		const bot = 'HTTP 503 LOGIN_REQUIRED Sign in to confirm you?re not a bot tubehaus=unconfigured';
+		const legsBot = [leg('edge', [fail('a', bot), fail('b', bot)])];
+		expect(ticketTarget(classify(legsBot), legsBot, '2026-12-18').column).toBe('parked');
+	});
+
+	it('edge 403 with TubeHaus configured (tier down / other) stays a daily pending ticket, no GATE line', () => {
+		const e = 'HTTP 403 tubehaus=error';
+		const legs = [leg('edge', [fail('a', e), fail('b', e)])];
+		const v = classify(legs);
+		expect(ticketTarget(v, legs, '2026-12-17')).toEqual({ column: 'pending', name: 'openmusic-yt-doctor-red-2026-12-17.md', gated: false });
+		expect(ticketMarkdown(v, legs, '2026-12-17T00:00:00Z', null)).not.toMatch(/> GATE/);
+	});
+
+	it('a 502 with tubehaus=unconfigured is not an egress refusal → not gated', () => {
+		const e = 'HTTP 502 tubehaus=unconfigured';
+		const legs = [leg('edge', [fail('a', e), fail('b', e)])];
+		expect(ticketTarget(classify(legs), legs, '2026-12-17').column).toBe('pending');
+	});
+
+	it('a YELLOW from a dead visionos leg stays a daily pending ticket', () => {
+		const legs = [leg('visionos', [fail('a', 'googlevideo HTTP 403')]), leg('tubehaus', [ok()]), leg('edge', [ok()])];
+		expect(ticketTarget(classify(legs), legs, '2026-12-17').column).toBe('pending');
+	});
+
+	it('a flaky edge on the same 403 gate (YELLOW 2026-12-17, 2/3 fail) is the gate too → parked', () => {
+		const legs = legs403();
+		legs[3].samples[2] = { ...ok('c'), via: 'visionos' };
+		const v = classify(legs);
+		expect(v.level).toBe('yellow');
+		expect(ticketTarget(v, legs, '2026-12-17').column).toBe('parked');
+		expect(ticketMarkdown(v, legs, '2026-12-17T15:19:00Z', null)).toMatch(/^> GATE: /m);
+	});
+
+	it('a flaky edge while another leg is also failing is not blamed on the gate', () => {
+		const legs = legs403();
+		legs[3].samples[2] = { ...ok('c'), via: 'visionos' };
+		legs[2] = leg('tubehaus', [fail('a', 'HTTP 500')]);
+		expect(ticketTarget(classify(legs), legs, '2026-12-17').column).toBe('pending');
 	});
 });
 

@@ -105,12 +105,38 @@ export function sameRow(a: Record<string, unknown> | null | undefined, b: Record
 	return ka.length === kb.length && ka.every((k, i) => k === kb[i] && JSON.stringify(a[k]) === JSON.stringify(b[k]));
 }
 
-/** The live edge failed on YouTube's bot gate while the TubeHaus tier is not switched on in
- *  production: no client row can fix that from config — the tier needs its production host. */
+/** An edge sample error that is YouTube refusing the Cloudflare egress IP itself: the bot gate on
+ *  `player` (LOGIN_REQUIRED, 503) or googlevideo refusing the bytes after a resolve that succeeded
+ *  (HTTP 403 via visionos — RED 2026-12-17). Both are fixed only by a tier off that egress. */
+const EGRESS_REFUSED = /LOGIN_REQUIRED|not a bot|^HTTP 403\b/i;
+
+/** The live edge failed on YouTube refusing its egress while the TubeHaus tier is not switched on in
+ *  production: no client row can fix that from config — the tier needs its production host. Holds for
+ *  a dead edge, and for a flaky one (YELLOW 2026-12-17: 2/3 × 403) when the off-egress legs are healthy,
+ *  since then the gate is the only failure in the run. */
 export function edgeBotGatedWithoutTubehaus(legs: LegResult[]): boolean {
 	const edge = legs.find((l) => l.leg === 'edge');
-	if (!edge || legState(edge) !== 'dead') return false;
-	return edge.samples.every((s) => /LOGIN_REQUIRED|not a bot/i.test(s.error ?? '') && /tubehaus=unconfigured/.test(s.error ?? ''));
+	if (!edge) return false;
+	const st = legState(edge);
+	if (st !== 'dead' && st !== 'flaky') return false;
+	if (st === 'flaky' && legs.some((l) => l.leg !== 'edge' && (legState(l) === 'dead' || legState(l) === 'flaky'))) return false;
+	return edge.samples
+		.filter((s) => !s.ok)
+		.every((s) => EGRESS_REFUSED.test(s.error ?? '') && /tubehaus=unconfigured/.test(s.error ?? ''));
+}
+
+/** Name of the open human gate that holds an edge RED of this kind (HUMAN-GATES.md row title). */
+export const TUBEHAUS_GATE = 'OpenMusic TubeHaus production host';
+
+/** Where a non-green run is filed. A run held by the open TubeHaus human gate goes to `parked/`
+ *  under one stable name with a GATE line (no day suffix): a daily pending ticket for a gate only
+ *  Hector can open just spends an agent session a day re-learning it (RED 2026-12-16, 2026-12-17).
+ *  Everything else goes to `pending/` as before, one file per day. */
+export function ticketTarget(verdict: DoctorVerdict, legs: LegResult[], day: string): { column: 'pending' | 'parked'; name: string; gated: boolean } {
+	if (verdict.level !== 'green' && edgeBotGatedWithoutTubehaus(legs)) {
+		return { column: 'parked', name: 'openmusic-yt-doctor-tubehaus-gate.md', gated: true };
+	}
+	return { column: 'pending', name: `openmusic-yt-doctor-${verdict.level}-${day}.md`, gated: false };
 }
 
 /** The board ticket body for a yellow/red run: which leg, which samples, the upstream error text,
@@ -128,6 +154,13 @@ export function ticketMarkdown(
 	lines.push('');
 	lines.push(`Run at ${at} by scripts/yt-doctor.mjs (OpenMusic daily live doctor, NO SILENT BREAKAGE).`);
 	lines.push('');
+	if (edgeBotGatedWithoutTubehaus(legs)) {
+		lines.push(
+			`> GATE: ${TUBEHAUS_GATE} (~/agent-board/.planning/todos/HUMAN-GATES.md). ` +
+				'TRIGGER: `TUBEHAUS_BASE_URL` + `TUBEHAUS_AUTH` set on the openmusic Pages project and the doctor edge leg GREEN.'
+		);
+		lines.push('');
+	}
 	lines.push('## Legs');
 	for (const l of legs) {
 		lines.push(`### ${l.leg} — ${verdict.states[l.leg]}`);
@@ -144,13 +177,15 @@ export function ticketMarkdown(
 	}
 	lines.push('');
 	lines.push('## What to do');
-	if (edgeBotGatedWithoutTubehaus(legs)) {
+	const gated = edgeBotGatedWithoutTubehaus(legs);
+	if (gated) {
 		lines.push(
-			'**Live edge:** the production edge\'s own VISIONOS resolve is stopped by YouTube\'s bot gate ' +
-				'(LOGIN_REQUIRED on the Cloudflare egress IP) and the TubeHaus tier is switched off in production ' +
+			'**Live edge:** YouTube refuses the production edge\'s Cloudflare egress IP — the bot gate on ' +
+				'`player` (LOGIN_REQUIRED) or googlevideo 403 on the bytes after a VISIONOS resolve — and the TubeHaus tier is switched off in production ' +
 				'(`TUBEHAUS_BASE_URL` / `TUBEHAUS_AUTH` unset on the openmusic Pages project → `x-ytmusic-tubehaus: unconfigured`). ' +
 				'No client row in yt-clients.json fixes this. The fix is the open human gate ' +
-				'"OpenMusic TubeHaus production host" in ~/agent-board/.planning/todos/HUMAN-GATES.md ' +
+				`"${TUBEHAUS_GATE}" in ` +
+				'~/agent-board/.planning/todos/HUMAN-GATES.md ' +
 				'(pick the host, then set both Pages secrets); see docs/spikes/tubehaus-2026-12-06/README.md.'
 		);
 		lines.push('');
@@ -177,7 +212,7 @@ export function ticketMarkdown(
 				"INNERTUBE_CLIENTS / TubeHaus' clients.json for the current no-PoToken client, add it to " +
 				'`playerCandidates`, re-run the doctor.'
 		);
-	} else {
+	} else if (!gated) {
 		lines.push('Look at the failing leg above; its error text is the upstream answer verbatim.');
 	}
 	if (repair?.tried.length) {
