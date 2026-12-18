@@ -147,6 +147,18 @@ const localStorageMock: Storage = {
 };
 vi.stubGlobal('localStorage', localStorageMock);
 
+// URL-STUB-GATE (claim-gate-design-lint-t28-slow-buttons-openmusic-2026-12-18): stub ONLY the blob
+// statics and keep URL the real constructor. A plain-object URL stub turned every `new URL()` in the stub
+// window, including undici inside a stray real fetch that lands there under full-suite load, into an
+// unhandled "URL is not a constructor" TypeError: the 1-in-3 full-suite red waved off as a flake.
+const RealURL = globalThis.URL;
+function stubBlobUrl(statics: { createObjectURL?: unknown; revokeObjectURL?: unknown }): typeof URL {
+	class BlobStubURL extends RealURL {}
+	Object.assign(BlobStubURL, statics);
+	vi.stubGlobal('URL', BlobStubURL);
+	return BlobStubURL;
+}
+
 import { player, type SkipReason } from './player.svelte';
 import { sleepTimer } from '$lib/stores/sleepTimer.svelte';
 import { settings } from './settings.svelte';
@@ -1878,10 +1890,10 @@ describe('player.prefetchNext — pre-resolve next track for gapless-ish play', 
 		const fetchMock = vi.fn(async () => ({ ok: true, blob: async () => new Blob(['audio-bytes']) }));
 		vi.stubGlobal('fetch', fetchMock);
 		const createObjSpy = vi.fn(() => 'blob:next-bytes');
-		vi.stubGlobal('URL', {
+		stubBlobUrl({
 			createObjectURL: createObjSpy,
 			revokeObjectURL: vi.fn()
-		} as unknown as typeof URL);
+		});
 		vi.spyOn(library, 'isDownloaded').mockReturnValue(false);
 		const state = player as unknown as { prebufferedUid: string | null; prebufferedBlobUrl: string | null };
 		state.prebufferedUid = null;
@@ -1929,10 +1941,10 @@ describe('player.prefetchNext — pre-resolve next track for gapless-ish play', 
 		}));
 		vi.stubGlobal('fetch', fetchMock);
 		const createObjSpy = vi.fn(() => 'blob:next-bytes');
-		vi.stubGlobal('URL', {
+		stubBlobUrl({
 			createObjectURL: createObjSpy,
 			revokeObjectURL: vi.fn()
-		} as unknown as typeof URL);
+		});
 		vi.spyOn(library, 'isDownloaded').mockReturnValue(false);
 		const state = player as unknown as { prebufferedUid: string | null; prebufferedBlobUrl: string | null };
 		state.prebufferedUid = null;
@@ -1959,7 +1971,7 @@ describe('player.prefetchNext — pre-resolve next track for gapless-ish play', 
 		// dead URL) — the slot must not end up as { uid: F, blob: A's bytes }.
 		vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })));
 		const revokeSpy = vi.fn();
-		vi.stubGlobal('URL', { createObjectURL: vi.fn(), revokeObjectURL: revokeSpy } as unknown as typeof URL);
+		stubBlobUrl({ createObjectURL: vi.fn(), revokeObjectURL: revokeSpy });
 		vi.spyOn(library, 'isDownloaded').mockReturnValue(false);
 		const state = player as unknown as { prebufferedUid: string | null; prebufferedBlobUrl: string | null };
 		state.prebufferedUid = 'qq:A';
@@ -1990,10 +2002,10 @@ describe('player.prefetchNext — pre-resolve next track for gapless-ish play', 
 		}));
 		vi.stubGlobal('fetch', fetchMock);
 		const createObjSpy = vi.fn(() => 'blob:next-bytes');
-		vi.stubGlobal('URL', {
+		stubBlobUrl({
 			createObjectURL: createObjSpy,
 			revokeObjectURL: vi.fn()
-		} as unknown as typeof URL);
+		});
 		vi.spyOn(library, 'isDownloaded').mockReturnValue(false);
 		const state = player as unknown as { prebufferedUid: string | null; prebufferedBlobUrl: string | null };
 		state.prebufferedUid = null;
@@ -3261,10 +3273,10 @@ describe('player.checkSilentHole — mid-play silent hole on downloaded playback
 		mockLogAction.mockClear();
 		mockBlobGet.mockReset();
 		mockBlobGet.mockResolvedValue(new Blob(['bytes'], { type: 'audio/mpeg' }));
-		vi.stubGlobal('URL', {
+		stubBlobUrl({
 			createObjectURL: vi.fn(() => 'blob:redriven'),
 			revokeObjectURL: vi.fn()
-		} as unknown as typeof URL);
+		});
 		return { track, fake };
 	}
 
@@ -3728,7 +3740,7 @@ describe('player resilience — loop-guard + skip-on-failure (PLAY-07/08)', () =
 			uid === buf.uid ? new Blob(['audio-bytes']) : null
 		);
 		mockEnsure.mockRejectedValue(new Error('offline')); // any network resolve would die
-		vi.stubGlobal('URL', {
+		stubBlobUrl({
 			createObjectURL: () => 'blob:local-bytes',
 			revokeObjectURL: vi.fn()
 		});
@@ -5184,10 +5196,10 @@ describe('player.adoptDownloadedCurrent — hot-swap to a downloaded upgrade (qu
 		mockBlobGet.mockReset();
 		el = makeFakeAudio();
 		player.attach(el as unknown as HTMLAudioElement);
-		vi.stubGlobal('URL', {
+		stubBlobUrl({
 			createObjectURL: createObjSpy,
 			revokeObjectURL: revokeSpy
-		} as unknown as typeof URL);
+		});
 		createObjSpy.mockClear();
 		revokeSpy.mockClear();
 		library.downloads = [];
@@ -8865,7 +8877,7 @@ describe('player resilience — corrupt blob self-repair (31-D-12/D-14)', () => 
 	it('a PREBUFFER blob error never touches library state and never toasts', async () => {
 		const removeSpy = vi.spyOn(library, 'removeDownload').mockImplementation(() => {});
 		vi.spyOn(internals(), 'runFallback').mockResolvedValue(undefined);
-		vi.stubGlobal('URL', { createObjectURL: () => 'blob:x', revokeObjectURL: vi.fn() });
+		stubBlobUrl({ createObjectURL: () => 'blob:x', revokeObjectURL: vi.fn() });
 		const { el } = armErroredTrack('prebuffer-blob');
 		internals().prebufferedUid = 'netease:corrupt';
 		internals().prebufferedBlobUrl = 'blob:stale';
@@ -9526,7 +9538,7 @@ describe('player.play — offline-served enrichment (Phase 37, 37-D-01..07)', ()
 		settings.upnextMode = 'generated';
 		settings.upnextPerContext = { album: 'same-list' };
 		vi.stubGlobal('navigator', { onLine: true });
-		vi.stubGlobal('URL', { createObjectURL: () => 'blob:local-bytes', revokeObjectURL: vi.fn() });
+		stubBlobUrl({ createObjectURL: () => 'blob:local-bytes', revokeObjectURL: vi.fn() });
 		vi.spyOn(library, 'isDownloaded').mockReturnValue(true);
 		el = makeFakeAudio();
 		player.attach(el as unknown as HTMLAudioElement);
@@ -9736,7 +9748,7 @@ describe('player — the automatic lyric embed (quick-260919-3j1, F3)', () => {
 		player.upNextAnchorUid = null;
 		settings.upnextMode = 'generated';
 		vi.stubGlobal('navigator', { onLine: true });
-		vi.stubGlobal('URL', { createObjectURL: () => 'blob:local-bytes', revokeObjectURL: vi.fn() });
+		stubBlobUrl({ createObjectURL: () => 'blob:local-bytes', revokeObjectURL: vi.fn() });
 		vi.spyOn(library, 'isDownloaded').mockReturnValue(true);
 		library.downloads = [DL, { ...mk('kuwo', 'dev', 'Adele', 'Hello'), uid: deviceUid('77') }];
 		el = makeFakeAudio();
@@ -11400,5 +11412,26 @@ describe('TUBEHAUS CHAIN (e) — a downloaded copy beats every edge resolver tie
 		expect(streamResolves).toHaveLength(0);
 		expect(fetchSpy.mock.calls.some(([u]) => String(u).includes('/api/ytmusic/stream'))).toBe(false);
 		expect(String(el.src).startsWith('blob:')).toBe(true); // the local file, not a stream URL
+	});
+});
+
+describe('URL-STUB-GATE: a blob-URL stub keeps URL a real constructor', () => {
+	it('stubBlobUrl swaps only the blob statics — new URL / instanceof / undici Request still work', () => {
+		const create = vi.fn(() => 'blob:gate');
+		const Stubbed = stubBlobUrl({ createObjectURL: create, revokeObjectURL: vi.fn() });
+		expect(globalThis.URL).toBe(Stubbed);
+		expect(URL.createObjectURL(new Blob(['x']))).toBe('blob:gate');
+		expect(create).toHaveBeenCalledTimes(1);
+		const u = new URL('https://cdn.invalid/next.mp3');
+		expect(u.hostname).toBe('cdn.invalid');
+		expect(u instanceof URL).toBe(true);
+		// undici parses the request URL with the global URL: the exact path a stray fetch takes.
+		expect(() => new Request('https://cdn.invalid/next.mp3')).not.toThrow();
+	});
+
+	it('no test in this file stubs URL with a plain object (the "URL is not a constructor" flake)', () => {
+		const src = readFileSync(resolve(__dirname, 'player.svelte.test.ts'), 'utf8');
+		const plainObjectStub = new RegExp(String.raw`stubGlobal\(\s*['"]URL['"]\s*,\s*\{`);
+		expect(src).not.toMatch(plainObjectStub);
 	});
 });
