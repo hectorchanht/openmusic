@@ -105,6 +105,14 @@ describe('dictionaries', () => {
 		}
 	});
 
+	it('conv-556: settings.whyFree credits the AI co-builder in every locale (never sole credit)', () => {
+		// History has Claude Code co-authors (Dawn-App-Playbook §G "Credit from commit details"),
+		// so "built by one creator" with no AI beside it contradicts the commit record.
+		for (const lang of Object.keys(dicts) as Array<keyof typeof dicts>) {
+			expect(dicts[lang]['settings.whyFree'], `${lang}.settings.whyFree must name AI`).toMatch(/\bwith AI\b|與 ?AI/);
+		}
+	});
+
 	it('the Phase-19 keys are present in every locale', () => {
 		for (const lang of Object.keys(dicts) as Array<keyof typeof dicts>) {
 			for (const key of ['menu.autoplay', 'toast.autoplaying', 'menu.preparing'] as const) {
