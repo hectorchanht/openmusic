@@ -8,6 +8,7 @@
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { t } from '$lib/i18n';
 	import PageHeader from '$lib/components/PageHeader.svelte';
+	import BusyIcon from '$lib/components/BusyIcon.svelte';
 
 	/** Device-local upload token, namespaced like every other openmusic:<domain>:v<N> key. */
 	const DIAG_TOKEN_KEY = 'openmusic:diag:v1';
@@ -121,8 +122,8 @@
 <div class="actions">
 	<!-- Workstream H batch 4 (Dawn-Design §8): icon-only action rows — Copy / Upload /
 	     Trash2 carry the labels; words survive as aria-label + title. -->
-	<button class="item" aria-label={t('settings.activityCopy')} title={t('settings.activityCopy')} onclick={copyLog} use:tapBounce><Copy size={18} /></button>
-	<button class="item" aria-label={t('settings.activityUpload')} title={t('settings.activityUpload')} onclick={uploadLog} disabled={uploading} use:tapBounce><Upload size={18} /></button>
+	<button class="item" aria-label={t('settings.activityCopy')} title={t('settings.activityCopy')} onclick={copyLog /* design-lint: skip T28 — clipboard write: local and instant, no request; a flash confirms it */} use:tapBounce><Copy size={18} /></button>
+	<button class="item" aria-label={t('settings.activityUpload')} title={t('settings.activityUpload')} onclick={uploadLog} disabled={uploading} aria-busy={uploading || undefined} use:tapBounce><BusyIcon icon={Upload} busy={uploading} size={18} /></button>
 	<button class="item danger" aria-label={t('settings.activityClear')} title={t('settings.activityClear')} onclick={clearLog} use:tapBounce><Trash2 size={18} /></button>
 </div>
 
@@ -147,6 +148,7 @@
 	.actions { display: flex; gap: 8px; margin: 8px 0 12px; }
 	.item { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--color-surface-2); border: 1px solid var(--color-border); color: var(--color-text); padding: 12px; border-radius: 12px; font-size: 0.875rem; cursor: pointer; }
 	.item:hover { background: var(--color-surface); }
+	.item[aria-busy='true'] { cursor: progress; } /* T28: spinner in place, full colour */
 	.item.danger { color: var(--color-danger-text); }
 	.empty { color: var(--color-text-muted); font-size: 0.8125rem; text-align: center; margin: 32px 0; }
 	.log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; max-height: calc(100dvh - var(--tabbar-h) - 180px); overflow: auto; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 12px; }

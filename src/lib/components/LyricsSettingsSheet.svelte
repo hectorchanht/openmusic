@@ -177,6 +177,18 @@
 		candidates = list;
 		loading = false;
 	}
+	// design-lint T28 (conv-558): Retry keeps its place while the re-ask is out — disabled +
+	// spinner in place + bottom bar — instead of vanishing into the first-open wait spinner.
+	let retrying = $state(false);
+	async function retrySource() {
+		if (retrying) return;
+		retrying = true;
+		try {
+			await openSource();
+		} finally {
+			retrying = false;
+		}
+	}
 	function pickCandidate(lrc: string) {
 		if (!track?.uid) return;
 		pinLyrics(track.uid, lrc);
@@ -264,11 +276,11 @@
 		</div>
 
 		{#if level === 'source'}
-			{#if loading && !candidates.length}
+			{#if loading && !candidates.length && !retrying}
 				<div class="wait"><span class="row-spinner motion-always"></span></div>
 			{:else if !candidates.length}
 				<p class="none">{t('menu.lyricsPickerNone')}</p>
-				<MenuActionButton icon={Mic2} onclick={openSource}>{t('menu.lyricsRetry')}</MenuActionButton>
+				<MenuActionButton icon={Mic2} onclick={retrySource} busy={retrying}>{t('menu.lyricsRetry')}</MenuActionButton>
 			{:else}
 				{#each candidates as c (c.source)}
 					{@const current = c.lrc === pinnedLrc}
@@ -291,7 +303,7 @@
 			<MenuActionButton icon={Pencil} onclick={openEditor}>{t('menu.writeOwnLyrics')}</MenuActionButton>
 		{:else}
 			<h3 class="grp">{t('lyricsSettings.source')}</h3>
-			<button class="row" onclick={openSource} use:tapBounce>
+			<button class="row" onclick={openSource /* design-lint: skip T28 — navigation: opens the source level at once, whose list shows its own wait spinner */} use:tapBounce>
 				<span class="row-label">{t('menu.fixLyrics')}</span>
 				<span class="row-value">{hasPin ? t('lyricsSettings.yourVersion') : t('lyricsSettings.autoSource')}</span>
 				<ChevronRight size={16} />

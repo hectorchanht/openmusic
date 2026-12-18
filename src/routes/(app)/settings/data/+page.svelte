@@ -240,7 +240,7 @@
 		label={sweeping
 			? `${t('backup.stop')} (${sweepDone}/${missing?.length ?? 0})`
 			: t('backup.redownload', { n: missing?.length ?? 0 })}
-		onclick={redownloadMissing}
+		onclick={redownloadMissing /* design-lint: skip T28 — a long cancellable sweep: the row turns into Stop with a live n/N count, so it must stay tappable to cancel */}
 		disabled={!sweeping && (missing?.length ?? 0) === 0}
 	/>
 	<p class="hint">{t('backup.redownloadDesc')}</p>

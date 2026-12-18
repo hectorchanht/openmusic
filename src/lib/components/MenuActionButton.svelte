@@ -4,6 +4,7 @@
 <script lang="ts">
 	import type { Component } from 'svelte';
 	import { tapBounce } from '$lib/actions/tapBounce';
+	import BusyIcon from './BusyIcon.svelte';
 
 	interface Props {
 		/** Lucide icon component. */
@@ -12,6 +13,10 @@
 		onclick?: (e: MouseEvent) => void;
 		/** Disabled state. */
 		disabled?: boolean;
+		/** design-lint T28 (conv-558): the tap's async work is pending — the button is disabled,
+		    aria-busy, its icon swaps for the in-place spinner (label kept, full colour) and the
+		    indeterminate bar runs along its bottom edge (it is a full-width button). */
+		busy?: boolean;
 		/** Additional class. */
 		class?: string;
 		/** Workstream H batch 5 (Dawn-Design §8): accessible name for icon-only use —
@@ -21,25 +26,29 @@
 		children?: import('svelte').Snippet;
 	}
 
-	let { icon: Icon, onclick, disabled = false, class: klass = '', label, children }: Props = $props();
+	let { icon: Icon, onclick, disabled = false, busy = false, class: klass = '', label, children }: Props = $props();
 </script>
 
 <button
 	class="menu-action-btn {klass}"
 	class:icon-only={label && !children}
-	{disabled}
-	aria-disabled={disabled}
+	disabled={disabled || busy}
+	aria-disabled={disabled || busy}
+	aria-busy={busy || undefined}
 	aria-label={label}
 	title={label}
 	{onclick}
 	use:tapBounce
 >
-	{#if Icon}<Icon size={18} />{/if}
+	{#if Icon || busy}<BusyIcon icon={Icon} {busy} size={18} />{/if}
 	{#if children}<span class="label">{@render children?.()}</span>{/if}
+	{#if busy}<span class="busy-bar motion-always" aria-hidden="true"></span>{/if}
 </button>
 
 <style>
 	.menu-action-btn {
+		position: relative;
+		overflow: hidden;
 		display: flex;
 		align-items: center;
 		gap: 12px;
@@ -62,6 +71,11 @@
 	.menu-action-btn:disabled {
 		opacity: 0.4;
 		cursor: not-allowed;
+	}
+	/* T28: a busy button keeps its full colour — the spinner, not a grey-out, says "working". */
+	.menu-action-btn[aria-busy='true'] {
+		opacity: 1;
+		cursor: progress;
 	}
 	.menu-action-btn .label {
 		flex: 1;

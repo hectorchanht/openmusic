@@ -115,7 +115,7 @@
 			     anchor is a Button in href mode too (0.2.0+) — its WhatsApp brand
 			     green rides the .btn-wa-ax override, an identity colour like the
 			     app's other brand surfaces. -->
-			<Button variant="primary" size="lg" class="btn-ax" onclick={() => void copyFull()} data-testid="promo-copy">
+			<Button variant="primary" size="lg" class="btn-ax" onclick={() => void copyFull() /* design-lint: skip T28 — clipboard write: local and instant, no request; the icon flips to a check on success */} data-testid="promo-copy">
 				{#if copied === 'full'}<Check size={18} />{:else}<Copy size={18} />{/if}
 				{t('promo.copy')}
 			</Button>
@@ -139,14 +139,14 @@
 			<div class="short-row">
 				<p class="short-text">{shortText}</p>
 				<!-- Fleet step 7b: Astryx IconButton (was the hand-rolled .icon-btn). -->
-				<IconButton label={t('promo.copy')} onclick={() => void copyShort()}>
+				<IconButton label={t('promo.copy')} onclick={() => void copyShort() /* design-lint: skip T28 — clipboard write: local and instant, no request; the icon flips to a check on success */}>
 					{#if copied === 'short'}<Check size={18} />{:else}<Copy size={18} />{/if}
 				</IconButton>
 			</div>
 		{/if}
 
 		{#if promoShare.track}
-			<Button variant="ghost" size="lg" class="btn-ax btn-ghost-ax" onclick={() => void copyLink()}>
+			<Button variant="ghost" size="lg" class="btn-ax btn-ghost-ax" onclick={() => void copyLink() /* design-lint: skip T28 — clipboard write: local and instant, no request; the icon flips to a check on success */}>
 				<Link size={18} />
 				{t('promo.copyLink')}
 			</Button>
