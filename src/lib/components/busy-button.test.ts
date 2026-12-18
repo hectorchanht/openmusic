@@ -32,7 +32,8 @@ describe('T28 busy primitives render disabled + spinner in place', () => {
 		const html = render(MenuActionButton, {
 			props: { icon: Mic2, busy: true, children: textSnippet('Retry') }
 		}).body;
-		expect(html).toMatch(/<button[^>]*\bdisabled\b/);
+		// native `disabled` (not just aria-disabled): `\s` before it rules out `aria-disabled`.
+		expect(html).toMatch(/<button[^>]*\sdisabled(?:=""|\s|>)/);
 		expect(html).toMatch(/aria-busy="true"/);
 		expect(html).toContain('data-busy-icon');
 		expect(html).toContain('busy-bar');
