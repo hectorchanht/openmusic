@@ -17,7 +17,9 @@
 //
 // Run:  node scripts/yt-doctor.mjs [--tubehaus http://100.67.23.125:3010] [--config path.json]
 //       [--origin https://openmusic.lol] [--todos ~/agent-board/.planning/todos/pending]
-//       [--no-ticket] [--json out.json] [--samples id,id,id] [--skip visionos,tubehaus]
+//       [--no-ticket] [--json out.json] [--samples id,id,id] [--skip visionos,tubehaus] [--settle-ms 90000]
+// A dead visionos leg is re-probed once after --settle-ms (default SETTLE_MS) before it counts: googlevideo
+// refuses this host in bursts that outlast the per-sample 3 s retry (YELLOW 2026-12-19).
 // Exit: 0 green · 1 yellow · 2 red.
 // Scheduled daily: the full leg-by-leg run on Mac32 (~/Library/LaunchAgents/lol.openmusic.yt-doctor.plist,
 // files board tickets) + the production-chain legs in CI (.github/workflows/yt-doctor.yml).
@@ -25,7 +27,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { classify, ticketMarkdown, ticketTarget } from '../src/lib/services/yt-doctor.ts';
+import { classify, needsSettle, settleLeg, SETTLE_MS, ticketMarkdown, ticketTarget } from '../src/lib/services/yt-doctor.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const arg = (name, dflt) => {
@@ -249,7 +251,14 @@ const legs = await Promise.all([
 	SKIP.has('tubehaus') ? skipped('tubehaus') : legTubehaus(),
 	SKIP.has('edge') ? skipped('edge') : legEdge()
 ]);
-const verdict = classify(legs);
+let verdict = classify(legs);
+if (needsSettle(verdict)) {
+	const waitMs = Number(arg('settle-ms', SETTLE_MS));
+	await new Promise((r) => setTimeout(r, waitMs));
+	const i = legs.findIndex((l) => l.leg === 'visionos');
+	legs[i] = settleLeg(legs[i], await legVisionos(), waitMs);
+	verdict = classify(legs);
+}
 const repair = verdict.states.visionos === 'dead' ? await repairProbe() : null;
 const report = { at, config: CONFIG, verdict, legs, repair };
 

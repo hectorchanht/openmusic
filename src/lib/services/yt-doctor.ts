@@ -88,6 +88,36 @@ export function classify(legs: LegResult[]): DoctorVerdict {
 	return { level, states, dead, flaky, headline };
 }
 
+/** How long the doctor waits before re-probing a dead visionos leg. googlevideo refuses this
+ *  host's IP in bursts that outlast the 3 s per-sample retry (YELLOW 2026-12-19: 3/3 × 403, a
+ *  re-run 60 s later GREEN, the next one dead again), so one leg-wide re-probe after a settle
+ *  window separates a burst from a real death — the `for:` duration of an SRE alert rule. */
+export const SETTLE_MS = 90_000;
+
+/** A dead visionos leg is re-probed once after SETTLE_MS before it counts (and before the repair
+ *  probe may propose another row: a burst also fails the repair's try of the current row). */
+export function needsSettle(verdict: DoctorVerdict): boolean {
+	return verdict.states.visionos === 'dead';
+}
+
+/** Fold the settle re-probe into the leg. The re-probe decides each sample, but the first run's
+ *  error is kept on every sample (via / error text), so a burst is recorded, never silent. */
+export function settleLeg(first: LegResult, again: LegResult, waitedMs: number): LegResult {
+	const secs = Math.round(waitedMs / 1000);
+	const samples = again.samples.map((s, i) => {
+		const before = first.samples.find((f) => f.videoId === s.videoId) ?? first.samples[i];
+		const was = before && !before.ok ? before.error ?? 'fail' : null;
+		if (!was) return s;
+		return s.ok
+			? { ...s, via: `${s.via ?? '?'} (settled ${secs}s; 1st: ${was})` }
+			: { ...s, error: `${s.error ?? 'fail'} (and ${secs}s before: ${was})` };
+	});
+	const note = [again.note ?? first.note, `re-probed after a ${secs}s settle: 1st run ${first.samples.filter((s) => !s.ok).length}/${first.samples.length} FAIL`]
+		.filter(Boolean)
+		.join('; ');
+	return { ...again, samples, note };
+}
+
 export interface RepairProposal {
 	/** The config-table row that streamed in the repair probe, or null when none did. */
 	row: Record<string, unknown> | null;

@@ -2,7 +2,7 @@
 // (yellow) must read apart; a green total over a dead leg is never green.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { classify, legState, ticketMarkdown, ticketTarget, type LegResult } from './yt-doctor';
+import { classify, legState, needsSettle, settleLeg, SETTLE_MS, ticketMarkdown, ticketTarget, type LegResult } from './yt-doctor';
 import { PLAYER_URL, SEARCH_URL, WEB_REMIX_KEY } from '$lib/proxy/ytmusic-innertube';
 
 const ok = (videoId = 'v1') => ({ videoId, ok: true, bytes: 2_097_152 });
@@ -172,6 +172,45 @@ describe('yt-doctor ticket — edge egress 403 is the same TubeHaus gate (RED 20
 		legs[3].samples[2] = { ...ok('c'), via: 'visionos' };
 		legs[2] = leg('tubehaus', [fail('a', 'HTTP 500')]);
 		expect(ticketTarget(classify(legs), legs, '2026-12-17').column).toBe('pending');
+	});
+});
+
+describe('yt-doctor settle re-probe — a googlevideo burst is not a dead leg (YELLOW 2026-12-19)', () => {
+	const burst = 'googlevideo HTTP 403 (and 1st: googlevideo HTTP 403)';
+	const first = leg('visionos', [fail('a', burst), fail('b', burst), fail('c', burst)]);
+
+	it('a dead visionos leg is re-probed before it counts; a live one is not', () => {
+		expect(needsSettle(classify([first, leg('tubehaus', [ok()])]))).toBe(true);
+		expect(needsSettle(classify([leg('visionos', [ok()]), leg('tubehaus', [ok()])]))).toBe(false);
+		expect(SETTLE_MS).toBeGreaterThanOrEqual(60_000);
+	});
+
+	it('re-probe streams → leg ok, GREEN, and the burst stays on record per sample and in the note', () => {
+		const settled = settleLeg(first, leg('visionos', [ok('a'), ok('b'), ok('c')]), SETTLE_MS);
+		expect(legState(settled)).toBe('ok');
+		expect(classify([settled, leg('tubehaus', [ok()])]).level).toBe('green');
+		for (const s of settled.samples) expect(s.via).toMatch(/settled 90s; 1st: googlevideo HTTP 403/);
+		expect(settled.note).toMatch(/1st run 3\/3 FAIL/);
+	});
+
+	it('re-probe still fails → still dead, YELLOW, both errors quoted (no silent breakage)', () => {
+		const settled = settleLeg(first, leg('visionos', [fail('a', 'player HTTP 404'), fail('b', 'player HTTP 404'), fail('c', 'player HTTP 404')]), SETTLE_MS);
+		expect(legState(settled)).toBe('dead');
+		expect(classify([settled, leg('tubehaus', [ok()])]).level).toBe('yellow');
+		expect(settled.samples[0].error).toMatch(/player HTTP 404 \(and 90s before: googlevideo HTTP 403/);
+	});
+
+	it('the live script settles the visionos leg before classifying for the repair probe', () => {
+		const src = readFileSync(new URL('../../../scripts/yt-doctor.mjs', import.meta.url), 'utf8');
+		const settle = src.indexOf('settleLeg(legs[i], await legVisionos()');
+		expect(settle).toBeGreaterThan(0);
+		expect(src.indexOf('await repairProbe()')).toBeGreaterThan(settle);
+	});
+
+	it('partial recovery → flaky, still YELLOW', () => {
+		const settled = settleLeg(first, leg('visionos', [ok('a'), fail('b', 'googlevideo HTTP 403'), ok('c')]), SETTLE_MS);
+		expect(legState(settled)).toBe('flaky');
+		expect(classify([settled, leg('tubehaus', [ok()])]).level).toBe('yellow');
 	});
 });
 
