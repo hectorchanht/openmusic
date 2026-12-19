@@ -72,8 +72,7 @@
     "field": "source",
     "required": true,
     "keyPrefix": "uid",
-    "sep": ":",
-    "default": "netease"
+    "sep": ":"
    },
    "platforms": [
     "netease",
@@ -95,7 +94,7 @@
     "device"
    ],
    "ingested": true,
-   "_note": "player-persist.ts reshape() files a restored track with no source under 'netease' — a soft source (PS2), follow-up openmusic-player-restore-source-default-2026-12-19"
+   "_note": "player-persist.ts reshape() takes a missing source from the uid prefix and drops a track with neither (PS2 fixed, openmusic-player-restore-source-default-2026-12-19)"
   },
   {
    "kind": "localStorage",
