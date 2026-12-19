@@ -1,0 +1,812 @@
+{
+ "_doc": "Declared client/edge stores for the platform-separation gate (agent-board tools/platform-separation, canon Dawn-App-Playbook §A 'Platform data stays separated'). The gate finds every localStorage/IndexedDB/KV store in shipped code and checks it against this list both ways: an undeclared store or a declaration whose store is gone turns the openmusic surface red. Verdict per store: ok <why> (no platform records), single=<platform>, or source (field and/or uid prefix `<source>:<songid>`). Run: node ~/agent-board/tools/platform-separation/gate.js check . Dawn shared-layer stores (dawn-analytics, sponsored strip) are declared once in agent-board tools/platform-separation/shared-stores.json, not here.",
+ "stores": [
+  {
+   "kind": "localStorage",
+   "name": "openmusic:history:v1",
+   "file": "src/lib/stores/history.svelte.ts",
+   "source": {
+    "field": "source",
+    "required": true,
+    "keyPrefix": "uid",
+    "sep": ":"
+   },
+   "platforms": [
+    "netease",
+    "gdnetease",
+    "qq",
+    "kuwo",
+    "suyin",
+    "joox",
+    "kugou",
+    "migu",
+    "fivesing",
+    "jamendo",
+    "audius",
+    "archive",
+    "bilibili",
+    "ccmixter",
+    "bandcamp",
+    "ytmusic",
+    "device"
+   ],
+   "ingested": true
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:library:v1",
+   "file": "src/lib/stores/library.svelte.ts",
+   "source": {
+    "field": "source",
+    "required": true,
+    "keyPrefix": "uid",
+    "sep": ":"
+   },
+   "platforms": [
+    "netease",
+    "gdnetease",
+    "qq",
+    "kuwo",
+    "suyin",
+    "joox",
+    "kugou",
+    "migu",
+    "fivesing",
+    "jamendo",
+    "audius",
+    "archive",
+    "bilibili",
+    "ccmixter",
+    "bandcamp",
+    "ytmusic",
+    "device"
+   ],
+   "ingested": true,
+   "_note": "liked/playlists/downloads are Track[] (source mandatory); favArtists is a platform-free artist-name list; unavailable/deleted are uid lists"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:player:v1",
+   "file": "src/lib/stores/player.svelte.ts",
+   "source": {
+    "field": "source",
+    "required": true,
+    "keyPrefix": "uid",
+    "sep": ":",
+    "default": "netease"
+   },
+   "platforms": [
+    "netease",
+    "gdnetease",
+    "qq",
+    "kuwo",
+    "suyin",
+    "joox",
+    "kugou",
+    "migu",
+    "fivesing",
+    "jamendo",
+    "audius",
+    "archive",
+    "bilibili",
+    "ccmixter",
+    "bandcamp",
+    "ytmusic",
+    "device"
+   ],
+   "ingested": true,
+   "_note": "player-persist.ts reshape() files a restored track with no source under 'netease' — a soft source (PS2), follow-up openmusic-player-restore-source-default-2026-12-19"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:carbuffer:v1",
+   "file": "src/lib/stores/player.svelte.ts",
+   "source": {
+    "field": "source",
+    "required": true,
+    "keyPrefix": "uid",
+    "sep": ":"
+   },
+   "platforms": [
+    "netease",
+    "gdnetease",
+    "qq",
+    "kuwo",
+    "suyin",
+    "joox",
+    "kugou",
+    "migu",
+    "fivesing",
+    "jamendo",
+    "audius",
+    "archive",
+    "bilibili",
+    "ccmixter",
+    "bandcamp",
+    "ytmusic",
+    "device"
+   ],
+   "_note": "{track: Track, at, sec}[]"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:sync-review:v1",
+   "file": "src/lib/services/sync.ts",
+   "source": {
+    "field": "source",
+    "required": true,
+    "keyPrefix": "uid",
+    "sep": ":"
+   },
+   "platforms": [
+    "netease",
+    "gdnetease",
+    "qq",
+    "kuwo",
+    "suyin",
+    "joox",
+    "kugou",
+    "migu",
+    "fivesing",
+    "jamendo",
+    "audius",
+    "archive",
+    "bilibili",
+    "ccmixter",
+    "bandcamp",
+    "ytmusic",
+    "device"
+   ],
+   "derivedFrom": "openmusic:library:v1",
+   "_note": "stash of the remote backup envelope (library, history, player)"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:books:progress",
+   "file": "src/lib/stores/books.svelte.ts",
+   "source": {
+    "field": "source",
+    "required": true,
+    "keyPrefix": "uid",
+    "sep": ":"
+   },
+   "platforms": [
+    "netease",
+    "gdnetease",
+    "qq",
+    "kuwo",
+    "suyin",
+    "joox",
+    "kugou",
+    "migu",
+    "fivesing",
+    "jamendo",
+    "audius",
+    "archive",
+    "bilibili",
+    "ccmixter",
+    "bandcamp",
+    "ytmusic",
+    "device"
+   ],
+   "derivedFrom": "openmusic:history:v1",
+   "_note": "one row per series; entry is a HistoryEntry with source"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:top-picks:v3",
+   "file": "src/routes/(app)/+page.svelte",
+   "source": {
+    "field": "source",
+    "required": true,
+    "keyPrefix": "uid",
+    "sep": ":"
+   },
+   "platforms": [
+    "netease",
+    "gdnetease",
+    "qq",
+    "kuwo",
+    "suyin",
+    "joox",
+    "kugou",
+    "migu",
+    "fivesing",
+    "jamendo",
+    "audius",
+    "archive",
+    "bilibili",
+    "ccmixter",
+    "bandcamp",
+    "ytmusic",
+    "device"
+   ],
+   "_note": "chart metadata (Last.fm/Deezer, no platform tracks) + fallback Track[] with source"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:audio-url-cache:v1",
+   "file": "src/lib/services/audio-url-cache.ts",
+   "source": {
+    "keyPrefix": "uid",
+    "sep": ":"
+   },
+   "platforms": [
+    "netease",
+    "gdnetease",
+    "qq",
+    "kuwo",
+    "suyin",
+    "joox",
+    "kugou",
+    "migu",
+    "fivesing",
+    "jamendo",
+    "audius",
+    "archive",
+    "bilibili",
+    "ccmixter",
+    "bandcamp",
+    "ytmusic",
+    "device"
+   ],
+   "_note": "key `${uid}|${quality}`"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:retag-pending:v1",
+   "file": "src/lib/services/blob-store.ts",
+   "source": {
+    "keyPrefix": "uid",
+    "sep": ":"
+   },
+   "platforms": [
+    "netease",
+    "gdnetease",
+    "qq",
+    "kuwo",
+    "suyin",
+    "joox",
+    "kugou",
+    "migu",
+    "fivesing",
+    "jamendo",
+    "audius",
+    "archive",
+    "bilibili",
+    "ccmixter",
+    "bandcamp",
+    "ytmusic",
+    "device"
+   ]
+  },
+  {
+   "kind": "indexeddb",
+   "name": "openmusic-blobs/tracks",
+   "file": "src/lib/services/blob-store.ts",
+   "source": {
+    "keyPrefix": "uid",
+    "sep": ":"
+   },
+   "platforms": [
+    "netease",
+    "gdnetease",
+    "qq",
+    "kuwo",
+    "suyin",
+    "joox",
+    "kugou",
+    "migu",
+    "fivesing",
+    "jamendo",
+    "audius",
+    "archive",
+    "bilibili",
+    "ccmixter",
+    "bandcamp",
+    "ytmusic",
+    "device"
+   ],
+   "_note": "opaque audio Blob per uid"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic-blob-dir:*",
+   "file": "src/lib/services/blob-store.ts",
+   "source": {
+    "keyPrefix": "uid",
+    "sep": ":"
+   },
+   "platforms": [
+    "netease",
+    "gdnetease",
+    "qq",
+    "kuwo",
+    "suyin",
+    "joox",
+    "kugou",
+    "migu",
+    "fivesing",
+    "jamendo",
+    "audius",
+    "archive",
+    "bilibili",
+    "ccmixter",
+    "bandcamp",
+    "ytmusic",
+    "device"
+   ],
+   "_note": "native download location per uid; the uid is the key suffix"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic-blob-name:*",
+   "file": "src/lib/services/blob-store.ts",
+   "source": {
+    "keyPrefix": "uid",
+    "sep": ":"
+   },
+   "platforms": [
+    "netease",
+    "gdnetease",
+    "qq",
+    "kuwo",
+    "suyin",
+    "joox",
+    "kugou",
+    "migu",
+    "fivesing",
+    "jamendo",
+    "audius",
+    "archive",
+    "bilibili",
+    "ccmixter",
+    "bandcamp",
+    "ytmusic",
+    "device"
+   ],
+   "_note": "native download file name per uid"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic-blob-uri:*",
+   "file": "src/lib/services/blob-store.ts",
+   "source": {
+    "keyPrefix": "uid",
+    "sep": ":"
+   },
+   "platforms": [
+    "netease",
+    "gdnetease",
+    "qq",
+    "kuwo",
+    "suyin",
+    "joox",
+    "kugou",
+    "migu",
+    "fivesing",
+    "jamendo",
+    "audius",
+    "archive",
+    "bilibili",
+    "ccmixter",
+    "bandcamp",
+    "ytmusic",
+    "device"
+   ],
+   "_note": "public Music/ content URI per uid"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:furigana-pins:v1",
+   "file": "src/lib/services/furigana-pins.ts",
+   "source": {
+    "keyPrefix": "uid",
+    "sep": ":"
+   },
+   "platforms": [
+    "netease",
+    "gdnetease",
+    "qq",
+    "kuwo",
+    "suyin",
+    "joox",
+    "kugou",
+    "migu",
+    "fivesing",
+    "jamendo",
+    "audius",
+    "archive",
+    "bilibili",
+    "ccmixter",
+    "bandcamp",
+    "ytmusic",
+    "device"
+   ]
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:lyric-pins:v1",
+   "file": "src/lib/services/lyric-pins.ts",
+   "source": {
+    "keyPrefix": "uid",
+    "sep": ":"
+   },
+   "platforms": [
+    "netease",
+    "gdnetease",
+    "qq",
+    "kuwo",
+    "suyin",
+    "joox",
+    "kugou",
+    "migu",
+    "fivesing",
+    "jamendo",
+    "audius",
+    "archive",
+    "bilibili",
+    "ccmixter",
+    "bandcamp",
+    "ytmusic",
+    "device"
+   ]
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:lyric-offset:v1",
+   "file": "src/lib/stores/lyric-offset.svelte.ts",
+   "source": {
+    "keyPrefix": "uid",
+    "sep": ":"
+   },
+   "platforms": [
+    "netease",
+    "gdnetease",
+    "qq",
+    "kuwo",
+    "suyin",
+    "joox",
+    "kugou",
+    "migu",
+    "fivesing",
+    "jamendo",
+    "audius",
+    "archive",
+    "bilibili",
+    "ccmixter",
+    "bandcamp",
+    "ytmusic",
+    "device"
+   ]
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:import-exclusions:v1",
+   "file": "src/lib/services/import-exclusions.ts",
+   "source": {
+    "keyPrefix": "uid",
+    "sep": ":"
+   },
+   "platforms": [
+    "netease",
+    "gdnetease",
+    "qq",
+    "kuwo",
+    "suyin",
+    "joox",
+    "kugou",
+    "migu",
+    "fivesing",
+    "jamendo",
+    "audius",
+    "archive",
+    "bilibili",
+    "ccmixter",
+    "bandcamp",
+    "ytmusic",
+    "device"
+   ]
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:retag-queue:v1",
+   "file": "src/lib/stores/retag-queue.svelte.ts",
+   "source": {
+    "keyPrefix": "uid",
+    "sep": ":"
+   },
+   "platforms": [
+    "netease",
+    "gdnetease",
+    "qq",
+    "kuwo",
+    "suyin",
+    "joox",
+    "kugou",
+    "migu",
+    "fivesing",
+    "jamendo",
+    "audius",
+    "archive",
+    "bilibili",
+    "ccmixter",
+    "bandcamp",
+    "ytmusic",
+    "device"
+   ],
+   "derivedFrom": "openmusic:library:v1"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:home-library:v1",
+   "file": "src/routes/(app)/+page.svelte",
+   "source": {
+    "keyPrefix": "uid",
+    "sep": ":"
+   },
+   "platforms": [
+    "netease",
+    "gdnetease",
+    "qq",
+    "kuwo",
+    "suyin",
+    "joox",
+    "kugou",
+    "migu",
+    "fivesing",
+    "jamendo",
+    "audius",
+    "archive",
+    "bilibili",
+    "ccmixter",
+    "bandcamp",
+    "ytmusic",
+    "device"
+   ],
+   "derivedFrom": "openmusic:library:v1",
+   "_note": "uid lists per shelf + favArtists names"
+  },
+  {
+   "kind": "localStorage",
+   "name": "om-video-known-v1",
+   "file": "src/lib/services/video-availability.svelte.ts",
+   "single": "ytmusic"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:fans-chart:v1",
+   "file": "src/lib/services/fans-chart.ts",
+   "single": "deezer"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:track-records:v1",
+   "ok": "ManyToCanon golden record: joins platforms on purpose, keeps instance uids + per-candidate source"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:artist-records:v1",
+   "ok": "ManyToCanon golden artist record: name/image candidates with provenance, no per-platform rows"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:artist-aliases:v1",
+   "ok": "alias spelling -> canonical artist name map, name text only"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:name-rescue:v1",
+   "ok": "zh name per canonical (artist,title) key, used only as search-query text"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:boost-chart-seen:v1",
+   "ok": "last-seen rank per cross-platform chart row (UI movement badge); per-source counts stay server-side"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:books-shelf:*:v1",
+   "ok": "display shelf of series tiles (name/cover) per genre; plays resolve per uid"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:cover-cache:v1",
+   "ok": "cover URL cache keyed by song key / artist / uid; URLs, not platform records"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:cover-pins:v1",
+   "ok": "user-pinned cover URL per song key"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:lyrics-tr:*:*:*",
+   "ok": "translated lyric batch cache keyed by a content hash, text only"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:line-tr:*:*:*",
+   "ok": "translated lyric line cache, text only"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:name-tr:*:*",
+   "ok": "translated artist/title name cache, text only"
+  },
+  {
+   "kind": "kv",
+   "name": "TRANSLATE_CACHE",
+   "ok": "translated lyric text keyed by a content hash; no uid or source"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:action-log:v1",
+   "ok": "diagnostic event ring buffer, not records"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:action-pipeline:v1",
+   "ok": "transient job queue; payload replayed then dropped"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:comment-drafts:v1",
+   "ok": "the user's own comment text"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:comment-name:v1",
+   "ok": "the user's display name"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:input-drafts:v1",
+   "ok": "the user's typed text per input surface"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:search-history:v1",
+   "ok": "the user's search query strings"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:settings:v1",
+   "ok": "user preferences"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:volume:v1",
+   "ok": "volume and mute preference"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:import-rules:v1",
+   "ok": "device-import filename parsing rules"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:library:tab",
+   "ok": "active library tab, UI state"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:tv-optout:v1",
+   "ok": "TV mode opt-out flag"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:share:v1",
+   "ok": "sender name for shares"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:songbeat:v1",
+   "ok": "rhythm game settings"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:songbeat:mode:v1",
+   "ok": "rhythm game mode preference"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:tapalong:v1",
+   "ok": "tap-along instrument settings"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:recent-emails:v1",
+   "ok": "email addresses the user typed"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:auth-token:v1",
+   "ok": "auth token"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:analytics-read-token:v1",
+   "ok": "analytics read token"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:diag:v1",
+   "ok": "diagnostics upload token"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:boost-device:v1",
+   "ok": "device id for boost rate limiting"
+  },
+  {
+   "kind": "localStorage",
+   "name": "posthog_first_open_seen",
+   "ok": "analytics first-open flag"
+  },
+  {
+   "kind": "json",
+   "name": "src/lib/eval/lyric-rank-pools/qinghuaci.json",
+   "source": {
+    "field": "source",
+    "required": true,
+    "keyPrefix": "uid",
+    "sep": ":"
+   },
+   "platforms": [
+    "netease",
+    "gdnetease",
+    "qq",
+    "kuwo",
+    "suyin",
+    "joox",
+    "kugou",
+    "migu",
+    "fivesing",
+    "jamendo",
+    "audius",
+    "archive",
+    "bilibili",
+    "ccmixter",
+    "bandcamp",
+    "ytmusic",
+    "device"
+   ],
+   "sample": "src/lib/eval/lyric-rank-pools/qinghuaci.json",
+   "rowsAt": "pool",
+   "_note": "captured live search pool, 6 platforms"
+  },
+  {
+   "kind": "json",
+   "name": "src/lib/eval/lyric-rank-pools/muwen.json",
+   "source": {
+    "field": "source",
+    "required": true,
+    "keyPrefix": "uid",
+    "sep": ":"
+   },
+   "platforms": [
+    "netease",
+    "gdnetease",
+    "qq",
+    "kuwo",
+    "suyin",
+    "joox",
+    "kugou",
+    "migu",
+    "fivesing",
+    "jamendo",
+    "audius",
+    "archive",
+    "bilibili",
+    "ccmixter",
+    "bandcamp",
+    "ytmusic",
+    "device"
+   ],
+   "sample": "src/lib/eval/lyric-rank-pools/muwen.json",
+   "rowsAt": "pool",
+   "_note": "captured live search pool, 5 platforms"
+  }
+ ]
+}
