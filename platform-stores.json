@@ -621,17 +621,17 @@
   },
   {
    "kind": "localStorage",
-   "name": "openmusic:lyrics-tr:*:*:*",
+   "name": "openmusic:lyrics-tr:v3:*:*",
    "ok": "translated lyric batch cache keyed by a content hash, text only"
   },
   {
    "kind": "localStorage",
-   "name": "openmusic:line-tr:*:*:*",
+   "name": "openmusic:line-tr:v3:*:*",
    "ok": "translated lyric line cache, text only"
   },
   {
    "kind": "localStorage",
-   "name": "openmusic:name-tr:*:*",
+   "name": "openmusic:name-tr:v2:*",
    "ok": "translated artist/title name cache, text only"
   },
   {
