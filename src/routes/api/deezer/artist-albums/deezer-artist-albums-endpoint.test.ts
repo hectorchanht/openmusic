@@ -97,7 +97,7 @@ describe('GET /api/deezer/artist-albums — reshape', () => {
 		]);
 		const res = await call('Coldplay');
 		expect(res.headers.get('access-control-allow-origin')).toBe(ORIGIN);
-		const { data } = await res.json();
+		const { data } = (await res.json()) as { data: Array<{ id: number }> };
 		expect(data).toEqual([
 			{ id: 1001, title: 'A1', nb_tracks: 10, cover: COVER, release_date: '2020-01-01', record_type: 'album' },
 			{ id: null, title: '', nb_tracks: 0, cover: null, release_date: null, record_type: null },
@@ -118,7 +118,7 @@ describe('GET /api/deezer/artist-albums — paging', () => {
 	it('pages until a short page (50 + 50 + 7 = 107 albums, 3 album calls)', async () => {
 		const full = (off: number) => ({ data: Array.from({ length: 50 }, (_, i) => album(off + i)) });
 		const f = stubDeezer([full(0), full(50), { data: Array.from({ length: 7 }, (_, i) => album(100 + i)) }]);
-		const { data } = await (await call('Coldplay')).json();
+		const { data } = (await (await call('Coldplay')).json()) as { data: Array<{ id: number }> };
 		expect(data).toHaveLength(107);
 		expect(f.mock.calls.filter((c) => String(c[0]).includes('/albums')).length).toBe(3);
 	});
@@ -126,7 +126,7 @@ describe('GET /api/deezer/artist-albums — paging', () => {
 	it('stops at the 3-page cap even when every page is full', async () => {
 		const full = (off: number) => ({ data: Array.from({ length: 50 }, (_, i) => album(off + i)) });
 		const f = stubDeezer([full(0), full(50), full(100), full(150)]);
-		const { data } = await (await call('Coldplay')).json();
+		const { data } = (await (await call('Coldplay')).json()) as { data: Array<{ id: number }> };
 		expect(data).toHaveLength(150);
 		expect(f.mock.calls.filter((c) => String(c[0]).includes('/albums')).length).toBe(3);
 	});
@@ -134,7 +134,7 @@ describe('GET /api/deezer/artist-albums — paging', () => {
 	it('a failure on page 2 keeps page 1', async () => {
 		const full = { data: Array.from({ length: 50 }, (_, i) => album(i)) };
 		stubDeezer([full, () => json({ error: { code: 4, message: 'Quota limit exceeded' } })]);
-		const { data } = await (await call('Coldplay')).json();
+		const { data } = (await (await call('Coldplay')).json()) as { data: Array<{ id: number }> };
 		expect(data).toHaveLength(50);
 	});
 });
@@ -181,7 +181,7 @@ describe('GET /api/deezer/artist-albums — edge cache', () => {
 		const hit = await call('Coldplay');
 		expect(f).not.toHaveBeenCalled();
 		expect(hit.headers.get('access-control-allow-origin')).toBe(ORIGIN);
-		expect((await hit.json()).data[0].id).toBe(1001);
+		expect(((await hit.json()) as { data: Array<{ id: number }> }).data[0].id).toBe(1001);
 	});
 
 	it('the cache key is the own-origin request URL, never api.deezer.com', async () => {

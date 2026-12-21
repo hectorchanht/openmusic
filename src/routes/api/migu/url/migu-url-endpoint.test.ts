@@ -112,7 +112,7 @@ describe('GET /api/migu/url — leg chain', () => {
 			},
 			pc: () => json({ code: '000000', data: { url: 'https://freetyst.nf.migu.cn/pc.mp3' } })
 		});
-		const body = await (await call({ contentId: CID, copyrightId: CPID })).json();
+		const body = (await (await call({ contentId: CID, copyrightId: CPID })).json()) as { url: string };
 		expect(body.url).toBe('https://freetyst.nf.migu.cn/pc.mp3');
 	});
 

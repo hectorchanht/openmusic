@@ -121,7 +121,7 @@ describe('GET /api/kugou/url — leg 2 (privilege → tracker)', () => {
 			h === GOOD_HI ? json({ errcode: 0, url: ['https://tr.kugou.com/hi.flac'], bitRate: 320, extName: 'flac' }) : json({ errcode: 20028 })
 		);
 		const res = await call({ hash: HASH });
-		const body = await res.json();
+		const body = (await res.json()) as { url: string; bitRate?: number };
 		expect(body.url).toBe('https://tr.kugou.com/hi.flac');
 		expect(body.bitRate).toBe(320);
 		const tracker = f.mock.calls.map((c) => String(c[0])).filter((u) => u.includes('trackercdn'));
@@ -137,13 +137,13 @@ describe('GET /api/kugou/url — leg 2 (privilege → tracker)', () => {
 			if (h === GOOD_HI) throw new Error('timeout');
 			return json({ url: 'https://tr.kugou.com/lo.mp3', bitRate: 128 });
 		});
-		const body = await (await call({ hash: HASH })).json();
+		const body = (await (await call({ hash: HASH })).json()) as { url: string; bitRate?: number };
 		expect(body.url).toBe('https://tr.kugou.com/lo.mp3');
 	});
 
 	it('leg 1 rate-limit (errcode 1002) falls through to leg 2', async () => {
 		leg2Stub(() => json({ url: 'https://tr.kugou.com/x.mp3' }), { errcode: 1002, url: 'https://ignored.example/x.mp3' });
-		const body = await (await call({ hash: HASH })).json();
+		const body = (await (await call({ hash: HASH })).json()) as { url: string; bitRate?: number };
 		expect(body.url).toBe('https://tr.kugou.com/x.mp3');
 	});
 
