@@ -27,7 +27,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { classify, needsSettle, settleLeg, SETTLE_MS, ticketMarkdown, ticketTarget } from '../src/lib/services/yt-doctor.ts';
+import { execFileSync } from 'node:child_process';
+import { classify, diagnoseTubehausDown, needsSettle, settleLeg, SETTLE_MS, ticketMarkdown, ticketTarget } from '../src/lib/services/yt-doctor.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const arg = (name, dflt) => {
@@ -137,6 +138,38 @@ async function legVisionos() {
 	return { leg: 'visionos', probed: true, samples, note: `client ${TABLE.player.clientName} ${TABLE.player.clientVersion} from ${path.basename(CONFIG)}` };
 }
 
+// When TubeHaus runs on THIS host, look at it from the host side: who listens on its port, does that
+// binary still exist, and does macOS' firewall list it (YELLOW 2026-12-21: a Homebrew Python upgrade
+// left a firewall-dropped server and the ticket said only `fetch failed`). Best-effort, macOS only:
+// any probe that fails just leaves that fact out. Pure verdict: diagnoseTubehausDown in yt-doctor.ts.
+function tubehausHostFacts() {
+	let u;
+	try {
+		u = new URL(TUBEHAUS);
+	} catch {
+		return null;
+	}
+	const local = Object.values(os.networkInterfaces()).flat().some((a) => a?.address === u.hostname) || ['localhost', '127.0.0.1'].includes(u.hostname);
+	if (!local || process.platform !== 'darwin') return null;
+	const port = Number(u.port || (u.protocol === 'https:' ? 443 : 80));
+	const run = (cmd, args) => {
+		try {
+			return execFileSync(cmd, args, { encoding: 'utf8', timeout: 10_000, stdio: ['ignore', 'pipe', 'ignore'] });
+		} catch (e) {
+			return String(e?.stdout ?? '');
+		}
+	};
+	const pid = Number(run('/usr/sbin/lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t']).trim().split('\n')[0]);
+	const exe = pid ? run('/bin/ps', ['-o', 'comm=', '-p', String(pid)]).trim() : '';
+	const fw = '/usr/libexec/ApplicationFirewall/socketfilterfw';
+	return {
+		port,
+		listener: pid && exe ? { pid, exe, exeExists: fs.existsSync(exe) } : null,
+		firewallOn: /enabled/i.test(run(fw, ['--getglobalstate'])),
+		firewallApps: [...run(fw, ['--listapps']).matchAll(/^\s*\d+ : (.+?)\s*$/gm)].map((m) => m[1])
+	};
+}
+
 async function legTubehaus() {
 	if (!TUBEHAUS) return { leg: 'tubehaus', probed: false, samples: [] };
 	const auth = TUBEHAUS_AUTH ? { authorization: 'Bearer ' + TUBEHAUS_AUTH } : {};
@@ -147,6 +180,9 @@ async function legTubehaus() {
 		note = `health ${h.status} ok=${j.ok} version=${j.version ?? '?'} warp=${j.warp_proxy}`;
 	} catch (e) {
 		note = 'health unreachable: ' + errText(e);
+		const facts = tubehausHostFacts();
+		const cause = facts ? diagnoseTubehausDown(facts) : '';
+		if (cause) note += '; ' + cause;
 	}
 	const samples = [];
 	for (const id of SAMPLES) {

@@ -155,6 +155,46 @@ export function edgeBotGatedWithoutTubehaus(legs: LegResult[]): boolean {
 		.every((s) => EGRESS_REFUSED.test(s.error ?? '') && /tubehaus=unconfigured/.test(s.error ?? ''));
 }
 
+/** What the doctor can see on its own host when TubeHaus' health does not answer (YELLOW 2026-12-21:
+ *  bare `fetch failed` for a day). Gathered by scripts/yt-doctor.mjs only when TubeHaus' address is
+ *  one of this host's own interfaces. */
+export interface TubehausHostFacts {
+	port: number;
+	/** the process listening on the TubeHaus port, or null when nothing listens */
+	listener: { pid: number; exe: string; exeExists: boolean } | null;
+	/** macOS Application Firewall: on, and the paths it lists (socketfilterfw --listapps) */
+	firewallOn: boolean;
+	firewallApps: string[];
+}
+
+/** The `.app` bundle macOS' firewall keys a binary under (Homebrew's framework Python runs as
+ *  …/Resources/Python.app/Contents/MacOS/Python), else the binary itself. */
+export function firewallAppPath(exe: string): string {
+	const i = exe.indexOf('.app/');
+	return i > 0 ? exe.slice(0, i + 4) : exe;
+}
+
+const STABLE_PY = '/usr/bin/python3';
+
+/** Name the host-side cause of an unreachable TubeHaus, or '' when none of the known causes holds.
+ *  Known causes (2026-12-21): the launchd job is down; a Homebrew upgrade deleted the binary the
+ *  running server was started from; or the firewall does not list the interpreter it now runs under,
+ *  so macOS drops every inbound tailnet connection while the server looks healthy. */
+export function diagnoseTubehausDown(f: TubehausHostFacts): string {
+	if (!f.listener) {
+		return `cause: nothing listens on :${f.port} — the launchd job lol.openmusic.tubehaus is down (launchctl print gui/$(id -u)/lol.openmusic.tubehaus; kickstart it)`;
+	}
+	const { pid, exe, exeExists } = f.listener;
+	if (!exeExists) {
+		return `cause: pid ${pid} runs ${exe}, which no longer exists on disk (a Homebrew upgrade replaced it) — restart the job, and point its plist at ${STABLE_PY} so the next upgrade cannot do it again`;
+	}
+	const app = firewallAppPath(exe);
+	if (f.firewallOn && !f.firewallApps.includes(app)) {
+		return `cause: the macOS Application Firewall does not list ${app} (pid ${pid}), so it drops inbound connections to :${f.port} — point the plist at ${STABLE_PY} (already allowed, never moved by Homebrew) or allow it: sudo /usr/libexec/ApplicationFirewall/socketfilterfw --add '${app}' --unblockapp '${app}'`;
+	}
+	return '';
+}
+
 /** Name of the open human gate that holds an edge RED of this kind (HUMAN-GATES.md row title). */
 export const TUBEHAUS_GATE = 'OpenMusic TubeHaus production host';
 
@@ -243,7 +283,12 @@ export function ticketMarkdown(
 				'`playerCandidates`, re-run the doctor.'
 		);
 	} else if (!gated) {
-		lines.push('Look at the failing leg above; its error text is the upstream answer verbatim.');
+		const cause = legs.find((l) => l.leg === 'tubehaus' && verdict.states.tubehaus === 'dead')?.note?.match(/cause: .*/)?.[0];
+		lines.push(
+			cause
+				? `TubeHaus is down on the doctor's own host — ${cause}. Count it fixed only when \`node scripts/yt-doctor.mjs --no-ticket\` shows the tubehaus leg ok.`
+				: 'Look at the failing leg above; its error text is the upstream answer verbatim.'
+		);
 	}
 	if (repair?.tried.length) {
 		lines.push('');
