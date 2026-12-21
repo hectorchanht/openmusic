@@ -57,6 +57,13 @@ Verdict: spike items 2 and 3 pass → integration done. The data supports TubeHa
   09:17 daily, runs latest `main` from a detached worktree, files board tickets) and the
   production-chain legs in CI (`.github/workflows/yt-doctor.yml`, 07:41 UTC daily; VISIONOS-direct and
   TubeHaus skipped there). A failed live-edge sample is retried once after 3 s before it counts.
+- TubeHaus server on Mac32: the launchd job
+  `~/Library/LaunchAgents/lol.openmusic.tubehaus.plist` runs `/usr/bin/python3` on purpose
+  (YELLOW 2026-12-21): a Homebrew Python upgrade moved `/opt/homebrew/bin/python3` to a new Cellar
+  path the macOS Application Firewall did not list, so every inbound tailnet connection was dropped
+  while the server looked healthy. The OS Python is signed, already allowed and never moved. When
+  TubeHaus health does not answer, the doctor now inspects the host (listener, binary on disk,
+  firewall list) and writes the `cause:` into the ticket.
 - Drill (f): `player.clientVersion` set to `0.0.1` in a copy of the table → doctor YELLOW,
   `visionos dead (player HTTP 404)`, TubeHaus 3/3 still streaming, repair probe proposes the working
   row — `drill-f-ticket.txt`.

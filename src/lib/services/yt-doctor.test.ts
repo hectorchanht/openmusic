@@ -2,7 +2,7 @@
 // (yellow) must read apart; a green total over a dead leg is never green.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { classify, legState, needsSettle, settleLeg, SETTLE_MS, ticketMarkdown, ticketTarget, type LegResult } from './yt-doctor';
+import { classify, diagnoseTubehausDown, firewallAppPath, legState, needsSettle, settleLeg, SETTLE_MS, ticketMarkdown, ticketTarget, type LegResult, type TubehausHostFacts } from './yt-doctor';
 import { PLAYER_URL, SEARCH_URL, WEB_REMIX_KEY } from '$lib/proxy/ytmusic-innertube';
 
 const ok = (videoId = 'v1') => ({ videoId, ok: true, bytes: 2_097_152 });
@@ -211,6 +211,51 @@ describe('yt-doctor settle re-probe — a googlevideo burst is not a dead leg (Y
 		const settled = settleLeg(first, leg('visionos', [ok('a'), fail('b', 'googlevideo HTTP 403'), ok('c')]), SETTLE_MS);
 		expect(legState(settled)).toBe('flaky');
 		expect(classify([settled, leg('tubehaus', [ok()])]).level).toBe('yellow');
+	});
+});
+
+describe('yt-doctor names a host-side TubeHaus outage, never a bare `fetch failed` (YELLOW 2026-12-21)', () => {
+	const PY_NEW = '/opt/homebrew/Cellar/python@3.15/3.15.3/Frameworks/Python.framework/Versions/3.15/Resources/Python.app';
+	const PY_OLD = '/opt/homebrew/Cellar/python@3.15/3.15.0/Frameworks/Python.framework/Versions/3.15/Resources/Python.app';
+	const facts = (over: Partial<TubehausHostFacts> = {}): TubehausHostFacts => ({
+		port: 3010,
+		listener: { pid: 43120, exe: PY_NEW + '/Contents/MacOS/Python', exeExists: true },
+		firewallOn: true,
+		firewallApps: [PY_OLD, '/usr/bin/python3'],
+		...over
+	});
+	it('keys a framework Python under its .app bundle, a plain binary under itself', () => {
+		expect(firewallAppPath(PY_NEW + '/Contents/MacOS/Python')).toBe(PY_NEW);
+		expect(firewallAppPath('/usr/bin/python3')).toBe('/usr/bin/python3');
+	});
+	it('a brew-upgraded interpreter the firewall does not list is the cause (the 2026-12-21 outage)', () => {
+		const c = diagnoseTubehausDown(facts());
+		expect(c).toMatch(/^cause: the macOS Application Firewall does not list .*3\.15\.3.*Python\.app \(pid 43120\)/);
+		expect(c).toContain('/usr/bin/python3');
+	});
+	it('a deleted binary, and a job that is not listening, are named too', () => {
+		expect(diagnoseTubehausDown(facts({ listener: { pid: 58376, exe: PY_OLD + '/Contents/MacOS/Python', exeExists: false } }))).toMatch(/no longer exists on disk/);
+		expect(diagnoseTubehausDown(facts({ listener: null }))).toMatch(/nothing listens on :3010 .*lol\.openmusic\.tubehaus/);
+	});
+	it('says nothing when the host looks fine (allowed interpreter, or firewall off)', () => {
+		expect(diagnoseTubehausDown(facts({ listener: { pid: 1, exe: '/usr/bin/python3', exeExists: true } }))).toBe('');
+		expect(diagnoseTubehausDown(facts({ firewallOn: false }))).toBe('');
+	});
+	it("the ticket's What to do carries the cause from the tubehaus note", () => {
+		const th: LegResult = { ...leg('tubehaus', [fail('a', 'fetch failed'), fail('b', 'fetch failed')]), note: 'health unreachable: fetch failed; ' + diagnoseTubehausDown(facts()) };
+		const legs = [leg('visionos', [ok('a'), ok('b')]), th, leg('edge', [ok('a'), ok('b')])];
+		const md = ticketMarkdown(classify(legs), legs, '2026-12-21T15:17:04.547Z', null);
+		expect(md).toMatch(/## What to do\nTubeHaus is down on the doctor's own host — cause: the macOS Application Firewall/);
+		expect(md).not.toMatch(/Look at the failing leg above/);
+	});
+	it('the live script diagnoses the host when TubeHaus health does not answer', () => {
+		const src = readFileSync(new URL('../../../scripts/yt-doctor.mjs', import.meta.url), 'utf8');
+		const unreachable = src.indexOf("note = 'health unreachable: '");
+		expect(unreachable).toBeGreaterThan(0);
+		const diag = src.indexOf('diagnoseTubehausDown(facts)', unreachable);
+		expect(diag).toBeGreaterThan(unreachable);
+		expect(diag - unreachable).toBeLessThan(300);
+		expect(src).toMatch(/function tubehausHostFacts\(\)[\s\S]*socketfilterfw[\s\S]*--listapps/);
 	});
 });
 
