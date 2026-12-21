@@ -1245,7 +1245,7 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 {/if}
 
 <header class="topnav">
-	<div class="brand"><Logo size={26} /><span class="brand-name"><span>Open</span><span class="brand-music">Music</span></span></div>
+	<div class="brand"><Logo /><span class="brand-name"><span>Open</span><span class="brand-music">Music</span></span></div>
 	<div class="top-actions">
 		<!-- quick-261119-tiponly: SponsoredStrip is now ONLY the ☕ Tip jar pill (all
 		     referral sponsors cancelled, Hector 2026-11-19) and lives HERE in the

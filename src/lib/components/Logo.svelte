@@ -1,11 +1,11 @@
 <script lang="ts">
 	// openmusic mark — tiffany circle tile, "open" groove ring + play.
 	// Circular to match the round settings button in the home header (tiffany-261020).
-	let { size = 26 }: { size?: number } = $props();
+	// design-lint T32: size comes from the shared --logo-max token (app.css), never a prop.
 	const id = `om-${Math.random().toString(36).slice(2, 8)}`;
 </script>
 
-<svg width={size} height={size} viewBox="0 0 32 32" role="img" aria-label="OpenMusic" class="logo">
+<svg viewBox="0 0 32 32" role="img" aria-label="OpenMusic" class="logo">
 	<defs>
 		<linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
 			<stop offset="0" stop-color="#0abab5" />
@@ -18,5 +18,5 @@
 </svg>
 
 <style>
-	.logo { display: block; flex: none; }
+	.logo { display: block; flex: none; height: var(--logo-max); width: var(--logo-max); object-fit: contain; }
 </style>
