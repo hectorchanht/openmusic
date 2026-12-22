@@ -16,3 +16,6 @@ jobs:
       - uses: actions/checkout@v4
       - name: Run Dawn Gate check
         run: python3 .github/dawn-gate/check.py .
+      - name: Secret-name rule catches secrets, not "secretary"
+        if: always()
+        run: python3 .github/dawn-gate/test_name_rule.py
