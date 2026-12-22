@@ -9,6 +9,8 @@
 	import SponsoredStrip from '$lib/components/SponsoredStrip.svelte';
 	// quick-261118-free: the slim "Free forever" band → /free (after the first shelf) + footer link.
 	import FreeBand from '$lib/components/FreeBand.svelte';
+	// quick-261222-deepguide: the dismissible deep-features guide under the search pill.
+	import DeepGuide from '$lib/components/DeepGuide.svelte';
 	import { firstShelfId } from '$lib/services/free-page';
 	import { buildDiversePicks } from '$lib/services/picks';
 	import { dedupeShelfList } from '$lib/services/dedupe';
@@ -1262,6 +1264,11 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 		<Search size={16} /> <span>{t('home.searchPill')}</span>
 	</button>
 {/if}
+
+<!-- quick-261222-deepguide (入門容易，精通艱難）: UNDER search, never over it —
+     search-and-play is the first minute; this only signposts the deep layer
+     (lyrics / translation / playlists / sync) and dismisses for good. -->
+<DeepGuide />
 
 <section class="section" class:compact={settings.homeDensity === 'list'}>
 	<div class="head">

@@ -783,3 +783,44 @@ export function activeInterludeAt(
 	return null;
 }
 
+/**
+ * quick-261222-lyrpreview (Hector 2026-12-22 08:16) — THE preview rule: while the
+ * line BEFORE a long blank is still being sung, the interlude ring already shows
+ * after that line (spinning, indeterminate), so the blank never arrives as a
+ * surprise that reads like the next line is due. Before this, the ring only
+ * appeared once the line had finished — the empty window itself was the first
+ * signal, which misleads the entry timing of the line after it.
+ *
+ * A segment previews only when ALL of these hold:
+ *   · it is long enough to be a real blank, not a breath
+ *     (>= INTERLUDE_PREVIEW_MIN_SEC; a short gap never previews — the active
+ *     ring's own behaviour for it is unchanged);
+ *   · it has not started yet (`now < start`) — from `start` on,
+ *     activeInterludeAt owns the ring (determinate fill), so the preview →
+ *     fill switch is itself the "singing stopped" signal, and the ring still
+ *     unmounts exactly at `end`, when the next line enters;
+ *   · it belongs to the CURRENT line's window: `start <= windowEnd + eps`,
+ *     where the caller passes the active line's lineEndAt. An explicit-end
+ *     line ends exactly at the segment start; a legacy line's window runs to
+ *     the next line (= the segment end) with the inferred sung end inside it.
+ *     Either way a segment further ahead (another line still to sing first)
+ *     never previews early, and with no active line (windowEnd 0, e.g. the
+ *     head interlude) nothing previews — the active ring already covers it.
+ * Pure; reads the same segments lyricInterludes derives, no second model.
+ */
+export const INTERLUDE_PREVIEW_MIN_SEC = 4;
+
+export function interludePreviewAt(
+	segments: readonly InterludeSegment[],
+	now: number,
+	windowEnd: number
+): InterludeSegment | null {
+	if (!(windowEnd > 0) || !Number.isFinite(now)) return null;
+	for (const s of segments) {
+		if (s.start <= now) continue; // already started (or past) — activeInterludeAt's turn
+		if (s.start > windowEnd + JOINT_EPS) return null; // belongs to a later line
+		return s.end - s.start >= INTERLUDE_PREVIEW_MIN_SEC ? s : null;
+	}
+	return null;
+}
+

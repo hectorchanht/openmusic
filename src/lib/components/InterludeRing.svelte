@@ -18,19 +18,29 @@
 
 	let {
 		progress,
-		remaining
+		remaining,
+		preview = false
 	}: {
 		/** 0..1 through the segment (activeInterludeAt().progress). */
 		progress: number;
 		/** Whole seconds left, rounded up (activeInterludeAt().remaining / interludeCountdown). */
 		remaining: number;
+		/**
+		 * quick-261222-lyrpreview: the blank has NOT started — the line before it is
+		 * still being sung and this ring is the advance signal. Indeterminate
+		 * (DownloadRing's spinning arc, its existing spinner) instead of a 0% fill,
+		 * and never the countdown number: "seconds left" would still include the
+		 * sung line and mislead the next entry. At the segment start the caller
+		 * drops `preview` and the same ring becomes the determinate fill.
+		 */
+		preview?: boolean;
 	} = $props();
 
-	const showCount = $derived(settings.lyricsInterludeCountdown);
+	const showCount = $derived(settings.lyricsInterludeCountdown && !preview);
 </script>
 
-<span class="interlude-ring" data-interlude-ring aria-hidden="true">
-	<DownloadRing value={progress}>
+<span class="interlude-ring" data-interlude-ring data-interlude-preview={preview || undefined} aria-hidden="true">
+	<DownloadRing value={preview ? undefined : progress}>
 		<span class="box">{#if showCount}<span class="count" data-interlude-count>{remaining}</span>{/if}</span>
 	</DownloadRing>
 </span>

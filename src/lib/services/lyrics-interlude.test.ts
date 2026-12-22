@@ -7,6 +7,8 @@ import {
 	interludesFromEditorLines,
 	interludeSegmentsFromSpans,
 	activeInterludeAt,
+	interludePreviewAt,
+	INTERLUDE_PREVIEW_MIN_SEC,
 	interludeCountdown,
 	serializeEditorLines,
 	editorLinesFromLrc,
@@ -108,6 +110,51 @@ describe('countdown rule (ring number) — ceil(end − now), zero exactly at th
 	});
 });
 
+// quick-261222-lyrpreview (Hector 2026-12-22 08:16): the ring previews DURING
+// the line before a long blank, so the blank never arrives unannounced.
+describe('preview rule — spinner shown while the preceding line still sings', () => {
+	// Line sung 10–14 (explicit end), blank 14–22, next line at 22.
+	const seg = { start: 14, end: 22 };
+	it('previews for the whole preceding line, hands over exactly at the blank start', () => {
+		expect(interludePreviewAt([seg], 10, 14)).toEqual(seg); // line just started
+		expect(interludePreviewAt([seg], 13.9, 14)).toEqual(seg); // still singing
+		expect(interludePreviewAt([seg], 14, 14)).toBeNull(); // blank starts: active ring owns it
+		expect(activeInterludeAt([seg], 14)?.progress).toBe(0);
+		expect(activeInterludeAt([seg], 22)).toBeNull(); // next line enters: ring gone
+	});
+	it('legacy window (lineEndAt runs to the next line) previews the inferred blank', () => {
+		// No explicit end: sung estimate ends 14, next line 22, windowEnd = 22.
+		expect(interludePreviewAt([seg], 12, 22)).toEqual(seg);
+	});
+	it('a short gap never previews (breath, not a blank)', () => {
+		const breath = { start: 14, end: 14 + INTERLUDE_PREVIEW_MIN_SEC - 0.1 };
+		expect(interludePreviewAt([breath], 12, 14)).toBeNull();
+		const exact = { start: 14, end: 14 + INTERLUDE_PREVIEW_MIN_SEC };
+		expect(interludePreviewAt([exact], 12, 14)).toEqual(exact); // threshold inclusive
+	});
+	it('a blank belonging to a LATER line never previews early', () => {
+		// Current line window ends 14; the only blank follows a later line.
+		expect(interludePreviewAt([{ start: 30, end: 40 }], 12, 14)).toBeNull();
+	});
+	it('no active line (head blank / nothing sung yet) previews nothing', () => {
+		expect(interludePreviewAt([{ start: 0, end: 10 }], 2, 0)).toBeNull();
+		expect(interludePreviewAt([seg], 12, 0)).toBeNull();
+	});
+	it('tail blank previews during the last line (window runs to the duration)', () => {
+		const tail = { start: 50, end: 60 };
+		expect(interludePreviewAt([tail], 46, 60)).toEqual(tail);
+		expect(interludePreviewAt([tail], 50, 60)).toBeNull();
+	});
+	it('pane renders the preview in the same slot, ring spins indeterminate, no countdown', () => {
+		const pane = readFileSync('src/lib/components/NpLyrics.svelte', 'utf-8');
+		expect(pane).toContain('interludePreviewAt(');
+		expect(pane).toContain('<div class="interlude-slot"><InterludeRing progress={0} remaining={0} preview /></div>');
+		const ring = readFileSync('src/lib/components/InterludeRing.svelte', 'utf-8');
+		expect(ring).toContain('value={preview ? undefined : progress}');
+		expect(ring).toContain('settings.lyricsInterludeCountdown && !preview');
+	});
+});
+
 describe('persistence + LRC export / re-import', () => {
 	const ins = insertInterlude(chained(), [], 1, 5, DUR);
 
@@ -163,7 +210,9 @@ describe('one ring, one flag — every interlude surface (source pins, no jsdom)
 	const defaults = read('src/lib/config/defaults.ts');
 
 	it('InterludeRing IS the DownloadRing, fed segment progress; the number only behind the flag', () => {
-		expect(ring).toContain('<DownloadRing value={progress}>');
+		// quick-261222-lyrpreview: preview feeds undefined (indeterminate spin);
+		// the active ring still feeds the segment progress, unchanged.
+		expect(ring).toContain('<DownloadRing value={preview ? undefined : progress}>');
 		expect(ring).toContain('settings.lyricsInterludeCountdown');
 		expect(ring).toMatch(/\{#if showCount\}<span class="count"[^>]*>\{remaining\}<\/span>\{\/if\}/);
 		expect(ring).not.toMatch(/t\('/); // no text label, ever

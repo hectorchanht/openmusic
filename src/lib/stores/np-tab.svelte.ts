@@ -10,7 +10,9 @@
 // and cannot form an import cycle.
 
 // quick-261207-sblink: 'game' — the `?game=songbeat` deep link opens Now Playing on Song Beat.
-export type NpTabTarget = 'comments' | 'related' | 'game';
+// quick-261222-deepguide: 'lyrics' — Home's deep-features guide opens Now Playing
+// straight on the lyrics tab (the pending seam covers a not-yet-mounted sheet).
+export type NpTabTarget = 'comments' | 'related' | 'game' | 'lyrics';
 
 // `pending`: a request NowPlaying has not consumed yet. The menu shortcuts fire while the sheet is
 // open (the effect consumes them at once), but the deep link fires BEFORE NowPlaying mounts — and a

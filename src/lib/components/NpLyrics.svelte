@@ -33,7 +33,7 @@
 	import { displayCharSpansFor, charFillAt, groupCharSpansBySurfaces, type TimedChar } from '$lib/services/lyric-chars';
 	// quick-261125-cascade: interlude (blank-time) segments — the SAME derivation the
 	// LyricsEditor uses (services/lyrics-editor), never a second interlude model.
-	import { lyricInterludes, activeInterludeAt } from '$lib/services/lyrics-editor';
+	import { lyricInterludes, activeInterludeAt, interludePreviewAt } from '$lib/services/lyrics-editor';
 	import InterludeRing from '$lib/components/InterludeRing.svelte';
 	// quick-261116-lyrux (Fix 2): the publication seam the Nowbar reads for replace mode.
 	import { lyricsTranslation, translationDuplicatesOriginal } from '$lib/stores/lyrics-translation.svelte';
@@ -178,6 +178,24 @@
 	// singing clearly stops long before the next line — the interlude is the norm, not the exception.
 	const interludes = $derived(lyricInterludes(lines, player.duration));
 	const activeInterlude = $derived(activeInterludeAt(interludes, player.currentTime - lyricOffset));
+	// quick-261222-lyrpreview (Hector 2026-12-22 08:16): while the line before a
+	// LONG blank is still being sung, the ring already shows after it (spinning
+	// preview, same slot it will occupy through the blank) — the blank is
+	// announced before it starts instead of appearing only once the line ends.
+	// The rule (gap length, current-line window, exact handover at the segment
+	// start / exit at its end) is interludePreviewAt in services/lyrics-editor;
+	// this pane only feeds it the active line's window. Display-only: no player
+	// state is read beyond the clock the active ring already reads, and nothing
+	// here can pause, seek or otherwise touch playback.
+	const previewInterlude = $derived(
+		activeInterlude
+			? null
+			: interludePreviewAt(
+					interludes,
+					player.currentTime - lyricOffset,
+					activeLine >= 0 ? lineEndAt(lines, activeLine, player.duration) : 0
+				)
+	);
 	let lyricsEl = $state<HTMLElement | null>(null);
 	$effect(() => {
 		const root = lyricsEl;
@@ -1057,6 +1075,13 @@
 			     No text — blank time carries no words (2026-11-23 ruling). -->
 			{#if activeInterlude && Math.abs(activeInterlude.segment.end - l.time) < 0.05 && (i === 0 || lines[i - 1].time !== l.time)}
 				<div class="interlude-slot"><InterludeRing progress={activeInterlude.progress} remaining={activeInterlude.remaining} /></div>
+			{:else if previewInterlude && Math.abs(previewInterlude.end - l.time) < 0.05 && (i === 0 || lines[i - 1].time !== l.time)}
+				<!-- quick-261222-lyrpreview: the SAME slot, shown early — after the
+				     line being sung, before the line that follows the blank. Fixed
+				     ring box (InterludeRing's own geometry), so the preview never
+				     stretches or reflows the column beyond the slot the active
+				     ring would have taken anyway. -->
+				<div class="interlude-slot"><InterludeRing progress={0} remaining={0} preview /></div>
 			{/if}
 			{#if !isHiddenParen && !hideForReplace}
 				{@const hideTrForLine = isTr && settings.lyricsHideParenTranslation}
@@ -1119,8 +1144,16 @@
 		{/each}
 		<!-- quick-261125-cascade: tail interlude (after the last line) — same ring
 		     (quick-261201-lyinterlude). -->
-		{#if activeInterlude && lines.length && activeInterlude.segment.start >= lineEndAt(lines, lines.length - 1, player.duration) - 0.05}
+		<!-- quick-261222-lyrpreview: a segment whose end matches NO line start is
+		     the tail blank (its end is the song duration). The old start-vs-
+		     lineEndAt test missed the legacy inferred tail (segment starts at
+		     the estimated sung end, lineEndAt runs to the duration), so that
+		     ring never showed; end-matches-no-line covers explicit and legacy
+		     alike and keeps preview → active in the same slot. -->
+		{#if activeInterlude && lines.length && !lines.some((l) => Math.abs(l.time - activeInterlude.segment.end) < 0.05)}
 			<div class="interlude-slot"><InterludeRing progress={activeInterlude.progress} remaining={activeInterlude.remaining} /></div>
+		{:else if previewInterlude && lines.length && !lines.some((l) => Math.abs(l.time - previewInterlude.end) < 0.05)}
+			<div class="interlude-slot"><InterludeRing progress={0} remaining={0} preview /></div>
 		{/if}
 	</div>
 {:else if lyricsPending}<LoadingState label={t('common.loading')} lines={6} />{:else}<div class="empty-wrap"><p class="empty">{t('nowplaying.noLyrics')}</p>{#if player.current?.uid}<button type="button" class="add-lyrics" aria-label={t('nowplaying.addLyrics')} title={t('nowplaying.addLyrics')} onclick={() => (editorOpen = true)} use:tapBounce><PenLine size={16} /></button>{/if}</div>{/if}
