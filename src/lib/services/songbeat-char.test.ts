@@ -36,15 +36,16 @@ describe('generateCharChart — every grapheme falls (addendum §3)', () => {
 		expect(a.source).toBe('char-est');
 	});
 
-	it('carries every sung grapheme of every line, in order, onsets centred in the window', () => {
+	it('carries every sung unit of every line, in order, at its ONSET (sbtime v2)', () => {
 		const lines: LyricLine[] = [
 			{ time: 0, text: '你好', end: 2 },
 			{ time: 2, text: '世界人', end: 5 }
 		];
 		const cc = generateCharChart(lines, 60, 'standard', HASH);
 		expect(cc.chars.map((c) => c.ch)).toEqual(['你', '好', '世', '界', '人']);
-		// (k + 0.5)/n allocation: line 1 chars at 0.5 / 1.5; line 2 at 2.5 / 3.5 / 4.5.
-		expect(cc.chars.map((c) => c.t)).toEqual([0.5, 1.5, 2.5, 3.5, 4.5]);
+		// quick-261210-sbtime: each char's ONSET from the shared character layer (was the slot
+		// centre (k + 0.5)/n — half a slot late): line 1 at 0 / 1; line 2 at 2 / 3 / 4.
+		expect(cc.chars.map((c) => c.t)).toEqual([0, 1, 2, 3, 4]);
 		// Targets are a subset of the chars — never anything else.
 		expect(cc.chars.every((c) => c.target === true || c.target === false)).toBe(true);
 		expect(cc.chars.filter((c) => c.target).length).toBeGreaterThan(0);
@@ -103,9 +104,9 @@ describe('generateCharChart — every grapheme falls (addendum §3)', () => {
 });
 
 describe('char targets judge through the SHARED core path (addendum §7)', () => {
-	/** A single-char line: onset = 7 + 0.5 × 2 = 8.0 exactly, an anchor target. */
+	/** A single-char line: onset = the line start 8.0 exactly (sbtime v2: onsets, not centres). */
 	function singleTarget() {
-		const cc = generateCharChart([{ time: 7, text: '字', end: 9 }], 60, 'standard', HASH);
+		const cc = generateCharChart([{ time: 8, text: '字', end: 10 }], 60, 'standard', HASH);
 		expect(cc.chars).toHaveLength(1);
 		expect(cc.chars[0].target).toBe(true);
 		expect(cc.chars[0].t).toBe(8);
@@ -174,7 +175,8 @@ describe('visibleChars — stream stays stream, targets carry run state', () => 
 
 describe('char chart cache (addendum §3 key scheme)', () => {
 	it('key format + serialize/parse roundtrip + garbage rejected', () => {
-		expect(charChartCacheKey('abc', 'standard')).toBe('openmusic:songbeat:chart:v1:abc:char:standard');
+		expect(charChartCacheKey('abc', 'standard')).toBe('openmusic:songbeat:chart:v2:abc:char:standard');
+		expect(charChartCacheKey('abc', 'standard', -0.5)).toBe('openmusic:songbeat:chart:v2:abc:char:standard:o-50');
 		const cc = generateCharChart(denseLine(), 60, 'fever', HASH);
 		expect(parseCharChart(serializeCharChart(cc))).toEqual(cc);
 		expect(parseCharChart(null)).toBeNull();

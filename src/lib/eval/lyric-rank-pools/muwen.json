@@ -1,0 +1,704 @@
+{
+ "query": "如果一手鋸開枯樹木",
+ "capturedAt": "2026-12-17T13:31:14.149Z",
+ "origin": "https://openmusic.lol",
+ "ask": {
+  "title": "木纹",
+  "contenders": [
+   {
+    "key": "洪卓立",
+    "artist": "洪卓立"
+   },
+   {
+    "key": "邓千荧",
+    "artist": "邓千荧"
+   }
+  ]
+ },
+ "mb": [],
+ "pool": [
+  {
+   "uid": "kuwo:351009479",
+   "source": "kuwo",
+   "songid": "351009479",
+   "title": "木纹",
+   "artist": "洪卓立",
+   "album": ""
+  },
+  {
+   "uid": "kugou:C30B00BC3BF59E1BC70E363A9E2F0524",
+   "source": "kugou",
+   "songid": "C30B00BC3BF59E1BC70E363A9E2F0524",
+   "title": "RU 木纹 (Remaster)",
+   "artist": "RU",
+   "album": "RU 木纹 (Remaster)",
+   "duration": 162
+  },
+  {
+   "uid": "netease:2619646052",
+   "source": "netease",
+   "songid": "2619646052",
+   "title": "RU 木纹 (Remaster)",
+   "artist": "RU",
+   "album": ""
+  },
+  {
+   "uid": "suyin:158529952",
+   "source": "suyin",
+   "songid": "158529952",
+   "title": "木纹 (cover: 张继聪)",
+   "artist": "戴戴",
+   "album": "巴别塔唱游记",
+   "duration": 275
+  },
+  {
+   "uid": "ytmusic:UepC23UUnW8",
+   "source": "ytmusic",
+   "songid": "UepC23UUnW8",
+   "title": "木紋 - Mu Wen",
+   "artist": "HOCC",
+   "album": "What Really Matters (2nd Version)",
+   "duration": 331
+  },
+  {
+   "uid": "kuwo:407731522",
+   "source": "kuwo",
+   "songid": "407731522",
+   "title": "RU 木纹 (Remaster)",
+   "artist": "RU",
+   "album": "RU 木纹 (Remaster)"
+  },
+  {
+   "uid": "kugou:BFA20CECF9B3826E67E90D190F9F97AD",
+   "source": "kugou",
+   "songid": "BFA20CECF9B3826E67E90D190F9F97AD",
+   "title": "木纹",
+   "artist": "洪卓立",
+   "album": "",
+   "duration": 272
+  },
+  {
+   "uid": "netease:2139600217",
+   "source": "netease",
+   "songid": "2139600217",
+   "title": "木纹",
+   "artist": "洪卓立",
+   "album": ""
+  },
+  {
+   "uid": "ytmusic:ywESbIV9glc",
+   "source": "ytmusic",
+   "songid": "ywESbIV9glc",
+   "title": "時の流れに身をまかせ",
+   "artist": "テレサ・テン",
+   "album": "Kyou, Kun Sairai Suisan Toei Aizou Tokuten",
+   "duration": 252
+  },
+  {
+   "uid": "kuwo:91554918",
+   "source": "kuwo",
+   "songid": "91554918",
+   "title": "木纹 (Live)",
+   "artist": "张继聪&官恩娜",
+   "album": ""
+  },
+  {
+   "uid": "kugou:0399E53276E07944DA935F45C0B3A6A5",
+   "source": "kugou",
+   "songid": "0399E53276E07944DA935F45C0B3A6A5",
+   "title": "木纹",
+   "artist": "邓千荧",
+   "album": "荧火之歌——90/00港乐空间",
+   "duration": 244
+  },
+  {
+   "uid": "netease:3435012263",
+   "source": "netease",
+   "songid": "3435012263",
+   "title": "如果一手锯开枯树木",
+   "artist": "南木碎碎唱",
+   "album": ""
+  },
+  {
+   "uid": "ytmusic:fslmGYnZSQc",
+   "source": "ytmusic",
+   "songid": "fslmGYnZSQc",
+   "title": "木紋 (Wooden Heart Mix) - Mu Wen (Wooden Heart Mix)",
+   "artist": "HOCC",
+   "album": "What Really Matters (2nd Version)",
+   "duration": 241
+  },
+  {
+   "uid": "kuwo:482873898",
+   "source": "kuwo",
+   "songid": "482873898",
+   "title": "木纹",
+   "artist": "叶梓晴",
+   "album": "木纹"
+  },
+  {
+   "uid": "kugou:3DC8D05ACE4E451AACF39E7DEAAA5845",
+   "source": "kugou",
+   "songid": "3DC8D05ACE4E451AACF39E7DEAAA5845",
+   "title": "木纹 (R&B版)",
+   "artist": "Edz造梦赫兹、Eddy艾迪",
+   "album": "木纹（R&B版）",
+   "duration": 220
+  },
+  {
+   "uid": "netease:2141415612",
+   "source": "netease",
+   "songid": "2141415612",
+   "title": "木纹（cover洪卓立）",
+   "artist": "oohijy",
+   "album": ""
+  },
+  {
+   "uid": "ytmusic:-aM_0rBJrdU",
+   "source": "ytmusic",
+   "songid": "-aM_0rBJrdU",
+   "title": "木紋 (國) - Mu Wen (Guo)",
+   "artist": "HOCC",
+   "album": "What Really Matters (2nd Version)",
+   "duration": 245
+  },
+  {
+   "uid": "kuwo:78916695",
+   "source": "kuwo",
+   "songid": "78916695",
+   "title": "木纹 (cover: 胡有型)",
+   "artist": "邓千荧",
+   "album": ""
+  },
+  {
+   "uid": "kugou:2F0595CCD41B4CBFB185F52A63E7BF4F",
+   "source": "kugou",
+   "songid": "2F0595CCD41B4CBFB185F52A63E7BF4F",
+   "title": "木纹 (Live)",
+   "artist": "张继聪",
+   "album": "",
+   "duration": 331
+  },
+  {
+   "uid": "netease:2631549970",
+   "source": "netease",
+   "songid": "2631549970",
+   "title": "木纹（片段）",
+   "artist": "黄子聪",
+   "album": ""
+  },
+  {
+   "uid": "ytmusic:3lGYAmD8RVg",
+   "source": "ytmusic",
+   "songid": "3lGYAmD8RVg",
+   "title": "木紋 - Mu Wen",
+   "artist": "HOCC",
+   "album": "Mo Lian Ren Yin Le Hui @Tai Bei Da He An",
+   "duration": 278
+  },
+  {
+   "uid": "kuwo:287323581",
+   "source": "kuwo",
+   "songid": "287323581",
+   "title": "木纹",
+   "artist": "邓千荧",
+   "album": "荧火之歌——90/00港乐空间"
+  },
+  {
+   "uid": "kugou:68A5579C71365E888B278E7A7DE2539D",
+   "source": "kugou",
+   "songid": "68A5579C71365E888B278E7A7DE2539D",
+   "title": "木纹",
+   "artist": "吴业坤",
+   "album": "",
+   "duration": 80
+  },
+  {
+   "uid": "netease:3382617552",
+   "source": "netease",
+   "songid": "3382617552",
+   "title": "木纹",
+   "artist": "winverde",
+   "album": ""
+  },
+  {
+   "uid": "ytmusic:-H1BpLN0MLg",
+   "source": "ytmusic",
+   "songid": "-H1BpLN0MLg",
+   "title": "RU Wood Grain (Remaster)",
+   "artist": "RU",
+   "album": "RU Wood Grain (Remaster)",
+   "duration": 163
+  },
+  {
+   "uid": "kuwo:383272139",
+   "source": "kuwo",
+   "songid": "383272139",
+   "title": "木纹 (Live)",
+   "artist": "张继聪",
+   "album": ""
+  },
+  {
+   "uid": "kugou:84D48F6FD6D06E13C938B347744BA30B",
+   "source": "kugou",
+   "songid": "84D48F6FD6D06E13C938B347744BA30B",
+   "title": "木纹",
+   "artist": "邓彦妮",
+   "album": "",
+   "duration": 247
+  },
+  {
+   "uid": "netease:2732940151",
+   "source": "netease",
+   "songid": "2732940151",
+   "title": "木纹-冷风",
+   "artist": "冷风",
+   "album": ""
+  },
+  {
+   "uid": "ytmusic:8gIyjznGy5o",
+   "source": "ytmusic",
+   "songid": "8gIyjznGy5o",
+   "title": "木紋 (Live)",
+   "artist": "何韻詩",
+   "album": "On the Pulse of HOCC 2018 LIVE",
+   "duration": 357
+  },
+  {
+   "uid": "kuwo:416261800",
+   "source": "kuwo",
+   "songid": "416261800",
+   "title": "RU 木纹 (cover: RU)",
+   "artist": "Chloe_儒儒",
+   "album": "Chloe_儒儒翻唱集"
+  },
+  {
+   "uid": "kugou:C6F412F6C33F379E8ECBE14E929542BE",
+   "source": "kugou",
+   "songid": "C6F412F6C33F379E8ECBE14E929542BE",
+   "title": "木纹 (Live)",
+   "artist": "张继聪、官恩娜",
+   "album": "",
+   "duration": 234
+  },
+  {
+   "uid": "ytmusic:YNmYQHoY358",
+   "source": "ytmusic",
+   "songid": "YNmYQHoY358",
+   "title": "木紋 (Live)",
+   "artist": "何韻詩",
+   "album": "Dear Friend, 何韻詩2016演唱會 (Live)",
+   "duration": 276
+  },
+  {
+   "uid": "kuwo:193601140",
+   "source": "kuwo",
+   "songid": "193601140",
+   "title": "木纹 (cover: 何韵诗)",
+   "artist": "张子博",
+   "album": "念（翻唱专辑）"
+  },
+  {
+   "uid": "kugou:A02A8A2B8DE8EF8D3E0D3D231FAE0FA4",
+   "source": "kugou",
+   "songid": "A02A8A2B8DE8EF8D3E0D3D231FAE0FA4",
+   "title": "木纹",
+   "artist": "胡有型",
+   "album": "木纹",
+   "duration": 164
+  },
+  {
+   "uid": "ytmusic:6cv_q-1e7PY",
+   "source": "ytmusic",
+   "songid": "6cv_q-1e7PY",
+   "title": "木紋 (Live)",
+   "artist": "何韻詩",
+   "album": "十八種香港 Reimagine HK 2015 (LIVE)",
+   "duration": 466
+  },
+  {
+   "uid": "kuwo:98261603",
+   "source": "kuwo",
+   "songid": "98261603",
+   "title": "木纹 (cover: 胡有型)",
+   "artist": "邓千荧",
+   "album": ""
+  },
+  {
+   "uid": "kugou:10303335DCC2C116E6FF548B96CD795E",
+   "source": "kugou",
+   "songid": "10303335DCC2C116E6FF548B96CD795E",
+   "title": "木纹",
+   "artist": "叶梓晴",
+   "album": "木纹",
+   "duration": 330
+  },
+  {
+   "uid": "ytmusic:vpWQiNEUSYk",
+   "source": "ytmusic",
+   "songid": "vpWQiNEUSYk",
+   "title": "枯树没有落叶",
+   "artist": "何解一",
+   "album": "枯树没有落叶",
+   "duration": 195
+  },
+  {
+   "uid": "kugou:442F305AFE34C1BCF4355F9A9AF73415",
+   "source": "kugou",
+   "songid": "442F305AFE34C1BCF4355F9A9AF73415",
+   "title": "张继聪《木纹》@饮歌记",
+   "artist": "饮歌记",
+   "album": "",
+   "duration": 231
+  },
+  {
+   "uid": "ytmusic:F3pBCZ7yTjM",
+   "source": "ytmusic",
+   "songid": "F3pBCZ7yTjM",
+   "title": "枯树",
+   "artist": "七喜",
+   "album": "枯树",
+   "duration": 146
+  },
+  {
+   "uid": "kugou:67F0F07C5E52B816C7297CB7731B249C",
+   "source": "kugou",
+   "songid": "67F0F07C5E52B816C7297CB7731B249C",
+   "title": "木纹",
+   "artist": "MKK",
+   "album": "MKK翻唱集",
+   "duration": 244
+  },
+  {
+   "uid": "ytmusic:vDZVCZS53JE",
+   "source": "ytmusic",
+   "songid": "vDZVCZS53JE",
+   "title": "枯木逢春",
+   "artist": "沈学风.硕果",
+   "album": "枯木逢春",
+   "duration": 228
+  },
+  {
+   "uid": "kugou:78BCB65823C4FE0AE2EB1BC13DAC435F",
+   "source": "kugou",
+   "songid": "78BCB65823C4FE0AE2EB1BC13DAC435F",
+   "title": "木纹",
+   "artist": "k",
+   "album": "kk",
+   "duration": 274
+  },
+  {
+   "uid": "ytmusic:wS9rzXwU7jY",
+   "source": "ytmusic",
+   "songid": "wS9rzXwU7jY",
+   "title": "人非草木",
+   "artist": "吳雨霏",
+   "album": "My January (Deluxe Version)",
+   "duration": 268
+  },
+  {
+   "uid": "kugou:F9D06146DE2A3ABD34CD7221A2DF9120",
+   "source": "kugou",
+   "songid": "F9D06146DE2A3ABD34CD7221A2DF9120",
+   "title": "木纹",
+   "artist": "张迅桐",
+   "album": "",
+   "duration": 283
+  },
+  {
+   "uid": "ytmusic:K3IKpJWr_bI",
+   "source": "ytmusic",
+   "songid": "K3IKpJWr_bI",
+   "title": "若是枯树开花",
+   "artist": "格雷西西西",
+   "album": "若是枯树开花",
+   "duration": 166
+  },
+  {
+   "uid": "kugou:F2D7B5A782B17EFFA2B299025F3A1CEC",
+   "source": "kugou",
+   "songid": "F2D7B5A782B17EFFA2B299025F3A1CEC",
+   "title": "木纹",
+   "artist": "Jerry索性",
+   "album": "",
+   "duration": 245
+  },
+  {
+   "uid": "ytmusic:voSSsQS_53s",
+   "source": "ytmusic",
+   "songid": "voSSsQS_53s",
+   "title": "木棉与橡树",
+   "artist": "小雨Rainie",
+   "album": "木棉与橡树",
+   "duration": 263
+  },
+  {
+   "uid": "kugou:050AD7C7F3031555DEB085564F2598E4",
+   "source": "kugou",
+   "songid": "050AD7C7F3031555DEB085564F2598E4",
+   "title": "木纹",
+   "artist": "Chowlata",
+   "album": "木纹",
+   "duration": 244
+  },
+  {
+   "uid": "ytmusic:KZtqLV32W8Y",
+   "source": "ytmusic",
+   "songid": "KZtqLV32W8Y",
+   "title": "血肉之驅 - Xue Rou Zhi Qu",
+   "artist": "HOCC",
+   "album": "Liang Zhu Xia Shi Chuan Qi (2nd Version)",
+   "duration": 62
+  },
+  {
+   "uid": "kugou:270B4F17291EFC9C36E8F2C89603DA2C",
+   "source": "kugou",
+   "songid": "270B4F17291EFC9C36E8F2C89603DA2C",
+   "title": "Wood Grain",
+   "artist": "瑞萌德",
+   "album": "SEUNG",
+   "duration": 80
+  },
+  {
+   "uid": "ytmusic:dNBYp_T9IHs",
+   "source": "ytmusic",
+   "songid": "dNBYp_T9IHs",
+   "title": "楔木",
+   "artist": "易烊千玺",
+   "album": "楔石",
+   "duration": 316
+  },
+  {
+   "uid": "kugou:5252985BF5C67B1F8F42E5B8C56BD9DA",
+   "source": "kugou",
+   "songid": "5252985BF5C67B1F8F42E5B8C56BD9DA",
+   "title": "大哥",
+   "artist": "李无悔",
+   "album": "520",
+   "duration": 227
+  },
+  {
+   "uid": "ytmusic:OxDL6uO_gHU",
+   "source": "ytmusic",
+   "songid": "OxDL6uO_gHU",
+   "title": "枯树留不住落叶(我们还是要分别)",
+   "artist": "木炎",
+   "album": "枯树留不住落叶(我们还是要分别)",
+   "duration": 237
+  },
+  {
+   "uid": "kugou:720C1572E6A7AFC99A853D4AE4BDC5EE",
+   "source": "kugou",
+   "songid": "720C1572E6A7AFC99A853D4AE4BDC5EE",
+   "title": "木纹",
+   "artist": "张子博",
+   "album": "念（翻唱专辑）",
+   "duration": 274
+  },
+  {
+   "uid": "ytmusic:_JWbV_tl_T4",
+   "source": "ytmusic",
+   "songid": "_JWbV_tl_T4",
+   "title": "掛在樹梢的福音 (Acoustic Version)",
+   "artist": "SGL",
+   "album": "木紋裡的詩篇",
+   "duration": 189
+  },
+  {
+   "uid": "kugou:B8EF29A482A3E0592E9D0B78FA8CFA86",
+   "source": "kugou",
+   "songid": "B8EF29A482A3E0592E9D0B78FA8CFA86",
+   "title": "木纹",
+   "artist": "戴戴",
+   "album": "巴别塔唱游记",
+   "duration": 275
+  },
+  {
+   "uid": "ytmusic:SxFXjbvgOCc",
+   "source": "ytmusic",
+   "songid": "SxFXjbvgOCc",
+   "title": "如果你也刚好抬头看树",
+   "artist": "星七六",
+   "album": "如果你也刚好抬头看树",
+   "duration": 138
+  },
+  {
+   "uid": "ytmusic:DAX4b0VQ6g8",
+   "source": "ytmusic",
+   "songid": "DAX4b0VQ6g8",
+   "title": "何韻詩 HOCC - 木紋 [歌詞同步/粵拼字幕][Jyutping Lyrics]",
+   "artist": "C90s 港仔音樂",
+   "album": "",
+   "duration": 331
+  },
+  {
+   "uid": "ytmusic:70TKiLiKYg4",
+   "source": "ytmusic",
+   "songid": "70TKiLiKYg4",
+   "title": "木紋 - Mu Wen",
+   "artist": "Denise Ho",
+   "album": "",
+   "duration": 362
+  },
+  {
+   "uid": "ytmusic:2xYlJH5sO6A",
+   "source": "ytmusic",
+   "songid": "2xYlJH5sO6A",
+   "title": "詩與胡說 (國語) - Shi Yu Hu Shuo (Mandarin)",
+   "artist": "Denise Ho",
+   "album": "",
+   "duration": 241
+  },
+  {
+   "uid": "ytmusic:VWW7MEHo1aI",
+   "source": "ytmusic",
+   "songid": "VWW7MEHo1aI",
+   "title": "吳雨霏 Kary Ng - 《人非草木》MV (Full Version)",
+   "artist": "universalmusichk",
+   "album": "",
+   "duration": 304
+  },
+  {
+   "uid": "ytmusic:CJcAxBQ0fXQ",
+   "source": "ytmusic",
+   "songid": "CJcAxBQ0fXQ",
+   "title": "Marf 邱彥筒 《木木木》Official Music Video",
+   "artist": "COLLAR",
+   "album": "",
+   "duration": 180
+  },
+  {
+   "uid": "ytmusic:mXkBSF2x98Y",
+   "source": "ytmusic",
+   "songid": "mXkBSF2x98Y",
+   "title": "烟嗓船长・如果乌鸦说情话｜铁树开满花💔你能不能再爱我一下🎧 YanSangChuanZhang - IF CROWS SPOKE LOVE WORDS",
+   "artist": "CoolSong Music",
+   "album": "",
+   "duration": 183
+  },
+  {
+   "uid": "ytmusic:4W3xtg7jLVo",
+   "source": "ytmusic",
+   "songid": "4W3xtg7jLVo",
+   "title": "【😎纯享】盛宇D-SHINE&加木《手掌》用爱带你感受充满温暖的烟火人间 | EP03 说唱巅峰对决2026 The Rap of China 2026 | iQIYI潮综艺",
+   "artist": "Jul 11",
+   "album": ""
+  },
+  {
+   "uid": "ytmusic:0jSQMC5CDQs",
+   "source": "ytmusic",
+   "songid": "0jSQMC5CDQs",
+   "title": "王子健 - 榆木「我真的 對不起對不起沒注意 實在 沒什麼力氣猜忌算計」【動態歌詞/PinyinLyrics】♪",
+   "artist": "ORT Music",
+   "album": "",
+   "duration": 201
+  },
+  {
+   "uid": "ytmusic:odZJPU_46Ek",
+   "source": "ytmusic",
+   "songid": "odZJPU_46Ek",
+   "title": "Driftwood",
+   "artist": "邱鋒澤 Feng Ze",
+   "album": "",
+   "duration": 338
+  },
+  {
+   "uid": "ytmusic:_Bf1OeGYkmI",
+   "source": "ytmusic",
+   "songid": "_Bf1OeGYkmI",
+   "title": "东木木 - 与你走过的老路（男版）『风吹过了屋前的那片田野，白云悄悄跟着我走很远，青石小路弯弯绕过童年，每个笑声都藏在夏日的麦田』【动态歌词MV】",
+   "artist": "Tam Codons - Douyin Songs",
+   "album": "",
+   "duration": 200
+  },
+  {
+   "uid": "ytmusic:WZzpe5hD7lE",
+   "source": "ytmusic",
+   "songid": "WZzpe5hD7lE",
+   "title": "人还在，就别认输｜老树",
+   "artist": "Cavarii Canvas",
+   "album": "",
+   "duration": 413
+  },
+  {
+   "uid": "ytmusic:laIxiDx_VmI",
+   "source": "ytmusic",
+   "songid": "laIxiDx_VmI",
+   "title": "大風吹倒梧桐樹 - 侯澤潤『我們都嘗盡了生活的苦 我不甘耗盡半生沒有退路』【動態歌詞Lyrics】",
+   "artist": "SLOW RHYME MUSIC",
+   "album": "",
+   "duration": 202
+  },
+  {
+   "uid": "ytmusic:abMA9gVD5Yc",
+   "source": "ytmusic",
+   "songid": "abMA9gVD5Yc",
+   "title": "枯木生花 - 王以諾『枯木生花，我手上存這支煙』",
+   "artist": "May 29",
+   "album": ""
+  },
+  {
+   "uid": "ytmusic:3AbFFZNcH9I",
+   "source": "ytmusic",
+   "songid": "3AbFFZNcH9I",
+   "title": "梧桐树下的信 – M14K0 | 歌词 | 90年代校园民谣",
+   "artist": "M14K0",
+   "album": "",
+   "duration": 189
+  },
+  {
+   "uid": "ytmusic:YmAZab76hO4",
+   "source": "ytmusic",
+   "songid": "YmAZab76hO4",
+   "title": "木臣- 《再一次失去自己》可是我 做不到 真的做不到 把你从生命力一笔勾销 official 官方原創【動態字幕】",
+   "artist": "木臣",
+   "album": "",
+   "duration": 257
+  },
+  {
+   "uid": "ytmusic:cPxNoskIKuo",
+   "source": "ytmusic",
+   "songid": "cPxNoskIKuo",
+   "title": "后来，我活成了你｜老树",
+   "artist": "Cavarii Canvas",
+   "album": "",
+   "duration": 457
+  },
+  {
+   "uid": "ytmusic:SkIagnxsouk",
+   "source": "ytmusic",
+   "songid": "SkIagnxsouk",
+   "title": "草戒指 神木与瞳 (歌词版)",
+   "artist": "GM Lyric",
+   "album": "",
+   "duration": 243
+  },
+  {
+   "uid": "ytmusic:D5hJ1abPYTY",
+   "source": "ytmusic",
+   "songid": "D5hJ1abPYTY",
+   "title": "樹洞裡可以悲傷",
+   "artist": "Peggy Hsu",
+   "album": "",
+   "duration": 241
+  },
+  {
+   "uid": "ytmusic:wdfTJ8CxUoo",
+   "source": "ytmusic",
+   "songid": "wdfTJ8CxUoo",
+   "title": "🎼Sailor Candy Ng x Drumcases🥁 高山低谷➕木紋 #tsimshatsui #busking #尖沙咀碼頭 #街頭表演 #第五波疫情 #香港市況 #實拍 2APR22",
+   "artist": "蔡寶寶 Bobo Channel",
+   "album": "",
+   "duration": 350
+  },
+  {
+   "uid": "ytmusic:yiBZ8SjvfS4",
+   "source": "ytmusic",
+   "songid": "yiBZ8SjvfS4",
+   "title": "何韵诗-木纹",
+   "artist": "Shne Zr",
+   "album": "",
+   "duration": 282
+  }
+ ]
+}

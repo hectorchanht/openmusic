@@ -1,4 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { warmModuleGraph } from '$lib/testing/warm-imports';
+
+// Tests here import after vi.resetModules(); transform that graph once, outside the 5 s test budget.
+warmModuleGraph(
+	() => import('$lib/services/lrc'),
+	() => import('$lib/services/zh-convert'),
+	() => import('$lib/stores/settings.svelte'),
+	() => import('./lyric-script.svelte')
+);
 
 // quick-260919-2jo (follow-up) — the Chinese script lock reaches LYRICS.
 //

@@ -29,7 +29,8 @@
 import type { Track } from '$lib/sources/types';
 import { getTrackRecord, getDefaultVariantUid } from './track-record';
 import { resolveTrackRecord } from './track-resolve';
-import { downloadTrack, type DownloadResult } from './download-track';
+import type { DownloadResult } from './download-track';
+import { downloads } from '$lib/stores/downloads.svelte';
 import { fetchVariants } from './variants';
 import { ensureTrackDetails } from './catalog';
 import { blobStore } from './blob-store';
@@ -90,7 +91,11 @@ const realDeps: CanonMigrationDeps = {
 			return null;
 		}
 	},
-	download: (track, opts) => downloadTrack(track, opts),
+	// openmusic-download-centre (Hector 2026-11-23: the Canon upgrade's 1576 songs must share the
+	// one queue + ledger and yield to the user): a 'bulk' replace job on THE Download Conductor —
+	// background-only (no per-song <a download> save), user taps and playback run ahead of it.
+	download: (track, opts) =>
+		downloads.enqueueResult(track, { ...(opts?.audioFrom ? { audioFrom: opts.audioFrom } : {}), priority: 'bulk', replace: true }),
 	getBlob: (uid) => blobStore.get(uid).catch(() => null),
 	putBlob: (uid, blob) => blobStore.put(uid, blob),
 	clearUnavailable: (uid) => library.clearUnavailable(uid)

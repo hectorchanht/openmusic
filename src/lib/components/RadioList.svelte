@@ -7,6 +7,7 @@
 	// The host page owns the ONE track menu (its overlay id "trackmenu-menu" is fixed), so a row's menu
 	// request goes up through `onrequestmenu`.
 	import { onMount } from 'svelte';
+	import VirtualList from '$lib/components/VirtualList.svelte';
 	import { Radio } from '@lucide/svelte';
 	import { buildRadio } from '$lib/services/radio';
 	import { clampShelfSize } from '$lib/services/home-layout';
@@ -85,7 +86,8 @@
 	<ul class="list">{@render skeletonRows(12, t('settings.homeSectionRadio'))}</ul>
 {:else if tracks.length}
 	<ul class="list">
-		{#each tracks as tr (tr.uid)}
+		<VirtualList items={tracks} rowHeight={96} key={(tr) => tr.uid}>
+				{#snippet row(tr)}
 			<!-- `resolve` is the album-tracklist seam (quick-260919-l9e): a nameStub's uid is truthy
 			     but synthetic, so Like/Download must key off the RESOLVED uid. `swipe` stays at its
 			     default: the generated Up Next already holds nameStub tracks, so addToQueue /
@@ -99,7 +101,8 @@
 					onrequestmenu={() => onrequestmenu(tr)}
 				/>
 			</li>
-		{/each}
+		{/snippet}
+			</VirtualList>
 	</ul>
 {:else}<p class="empty"><Radio size={28} /><span>{t('history.empty')}</span></p>{/if}
 

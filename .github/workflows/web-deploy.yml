@@ -22,11 +22,17 @@ jobs:
       # deploy, not only in the unit suite. The manifest is package.json `test:gate` — add a check
       # there and both this workflow and `pnpm deploy` pick it up. Currently: PLAYSTATE-ICON
       # (play/pause glyph == real <audio> state; NowPlaying/Nowbar wiring).
+      # MENU-GATE (quick-261201-sharegate): every TrackMenu action x state answers a tap —
+      # no silent no-op, no `disabled` dead cell, menu->sheet handoffs via overlays.replace().
       - name: Deploy gate (pnpm test:gate)
         run: pnpm test:gate
       - name: Set version
         run: echo "VITE_APP_VERSION=$(git rev-parse --short HEAD)" >> $GITHUB_ENV
+      # Dawn Deploy Gate (shared, dawn-test-kit): the build fails when the output carries a
+      # dotfile, secret-pattern file or internal md - so only a gated set reaches wrangler.
       - run: pnpm build
+        env:
+          DEPLOY_GATE: '1'
       - run: npx wrangler pages deploy .svelte-kit/cloudflare --project-name openmusic
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

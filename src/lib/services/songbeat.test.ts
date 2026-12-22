@@ -111,7 +111,9 @@ describe('chart generation — determinism + invariants (§4, §9)', () => {
 	it('a hold lane stays clear until holdEnd + 0.25s', () => {
 		// One sustained line (8s window, 4 chars → 0.5 chars/s) followed by dense lines.
 		const lines: LyricLine[] = [
-			{ time: 0, text: '長——音——' },
+			// Explicit end: the held note is human timing (sbtime: an untagged 2-syllable line
+			// before an 8s gap would now be read as a short line + an inferred interlude).
+			{ time: 0, text: '長——音——', end: 8 },
 			{ time: 8, text: '一二三四五六七八' },
 			{ time: 10, text: '九十甲乙丙丁戊己' }
 		];

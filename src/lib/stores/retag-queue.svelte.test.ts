@@ -280,3 +280,41 @@ describe('cancel', () => {
 		expect(retagOne.mock.calls.length).toBeLessThanOrEqual(1);
 	});
 });
+
+// conv-523 RETAG-META-GATE (Dawn-App-Playbook §F "Retag only with real metadata"): the queue is
+// the retag pipeline's one seam — a row with no metadata source record must never reach retagOne
+// (the only write path), whether it arrives by enqueue or by boot-resume of a persisted queue.
+describe('RETAG-META-GATE: retag only rows with a metadata source record (conv-523)', () => {
+	const noMeta = (uid: string, title = '', artist = ''): RetagEntry => ({ uid, title, artist, album: '', cover: null });
+	// A fixture batch with and without metadata — the shapes rowToTrack and the sweep really emit.
+	const batch = (): RetagEntry[] => [
+		entry('kuwo:1'), // catalog row: title + artist from the source
+		noMeta('device:2', 'Track 03'), // imported file: bare stem title, no artist → a guess
+		{ uid: 'device:3', title: '青花瓷', artist: '周杰倫', album: '', cover: null }, // its own tags
+		noMeta('netease:4', 'Some song'), // catalog row with no artist credit
+		noMeta('device:5', 'PTT-20261006-WA0001', 'WhatsApp'), // a voice note, not a song
+		noMeta('device:6') // nothing at all
+	];
+
+	it('only sourced rows are written; no-source rows are skipped AND counted', async () => {
+		retagQueue.enqueue(batch(), { consentBypass: true });
+		await drain();
+		expect(calledUids()).toEqual(['kuwo:1', 'device:3']);
+		expect(retagQueue.lastReport).toEqual({ total: 6, tagged: 2, skipped: { 'no-metadata': 4 } });
+	});
+
+	it('gates boot-resume too: a persisted queue from an older build never writes a no-source row', async () => {
+		memStore.set('openmusic:retag-queue:v1', JSON.stringify(batch()));
+		retagQueue.resume();
+		await drain();
+		expect(calledUids()).toEqual(['kuwo:1', 'device:3']);
+		expect(retagQueue.lastReport?.skipped['no-metadata']).toBe(4);
+	});
+
+	it('a no-source device file never earns a consent dialog', async () => {
+		retagQueue.enqueue([noMeta('device:9', 'Recording 12'), entry('kuwo:1')]);
+		await drain();
+		expect(requestDeviceWriteConsent).not.toHaveBeenCalled();
+		expect(calledUids()).toEqual(['kuwo:1']);
+	});
+});

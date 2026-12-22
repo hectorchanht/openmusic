@@ -163,6 +163,9 @@ export interface FallbackHit {
 	track: Track;
 	/** 0 = official, plausible-length pick; 1 = variant and/or implausibly short. */
 	tier: 0 | 1;
+	/** conv-452: the raw search row the hit was resolved from — the identity the authentic-hunt
+	 *  memo (catalog.resolveNameStub) stores, so a repeat resolve replays ONE row, not the hunt. */
+	stub?: Track;
 }
 
 /**
@@ -219,7 +222,7 @@ interface RaceOutcome {
  * All-sources-settled still finishes immediately, and the player's
  * FALLBACK_BUDGET_MS watchdog caps the total either way.
  */
-const DEGRADED_PRIORITY_WINDOW_MS = 2500;
+export const DEGRADED_PRIORITY_WINDOW_MS = 2500;
 function raceSources(
 	sources: SourceId[],
 	tryFn: (src: SourceId, signal: AbortSignal) => Promise<SourceAttempt>,
@@ -418,7 +421,8 @@ export async function walkSource(
 			return {
 				hit: {
 					track: resolved,
-					tier: candidateTier(stub, failed.title, candidates, failed.duration)
+					tier: candidateTier(stub, failed.title, candidates, failed.duration),
+					stub
 				},
 				verdict: 'hit'
 			};
@@ -426,4 +430,64 @@ export async function walkSource(
 	}
 	// Every walked candidate was genuinely resolved and refused — a real rejection.
 	return { hit: null, verdict: 'rejected' };
+}
+
+/**
+ * conv-452 (Hector 2026-10-21, Dawn-App-Playbook §F "Live/DJ top hit ≠ no audio") — THE
+ * AUTHENTIC HUNT. A name-stub walk whose first playable hit is a Live/DJ/short variant (tier 1)
+ * must not settle for it — and must never call the song unplayable — before the sources it has
+ * NOT asked yet get one bounded chance to serve the authentic (tier-0) cut.
+ *
+ * Shape: every source in `sources` runs walkSource IN PARALLEL (the same per-source walker, gates
+ * and searchAll TTL cache every other auto path uses — no second fetch path). The FIRST tier-0 hit
+ * wins and aborts the rest. The hunt ends with no winner when every source settled without a tier-0
+ * hit, the outer signal aborts, or `boundMs` elapses — whichever comes first. Never throws.
+ *
+ * `conclusive` is true only when every source genuinely settled (none still in flight at the bound,
+ * none inconclusive): only a conclusive "no authentic anywhere" may be memoised, so a slow source
+ * that the bound cut off still gets its chance on the next resolve.
+ */
+export async function huntAuthentic(
+	sources: SourceId[],
+	query: string,
+	want: Track,
+	boundMs: number,
+	signal?: AbortSignal
+): Promise<{ hit: FallbackHit | null; conclusive: boolean }> {
+	if (sources.length === 0) return { hit: null, conclusive: true };
+	if (signal?.aborted || boundMs <= 0) return { hit: null, conclusive: false };
+	return new Promise((resolve) => {
+		const ac = new AbortController();
+		let remaining = sources.length;
+		let conclusive = true;
+		let done = false;
+		const finish = (hit: FallbackHit | null, ok: boolean) => {
+			if (done) return;
+			done = true;
+			clearTimeout(timer);
+			signal?.removeEventListener('abort', onAbort);
+			ac.abort();
+			resolve({ hit, conclusive: ok });
+		};
+		const onAbort = () => finish(null, false);
+		const timer = setTimeout(() => finish(null, false), boundMs);
+		signal?.addEventListener('abort', onAbort, { once: true });
+		for (const src of sources) {
+			walkSource(src, query, want, ac.signal)
+				.then((attempt) => {
+					if (done) return;
+					if (attempt.verdict === 'inconclusive') conclusive = false;
+					if (attempt.hit && attempt.hit.tier === 0 && attempt.hit.track.audioUrl) {
+						finish(attempt.hit, true);
+						return;
+					}
+					if (--remaining === 0) finish(null, conclusive);
+				})
+				.catch(() => {
+					// walkSource never throws by contract; a rejection is a bug → inconclusive.
+					conclusive = false;
+					if (!done && --remaining === 0) finish(null, false);
+				});
+		}
+	});
 }

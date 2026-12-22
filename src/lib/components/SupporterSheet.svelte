@@ -19,6 +19,8 @@
 	// Labels in the verify section are English literals — same as the old sponsored page
 	// (the tip-jar button itself is English-only too).
 	import { untrack } from 'svelte';
+	import ModalScrim from '$lib/components/ModalScrim.svelte';
+	import BusyIcon from '$lib/components/BusyIcon.svelte';
 	import { onMount } from 'svelte';
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
 	import { Heart, HandCoins, Copy, Check, ShieldCheck } from '@lucide/svelte';
@@ -215,7 +217,7 @@
 </script>
 
 {#if support.sheetOpen}
-	<button class="scrim" aria-label={t('menu.close')} onclick={close}></button>
+	<ModalScrim label={t('menu.close')} onclose={close} />
 	<div class="menu om-ax" data-astryx-theme="dawn" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: close }} use:focusTrap>
 		<div class="menu-head">
 			<Heart size={18} fill="currentColor" /> {t('support.title')}
@@ -255,7 +257,7 @@
 					<!-- Fleet step 7b: Astryx TextInput (read-only) + IconButton copy. -->
 					<div class="keyrow">
 						<TextInput class="key-ax" label="Your license key" value={key} isReadOnly tabindex={-1} />
-						<IconButton label="Copy license key" tooltip="Copy license key" onclick={() => void copyKey()}>
+						<IconButton label="Copy license key" tooltip="Copy license key" onclick={() => void copyKey() /* design-lint: skip T28 — clipboard write: local and instant, no request; the icon flips to a check + "Copied" line on success */}>
 							{#if copied}<Check size={18} />{:else}<Copy size={18} />{/if}
 						</IconButton>
 					</div>
@@ -285,7 +287,7 @@
 							isDisabled={verifying}
 							onEnter={() => void verify()}
 						/>
-						<IconButton label="Copy license key" tooltip="Copy license key" onclick={() => void copyKey()} isDisabled={!key.trim()}>
+						<IconButton label="Copy license key" tooltip="Copy license key" onclick={() => void copyKey() /* design-lint: skip T28 — clipboard write: local and instant, no request; the icon flips to a check + "Copied" line on success */} isDisabled={!key.trim()}>
 							{#if copied}<Check size={18} />{:else}<Copy size={18} />{/if}
 						</IconButton>
 					</div>
@@ -321,8 +323,11 @@
 						<p class="verr" role="alert">{error}</p>
 					{/if}
 					<!-- Fleet step 7: Astryx Button (primary) — same icon-only contract. -->
-					<Button variant="primary" size="lg" class="vbtn-ax" onclick={() => void verify()} disabled={verifying || !key.trim()} aria-label={verifying ? 'Verifying…' : 'Verify key'} title={verifying ? 'Verifying…' : 'Verify key'}>
-						<ShieldCheck size={18} />
+					<Button variant="primary" size="lg" class="vbtn-ax" onclick={() => void verify()} disabled={verifying || !key.trim()} aria-label={verifying ? 'Verifying…' : 'Verify key'} title={verifying ? 'Verifying…' : 'Verify key'} aria-busy={verifying || undefined}>
+						<!-- design-lint T28 (conv-558): disabled while verifying (above), the shield swaps
+						     for the in-place spinner, and the full-width primary runs the bottom bar. -->
+						<BusyIcon icon={ShieldCheck} busy={verifying} size={18} />
+						{#if verifying}<span class="busy-bar motion-always" aria-hidden="true"></span>{/if}
 					</Button>
 					<p class="vhint">The key is in the receipt email Gumroad sent after your tip.</p>
 				</div>
@@ -349,7 +354,6 @@
 
 <style>
 	/* Scoped copies of the SleepTimerSheet overlay classes (the sheet is its own component). */
-	.scrim { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,0.45); border: none; }
 	.menu { position: fixed; left: 12px; right: 12px; bottom: 16px; z-index: 81; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 16px; padding: 8px 12px 16px; max-width: 680px; margin: 0 auto; box-shadow: 0 -10px 40px rgba(0,0,0,0.5); max-height: 90vh; overflow-y: auto; }
 	.menu-head { display: flex; align-items: center; gap: 8px; font-size: calc(1rem * var(--fs-title, 1)); font-weight: 700; color: var(--color-text); padding: 10px 4px 2px; }
 	.tagline { margin: 10px 4px 0; font-size: 0.9375rem; font-style: italic; color: var(--color-primary); }
@@ -379,7 +383,9 @@
 	.vhint { margin: 12px 0 0; font-size: 0.75rem; line-height: 1.5; color: var(--color-text-muted); }
 	/* Fleet step 7: both toggles are Astryx Switch now (the hand-rolled .switch
 	   CSS is deleted); the verify Button keeps the old .vbtn full-width shape. */
-	:global(.vbtn-ax) { width: 100%; margin-top: 12px; }
+	:global(.vbtn-ax) { width: 100%; margin-top: 12px; overflow: hidden; }
+	/* T28: busy keeps full colour (the spinner says "working", not a grey-out). */
+	:global(.ax-button--primary.vbtn-ax[aria-busy='true']:disabled) { opacity: 1; cursor: progress; background: var(--color-accent); color: var(--color-on-accent); }
 	/* quick-261023-perks: donor wall. */
 	.wall-sect { margin-top: 4px; }
 	.wall-entry { display: flex; align-items: center; gap: 10px; margin-top: 10px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; padding: 12px 14px; }

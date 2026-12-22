@@ -147,7 +147,10 @@ export type SourceLang =
  * `$lib/services/zh-convert` (whose `ZhScript` is the 2-member subset) because `settings` is a
  * LEAF store — it imports nothing from the service/store layers, and this keeps it that way.
  */
-export type ZhScriptSetting = 'off' | 'zh-Hant' | 'zh-Hans';
+export type ZhScriptSetting = 'auto' | 'off' | 'zh-Hant' | 'zh-Hans';
+// zh-leak-openmusic-2026-12-13: 'auto' (the default) = follow appLang — zh-Hans UI → Simplified
+// names, any other UI → Traditional (the old default target). Resolved ONLY by
+// `zhLockTarget` ($lib/services/zh-ui-script) — no other reader interprets the raw value.
 
 /**
  * quick-260919-l9e: the inline buttons a song row can show beside a song, BESIDES the ⋮ menu.
@@ -225,6 +228,8 @@ class Settings {
 	/** quick-261130-lytbar: lyrics-tab toolbar (timing row) shown — see TRANSLATION_DEFAULTS.
 	 *  Read/written ONLY through lyric-offset's lyricSyncOpen/setLyricSyncOpen (one flag). */
 	lyricsToolbar = $state<boolean>(TRANSLATION_DEFAULTS.lyricsToolbar);
+	/** quick-261201-lyinterlude: countdown number inside the interlude ring (default OFF). */
+	lyricsInterludeCountdown = $state<boolean>(TRANSLATION_DEFAULTS.lyricsInterludeCountdown);
 
 	// --- appearance / per-part sizing (quick-260607-fnp) -----------------------------------
 	// Percent scales (100 = today's size). Applied app-wide as CSS custom properties in
@@ -358,6 +363,9 @@ class Settings {
 	/** quick-261116-srchrank: persisted sources-defaults version. Same plain-field posture as
 	 *  homeLayoutVersion — gates the one-time UGC-sources-off migration in load(). */
 	sourcesDefaultsVersion: number = PLAYBACK_DEFAULTS.sourcesDefaultsVersion;
+	/** zh-leak-openmusic-2026-12-13: one-shot marker for the zhScript 'zh-Hant' → 'auto' default
+	 *  migration (same shape as sourcesDefaultsVersion). */
+	zhScriptDefaultsVersion: number = TRANSLATION_DEFAULTS.zhScriptDefaultsVersion;
 
 	private loaded = false;
 
@@ -487,9 +495,20 @@ class Settings {
 				// must pass the guard now that the default is 'zh-Hant'; only absent/garbage falls to
 				// the default.
 				this.zhScript =
-					v.zhScript === 'off' || v.zhScript === 'zh-Hant' || v.zhScript === 'zh-Hans'
+					v.zhScript === 'auto' || v.zhScript === 'off' || v.zhScript === 'zh-Hant' || v.zhScript === 'zh-Hans'
 						? v.zhScript
 						: TRANSLATION_DEFAULTS.zhScript;
+				// zh-leak-openmusic-2026-12-13 — one-time 'zh-Hant' → 'auto' migration. save() writes
+				// the whole blob on ANY settings change, so a persisted 'zh-Hant' is almost always the
+				// auto-saved old default, not a pick (the srchrank argument). 'auto' resolves to zh-Hant
+				// for every non-zh-Hans UI, so only a Simplified UI sees a change — its names now match
+				// it. The marker keeps it one-shot: a later explicit 繁體中文 pick is never re-migrated.
+				const zhVer = typeof v.zhScriptDefaultsVersion === 'number' ? v.zhScriptDefaultsVersion : 0;
+				if (zhVer < TRANSLATION_DEFAULTS.zhScriptDefaultsVersion) {
+					if (this.zhScript === 'zh-Hant') this.zhScript = 'auto';
+					migrated = true;
+				}
+				this.zhScriptDefaultsVersion = TRANSLATION_DEFAULTS.zhScriptDefaultsVersion;
 				// Booleans: an explicit persisted boolean wins; anything else (absent/tampered)
 				// falls back to the defaults.ts const (same single-source rule as above).
 				this.lyricsHideParenTranslation =
@@ -508,6 +527,10 @@ class Settings {
 					typeof v.lyricsFurigana === 'boolean' ? v.lyricsFurigana : TRANSLATION_DEFAULTS.lyricsFurigana;
 				this.lyricsToolbar =
 					typeof v.lyricsToolbar === 'boolean' ? v.lyricsToolbar : TRANSLATION_DEFAULTS.lyricsToolbar;
+				this.lyricsInterludeCountdown =
+					typeof v.lyricsInterludeCountdown === 'boolean'
+						? v.lyricsInterludeCountdown
+						: TRANSLATION_DEFAULTS.lyricsInterludeCountdown;
 				this.defaultQuality = (v.defaultQuality as DefaultQuality) ?? PLAYBACK_DEFAULTS.defaultQuality;
 				this.downloadQuality = (v.downloadQuality as DefaultQuality) ?? PLAYBACK_DEFAULTS.downloadQuality;
 				this.defaultSource = (v.defaultSource as DefaultSource) ?? PLAYBACK_DEFAULTS.defaultSource;
@@ -727,11 +750,13 @@ class Settings {
 					trackMenuOrder: this.trackMenuOrder,
 					translateMode: this.translateMode,
 					zhScript: this.zhScript,
+					zhScriptDefaultsVersion: this.zhScriptDefaultsVersion,
 					lyricsHideParenTranslation: this.lyricsHideParenTranslation,
 					lyricsHideParenLines: this.lyricsHideParenLines,
 					lyricsDedupeIdentical: this.lyricsDedupeIdentical,
 					lyricsFurigana: this.lyricsFurigana,
 					lyricsToolbar: this.lyricsToolbar,
+					lyricsInterludeCountdown: this.lyricsInterludeCountdown,
 					defaultQuality: this.defaultQuality,
 					downloadQuality: this.downloadQuality,
 					defaultSource: this.defaultSource,
@@ -833,8 +858,8 @@ class Settings {
 		const p = DEFAULTS.playback;
 		this.fontScaleTitle = d.fontScaleTitle;
 		this.fontScaleArtist = d.fontScaleArtist;
-		this.fontScaleLyrics = d.fontScaleLyrics;
-		this.lyricsAnchor = d.lyricsAnchor;
+		// quick-261201-pou: fontScaleLyrics / lyricsAnchor / nowbarLyrics left this page for the NP
+		// lyrics sheet, so they reset with the lyrics group (resetTranslation) now.
 		this.fontScaleNpTitle = d.fontScaleNpTitle;
 		this.fontScaleNpArtist = d.fontScaleNpArtist;
 		this.coverScale = d.coverScale;
@@ -842,7 +867,6 @@ class Settings {
 		this.showRowMenu = d.showRowMenu;
 		this.showQualityTag = p.showQualityTag;
 		this.showSourceTag = p.showSourceTag;
-		this.nowbarLyrics = p.nowbarLyrics;
 		this.save();
 	}
 
@@ -891,12 +915,17 @@ class Settings {
 		this.lyricsSkip = [...d.lyricsSkip];
 		this.lastfmSkip = [...d.lastfmSkip];
 		this.translateMode = d.translateMode;
-		this.zhScript = d.zhScript; // quick-260919-2jo / quick-260925-vtg — back to TRANSLATION_DEFAULTS.zhScript ('zh-Hant')
+		this.zhScript = d.zhScript; // quick-260919-2jo / zh-leak-openmusic-2026-12-13 — back to TRANSLATION_DEFAULTS.zhScript ('auto')
 		this.lyricsHideParenTranslation = d.lyricsHideParenTranslation;
 		this.lyricsHideParenLines = d.lyricsHideParenLines;
 		this.lyricsDedupeIdentical = d.lyricsDedupeIdentical;
 		this.lyricsFurigana = d.lyricsFurigana;
 		this.lyricsToolbar = d.lyricsToolbar;
+		this.lyricsInterludeCountdown = d.lyricsInterludeCountdown;
+		// quick-261201-pou: the lyrics sheet's Display group (moved in from Appearance).
+		this.fontScaleLyrics = DEFAULTS.appearance.fontScaleLyrics;
+		this.lyricsAnchor = DEFAULTS.appearance.lyricsAnchor;
+		this.nowbarLyrics = DEFAULTS.playback.nowbarLyrics;
 		this.save();
 	}
 

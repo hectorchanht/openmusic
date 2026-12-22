@@ -4,6 +4,7 @@
 	// "Hit songs" = the result list; "Albums" = results grouped by track.album.
 	// Not a true artist catalog — an approximation from cross-source search.
 	import { page } from '$app/state';
+	import VirtualList from '$lib/components/VirtualList.svelte';
 	import { goto } from '$app/navigation';
 	import { ChevronDown, ChevronRight, Heart, Play, Share2, Library } from '@lucide/svelte';
 	import { searchAll } from '$lib/services/catalog';
@@ -13,6 +14,7 @@
 	import { artistLookupCandidates, resolveArtistLookupKey } from '$lib/services/artist-lookup-key';
 	import { player } from '$lib/stores/player.svelte';
 	import { library } from '$lib/stores/library.svelte';
+	import { searchLocalLibrary } from '$lib/services/local-search';
 	import { names } from '$lib/stores/names.svelte';
 	import { toast } from '$lib/stores/toast.svelte';
 	import { online } from '$lib/stores/online.svelte';
@@ -221,6 +223,8 @@
 	// quick-260926-hze: library now repaints ITSELF via foldRev (it warms the fold whenever a
 	// favourite is Chinese, lock on or off), so the zhLock detour is redundant and gone.
 	const favArtist = $derived(library.isFavArtist(name));
+	// quick-261213-offnav: your liked/downloaded songs by this artist, offline-ready.
+	const localSongs = $derived(searchLocalLibrary(library.liked, library.downloads, name, 50).filter((t) => (t.artist ?? '').toLowerCase().includes(name.toLowerCase())));
 
 	// WR-06 / D-15: feedback goes through the GLOBAL toast store (rendered once by ToastHost) —
 	// the local toastMsg/toastTimer copy this page shipped was re-consolidated away.
@@ -615,7 +619,18 @@
 	{/if}
 </div>
 
-{#if !online.isOnline && !rankedSongs.length}
+{#if !online.isOnline && !rankedSongs.length && localSongs.length}
+	<section>
+		<h2>{t('search.yourLibrary')}<span class="count">{localSongs.length}</span></h2>
+		<ul class="list">
+			<VirtualList items={localSongs} rowHeight={96} key={(track) => track.uid}>
+				{#snippet row(track)}
+				<li><SongRow {track} smartArtist onplay={() => player.tapPlay(track)} onrequestmenu={() => { menuTrack = track; menuOpen = true; }} /></li>
+			{/snippet}
+			</VirtualList>
+		</ul>
+	</section>
+{:else if !online.isOnline && !rankedSongs.length}
 	<!-- OFFL-03 inline offline state: artist discovery needs the network — the effects above
 	     short-circuit when offline (no stuck skeletons). Promote Downloads/Library; no redirect
 	     (D-09). Shown only when there's nothing already loaded to interact with. -->
@@ -658,7 +673,7 @@
 				     lazy <img> replaces use:lazyBg's deferral here (the home-tile precedent). -->
 				<button class="album" onclick={() => goto(names.lockUrl(albumHref(al, name)))} use:tapBounce>
 					<span class="al-cover" style:background-image={fallbackCoverSeed(al.name)}>
-						<CoverArt src={al.image} />
+						<CoverArt src={al.image ?? [...library.downloads, ...library.liked].find((x) => (x.album ?? '').toLowerCase() === al.name.toLowerCase() && x.cover)?.cover ?? null} />
 					</span>
 					<span class="al-name" use:marquee><span class="marquee-inner">{names.dnTitle(al.name)}</span></span>
 					<span class="al-count" use:marquee><span class="marquee-inner">
@@ -691,7 +706,8 @@
 		<h2>{t('artist.hitSongs')}<span class="count">{rankedSongs.length}</span></h2>
 		{#if rankedSongs.length}
 			<ul class="list">
-				{#each rankedSongs.slice(0, shown) as track, i (track.uid)}
+				<VirtualList items={rankedSongs.slice(0, shown)} rowHeight={96} key={(track) => track.uid}>
+				{#snippet row(track, i)}
 					<!-- quick-260919-l9e: the shared row. Swipe is omitted ON PURPOSE — this page wants
 					     exactly the app convention (right = like, left = play next — quick-261104-swipe), which now lives
 					     inside the component. The key stays `track.uid` (IDENTITY).
@@ -710,7 +726,8 @@
 							onrequestmenu={() => { menuTrack = track; menuOpen = true; }}
 						/>
 					</li>
-				{/each}
+				{/snippet}
+			</VirtualList>
 			</ul>
 			<!-- quick-260831-rjo: reveal the next 30 loaded rows, fetching a deeper searchAll page
 			     when the render window has caught up with the loaded set. Hidden once the sources

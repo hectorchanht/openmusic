@@ -41,6 +41,7 @@ import { settings, effectiveTarget } from '$lib/stores/settings.svelte';
 import { translateLinesEx } from '$lib/services/translate';
 import { shouldTranslate } from '$lib/i18n/detect';
 import { isChineseLine, s2tConvertLineSync, lockScriptSync, warmScript, type ZhScript } from '$lib/services/zh-convert';
+import { zhLockTarget } from '$lib/services/zh-ui-script';
 import { readRescueHits, onRescueHit, type ZhName } from '$lib/services/name-rescue';
 import { lockEntityHref } from '$lib/services/entity-href';
 import { matchKey, normField as norm } from '$lib/services/dedupe';
@@ -115,7 +116,7 @@ class Names {
 	}
 
 	private aliasOn(): boolean {
-		const s = settings.zhScript; // reactive read — flipping the setting repaints
+		const s = zhLockTarget(settings.zhScript, settings.appLang); // reactive reads — flipping either repaints
 		return browser && (s === 'zh-Hant' || s === 'zh-Hans');
 	}
 
@@ -356,7 +357,8 @@ class Names {
 	private applyLock(text: string): string {
 		void this.rev; // reactive dependency — a warmLock rev bump must repaint lock-only surfaces
 		if (!browser || !text) return text;
-		const target = settings.zhScript; // reactive $state read: flipping the setting repaints
+		// reactive $state reads: flipping the setting — or, under 'auto', the app language — repaints
+		const target = zhLockTarget(settings.zhScript, settings.appLang);
 		if (target !== 'zh-Hant' && target !== 'zh-Hans') return text;
 		this.warmLock(target);
 		return lockScriptSync(text, target);
@@ -501,7 +503,7 @@ class Names {
 		// rather than the normal one. Non-Chinese users with the lock off download neither dict.
 		// quick-260926-bxg: under zh-Hant warmLock builds BOTH dicts (warmScript('zh-Hant') awaits
 		// s2t and t2s for the merge).
-		const lock = settings.zhScript;
+		const lock = zhLockTarget(settings.zhScript, settings.appLang);
 		if (lock === 'zh-Hant' || lock === 'zh-Hans') this.warmLock(lock);
 	}
 

@@ -1,0 +1,636 @@
+{
+ "query": "你是不是像我在太陽下低頭流著汗水",
+ "capturedAt": "2026-12-17T13:31:43.609Z",
+ "origin": "https://openmusic.lol",
+ "ask": null,
+ "mb": [],
+ "pool": [
+  {
+   "uid": "kuwo:158467",
+   "source": "kuwo",
+   "songid": "158467",
+   "title": "我的未来不是梦",
+   "artist": "张雨生",
+   "album": "张雨生精选集：永恒的经典"
+  },
+  {
+   "uid": "kugou:9F63441154B46AC9950D67E7F87BD7E9",
+   "source": "kugou",
+   "songid": "9F63441154B46AC9950D67E7F87BD7E9",
+   "title": "我的未来不是梦 (雷鬼版)",
+   "artist": "白兰的",
+   "album": "夏日雷鬼翻唱集",
+   "duration": 286
+  },
+  {
+   "uid": "suyin:150349853",
+   "source": "suyin",
+   "songid": "150349853",
+   "title": "你是不是像我在太阳下低头,流着汗水默默辛苦地工作!#张雨生 #我的未来不是梦",
+   "artist": "经典老歌8090",
+   "album": "",
+   "duration": 90
+  },
+  {
+   "uid": "ytmusic:eadGlKJCmg4",
+   "source": "ytmusic",
+   "songid": "eadGlKJCmg4",
+   "title": "我的未來不是夢",
+   "artist": "張雨生",
+   "album": "六個朋友",
+   "duration": 312
+  },
+  {
+   "uid": "kuwo:1143231",
+   "source": "kuwo",
+   "songid": "1143231",
+   "title": "我的未来不是梦 (黑松沙士电视广告曲)",
+   "artist": "张雨生",
+   "album": "6个朋友"
+  },
+  {
+   "uid": "kugou:A1DE692612D7CE902CEBCB4660AE9A7D",
+   "source": "kugou",
+   "songid": "A1DE692612D7CE902CEBCB4660AE9A7D",
+   "title": "我的未来不是梦",
+   "artist": "张雨生",
+   "album": "6个朋友",
+   "duration": 311
+  },
+  {
+   "uid": "ytmusic:FMQw-_G0w9c",
+   "source": "ytmusic",
+   "songid": "FMQw-_G0w9c",
+   "title": "Creed",
+   "artist": "PIKASONIC",
+   "album": "Creed",
+   "duration": 174
+  },
+  {
+   "uid": "kuwo:549720241",
+   "source": "kuwo",
+   "songid": "549720241",
+   "title": "我的未来不是梦 (高燃版)",
+   "artist": "落日微醺",
+   "album": "2026年最热抖音火歌专辑（三）"
+  },
+  {
+   "uid": "kugou:697F13C2E7933C5AD760B19B736B8D83",
+   "source": "kugou",
+   "songid": "697F13C2E7933C5AD760B19B736B8D83",
+   "title": "我的未来不是梦",
+   "artist": "张雨生",
+   "album": "张雨生的世界",
+   "duration": 310
+  },
+  {
+   "uid": "ytmusic:9a5Luy0h1Mg",
+   "source": "ytmusic",
+   "songid": "9a5Luy0h1Mg",
+   "title": "GRIMOIRE",
+   "artist": "Reol",
+   "album": "Kinjitou",
+   "duration": 222
+  },
+  {
+   "uid": "kuwo:266510211",
+   "source": "kuwo",
+   "songid": "266510211",
+   "title": "我的未来不是梦 (Live)",
+   "artist": "胡德夫&王伟忠&张信哲&那英&动力火车&何炅&杨宗纬&柳翰雅&张韶涵&魏如萱&张杰&艾怡良&华晨宇&陈粒&夏日入侵企画&壞特？te&陈卓璇&陈立农&马嘉祺",
+   "album": "声生不息·宝岛季 第1期"
+  },
+  {
+   "uid": "kugou:2F282F79792A130024528C433C8F6088",
+   "source": "kugou",
+   "songid": "2F282F79792A130024528C433C8F6088",
+   "title": "我的未来不是梦 (r&b版)",
+   "artist": "澈明",
+   "album": "我的未来不是梦(r&b版)",
+   "duration": 221
+  },
+  {
+   "uid": "ytmusic:ywESbIV9glc",
+   "source": "ytmusic",
+   "songid": "ywESbIV9glc",
+   "title": "時の流れに身をまかせ",
+   "artist": "テレサ・テン",
+   "album": "Kyou, Kun Sairai Suisan Toei Aizou Tokuten",
+   "duration": 252
+  },
+  {
+   "uid": "kuwo:240892",
+   "source": "kuwo",
+   "songid": "240892",
+   "title": "我的未来不是梦",
+   "artist": "张雨生",
+   "album": "自由歌"
+  },
+  {
+   "uid": "kugou:FB8EAE707FC2754339C7869F2D86A6E5",
+   "source": "kugou",
+   "songid": "FB8EAE707FC2754339C7869F2D86A6E5",
+   "title": "我的未来不是梦 (Live)",
+   "artist": "张杰",
+   "album": "我是歌手第二季 第六期",
+   "duration": 311
+  },
+  {
+   "uid": "ytmusic:k6GWzHvoQMk",
+   "source": "ytmusic",
+   "songid": "k6GWzHvoQMk",
+   "title": "Close Encounter",
+   "artist": "Will Pan",
+   "album": "illi",
+   "duration": 218
+  },
+  {
+   "uid": "kuwo:146164",
+   "source": "kuwo",
+   "songid": "146164",
+   "title": "我的未来不是梦",
+   "artist": "胡彦斌",
+   "album": "音乐混合体"
+  },
+  {
+   "uid": "kugou:1E9AEE8066E94426D7072B746F646A80",
+   "source": "kugou",
+   "songid": "1E9AEE8066E94426D7072B746F646A80",
+   "title": "我的未来不是梦 (DJ版)",
+   "artist": "过气的DJ·CHEN、DJ铁柱Remix",
+   "album": "宝贝对不起",
+   "duration": 280
+  },
+  {
+   "uid": "ytmusic:rLHBM33rA6U",
+   "source": "ytmusic",
+   "songid": "rLHBM33rA6U",
+   "title": "鬼 - Oni",
+   "artist": "Kayoko Yoshizawa",
+   "album": "Oni",
+   "duration": 185
+  },
+  {
+   "uid": "kuwo:518166137",
+   "source": "kuwo",
+   "songid": "518166137",
+   "title": "我的未来不是梦（女版）",
+   "artist": "谭歌",
+   "album": "我的未来不是梦（女版）"
+  },
+  {
+   "uid": "kugou:6E44A293D5EE8A9E507A96E1DB3E18A4",
+   "source": "kugou",
+   "songid": "6E44A293D5EE8A9E507A96E1DB3E18A4",
+   "title": "我的未来不是梦",
+   "artist": "魏大勋、龚子婕JessieG、贝勒、徐鹏、Felicia蔡菲凡、廉山、刘至远",
+   "album": "超时空大玩家 原声专辑",
+   "duration": 321
+  },
+  {
+   "uid": "ytmusic:-OAUKmh63PM",
+   "source": "ytmusic",
+   "songid": "-OAUKmh63PM",
+   "title": "我的未來不是夢",
+   "artist": "EggPlantEgg",
+   "album": "我的未來不是夢",
+   "duration": 161
+  },
+  {
+   "uid": "kuwo:549871921",
+   "source": "kuwo",
+   "songid": "549871921",
+   "title": "我的未来不是梦 (呐喊版)",
+   "artist": "白慕寒",
+   "album": "2026最火抖音热歌合辑（四）"
+  },
+  {
+   "uid": "kugou:0524BF393ACEB5D29115F7EEE489FB67",
+   "source": "kugou",
+   "songid": "0524BF393ACEB5D29115F7EEE489FB67",
+   "title": "我的未来不是梦",
+   "artist": "张玮伽",
+   "album": "念念勿忘",
+   "duration": 307
+  },
+  {
+   "uid": "ytmusic:kZZdghK2oEA",
+   "source": "ytmusic",
+   "songid": "kZZdghK2oEA",
+   "title": "我的未来不是梦 (r&b版)",
+   "artist": "澈明",
+   "album": "我的未来不是梦 (r&b版)",
+   "duration": 222
+  },
+  {
+   "uid": "kuwo:546244568",
+   "source": "kuwo",
+   "songid": "546244568",
+   "title": "我的未来不是梦",
+   "artist": "谭松韵&董晴&奚望",
+   "album": "我的山与海 影视原声带"
+  },
+  {
+   "uid": "kugou:4770E91C5A78F8A9AB0D4D3E816894B5",
+   "source": "kugou",
+   "songid": "4770E91C5A78F8A9AB0D4D3E816894B5",
+   "title": "我的未来不是梦",
+   "artist": "胡彦斌",
+   "album": "音乐混合体",
+   "duration": 259
+  },
+  {
+   "uid": "ytmusic:cYYHo0CAFlM",
+   "source": "ytmusic",
+   "songid": "cYYHo0CAFlM",
+   "title": "我的未来不是梦 (Live)",
+   "artist": "胡德夫",
+   "album": "声生不息.宝岛季 (第一期 Live)",
+   "duration": 350
+  },
+  {
+   "uid": "kuwo:38548903",
+   "source": "kuwo",
+   "songid": "38548903",
+   "title": "我的未来不是梦",
+   "artist": "张雨生",
+   "album": "国语老歌·男人篇"
+  },
+  {
+   "uid": "kugou:E6FD2AFC3611D46D74B7E489CDEFBD9A",
+   "source": "kugou",
+   "songid": "E6FD2AFC3611D46D74B7E489CDEFBD9A",
+   "title": "我的未来不是梦 (动感版)",
+   "artist": "石川小町",
+   "album": "我的未来不是梦(动感版)",
+   "duration": 287
+  },
+  {
+   "uid": "ytmusic:Fs4LLkRTQME",
+   "source": "ytmusic",
+   "songid": "Fs4LLkRTQME",
+   "title": "我是未來不是夢 - Wo De Wei Lai Bu Shi Meng",
+   "artist": "A Mei",
+   "album": "A Mei Supreme Entertainment World Concert in 2002 CD",
+   "duration": 292
+  },
+  {
+   "uid": "kugou:8AEF2B42137EDDAEF83F03D123534921",
+   "source": "kugou",
+   "songid": "8AEF2B42137EDDAEF83F03D123534921",
+   "title": "我的未来不是梦 (女版)",
+   "artist": "谭歌",
+   "album": "我的未来不是梦（女版）",
+   "duration": 306
+  },
+  {
+   "uid": "ytmusic:ChVKSmJg0cI",
+   "source": "ytmusic",
+   "songid": "ChVKSmJg0cI",
+   "title": "我的未来不是梦 - Wo De Wei Lai Bu Shi Meng",
+   "artist": "Anson Hu",
+   "album": "Yin Yue Hun He Ti",
+   "duration": 260
+  },
+  {
+   "uid": "kugou:0891C40EC04DD9DDCF2A40B67D714412",
+   "source": "kugou",
+   "songid": "0891C40EC04DD9DDCF2A40B67D714412",
+   "title": "我的未来不是梦",
+   "artist": "毛阿敏",
+   "album": "毛阿敏的自白",
+   "duration": 274
+  },
+  {
+   "uid": "ytmusic:jU3Xwe5QQ9Y",
+   "source": "ytmusic",
+   "songid": "jU3Xwe5QQ9Y",
+   "title": "我的未來不是夢 (Live in summer) - My Future is not a Dream (Live in summer)",
+   "artist": "蘇打綠",
+   "album": "Microcosmos (sodagreen Version)",
+   "duration": 338
+  },
+  {
+   "uid": "kugou:77AAA94370F1A39EF514083369C8D82C",
+   "source": "kugou",
+   "songid": "77AAA94370F1A39EF514083369C8D82C",
+   "title": "我的未来不是梦",
+   "artist": "吉萍",
+   "album": "我的未来不是梦",
+   "duration": 287
+  },
+  {
+   "uid": "ytmusic:M2AygY4l_IY",
+   "source": "ytmusic",
+   "songid": "M2AygY4l_IY",
+   "title": "當",
+   "artist": "動力火車",
+   "album": "就是紅光輝全紀錄",
+   "duration": 294
+  },
+  {
+   "uid": "kugou:0D862253256978581E96216DBBB86CD5",
+   "source": "kugou",
+   "songid": "0D862253256978581E96216DBBB86CD5",
+   "title": "我的未来不是梦 (高燃版)",
+   "artist": "落日微醺",
+   "album": "2026年最热抖音火歌专辑（三）",
+   "duration": 299
+  },
+  {
+   "uid": "ytmusic:xzaaM8ULc1U",
+   "source": "ytmusic",
+   "songid": "xzaaM8ULc1U",
+   "title": "躺在你怀里做一场梦",
+   "artist": "颜人中",
+   "album": "这是一张情歌专辑",
+   "duration": 243
+  },
+  {
+   "uid": "kugou:06A04FC97FCC9F9A1F35EB27C4C89286",
+   "source": "kugou",
+   "songid": "06A04FC97FCC9F9A1F35EB27C4C89286",
+   "title": "我的未来不是梦",
+   "artist": "谭松韵、董晴、奚望",
+   "album": "我的山与海 影视原声带",
+   "duration": 298
+  },
+  {
+   "uid": "ytmusic:V5hXfkf04ss",
+   "source": "ytmusic",
+   "songid": "V5hXfkf04ss",
+   "title": "不要慌太阳下山有月光",
+   "artist": "GooGoo",
+   "album": "不要慌太阳下山有月光",
+   "duration": 194
+  },
+  {
+   "uid": "kugou:F634B2CB316FFF313C3A53828032D3AE",
+   "source": "kugou",
+   "songid": "F634B2CB316FFF313C3A53828032D3AE",
+   "title": "我的未来不是梦",
+   "artist": "王理事",
+   "album": "我的未来不是梦",
+   "duration": 266
+  },
+  {
+   "uid": "ytmusic:R0o5vAUap3s",
+   "source": "ytmusic",
+   "songid": "R0o5vAUap3s",
+   "title": "我的未來不是夢",
+   "artist": "蘇打綠",
+   "album": "我的未來不是夢",
+   "duration": 356
+  },
+  {
+   "uid": "kugou:5E6791883089147C9BBEBE3A5B37E043",
+   "source": "kugou",
+   "songid": "5E6791883089147C9BBEBE3A5B37E043",
+   "title": "我的未来不是梦",
+   "artist": "林昕瑶",
+   "album": "我的未来不是梦",
+   "duration": 299
+  },
+  {
+   "uid": "ytmusic:RFNRzN3jDmk",
+   "source": "ytmusic",
+   "songid": "RFNRzN3jDmk",
+   "title": "離開我的依賴",
+   "artist": "王艷薇",
+   "album": "離開我的依賴",
+   "duration": 234
+  },
+  {
+   "uid": "kugou:B530A5A9053DAE0D157C77AA3CFDCD2B",
+   "source": "kugou",
+   "songid": "B530A5A9053DAE0D157C77AA3CFDCD2B",
+   "title": "我的未来不是梦",
+   "artist": "烟嗓大叔",
+   "album": "我的未来不是梦(我认真的过每一分钟)",
+   "duration": 282
+  },
+  {
+   "uid": "ytmusic:Px78NVsLTjI",
+   "source": "ytmusic",
+   "songid": "Px78NVsLTjI",
+   "title": "我的未来不是梦 (Live)",
+   "artist": "张杰",
+   "album": "我是歌手第二季 (第六期 Live)",
+   "duration": 312
+  },
+  {
+   "uid": "kugou:251B3442AEF3B28A9363B7108AEB729E",
+   "source": "kugou",
+   "songid": "251B3442AEF3B28A9363B7108AEB729E",
+   "title": "你是不是像我在太阳下低头 ？流着汗水 默默辛苦的工作 ！",
+   "artist": "工地小哥-",
+   "album": "",
+   "duration": 88
+  },
+  {
+   "uid": "ytmusic:rEutW9u-uEU",
+   "source": "ytmusic",
+   "songid": "rEutW9u-uEU",
+   "title": "我的未来不是梦",
+   "artist": "黄佳佳",
+   "album": "我的未来不是梦",
+   "duration": 327
+  },
+  {
+   "uid": "kugou:665403C072F5BF330B96346F11A5A288",
+   "source": "kugou",
+   "songid": "665403C072F5BF330B96346F11A5A288",
+   "title": "你是不是像我在太阳下低头,流着汗水默默辛苦地工作!#张雨生 #我的未来不是梦",
+   "artist": "经典老歌8090",
+   "album": "",
+   "duration": 90
+  },
+  {
+   "uid": "ytmusic:kc7ci4_C_Hs",
+   "source": "ytmusic",
+   "songid": "kc7ci4_C_Hs",
+   "title": "我的未来不是梦",
+   "artist": "池一萃",
+   "album": "发烧天碟",
+   "duration": 303
+  },
+  {
+   "uid": "ytmusic:tokXMdPPxBs",
+   "source": "ytmusic",
+   "songid": "tokXMdPPxBs",
+   "title": "#谭松韵 #董晴 #奚望 《￼我的未来不是梦》电视剧《我的山与海》插曲￼#TanSongyun #DongQing #XiWang “My Future is Not a Dream”",
+   "artist": "Tan Song Yun 谭松韵 Seven.",
+   "album": "",
+   "duration": 293
+  },
+  {
+   "uid": "ytmusic:IC7m9YD1Smw",
+   "source": "ytmusic",
+   "songid": "IC7m9YD1Smw",
+   "title": "我的未来不是梦 - 徐瑞星 Ray Xu 记忆中好听的经典歌曲 ... 我的未来不是梦 我的心跟着希望在动 ...",
+   "artist": "ray xu",
+   "album": "",
+   "duration": 317
+  },
+  {
+   "uid": "ytmusic:7SW_x2yVLuc",
+   "source": "ytmusic",
+   "songid": "7SW_x2yVLuc",
+   "title": "我的未來不是夢/  流行民歌- 飛颺的種子 合唱",
+   "artist": "飛颺的種子  The Flying Seeds",
+   "album": "",
+   "duration": 337
+  },
+  {
+   "uid": "ytmusic:kYdPikYHiMc",
+   "source": "ytmusic",
+   "songid": "kYdPikYHiMc",
+   "title": "【纯享】大合唱《我的未来不是梦》| 歌声传递追梦勇气，真挚的心永远跟着希望跳动 | 声生不息宝岛季 EP1 Infinity and Beyond 2023 | MangoTV",
+   "artist": "Mar 20, 2023",
+   "album": ""
+  },
+  {
+   "uid": "ytmusic:-Xo6SsPlxB8",
+   "source": "ytmusic",
+   "songid": "-Xo6SsPlxB8",
+   "title": "我的未來不是夢",
+   "artist": "",
+   "album": "",
+   "duration": 256
+  },
+  {
+   "uid": "ytmusic:RLynqhA9QkQ",
+   "source": "ytmusic",
+   "songid": "RLynqhA9QkQ",
+   "title": "張傑 - 我的未來不是夢 (Live)『我的未來不是夢 我的心跟着希望在動』【動態歌詞Lyrics】",
+   "artist": "Pop Street",
+   "album": "",
+   "duration": 312
+  },
+  {
+   "uid": "ytmusic:cpiuwqWFZlc",
+   "source": "ytmusic",
+   "songid": "cpiuwqWFZlc",
+   "title": "我的未来不是梦 伴奏",
+   "artist": "thh teo",
+   "album": "",
+   "duration": 314
+  },
+  {
+   "uid": "ytmusic:WM4A1TeFOhw",
+   "source": "ytmusic",
+   "songid": "WM4A1TeFOhw",
+   "title": "我的未來不是夢_ 張雨生 1988 (Sax DJ)",
+   "artist": "SaX DJ",
+   "album": "",
+   "duration": 295
+  },
+  {
+   "uid": "ytmusic:TlxCsQxz8rM",
+   "source": "ytmusic",
+   "songid": "TlxCsQxz8rM",
+   "title": "我的未來不是夢 張雨生 (Cover by Edward Su)有字幕",
+   "artist": "Su Edward",
+   "album": "",
+   "duration": 319
+  },
+  {
+   "uid": "ytmusic:rLOV3uRJW3c",
+   "source": "ytmusic",
+   "songid": "rLOV3uRJW3c",
+   "title": "五燈獎 我的未來不是夢 張雨生 LIVE 現場演唱",
+   "artist": "Tom Live",
+   "album": "",
+   "duration": 144
+  },
+  {
+   "uid": "ytmusic:2ojd8uzw92E",
+   "source": "ytmusic",
+   "songid": "2ojd8uzw92E",
+   "title": "張雨生-我的未來不是夢",
+   "artist": "大銘跑廟會-主題",
+   "album": "",
+   "duration": 302
+  },
+  {
+   "uid": "ytmusic:G_49vUmK82U",
+   "source": "ytmusic",
+   "songid": "G_49vUmK82U",
+   "title": "張傑 - 我的未來不是夢 (Live)『我的未來不是夢 我的心跟着希望在動』【動態歌詞Lyrics】",
+   "artist": "Cover World",
+   "album": "",
+   "duration": 312
+  },
+  {
+   "uid": "ytmusic:PXdv-GEXilE",
+   "source": "ytmusic",
+   "songid": "PXdv-GEXilE",
+   "title": "我的未來不是夢@張雨生 10/10",
+   "artist": "音樂娛樂盒Enjoy Moment",
+   "album": "",
+   "duration": 297
+  },
+  {
+   "uid": "ytmusic:BgZjuxyqRoE",
+   "source": "ytmusic",
+   "songid": "BgZjuxyqRoE",
+   "title": "張雨生〈我的未來不是夢〉～Ukulele Cover～雞湯的烏克麗麗鍋～",
+   "artist": "G.J. Lee (雞湯)",
+   "album": "",
+   "duration": 291
+  },
+  {
+   "uid": "ytmusic:o63LMEFRP0A",
+   "source": "ytmusic",
+   "songid": "o63LMEFRP0A",
+   "title": "🎶 張雨生 - 我的未來不是夢 My Future Is Not a Dream | Piano Cover 品鋼琴 (CVP309)",
+   "artist": "Ashley Piano 品鋼琴",
+   "album": "",
+   "duration": 274
+  },
+  {
+   "uid": "ytmusic:uR2xrVFO2ac",
+   "source": "ytmusic",
+   "songid": "uR2xrVFO2ac",
+   "title": "MV篇: “我的未来不是梦” | MV Episode : “My future is not a dream”",
+   "artist": "白白玩具屋 TOYHOUSE",
+   "album": "",
+   "duration": 296
+  },
+  {
+   "uid": "ytmusic:q6OtlIelHIE",
+   "source": "ytmusic",
+   "songid": "q6OtlIelHIE",
+   "title": "張傑 - 我的未來不是夢 (Live)『我的未來不是夢 我的心跟着希望在動』【動態歌詞Lyrics】",
+   "artist": "Music Mashup",
+   "album": "",
+   "duration": 312
+  },
+  {
+   "uid": "ytmusic:kVwXzTgK-4A",
+   "source": "ytmusic",
+   "songid": "kVwXzTgK-4A",
+   "title": "張雨生 - 我的未來不是夢 (Wo De Wei Lai Bu Shi Meng) | Cover by Encore Music",
+   "artist": "Encore Music 安可音乐",
+   "album": "",
+   "duration": 265
+  },
+  {
+   "uid": "ytmusic:eXjgiqYVWAY",
+   "source": "ytmusic",
+   "songid": "eXjgiqYVWAY",
+   "title": "【經典】1988 黑松沙士廣告歌《我的未來不是夢》張雨生成名曲",
+   "artist": "張哲生",
+   "album": "",
+   "duration": 356
+  },
+  {
+   "uid": "ytmusic:9CHWM9oKmOM",
+   "source": "ytmusic",
+   "songid": "9CHWM9oKmOM",
+   "title": "【洋少爺翻唱】我的未來不是夢 #老歌 #張雨生 《洋少爺》",
+   "artist": "Jul 1, 2024",
+   "album": ""
+  }
+ ]
+}

@@ -170,7 +170,8 @@ export function whisperLanguage(lang: VoiceLang): string {
 /** speechSynthesis voice tag for reading the card (the card text is in the UI language). */
 export function ttsLang(lang: VoiceLang, appLang: string): string {
 	if (appLang === 'zh-Hant') return lang === 'cmn' ? 'zh-TW' : 'zh-HK';
-	if (appLang === 'zh-Hans') return 'zh-CN';
+	// Mandarin read-aloud uses a Taiwan voice (conv-481, Dawn-App-Playbook §E): zh-TW, never zh-CN.
+	if (appLang === 'zh-Hans') return 'zh-TW';
 	return appLang;
 }
 

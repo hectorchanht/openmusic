@@ -157,7 +157,9 @@ export const gdnetease: SourceAdapter = {
 			if (!track.lrc && track.lrcUrl) {
 				try {
 					const lr = await apiFetch(track.lrcUrl, { signal });
-					track.lrc = extractLrcFromBody(await lr.text()) ?? null;
+					// openmusic-gdnetease-cf-edge-429: a throttled/failed lyric leg is a miss —
+					// never parse an error body ("error code: 1015") as lyrics.
+					if (lr.ok) track.lrc = extractLrcFromBody(await lr.text()) ?? null;
 				} catch {
 					// Lyric fetch is best-effort; audio still plays without it.
 				}

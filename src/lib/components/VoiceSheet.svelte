@@ -7,6 +7,7 @@
 	// Elderly-first shape: huge type, one decision per screen, two giant buttons (OK / No),
 	// words appear live while speaking, the card is spoken aloud, and nothing plays until OK.
 	import { untrack } from 'svelte';
+	import ModalScrim from '$lib/components/ModalScrim.svelte';
 	import { fly, fade } from '$lib/motion';
 	import { Mic, Check, RotateCcw, X, Loader, Play, Pause, SkipForward, SkipBack, Heart, Clock, MessageCircle, SendHorizontal } from '@lucide/svelte';
 	import { focusTrap } from '$lib/actions/focusTrap';
@@ -129,7 +130,7 @@
 </script>
 
 {#if voice.open}
-	<button class="scrim" aria-label={t('voice.close')} onclick={() => voice.close()} transition:fade={{ duration: 150 }}></button>
+	<ModalScrim label={t('voice.close')} onclose={() => voice.close()} opacity={0.6} />
 	<div
 		class="sheet"
 		role="dialog"
@@ -220,7 +221,6 @@
 {/if}
 
 <style>
-	.scrim { position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, 0.6); border: none; }
 	.sheet {
 		position: fixed; left: 0; right: 0; bottom: 0; z-index: 81;
 		max-width: 560px; margin: 0 auto;

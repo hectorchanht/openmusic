@@ -1,4 +1,6 @@
 <script lang="ts">
+	import InterludeRing from '$lib/components/InterludeRing.svelte';
+	import ModalScrim from '$lib/components/ModalScrim.svelte';
 	import { fly } from 'svelte/transition';
 	import { X, Clock, Type, FileUp, Eye, Check, ChevronLeft, AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, Link, Unlink, Anchor, LoaderCircle, Trash2, Plus } from '@lucide/svelte';
 	import type { Track } from '$lib/sources/types';
@@ -53,6 +55,7 @@ import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 		resizeInterlude,
 		deleteInterlude,
 		DEFAULT_INTERLUDE_SEC,
+		activeInterludeAt,
 		type EditorLine,
 		type EditorCascadeMode,
 		type InterludeSegment
@@ -456,6 +459,9 @@ import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 			? activeLineAt(editorLinesToLyricLines(lines), player.currentTime)
 			: { idx: -1, time: -1 }
 	);
+	// quick-261201-lyinterlude: the draft segment the playhead is inside (current track only) —
+	// activeInterludeAt, the one maths NpLyrics uses.
+	const previewInterlude = $derived(isCurrent ? activeInterludeAt(segments, player.currentTime) : null);
 	function seekLine(l: EditorLine) {
 		if (!isCurrent) return;
 		const frac = lineSeekFraction(l.start, player.duration, 0);
@@ -550,7 +556,7 @@ import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 </script>
 
 {#if open && track}
-	<button class="scrim" aria-label={t('menu.close')} onclick={onclose}></button>
+	<ModalScrim label={t('menu.close')} onclose={onclose} z={90} />
 	<div class="sheet" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose }} use:focusTrap onfocusin={onEditorFocusIn}>
 		<div class="head row">
 			<span>{t('lyricsEditor.title')}</span>
@@ -609,7 +615,15 @@ import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 			{#snippet segRow(s: InterludeSegment)}
 				<div class="line interlude" data-interlude role="group" aria-label="{t('lyricsEditor.blankTime')} {fmt(s.start)} – {fmt(s.end)}">
 					<div class="segrow">
-						<LoaderCircle size={14} class="spin" />
+						<!-- quick-261201-lyinterlude (Hector 17:14): the spinner is the STATIC
+						     "segment inserted" placeholder; while the song is actually playing
+						     inside this segment the row previews the playback ring (+ opt-in
+						     countdown) — the same InterludeRing NpLyrics renders. -->
+						{#if previewInterlude && previewInterlude.segment.start === s.start && previewInterlude.segment.end === s.end}
+							<InterludeRing progress={previewInterlude.progress} remaining={previewInterlude.remaining} />
+						{:else}
+							<LoaderCircle size={14} class="spin" />
+						{/if}
 						<span class="seginfo">{fmt(s.start)} – {fmt(s.end)} · {(s.end - s.start).toFixed(1)}s</span>
 						<button type="button" class="nb" onclick={() => resizeSeg(s, -0.1)} use:tapBounce>−0.1</button>
 						<button type="button" class="nb" onclick={() => resizeSeg(s, 0.1)} use:tapBounce>+0.1</button>
@@ -751,7 +765,6 @@ import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 <style>
 	/* Sheet chrome mirrors the TrackMenu sub-sheet idiom (same scrim / fly / drag-close family),
 	   one step higher so it can open over the menu that launched it. */
-	.scrim { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.45); border: none; }
 	.sheet { position: fixed; left: 12px; right: 12px; bottom: 16px; z-index: 91; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 16px; padding: 8px; max-width: 680px; margin: 0 auto; box-shadow: 0 -10px 40px rgba(0,0,0,0.5); max-height: 90vh; overflow-y: auto; }
 	.head { font-size: calc(0.8125rem * var(--fs-title, 1)); color: var(--color-text-muted); padding: 8px 10px; }
 	.head.row { display: flex; align-items: center; justify-content: space-between; }

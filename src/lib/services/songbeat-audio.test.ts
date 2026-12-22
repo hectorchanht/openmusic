@@ -6,7 +6,7 @@
 //  - lyrics + audio              → the same engine, lyric line starts become snapped anchors
 import { describe, it, expect } from 'vitest';
 import { analyzeSamples, loudnessAt, parseFeatures, ANALYSIS_RATE, type AudioFeatures } from './songbeat-audio';
-import { generateChart, createRun, tapDown, tapUp, advanceRun, runStats, parseChart, serializeChart } from './songbeat';
+import { generateChart, createRun, tapDown, tapUp, advanceRun, runStats, parseChart, serializeChart, CHART_VERSION, estimateBeatGrid, snapToBeatGrid, spliceRunChart, audioMinInterval, type Chart } from './songbeat';
 
 const SR = ANALYSIS_RATE;
 
@@ -76,7 +76,7 @@ function verseChorus(): AudioFeatures {
 
 describe('audio analysis + loudness-driven chart (verse vs chorus fixture)', { timeout: 30_000 }, () => {
 	const f = verseChorus();
-	const chart = generateChart([], 40, 'standard', 'ab12cd34', 1, f);
+	const chart = generateChart([], 40, 'standard', 'ab12cd34', CHART_VERSION, f);
 	const inRange = (a: number, b: number) => chart.notes.filter((n) => n.t >= a && n.t < b);
 
 	it('measures the chorus louder than the verse', () => {
@@ -139,7 +139,7 @@ describe('audio analysis + loudness-driven chart (verse vs chorus fixture)', { t
 	});
 
 	it('is deterministic and survives the chart cache round-trip', () => {
-		const again = generateChart([], 40, 'standard', 'ab12cd34', 1, verseChorus());
+		const again = generateChart([], 40, 'standard', 'ab12cd34', CHART_VERSION, verseChorus());
 		expect(serializeChart(again)).toBe(serializeChart(chart));
 		expect(parseChart(serializeChart(chart))?.source).toBe('audio');
 		expect(parseFeatures(JSON.parse(JSON.stringify(f)))).not.toBeNull();
@@ -147,8 +147,8 @@ describe('audio analysis + loudness-driven chart (verse vs chorus fixture)', { t
 	});
 
 	it('harder difficulty → denser chart from the same music', () => {
-		const relaxed = generateChart([], 40, 'relaxed', 'ab12cd34', 1, f).notes.length;
-		const hell = generateChart([], 40, 'hell', 'ab12cd34', 1, f).notes.length;
+		const relaxed = generateChart([], 40, 'relaxed', 'ab12cd34', CHART_VERSION, f).notes.length;
+		const hell = generateChart([], 40, 'hell', 'ab12cd34', CHART_VERSION, f).notes.length;
 		expect(hell).toBeGreaterThan(relaxed);
 	});
 });
@@ -159,7 +159,7 @@ describe('pitch mapping: a rising melody climbs', { timeout: 30_000 }, () => {
 	for (let k = 0; k <= 24; k++) m.tone(0.5 + k * 0.4, 55 + k, 0.4);
 	for (let k = 0; k <= 24; k++) m.tone(11 + k * 0.4, 79 - k, 0.4);
 	const f = analyzeSamples(m.x, SR);
-	const chart = generateChart([], 22, 'fever', 'feedbeef', 1, f);
+	const chart = generateChart([], 22, 'fever', 'feedbeef', CHART_VERSION, f);
 
 	it('reads the right pitch at each onset (±0.5 semitone)', () => {
 		const pitched = f.onsets.filter((o) => o.t < 10.4 && o.pitch !== null);
@@ -203,7 +203,7 @@ describe('music-only mode: an instrumental with no lyrics plays start to finish'
 		else m.snare(t, 0.4, Math.round(t * 100));
 	}
 	const f = analyzeSamples(m.x, SR);
-	const chart = generateChart([], 60, 'standard', '0badc0de', 1, f);
+	const chart = generateChart([], 60, 'standard', '0badc0de', CHART_VERSION, f);
 
 	it('charts the whole song from audio alone', () => {
 		expect(chart.source).toBe('audio');
@@ -239,7 +239,7 @@ describe('ONE ENGINE: lyrics are an input dimension, not a second game', { timeo
 		{ time: 5.48, text: '丙丁戊己庚辛壬癸子丑寅卯' },
 		{ time: 10.03, text: '長音' , end: 13.5 }
 	];
-	const chart = generateChart(lines, 20, 'standard', 'c0ffee00', 1, f);
+	const chart = generateChart(lines, 20, 'standard', 'c0ffee00', CHART_VERSION, f);
 
 	it('uses the audio engine with lyrics and labels it lyric-audio', () => {
 		expect(chart.source).toBe('lyric-audio');
@@ -254,9 +254,72 @@ describe('ONE ENGINE: lyrics are an input dimension, not a second game', { timeo
 	});
 
 	it('without features, the lyric path is byte-identical to before (no regression)', () => {
-		expect(serializeChart(generateChart(lines, 20, 'standard', 'c0ffee00', 1, null))).toBe(
+		expect(serializeChart(generateChart(lines, 20, 'standard', 'c0ffee00', CHART_VERSION, null))).toBe(
 			serializeChart(generateChart(lines, 20, 'standard', 'c0ffee00'))
 		);
 		expect(generateChart(lines, 20, 'standard', 'c0ffee00').source).toBe('lyric-est');
+	});
+});
+
+describe('beat grid (quick-261213-beatgrid)', () => {
+	it('recovers tempo+phase from jittered onsets and snaps jitter onto the 16th grid', () => {
+		// 120 BPM (0.5s beat), phase 0.25, hits on beats + offbeat 8ths, ±25ms detector jitter.
+		const onsets = [];
+		let seed = 7;
+		const jit = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return (seed / 2147483648 - 0.5) * 0.05; };
+		for (let i = 0; i < 160; i++) onsets.push({ t: 0.25 + i * 0.25 + jit(), strength: i % 2 === 0 ? 1 : 0.6 });
+		const grid = estimateBeatGrid(onsets);
+		expect(grid).not.toBeNull();
+		expect(Math.abs((grid?.period ?? 0) - 0.5)).toBeLessThan(0.01);
+		expect(grid?.confidence ?? 0).toBeGreaterThan(0.8);
+		// A jittered beat hit snaps back to (near) the true beat; a genuinely off-grid
+		// syncopation at the 32nd midpoint is left raw.
+		const snapped = snapToBeatGrid(0.25 + 20 * 0.5 + 0.03, grid as never);
+		expect(Math.abs(snapped - (0.25 + 20 * 0.5))).toBeLessThan(0.01);
+		expect(snapToBeatGrid(0.25 + 20 * 0.5 + 0.0625, grid as never)).toBeCloseTo(0.25 + 20 * 0.5 + 0.0625, 6);
+	});
+	it('refuses a grid for free-time onsets (no confident fit → raw onsets stay)', () => {
+		const onsets = [];
+		let t = 0.3;
+		let seed = 3;
+		for (let i = 0; i < 60; i++) { seed = (seed * 1103515245 + 12345) % 2147483648; t += 0.2 + (seed / 2147483648) * 0.9; onsets.push({ t, strength: 0.8 }); }
+		expect(estimateBeatGrid(onsets)).toBeNull();
+	});
+	it('too few onsets → null', () => {
+		expect(estimateBeatGrid([{ t: 1, strength: 1 }])).toBeNull();
+	});
+});
+
+describe('dynamic loading splice (quick-261213-dynamic)', () => {
+	it('played head notes keep judgments; the full chart appends after the splice', () => {
+		const mk = (ts: number[]): Chart => ({ source: 'lyric-audio', version: 1, notes: ts.map((t) => ({ t, lane: 0, type: 'tap' as const, dur: 0, anchor: false })) });
+		const run = createRun(mk([1, 2, 3, 50]), 'standard', false);
+		run.notes[0] = { state: 'hit', judgment: 'perfect', weight: 1, broke: false, holdStart: null };
+		run.notes[1] = { state: 'missed', judgment: 'miss', weight: 0, broke: false, holdStart: null };
+		const next = spliceRunChart(run, mk([1, 2, 3, 41, 42, 43]), 40);
+		expect(next.chart.notes.map((n) => n.t)).toEqual([1, 2, 3, 41, 42, 43]);
+		expect(next.notes[0].judgment).toBe('perfect');
+		expect(next.notes[1].judgment).toBe('miss');
+		expect(next.notes[3].state).toBe('pending');
+	});
+});
+
+describe('difficulty density (quick-261213-density)', () => {
+	it('hell is expert-dense: 16th streams survive, quiet passages stay dense', () => {
+		expect(audioMinInterval('hell', 1)).toBeLessThanOrEqual(0.125); // 16ths @120bpm
+		expect(audioMinInterval('hell', 0.3)).toBeLessThan(0.17);
+		expect(audioMinInterval('relaxed', 0.3)).toBeGreaterThan(0.8);
+		const onsets = Array.from({ length: 240 }, (_, i) => ({
+			t: 1 + i * 0.125, strength: 0.95, voice: (i % 4 === 0 ? 'low' : 'high') as 'low' | 'high',
+			pitch: i % 4 === 0 ? null : 60 + (i % 8)
+		}));
+		const feats: AudioFeatures = { version: 1, duration: 32, frameSec: 0.1, loudness: new Array(320).fill(0.9), onsets, sections: [0] };
+		const hell = generateChart([], 32, 'hell', 'abcdef0123456789', undefined, feats);
+		const standard = generateChart([], 32, 'standard', 'abcdef0123456789', undefined, feats);
+		const relaxed = generateChart([], 32, 'relaxed', 'abcdef0123456789', undefined, feats);
+		// 30s of 16ths: hell keeps most of the stream (plus chords), relaxed a sparse line.
+		expect(hell.notes.length).toBeGreaterThan(200);
+		expect(hell.notes.length).toBeGreaterThan(standard.notes.length * 1.8);
+		expect(standard.notes.length).toBeGreaterThan(relaxed.notes.length);
 	});
 });

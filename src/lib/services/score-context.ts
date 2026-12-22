@@ -14,7 +14,9 @@
 //
 // PURE + import-light (only matchKey + the SourceId/Track types): no $state, no $app/*, no I/O.
 // node-Vitest-testable exactly like score-match.ts / dedupe.ts matchKey.
-import { matchKey, titleKey } from '$lib/services/dedupe';
+import { matchKey, normField, titleKey } from '$lib/services/dedupe';
+import { foldScript } from '$lib/services/zh-convert';
+import { buildFameIndex, type FameIndex } from '$lib/services/fame';
 import type { SourceId, Track } from '$lib/sources/types';
 
 export interface SetContext {
@@ -50,6 +52,27 @@ export interface SetContext {
 	 * distinction the term's Han-exact rule relies on.
 	 */
 	queryTokens: string[];
+	/**
+	 * quick-261210-fame: popularity read off the RAW (pre-dedupe) search pool — distinct-source
+	 * presence weighted by each source's own position (see fame.ts). Present only when the
+	 * caller passes the pool (the search path, rankSearchResults); absent, every fame-aware term
+	 * is inert, so callers without a pool score exactly as before.
+	 */
+	fame?: FameIndex;
+	/**
+	 * quick-261210-fame: the most distinct sources carrying a song whose TITLE covers every query
+	 * token ("god plan" → Drake's God's Plan on 4 sources). ≥ 2 means the query reads as a known
+	 * song title, so a low-fame act NAMED like the query is a namesake, not the artist the user
+	 * means (spec #2 red flag). 0 without a pool.
+	 */
+	queryTitleSources: number;
+	/**
+	 * conv-524 (Dawn-App-Playbook §F "Lyric search: original artist, original song, rank one"):
+	 * the normField'd artist the lyric pool UNANIMOUSLY names as the consensus song's original —
+	 * see electLyricOriginal. Null outside lyric mode, without a consensus, or when the evidence
+	 * is split (no guess: scoring then falls back to the plain consensus order).
+	 */
+	lyricOriginal: string | null;
 }
 
 /** quick-261006-lyr LYRIC-01: Han-char count at/above which a query is lyric-like, not title-like. */
@@ -95,6 +118,64 @@ function electLyricConsensus(rows: Track[]): string | null {
 }
 
 /**
+ * conv-524: elect the ORIGINAL artist of the lyric consensus song from the raw pool. Giants: the
+ * MusicBrainz work → recordings model (the original act accumulates the song's recordings —
+ * studio, live, re-releases, compilations — on every catalog) and consensus voting across
+ * independent rankers (each upstream is one voter). Per artist over rows whose titleKey is the
+ * consensus: distinct SOURCES carrying it and total ROWS (every version). The winner must
+ * Pareto-dominate every other artist — strictly more sources AND at least as many rows. Split
+ * evidence elects nobody: a region-gapped original (absent from the CN catalogs, present on one
+ * source with many versions) must not lose to a cover the CN catalogs all carry, and a guess is
+ * worse than no boost. Live 2026-12-17: 天青色等煙雨 → 周杰倫 4 sources / 14 rows vs best cover
+ * 3 / 3; 讓我們紅塵作伴 → 動力火車 3 / 10 vs 2 / 2.
+ */
+export interface LyricElection {
+	/** The unanimous original (normField'd artist), or null when the evidence is split. */
+	original: string | null;
+	/**
+	 * The Pareto front when split: every artist no other strictly out-sources while matching its
+	 * rows, most sources first, capped at 6 — the contenders an external first-release date may
+	 * choose between (services/lyric-original). `artist` is a raw credit as the pool spells it,
+	 * `title` a raw consensus-title row of theirs (the MusicBrainz query text).
+	 */
+	contenders: { key: string; artist: string; title: string }[];
+}
+
+type ArtistTally = { artist: string; title: string; sources: Set<SourceId>; rows: number };
+
+/** X strictly out-sources Y while matching its rows — Y cannot be the original over X. */
+const dominates = (x: ArtistTally, y: ArtistTally) => x.sources.size > y.sources.size && x.rows >= y.rows;
+
+export function electLyricOriginal(rows: readonly Track[], consensus: string | null): LyricElection {
+	const none: LyricElection = { original: null, contenders: [] };
+	if (!consensus) return none;
+	const per = new Map<string, ArtistTally>();
+	for (const r of rows) {
+		if (titleKey(r.title) !== consensus) continue;
+		const a = normField(r.artist ?? '');
+		if (!a) continue;
+		let e = per.get(a);
+		if (!e) per.set(a, (e = { artist: r.artist, title: r.title, sources: new Set<SourceId>(), rows: 0 }));
+		e.sources.add(r.source);
+		e.rows++;
+	}
+	const all = [...per.entries()];
+	const front = all
+		.filter(([, e]) => !all.some(([, o]) => o !== e && dominates(o, e)))
+		.sort(([, x], [, y]) => y.sources.size - x.sources.size || y.rows - x.rows);
+	if (front.length === 1) {
+		const [key, e] = front[0];
+		// A unanimous winner still needs ≥ 2 independent sources — one catalog is one voter.
+		if (e.sources.size >= 2) return { original: key, contenders: [] };
+		return none;
+	}
+	return {
+		original: null,
+		contenders: front.slice(0, 6).map(([key, e]) => ({ key, artist: e.artist, title: e.title }))
+	};
+}
+
+/**
  * quick-261024-cig: the query tokenization SetContext.queryTokens uses, exported so other
  * query-intent consumers (the search page's artist tiles) split the query IDENTICALLY
  * instead of growing a second tokenizer.
@@ -111,7 +192,24 @@ export function tokenizeQuery(query: string): string[] {
  * Fold a result set + query into the cheap summary scoreMatch reads for set-relative boosts.
  * Pure: no I/O, no mutation of inputs. Deterministic.
  */
-export function computeSetContext(rows: Track[], query: string): SetContext {
+/**
+ * conv-524: the pool's unanimous original wins; only a SPLIT pool takes the external hint (a
+ * MusicBrainz first-release pick, services/lyric-original), and only when the hint names one of
+ * the contenders — an outside date may break a tie, never overrule the pool or add an artist.
+ */
+function pickLyricOriginal(e: LyricElection, hint?: string | null): string | null {
+	if (e.original) return e.original;
+	const h = hint ? normField(hint) : '';
+	return h && e.contenders.some((c) => c.key === h) ? h : null;
+}
+
+export function computeSetContext(
+	rows: Track[],
+	query: string,
+	pool?: readonly Track[],
+	/** conv-524: a split lyric pool's external original pick (raw artist credit). */
+	lyricHint?: string | null
+): SetContext {
 	const artistSources = new Map<string, Set<SourceId>>();
 	for (const r of rows) {
 		const key = matchKey(r.artist, ''); // artist-only key (D-05): titles must not split it
@@ -129,14 +227,31 @@ export function computeSetContext(rows: Track[], query: string): SetContext {
 	// quick-261024-cig: tokenizeQuery — the same split scoreMatch's token helpers use
 	// (non letter/digit runs), so query and candidate artist tokenize identically.
 	const queryTokens = tokenizeQuery(trimmed);
+	// quick-261210-fame: fame + the query-as-song-title reading, only when the raw pool is given.
+	const fame = pool ? buildFameIndex(pool) : undefined;
+	let queryTitleSources = 0;
+	if (fame && queryTokens.length) {
+		const want = tokenizeQuery(foldScript(trimmed));
+		for (const s of fame.songs()) {
+			if (s.sources <= queryTitleSources) continue;
+			const have = new Set(tokenizeQuery(foldScript(s.title)));
+			if (want.every((tk) => have.has(tk))) queryTitleSources = s.sources;
+		}
+	}
+	const lyricConsensus = lyricMode ? electLyricConsensus(rows) : null;
 	return {
+		fame,
+		queryTitleSources,
 		artistSources,
 		// quick-261116-srchrank: multi-token → longest token (see the field doc); a lyric
 		// line is ONE token here (no spaces), so lyric mode keeps the full-length ruler.
 		queryLen:
 			queryTokens.length >= 2 ? Math.max(...queryTokens.map((tk) => tk.length)) : trimmed.length,
 		lyricMode,
-		lyricConsensus: lyricMode ? electLyricConsensus(rows) : null,
+		lyricConsensus,
+		// conv-524: the raw pool when given (pre-dedupe — dedupeBest collapses exactly the
+		// cross-source and multi-version evidence the election counts), else the rows.
+		lyricOriginal: lyricMode ? pickLyricOriginal(electLyricOriginal(pool ?? rows, lyricConsensus), lyricHint) : null,
 		queryTokens
 	};
 }

@@ -345,14 +345,15 @@ describe('settings persistence round-trip — lyricsAnchor (quick-260926-m72)', 
 		expect(JSON.parse(localStorage.getItem(KEY) as string).lyricsAnchor).toBe(20);
 	});
 
-	it('an out-of-range value clamps to LYRICS_ANCHOR_MAX, and resetAppearance() returns it to 50', async () => {
+	// quick-261201-pou: the lyrics-display fields reset with the lyrics group (resetTranslation) now.
+	it('an out-of-range value clamps to LYRICS_ANCHOR_MAX, and resetTranslation() returns it to 50', async () => {
 		memStore.set(KEY, JSON.stringify({ appLang: 'en', lyricsAnchor: 150 }));
 		const settings = await freshSettings();
 		const { LYRICS_ANCHOR_MAX } = await import('./settings.svelte');
 		settings.load();
 		expect(settings.lyricsAnchor).toBe(LYRICS_ANCHOR_MAX);
 		expect(LYRICS_ANCHOR_MAX).toBe(100);
-		settings.resetAppearance();
+		settings.resetTranslation();
 		expect(settings.lyricsAnchor).toBe(50);
 		expect(JSON.parse(localStorage.getItem(KEY) as string).lyricsAnchor).toBe(50);
 	});
@@ -558,7 +559,7 @@ describe('one-time home layout switch (39-D-40 / P39-06)', () => {
 	it('a blob already at version 3 is untouched and load() does not write', async () => {
 		// quick-261116-srchrank: the fixture is current on BOTH one-time migrations — the
 		// sources-defaults marker rides along, or that migration (correctly) writes.
-		const raw = JSON.stringify({ ...OLD_BLOB, homeLayoutVersion: 3, sourcesDefaultsVersion: 1 });
+		const raw = JSON.stringify({ ...OLD_BLOB, homeLayoutVersion: 3, sourcesDefaultsVersion: 1, zhScriptDefaultsVersion: 1 });
 		memStore.set(KEY, raw);
 		const settings = await freshSettings();
 		settings.load();
@@ -725,12 +726,36 @@ describe('settings persistence — zhScript survives load (quick-260925-vtg)', (
 		expect((await loadWith({ zhScript: 'off' })).zhScript).toBe('off');
 	});
 
-	it("a blob without the key loads the default 'zh-Hant'", async () => {
-		expect((await loadWith({})).zhScript).toBe('zh-Hant');
+	// zh-leak-openmusic-2026-12-13: the default is now 'auto' (follow appLang).
+	it("a blob without the key loads the default 'auto'", async () => {
+		expect((await loadWith({})).zhScript).toBe('auto');
 	});
 
-	it("a garbage value ('bogus') loads the default 'zh-Hant'", async () => {
-		expect((await loadWith({ zhScript: 'bogus' })).zhScript).toBe('zh-Hant');
+	it("a garbage value ('bogus') loads the default 'auto'", async () => {
+		expect((await loadWith({ zhScript: 'bogus' })).zhScript).toBe('auto');
+	});
+
+	it("a persisted 'auto' loads as 'auto'", async () => {
+		expect((await loadWith({ zhScript: 'auto', zhScriptDefaultsVersion: 1 })).zhScript).toBe('auto');
+	});
+
+	// The one-shot migration: a pre-marker 'zh-Hant' is the auto-saved old default → 'auto', and
+	// the marker is written so a later explicit 繁體中文 pick survives every later load.
+	it("a pre-marker 'zh-Hant' migrates to 'auto' once and persists the marker", async () => {
+		const s = await loadWith({ appLang: 'zh-Hans', zhScript: 'zh-Hant' });
+		expect(s.zhScript).toBe('auto');
+		const blob = JSON.parse(localStorage.getItem(KEY) as string);
+		expect(blob.zhScript).toBe('auto');
+		expect(blob.zhScriptDefaultsVersion).toBe(1);
+	});
+
+	it("a post-marker 'zh-Hant' is an explicit pick and is kept", async () => {
+		expect((await loadWith({ appLang: 'zh-Hans', zhScript: 'zh-Hant', zhScriptDefaultsVersion: 1 })).zhScript).toBe('zh-Hant');
+	});
+
+	it("the migration leaves an explicit 'zh-Hans' / 'off' alone", async () => {
+		expect((await loadWith({ zhScript: 'zh-Hans' })).zhScript).toBe('zh-Hans');
+		expect((await loadWith({ zhScript: 'off' })).zhScript).toBe('off');
 	});
 });
 
@@ -898,5 +923,37 @@ describe('settings persistence round-trip — lyricsToolbar (quick-261130-lytbar
 		settings.resetTranslation();
 		expect(settings.lyricsToolbar).toBe(false);
 		expect(JSON.parse(localStorage.getItem(KEY) as string).lyricsToolbar).toBe(false);
+	});
+});
+
+// quick-261201-lyinterlude (Hector 2026-11-23 17:19 CST): the interlude ring's countdown
+// number is an opt-in toggle — default OFF (ring only), persisted, reset with Translation.
+describe('settings persistence round-trip — lyricsInterludeCountdown (quick-261201-lyinterlude)', () => {
+	beforeEach(() => memStore.clear());
+
+	it('defaults to false (ring only) when nothing is persisted', async () => {
+		const settings = await freshSettings();
+		settings.load();
+		expect(settings.lyricsInterludeCountdown).toBe(false);
+	});
+
+	it('a corrupt non-boolean falls back to false', async () => {
+		memStore.set(KEY, JSON.stringify({ appLang: 'en', lyricsInterludeCountdown: 1 }));
+		const settings = await freshSettings();
+		settings.load();
+		expect(settings.lyricsInterludeCountdown).toBe(false);
+	});
+
+	it('ON survives a restart; resetTranslation() turns it back off', async () => {
+		let settings = await freshSettings();
+		settings.load();
+		settings.lyricsInterludeCountdown = true;
+		settings.save();
+		settings = await freshSettings();
+		settings.load();
+		expect(settings.lyricsInterludeCountdown).toBe(true);
+		settings.resetTranslation();
+		expect(settings.lyricsInterludeCountdown).toBe(false);
+		expect(JSON.parse(localStorage.getItem(KEY) as string).lyricsInterludeCountdown).toBe(false);
 	});
 });

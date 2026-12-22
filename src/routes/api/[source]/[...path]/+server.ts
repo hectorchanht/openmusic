@@ -19,9 +19,10 @@
 // item 1). HEAD shares GET's validation through resolveUpstream so the two verbs cannot drift.
 import type { RequestEvent, RequestHandler } from './$types';
 import { PROXIES } from '$lib/proxy/proxy-registry';
-import { fetchWithHeadDeadline, corsHeaders, upstreamHead } from '$lib/proxy/http';
+import { fetchWithHeadDeadline, corsHeaders, upstreamHead, RETRYABLE_STATUS_NO_429 } from '$lib/proxy/http';
+import { upstreamThrottle, throttledResponse, retryAfterSeconds } from '$lib/proxy/upstream-throttle';
 import { edgeCache } from '$lib/proxy/edge-cache';
-import type { Env } from '$lib/proxy/proxy-types';
+import type { Env, ProxyAdapter } from '$lib/proxy/proxy-types';
 import type { SourceId } from '$lib/sources/types';
 
 // Search results are volatile (unlike Deezer cover art at 86400s), so a SHORT TTL keeps
@@ -49,7 +50,7 @@ function resolveUpstream({
 	url,
 	platform,
 	request
-}: RequestEvent): { upstream: string; origin: string | null } | Response {
+}: RequestEvent): { upstream: string; origin: string | null; proxy: ProxyAdapter } | Response {
 	const origin = request.headers.get('origin');
 
 	if (!isKnownSource(params.source)) {
@@ -66,7 +67,7 @@ function resolveUpstream({
 	const env = platform?.env as Env | undefined;
 
 	try {
-		return { upstream: proxy.buildUrl(params.path ?? '', url.searchParams, env), origin };
+		return { upstream: proxy.buildUrl(params.path ?? '', url.searchParams, env), origin, proxy };
 	} catch (err) {
 		return new Response(`bad request: ${err instanceof Error ? err.message : 'invalid path'}`, {
 			status: 400,
@@ -79,7 +80,7 @@ export const GET: RequestHandler = async (event) => {
 	const { params, url } = event;
 	const resolved = resolveUpstream(event);
 	if (resolved instanceof Response) return resolved;
-	const { upstream, origin } = resolved;
+	const { upstream, origin, proxy } = resolved;
 
 	// Normalize the path exactly as the adapters do so the route agrees with them on what
 	// "search" is. `search` AND `detail` are cacheable (quick-261020-speed): search at 300s,
@@ -87,8 +88,12 @@ export const GET: RequestHandler = async (event) => {
 	// `url`/`lrc` (and anything else) always take the passthrough — `url` is the raw audio
 	// redirect/stream, never safe to edge-cache.
 	const type = (params.path || 'search').replace(/^\/+|\/+$/g, '');
-	const cacheable = type === 'search' || type === 'detail';
-	const ttl = type === 'detail' ? DETAIL_TTL : SEARCH_TTL;
+	// openmusic-gdnetease-cf-edge-429: an adapter may own its cache policy (ProxyAdapter.cacheTtl —
+	// gdnetease caches its small-JSON url/lrc legs to spare a rate-limited upstream). Absent → the
+	// default rule above, unchanged for netease/qq/kuwo/joox.
+	const ownTtl = proxy.cacheTtl ? proxy.cacheTtl(type) : undefined;
+	const cacheable = ownTtl !== undefined ? ownTtl !== null : type === 'search' || type === 'detail';
+	const ttl = ownTtl ?? (type === 'detail' ? DETAIL_TTL : SEARCH_TTL);
 
 	// Cache key = the OWN-ORIGIN request (NEVER the upstream URL as key — T-2os-02 / T-wv8-06
 	// parity; the JOOX-token-bearing upstream URL must never leak into a cache key). Guarded for
@@ -114,9 +119,27 @@ export const GET: RequestHandler = async (event) => {
 		}
 	}
 
+	// openmusic-gdnetease-cf-edge-429: the upstream rate-limited this source recently — answer the
+	// documented skip (429 + THROTTLE_HEADER) at the edge instead of adding to its hot bucket. Sits
+	// AFTER the cache read so a cached answer is still served while throttled.
+	const backoff = upstreamThrottle.remaining(params.source);
+	if (backoff > 0) return throttledResponse(origin, backoff);
+
 	// quick-260930-x3q: 8 s covers the headers only for a media body (netease /url audio streams
 	// for longer than that); JSON bodies keep the whole-response 8 s bound.
-	const res = await fetchWithHeadDeadline(upstream, 8000, 2);
+	// openmusic-gdnetease-cf-edge-429: 5xx still retried; a 429 is NOT (a retry 150 ms later only
+	// re-hits the full bucket — it used to cost gdstudio 3 hits per throttled request).
+	const res = await fetchWithHeadDeadline(upstream, 8000, 2, RETRYABLE_STATUS_NO_429);
+
+	if (res.status === 429) {
+		// gdstudio's zone answers CF error 1015 to Worker egress (shared IPs). Trip the per-source
+		// backoff and send the marked skip so the client walks to the next source without counting
+		// it against the apiFetch circuit breaker.
+		void res.body?.cancel().catch(() => {});
+		const wait = retryAfterSeconds(res.headers.get('retry-after'));
+		upstreamThrottle.trip(params.source, wait);
+		return throttledResponse(origin, wait);
+	}
 
 	if (cacheable && res.status === 200 && cache && cacheReq) {
 		// Search/detail bodies are small JSON — buffer once, use the same buffer for both the cache

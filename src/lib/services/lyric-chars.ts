@@ -416,3 +416,56 @@ export function displayCharSpansFor(
 ): TimedChar[] {
 	return charSpansFor(line, displayLineEnd(line, lineEnd, songRate));
 }
+
+// ---- quick-261210-sbtime: LANGUAGE-AWARE SUNG UNITS (Hector 2026-11-23 02:26 ruling 2) ----
+// The character layer above is grapheme-level on purpose (it is the karaoke SWEEP's paint unit,
+// and hand-set enhanced-LRC stamps live at that level). But a grapheme is not a PRONUNCIATION
+// unit in every script: an English letter is not a syllable (silent letters, digraphs — "liar's"
+// is one word, not six onsets), so timing a game hit per Latin letter is false precision. The
+// sung unit is therefore language-aware:
+//   - CJK (Han, kana, Hangul syllable blocks): one grapheme = one syllable = one unit.
+//   - spaced scripts (Latin, Cyrillic, Greek, …): one WORD = one unit; its onset is the onset of
+//     its first grapheme (so hand-set per-letter stamps still drive the word's time).
+//   - punctuation / symbols carry no sound: never a unit.
+// Syllable subdivision of long English words is NOT done here — it needs a real syllabifier (or
+// the onset engine) to be honest; a word stays one unit until one exists.
+// Derived from charSpansFor's output, so explicit stamps and the equal pre-allocation feed the
+// same grouping — ONE timing model, never a second allocation.
+
+const CJK_UNIT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}々ー]/u;
+const SOUNDING = /[\p{L}\p{N}]/u;
+const WORD_JOIN = /^['’-]$/u;
+
+/** Group a line's grapheme spans into its sung units (see the block comment above). Pure. */
+export function sungUnitSpans(chars: readonly TimedChar[]): TimedChar[] {
+	const out: TimedChar[] = [];
+	let word: TimedChar | null = null;
+	const flush = () => {
+		if (word) out.push(word);
+		word = null;
+	};
+	for (const c of chars) {
+		if (/^\s/.test(c.text)) flush();
+		const g = c.text.trim();
+		if (!g || (!SOUNDING.test(g) && !(word && WORD_JOIN.test(g)))) {
+			flush();
+			continue;
+		}
+		if (CJK_UNIT.test(g)) {
+			flush();
+			out.push({ text: g, start: c.start, end: c.end });
+			continue;
+		}
+		const w = word as TimedChar | null; // reassigned inside flush(): TS cannot see it
+		word = w ? { text: w.text + g, start: w.start, end: c.end } : { text: g, start: c.start, end: c.end };
+		if (/\s$/.test(c.text)) flush();
+	}
+	flush();
+	// A word ending in a joiner ("rock-") keeps its letters only.
+	return out.map((u) => ({ ...u, text: u.text.replace(/['’-]+$/u, '') })).filter((u) => SOUNDING.test(u.text));
+}
+
+/** The sung units of a text (allocation-independent): what the game times, in order. */
+export function sungUnitsOf(text: string): string[] {
+	return sungUnitSpans(allocateChars(text ?? '', 0, 1)).map((u) => u.text);
+}

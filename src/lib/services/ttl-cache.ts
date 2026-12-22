@@ -53,6 +53,23 @@ export function cached<T>(
 	return p;
 }
 
+/** conv-452: read an unexpired entry without a factory (undefined on a miss/expiry). For a memo
+ *  whose value is decided by a walk the caller runs itself (catalog's authentic-hunt memo). */
+export function peekCached<T>(key: string): T | undefined {
+	const hit = store.get(key);
+	if (!hit) return undefined;
+	if (hit.expiresAt <= Date.now()) {
+		store.delete(key);
+		return undefined;
+	}
+	return hit.value as T;
+}
+
+/** conv-452: store a value the caller already has, under the same TTL contract as `cached`. */
+export function putCached<T>(key: string, ttlMs: number, value: T): void {
+	store.set(key, { value, expiresAt: Date.now() + ttlMs });
+}
+
 /** quick-260926-l69: drop every entry whose key starts with `prefix` (scoped user-retry eviction). */
 export function evictCached(prefix: string): void {
 	for (const k of store.keys()) if (k.startsWith(prefix)) store.delete(k);

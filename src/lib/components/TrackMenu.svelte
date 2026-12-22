@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick, untrack, onDestroy } from 'svelte';
+	import ModalScrim from '$lib/components/ModalScrim.svelte';
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
 	import { goto } from '$app/navigation';
 	import { ListStart, ListEnd, Download, Check, Heart, ListPlus, User, Share2, Info, X, Plus, Shuffle, Repeat, Repeat1, Trash2, Moon, Sparkles, Layers, Image as ImageIcon, ChevronDown, Tags, Mic2, EyeOff, Pencil, Disc3, Radio, MessageCircle, ListMusic, ArrowDownToLine, RotateCcw } from '@lucide/svelte';
@@ -56,7 +57,8 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	// aria-checked>). No `type="checkbox"` exists anywhere in src, so the Remove-download confirm
 	// borrows this rather than hand-rolling one.
 	import SettingToggle from '$lib/components/SettingToggle.svelte';
-	import { downloadTrack, downloadTrackWithDonor, pickedFileAlreadyOnDisk } from '$lib/services/download-track';
+	import { pickedFileAlreadyOnDisk } from '$lib/services/download-track';
+	import { downloads } from '$lib/stores/downloads.svelte';
 	import { downloadLabel } from '$lib/services/download-label';
 	// quick-261102-qtruth: the Detail sheet's quality merge + label read through the ONE
 	// shared derivation (services/display-quality) — the same one the Now-Playing pill uses.
@@ -152,11 +154,13 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 			// cell's long-press, quick-261007-rpl); when it is not, this cell is the
 			// download-from-source action and no downloaded face renders.
 			case 'downloadSource':
+				// quick-261201-sharegate: never for a `device:` import — openDownloadPicker refuses
+				// them, so the cell rendered for a non-current import was a dead tap.
 				return (
-					(!isDevice || (isDevice && nonCurrent)) &&
+					!isDevice &&
 					blobPresent !== true &&
 					!(track && library.isDownloadedForCurrentSource(track)) &&
-					!(track && library.downloading.has(track.uid))
+					!(track && downloads.isBusy(track))
 				);
 			case 'addQueue':
 				return nonCurrent;
@@ -1052,7 +1056,9 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		// passed through the script lock ONLY (names.artistHref → zhLock), never names.dnArtist — a
 		// translation would change what the artist page resolves; the lock is safe because
 		// searchAll / Last.fm are script-blind (quick-260926-hl9).
-		if (!track || !hasArtist) return;
+		if (!track) return;
+		// quick-261201-sharegate: no artist tag (a `device:` import) used to be a silent return.
+		if (!hasArtist) { toast.show(t('toast.noArtist')); close(); return; }
 		const dest = names.artistHref(track.artist);
 		overlays.navigateAway(() => goto(dest));
 	}
@@ -1108,7 +1114,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	// URL) so the guarantee is preserved by delegation.
 	//
 	// D-12: we deliberately do NOT onclose() first — the Download row reflects its per-uid state
-	// (library.downloading / isDownloaded) inline whether or not the menu stays open. The result
+	// (the conductor job via downloads.stateFor / isDownloaded) inline whether or not the menu stays open. The result
 	// sentinel is localized to a toast here (the service is i18n-free by contract).
 	// quick-260913-jq4: Download DOES NOT go through gated() any more (D-02 still stands for
 	// Detail and Go-to-album — they genuinely need resolved metadata in hand before they can
@@ -1125,33 +1131,45 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	//     first await, so the per-uid spinner appears on the same tick and spans the REAL operation;
 	//   - downloadTrack never throws and returns 'no-audio' itself when there truly is none.
 	// One resolve, one authority, and the toast now reports what actually happened.
+	// quick-261201-sharegate — NO SILENT TAP (Hector 2026-11-23): every menu cell tap ends in
+	// (a) the action + feedback, or (b) a toast saying why not. These are the taps for cells
+	// that used to be `disabled` or onclick-less, i.e. visible but dead.
+	// Download in flight: the menu stays open (D-12 — the cell's progress bar is the live
+	// readout); the toast names the song and the current percentage.
+	function downloadBusyTap() {
+		if (!track) return;
+		const frac = downloads.progressFor(track);
+		const label = downloadLabel(names.dnArtist(track.artist), names.dnTitle(track.title, track.artist));
+		toast.show(t('toast.alreadyDownloading', { label: frac === undefined ? label : `${label} · ${Math.round(frac * 100)}%` }));
+	}
+	// Downloaded face (current track): tap used to do nothing at all; hold still switches source.
+	function downloadedTap() {
+		toast.show(t('toast.alreadyDownloaded'));
+	}
+	// A uid-less name stub (the host page has not resolved the song yet) cannot be liked,
+	// queued, pinned or downloaded — those cells used to be `disabled` (dead). Now they say so
+	// and close: Hector's rule (b).
+	function notReadyTap() {
+		toast.show(t('toast.notReadyYet'));
+		close();
+	}
 	async function startDownload() {
 		if (!track) return;
-		if (library.downloading.has(track.uid)) return; // D-03 equivalent: a second tap while busy is a no-op
-		// quick-261001-grb: label by the ORIGINAL track (the identity, quick-260916-0d9), display-language.
-		const label = downloadLabel(names.dnArtist(track.artist), names.dnTitle(track.title, track.artist));
-		toast.show(t('toast.downloading', { label }));
+		// quick-261201-sharegate: a second tap while busy used to be a SILENT return ("disable-don't-warn") — a
+		// dead tap. It still starts nothing (one job per song; the conductor dedupes too), but now says why.
+		if (downloads.isBusy(track)) { downloadBusyTap(); return; }
 		// quick-260915-26g: the label and the file must agree. The probe already resolved this song AT
 		// settings.downloadQuality, so pass that Track back in — downloadTrack's reuseInput branch then
 		// saves the exact file the row just measured instead of re-resolving a third time.
 		const picked = dlProbe?.track && dlProbe.track.uid === track.uid ? dlProbe.track : track;
-		// quick-261105-heal: a user tap gets the donor fallback — if this song's own provider
-		// refuses (blocked/throttled), the same recording is fetched from another source at the
-		// same quality tier instead of failing outright.
-		const res = await downloadTrackWithDonor(picked);
-		// quick-261020-hqswitch: if THIS song is the one playing and the saved file is a
-		// higher tier than the stream, the player hot-swaps to the local file in place.
-		if (res === 'saved') void player.adoptDownloadedCurrent(track.uid);
-		toast.show(
-			res === 'saved'
-				? t('toast.downloaded', { label })
-				: res === 'no-audio'
-					? t('toast.noAudioFor', { label })
-					: t('toast.downloadFailedKeptInLibrary', { label })
-		);
-		// The Check state is blob-backed (see `blobPresent`), so re-probe rather than assume: 'saved'
-		// only means the anchor click fired, which is true even when the user cancels the save dialog.
-		await probeBlob();
+		// openmusic-download-centre (Phase A): ENQUEUE on THE Download Conductor — background-only, no
+		// toast, no navigation. The conductor's ladder replaces downloadTrackWithDonor's donor fallback
+		// (quick-261105-heal) and spreads a burst across sources; the playing-song hot-swap
+		// (quick-261020-hqswitch) runs inside downloads.enqueue on 'saved'. Progress / failure show in
+		// the Nowbar monitor + centre and on this cell (downloads.stateFor).
+		const res = await downloads.enqueue(picked);
+		// The Check state is blob-backed (see `blobPresent`), so re-probe once the job settles.
+		if (res === 'saved') await probeBlob();
 	}
 
 	// quick-260919-30x — "Don't import again" for an IMPORTED (device:) song.
@@ -1342,7 +1360,10 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	// so 2 in flight can hold at most 2 of `apiFetch`'s MAX_CONCURRENT_REQUESTS=8 slots, leaving >=6
 	// for playback. An uncapped `/api/*` fan-out is precisely what froze this app (api-fetch-flood-freeze).
 	async function openDownloadPicker() {
-		if (!track?.uid || isDevice) return;
+		if (!track) return;
+		// quick-261201-sharegate: was a silent return. The downloadSource cell is hidden for
+		// device imports (canShow), so in practice only a not-yet-resolved stub reaches this.
+		if (!track.uid || isDevice) { notReadyTap(); return; }
 		const gen = ++dlPickGen;
 		dlPickAc?.abort();
 		const ac = new AbortController();
@@ -1408,7 +1429,9 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		if (!track) return;
 		const p = probe ?? dlPickProbes[v.uid];
 		if (!p?.track?.audioUrl) return; // the row is disabled in that state anyway
-		if (library.downloading.has(track.uid)) return; // D-03 equivalent: a second tap while busy is a no-op
+		// quick-261201-sharegate: a second tap while busy used to be a SILENT return ("disable-don't-warn") — a
+		// dead tap. It still starts nothing (one job per song; the conductor dedupes too), but now says why.
+		if (downloads.isBusy(track)) { downloadBusyTap(); return; }
 		// quick-261001-grb: label by the ORIGINAL track (the identity, quick-260916-0d9), display-language.
 		const label = downloadLabel(names.dnArtist(track.artist), names.dnTitle(track.title, track.artist));
 		// quick-261007-abq2: the picked source's file may ALREADY be the on-disk file — a replace done
@@ -1431,25 +1454,15 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 			}
 		}
 		closeDownloadPicker();
-		toast.show(t('toast.downloading', { label }));
-		const res = await downloadTrack(track, { audioFrom: p.track });
-		// quick-261020-hqswitch: a picked higher-tier version of the PLAYING song swaps
-		// the live stream to the downloaded file (the picker's raison d'être).
-		if (res === 'saved') void player.adoptDownloadedCurrent(track.uid);
-		toast.show(
-			res === 'saved'
-				? t('toast.downloaded', { label })
-				: res === 'no-audio'
-					? t('toast.noAudioFor', { label })
-					: t('toast.downloadFailedKeptInLibrary', { label })
-		);
+		// openmusic-download-centre: a "Download from…" pick is a PINNED conductor job — the user chose
+		// THIS file, so it runs on its source with no substitute ladder; background-only, no toast.
+		const res = await downloads.enqueue(track, { audioFrom: p.track });
 		// D-12: the menu itself stays open \u2014 the Download row reflects downloading/downloaded inline.
-		await probeBlob();
+		if (res === 'saved') await probeBlob();
 	}
 
 	async function doShare() {
 		if (!track) return;
-		onclose();
 		// SHARE-02 / DQ-1 / DQ-4 / OG-PATH-02 (quick-260614-1w3, supersedes D-04/D-06 for the SONG
 		// surface): build the SHORT readable link `/song/{artist}/{title}` — CARRIER-FREE (no `?` at
 		// all: no base64 `?play=` queue token, no `{source}{id}` suffix, no `n`/`a`/`c` params). The
@@ -1497,6 +1510,17 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		// tap to copy or WhatsApp. The 2026-10-06 plain copy-link is kept as the sheet's
 		// "Copy link only" button (still clipboard.writeText of the raw string, so the
 		// quick-260808-vkd Web Share percent-encoding trap still never applies).
+		// quick-261201-sharegate (Hector 2026-11-23 "click share in menu did nothing"): the sheet
+		// used to open AFTER onclose() — the menu's $effect cleanup dismiss() issued history.back(),
+		// the sheet's own open() pushState won the race, and the queued traversal landed ON the
+		// menu's entry, so the popstate reconcile closed the brand-new sheet ~100ms later (live
+		// repro 2026-12-01: sheet present at t+50ms, gone at t+300ms, no toast). The SAME bug as
+		// quick-261119-sleepfix; same fix: hand the menu's overlay slot to the sheet IN PLACE
+		// (overlays.replace — no back(), no race), then close the menu, then open the sheet.
+		// Share needs no audio: it works in every state (streaming / downloading / downloaded /
+		// unresolved / offline) — pinned by track-menu-action-gate.test.ts.
+		overlays.replace('trackmenu-menu', 'promo-share-sheet', () => promoShare.close());
+		close();
 		promoShare.open({ title: dTitle, artist: dArtist, url });
 	}
 	// Gated run callback (D-02): the gate already resolved the track, so just open the detail sheet
@@ -1626,7 +1650,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 </script>
 
 {#if open && track}
-	<button class="scrim" aria-label={t('menu.closeMenu')} onclick={close}></button>
+	<ModalScrim label={t('menu.closeMenu')} onclose={close} />
 	<!-- quick-261006-mnu: dragClose is disabled while editing — a reorder drag starts with a
 	     downward-ish finger move on a cell, which the sheet would otherwise read as a close
 	     drag (DRAG_START is 8px, same as the reorder SLOP scale). The action's update() swaps
@@ -1727,7 +1751,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		     (still resolving, or a resolve miss that now keeps the menu open) — like Like / Cover /
 		     Lyrics already did — so an unresolved `uid:''` stub never enters the queue or a playlist. -->
 		{#snippet cellPlayNext(tr: Track)}
-			<button class="gi" disabled={!tr.uid} aria-label={t('menu.playNext')} title={t('menu.playNext')} onclick={playNext} use:tapBounce><ListStart size={22} /><span class="gi-label">{t('menu.micro.playNext')}</span></button>
+			<button class="gi" class:dim={!tr.uid} aria-disabled={!tr.uid} aria-label={t('menu.playNext')} title={t('menu.playNext')} onclick={!tr.uid ? notReadyTap : playNext} use:tapBounce><ListStart size={22} /><span class="gi-label">{t('menu.micro.playNext')}</span></button>
 		{/snippet}
 		<!-- quick-261006-mnu — the download slot is ONE adaptive cell: the Download tri-state,
 		     Remove-download and Don't-import are inverse states of one thing (mutually exclusive
@@ -1743,20 +1767,20 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 					     for a file the USER owns (`device:`). Unchanged markup/handler. -->
 					<button class="gi" aria-label={t('menu.noImport')} title={t('menu.noImport')} onclick={noImport} use:tapBounce><EyeOff size={22} /><span class="gi-label">{t('menu.micro.noImport')}</span></button>
 				{/if}
-			{:else if library.downloading.has(tr.uid)}
+			{:else if downloads.isBusy(tr)}
 				<!-- quick-260913-omi: real byte progress, not a decorative animation. `downloadProgress`
 				     is absent until the first bytes land (and stays absent for a response with no
 				     Content-Length), and THAT is the indeterminate state. The glyph is STATIC in
 				     both states (no ring, no spinner) — the bottom-edge bar is the row's ONLY
 				     progress channel. -->
-				{@const frac = library.downloadProgress[tr.uid]}
+				{@const frac = downloads.progressFor(tr)}
 				<button
 					class="gi dl-busy dl-progress"
 					class:dl-indeterminate={frac === undefined}
 					class:motion-always={frac === undefined}
 					style:--dl={frac ?? 0}
 					aria-busy="true"
-					disabled
+					onclick={downloadBusyTap}
 					aria-label={frac === undefined
 						? t('menu.preparing')
 						: `${t('menu.download')} ${Math.round(frac * 100)}%`}
@@ -1765,7 +1789,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 					<span class="gi-label">{t('menu.micro.download')}</span>
 					{#if frac !== undefined}<span class="gi-sub">{Math.round(frac * 100)}%</span>{/if}
 				</button>
-			{:else if nonCurrent && (blobPresent === true || library.isDownloadedForCurrentSource(tr)) && !library.isUnavailable(tr.uid)}
+			{:else if nonCurrent && (blobPresent === true || library.isDownloadedForCurrentSource(tr)) && downloads.stateFor(tr) !== 'unavailable'}
 				<!-- quick-261006-mnu: the remove-download face now carries the localMeta sub-label
 				     (F2 parity — a song that IS downloaded says what it is, in the same slot the
 				     probed `FLAC · 38.2 MB` label occupies). localMeta is null for a list-only row.
@@ -1780,7 +1804,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 				     quick-261007-rpl (user): long-press switches source here too (same sheet as the
 				     idle face). The button is no longer `disabled` so the hold gesture can fire;
 				     tap stays a no-op — the file is already there. -->
-				<button class="gi" aria-label={`${t('menu.downloaded')} · ${t('menu.downloadHoldHint')}`} title={t('menu.downloadHoldHint')} onlongpress={openDownloadPicker} use:longpress use:tapBounce>
+				<button class="gi" aria-label={`${t('menu.downloaded')} · ${t('menu.downloadHoldHint')}`} title={t('menu.downloadHoldHint')} onclick={downloadedTap} onlongpress={openDownloadPicker} use:longpress use:tapBounce>
 					<Check size={22} /><span class="gi-label">{t('menu.micro.downloaded')}</span>
 					{#if localMeta}<span class="gi-sub">{localMeta}</span>{/if}
 				</button>
@@ -1812,12 +1836,12 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		<!-- like-state-wrong-track-menu: a name-stub (uid:'') has no identity to like yet; the row waits for
 		     the host page's resolve to swap in the real Track rather than firing a no-op + wrong toast. -->
 		{#snippet cellLike(tr: Track)}
-			<button class="gi" class:on={liked} aria-pressed={liked} aria-label={liked ? t('menu.liked') : t('menu.like')} title={liked ? t('menu.liked') : t('menu.like')} disabled={!tr.uid} onclick={like} use:tapBounce>
+			<button class="gi" class:on={liked} aria-pressed={liked} aria-label={liked ? t('menu.liked') : t('menu.like')} title={liked ? t('menu.liked') : t('menu.like')} class:dim={!tr.uid} aria-disabled={!tr.uid} onclick={!tr.uid ? notReadyTap : like} use:tapBounce>
 				<Heart size={22} fill={liked ? 'currentColor' : 'none'} /><span class="gi-label">{t('menu.micro.like')}</span>
 			</button>
 		{/snippet}
 		{#snippet cellAddQueue(tr: Track)}
-			<button class="gi" disabled={!tr.uid} aria-label={t('menu.addToQueue')} title={t('menu.addToQueue')} onclick={addQueue} use:tapBounce><ListEnd size={22} /><span class="gi-label">{t('menu.micro.addQueue')}</span></button>
+			<button class="gi" class:dim={!tr.uid} aria-disabled={!tr.uid} aria-label={t('menu.addToQueue')} title={t('menu.addToQueue')} onclick={!tr.uid ? notReadyTap : addQueue} use:tapBounce><ListEnd size={22} /><span class="gi-label">{t('menu.micro.addQueue')}</span></button>
 		{/snippet}
 		{#snippet cellStartRadio(tr: Track)}
 			<button class="gi" aria-label={t('menu.startRadio')} title={t('menu.startRadio')} onclick={startRadio} use:tapBounce><Radio size={22} /><span class="gi-label">{t('menu.micro.startRadio')}</span></button>
@@ -1834,7 +1858,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		     per song, permanently. The candidate fan-out fires on THIS tap only (Q1). `disabled` mirrors
 		     the Like row: a uid-less stub has no identity to pin against. -->
 		{#snippet cellChangeCover(tr: Track)}
-			<button class="gi" disabled={!tr.uid} aria-label={t('menu.changeCover')} title={t('menu.changeCover')} onclick={openCoverPicker} use:tapBounce><ImageIcon size={22} /><span class="gi-label">{t('menu.micro.changeCover')}</span></button>
+			<button class="gi" class:dim={!tr.uid} aria-disabled={!tr.uid} aria-label={t('menu.changeCover')} title={t('menu.changeCover')} onclick={!tr.uid ? notReadyTap : openCoverPicker} use:tapBounce><ImageIcon size={22} /><span class="gi-label">{t('menu.micro.changeCover')}</span></button>
 		{/snippet}
 		<!-- quick-260919-1we: Fix lyrics. Same story as Change cover one line up, for the lyric chain:
 		     it is first-source-wins and sometimes wins wrong (wrong song, wrong language, an
@@ -1842,7 +1866,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		     fires on THIS tap only (T-1we-03). `disabled` mirrors the Like / Change-cover rows: a
 		     uid-less stub has no identity to pin against (D-1). -->
 		{#snippet cellChangeLyrics(tr: Track)}
-			<button class="gi" disabled={!tr.uid} aria-label={t('menu.fixLyrics')} title={t('menu.fixLyrics')} onclick={openLyricsPicker} use:tapBounce><Mic2 size={22} /><span class="gi-label">{t('menu.micro.changeLyrics')}</span></button>
+			<button class="gi" class:dim={!tr.uid} aria-disabled={!tr.uid} aria-label={t('menu.fixLyrics')} title={t('menu.fixLyrics')} onclick={!tr.uid ? notReadyTap : openLyricsPicker} use:tapBounce><Mic2 size={22} /><span class="gi-label">{t('menu.micro.changeLyrics')}</span></button>
 		{/snippet}
 		{#snippet cellViewComments(tr: Track)}
 			<button class="gi" aria-label={t('menu.viewComments')} title={t('menu.viewComments')} onclick={viewComments} use:tapBounce><MessageCircle size={22} /><span class="gi-label">{t('menu.micro.viewComments')}</span></button>
@@ -1866,7 +1890,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 			<button class="gi" aria-label={t('menu.editTags')} title={t('menu.editTags')} onclick={() => (tagsOpen = true)} use:tapBounce><Tags size={22} /><span class="gi-label">{t('menu.micro.editTags')}</span></button>
 		{/snippet}
 		{#snippet cellAddToPlaylist(tr: Track)}
-			<button class="gi" disabled={!tr.uid} aria-label={t('menu.addToPlaylist')} title={t('menu.addToPlaylist')} onclick={() => { pickerOpen = true; }} use:tapBounce><ListPlus size={22} /><span class="gi-label">{t('menu.micro.addToPlaylist')}</span></button>
+			<button class="gi" class:dim={!tr.uid} aria-disabled={!tr.uid} aria-label={t('menu.addToPlaylist')} title={t('menu.addToPlaylist')} onclick={() => { if (!tr.uid) notReadyTap(); else pickerOpen = true; }} use:tapBounce><ListPlus size={22} /><span class="gi-label">{t('menu.micro.addToPlaylist')}</span></button>
 		{/snippet}
 		<!-- quick-261006-44r: the edit affordance is a GRID CELL now (user 2026-10-06 — it
 		     takes repeat's old slot; repeat moves to the back). The header pencil is retired,
@@ -2013,7 +2037,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 {/if}
 
 {#if pickerOpen && track}
-	<button class="scrim" aria-label={t('menu.close')} onclick={() => (pickerOpen = false)}></button>
+	<ModalScrim label={t('menu.close')} onclose={() => (pickerOpen = false)} />
 	<div class="menu" role="dialog" aria-modal="true" aria-label={t('menu.addToPlaylist')} transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: () => (pickerOpen = false) }} use:focusTrap>
 		<div class="menu-head">{t('menu.addToPlaylist')}</div>
 		{#each library.playlists as pl (pl.id)}
@@ -2031,7 +2055,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
      converge on `rmOpen = false` through the overlay's close handler: NOTHING is removed on any
      dismiss route, only the explicit Remove button acts. -->
 {#if rmOpen && track}
-	<button class="scrim" aria-label={t('menu.close')} onclick={() => (rmOpen = false)}></button>
+	<ModalScrim label={t('menu.close')} onclose={() => (rmOpen = false)} />
 	<div class="menu" role="dialog" aria-modal="true" aria-label={t('menu.removeDownload')} transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: () => (rmOpen = false) }} use:focusTrap>
 		<div class="menu-head">{t('menu.removeDownload')}</div>
 		<p class="hint">{t('menu.removeDownloadBody')}</p>
@@ -2044,7 +2068,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 {/if}
 
 {#if detailTrack}
-	<button class="scrim" aria-label={t('menu.close')} onclick={() => (detailTrack = null)}></button>
+	<ModalScrim label={t('menu.close')} onclose={() => (detailTrack = null)} />
 	<div class="modal" role="dialog" aria-modal="true" aria-label={t('menu.trackDetail')} transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: () => (detailTrack = null) }} use:focusTrap>
 		<div class="menu-head row"><span>{t('menu.trackDetail')}</span><button class="x" aria-label={t('menu.close')} onclick={() => (detailTrack = null)} use:tapBounce><X size={18} /></button></div>
 		<dl class="detail">
@@ -2099,7 +2123,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
      `<img src>` ATTRIBUTES, never CSS url() (T-rvy-01); every candidate already passed the https
      gate in collectCoverCandidates (T-w4f-01). -->
 {#if coverOpen && track}
-	<button class="scrim" aria-label={t('menu.close')} onclick={closeCoverPicker}></button>
+	<ModalScrim label={t('menu.close')} onclose={closeCoverPicker} />
 	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: closeCoverPicker }} use:focusTrap>
 		<div class="menu-head row"><span>{t('menu.changeCover')}</span><button class="x" aria-label={t('menu.close')} onclick={closeCoverPicker} use:tapBounce><X size={18} /></button></div>
 		{#if coverLoading && !coverCandidates.length}
@@ -2131,7 +2155,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
      feature (T-1we-02). -->
 {#if lyricsOpen && track}
 	{@const pinnedNow = readLyrics(track)}
-	<button class="scrim" aria-label={t('menu.close')} onclick={closeLyricsPicker}></button>
+	<ModalScrim label={t('menu.close')} onclose={closeLyricsPicker} />
 	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: closeLyricsPicker }} use:focusTrap>
 		<div class="menu-head row"><span>{t('menu.fixLyrics')}</span><button class="x" aria-label={t('menu.close')} onclick={closeLyricsPicker} use:tapBounce><X size={18} /></button></div>
 		{#if lyricsLoading && !lyricCandidates.length}
@@ -2193,7 +2217,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
      found, each filling in as its own capped probe lands. A source whose probe came back empty is a
      DISABLED "Unavailable" row — a blocked upstream degrades one row, never the sheet. -->
 {#if dlPickOpen && track}
-	<button class="scrim" aria-label={t('menu.close')} onclick={closeDownloadPicker}></button>
+	<ModalScrim label={t('menu.close')} onclose={closeDownloadPicker} />
 	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: closeDownloadPicker }} use:focusTrap>
 		<div class="menu-head row"><span>{t('menu.downloadFrom')}</span><button class="x" aria-label={t('menu.close')} onclick={closeDownloadPicker} use:tapBounce><X size={18} /></button></div>
 		{#each dlPickList as v (v.uid)}
@@ -2288,7 +2312,6 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 />
 
 <style>
-	.scrim { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,0.45); border: none; }
 	.menu, .modal { position: fixed; left: 12px; right: 12px; bottom: 16px; z-index: 81; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 16px; padding: 8px; max-width: 680px; margin: 0 auto; box-shadow: 0 -10px 40px rgba(0,0,0,0.5); max-height: 90vh; overflow-y: auto; }
 	/* Legacy single-line head — STILL used by the playlist-picker + detail sub-sheets. */
 	.menu-head { font-size: calc(0.8125rem * var(--fs-title, 1)); color: var(--color-text-muted); padding: 8px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2385,6 +2408,9 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	}
 	@media (hover: hover) { .gi:hover { background: var(--color-surface); } }
 	.gi:disabled { opacity: 0.4; cursor: default; }
+	/* quick-261201-sharegate: the "not ready yet" look WITHOUT `disabled` — a disabled cell
+	   swallows the tap silently; a dimmed one still answers it with a toast. */
+	.gi.dim { opacity: 0.4; }
 	.gi.on { color: var(--color-primary); }
 	/* User arrange-like-this 2026-10-06: the (Blank) R1C2 cell for the current track.
 	   Same footprint as a .gi cell, no hover, no content — aria-hidden. */

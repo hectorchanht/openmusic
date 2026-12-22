@@ -1,4 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
 
 // 34-D-03/D-09/D-10/D-11/D-12/D-15/D-16: the pure import brain. Rows + rules + the current library
 // in, a verdict (or a whole SyncPlan) out. No store, no DOM, no Capacitor, no device — which is the
@@ -473,14 +477,17 @@ describe('syncDevice', () => {
 	});
 
 	it('abandons a budget-blowing custom pattern for the rest of the run (ReDoS layer 2)', () => {
-		// A pattern whose exec() is catastrophic: it spins for most of a second and then fails to
-		// match, exactly like a nested-quantifier regex meeting a long filename.
+		// A pattern whose exec() is catastrophic: it burns most of a second and then fails to
+		// match, exactly like a nested-quantifier regex meeting a long filename. The cost is charged
+		// to a VIRTUAL performance.now() clock (the one the budget reads) instead of a real
+		// busy-wait: 5 × 600 ms of real spinning blew the 5 s test budget under full-run load
+		// (openmusic-vitest-load-flaky-timing-2026-12-13), and the budget logic sees the same
+		// numbers either way.
+		let clock = 0;
+		vi.spyOn(performance, 'now').mockImplementation(() => clock);
 		class SlowRegExp extends RegExp {
 			exec(): RegExpExecArray | null {
-				const until = performance.now() + 600;
-				while (performance.now() < until) {
-					/* busy-wait — a real ReDoS has no yield point either */
-				}
+				clock += 600; // a real ReDoS has no yield point either
 				return null;
 			}
 		}

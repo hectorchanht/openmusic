@@ -208,7 +208,10 @@ describe('the heal lives in the tunnel — surfaces only pass identity (scope co
 	it('NpUpNext keeps exactly ONE capped backfill pass per open (closed → open re-runs it)', () => {
 		const s = src('src/lib/components/NpUpNext.svelte');
 		expect(s.match(/backfillCovers\(/g) ?? []).toHaveLength(1);
-		expect(s).toMatch(/if \(!open\) return;\s*const needs = upNextCoverNeeds\(rows\)/);
+		// openmusic-upnext-open-lag-2026-11-23: still open-gated on the queue rows, but the pick runs
+		// after the first paint (`list` is the tracked `rows` snapshot).
+		expect(s).toMatch(/if \(!open\) return;\s*const list = rows;/);
+		expect(s).toMatch(/const needs = upNextCoverNeeds\(list\)/);
 		expect(s).toMatch(/max: UPNEXT_COVER_MAX/);
 	});
 });

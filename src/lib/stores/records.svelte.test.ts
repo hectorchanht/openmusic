@@ -13,6 +13,11 @@ import { readLyrics } from './lyric-pins.svelte';
 import { getPinnedCover } from '$lib/services/cover-cache';
 import { getTrackRecord } from '$lib/services/track-record';
 import { makeUid, type SourceId, type Track } from '$lib/sources/types';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
+
+// Code under test waits on real setTimeout (retry backoff / settle delays); run those virtually so
+// full-run load cannot push a test past the 5 s budget.
+useAutoAdvancingTimers();
 
 // records.svelte (quick-261121-canon) — the canonical-record write seams. The claims pinned
 // here are the brief's core promise (§2.4/§5 test 3): a correction lands ONCE, on the record,

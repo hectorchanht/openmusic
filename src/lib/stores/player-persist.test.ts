@@ -4,7 +4,7 @@
 // null/corrupt/no-uid → null sentinels, reshape defaults, seek clamping, and repeatMode
 // migration. These are the invariant that proves the localStorage shape stays byte-identical.
 import { describe, it, expect } from 'vitest';
-import type { Track } from '$lib/sources/types';
+import { makeUid, sourceFromUid, type Track } from '$lib/sources/types';
 import {
 	STATE_KEY,
 	serializeTrack,
@@ -18,7 +18,7 @@ import {
 // whitelist-strip and reshape-null assertions are meaningful.
 function mk(overrides: Partial<Track> = {}): Track {
 	return {
-		uid: 'netease-123',
+		uid: 'netease:123',
 		source: 'netease',
 		songid: '123',
 		title: 'Title',
@@ -65,7 +65,7 @@ describe('serializeTrack — whitelist', () => {
 
 	it('preserves the whitelist values verbatim', () => {
 		const out = serializeTrack(mk());
-		expect(out.uid).toBe('netease-123');
+		expect(out.uid).toBe('netease:123');
 		expect(out.source).toBe('netease');
 		expect(out.songid).toBe('123');
 		expect(out.title).toBe('Title');
@@ -106,11 +106,11 @@ describe('serializePlayerState — byte shape', () => {
 	it('produces the v:1 envelope with whitelisted current + queue', () => {
 		const s = serializePlayerState({
 			current: mk(),
-			queue: [mk({ uid: 'qq-1', source: 'qq' }), mk({ uid: 'kuwo-2', source: 'kuwo' })],
+			queue: [mk({ uid: 'qq:1', source: 'qq' }), mk({ uid: 'kuwo:2', source: 'kuwo' })],
 			currentTime: 42.5,
 			shuffle: true,
 			repeatMode: 'one',
-			anchorUid: 'netease-123',
+			anchorUid: 'netease:123',
 			updatedAt: 1_700_000_000_123
 		});
 		const obj = JSON.parse(s);
@@ -118,14 +118,14 @@ describe('serializePlayerState — byte shape', () => {
 			v: 1,
 			current: serializeTrack(mk()),
 			queue: [
-				serializeTrack(mk({ uid: 'qq-1', source: 'qq' })),
-				serializeTrack(mk({ uid: 'kuwo-2', source: 'kuwo' }))
+				serializeTrack(mk({ uid: 'qq:1', source: 'qq' })),
+				serializeTrack(mk({ uid: 'kuwo:2', source: 'kuwo' }))
 			],
 			currentTime: 42.5,
 			shuffle: true,
 			repeatMode: 'one', // passed through unchanged (serializePlayerState does no migration)
 			// quick-260712-hm9: the persisted Up-Next VIEW anchor rides in the envelope after repeatMode.
-			upNextAnchorUid: 'netease-123',
+			upNextAnchorUid: 'netease:123',
 			// quick-261118-xdresume: the cross-device resume LWW clock — additive, after the anchor.
 			updatedAt: 1_700_000_000_123
 		});
@@ -158,7 +158,7 @@ describe('serializePlayerState — byte shape', () => {
 	it('never emits volatile fields in the persisted string', () => {
 		const s = serializePlayerState({
 			current: mk(),
-			queue: [mk({ uid: 'qq-1', source: 'qq' })],
+			queue: [mk({ uid: 'qq:1', source: 'qq' })],
 			currentTime: 0,
 			shuffle: false,
 			repeatMode: 'off',
@@ -175,11 +175,11 @@ describe('parsePlayerState — round trip', () => {
 	it('round-trips a serialized snapshot: uid, queue length, seek, shuffle, repeatMode, anchorUid', () => {
 		const snapshot = {
 			current: mk(),
-			queue: [mk({ uid: 'qq-1', source: 'qq' as const }), mk({ uid: 'kuwo-2', source: 'kuwo' as const })],
+			queue: [mk({ uid: 'qq:1', source: 'qq' as const }), mk({ uid: 'kuwo:2', source: 'kuwo' as const })],
 			currentTime: 42.5,
 			shuffle: true,
 			repeatMode: 'one' as const,
-			anchorUid: 'kuwo-2'
+			anchorUid: 'kuwo:2'
 		};
 		const parsed = parsePlayerState(serializePlayerState(snapshot));
 		expect(parsed).not.toBeNull();
@@ -190,14 +190,14 @@ describe('parsePlayerState — round trip', () => {
 		expect(parsed!.repeatMode).toBe('one');
 		// quick-260712-hm9: the Up-Next VIEW anchor survives the serialize→parse round-trip verbatim
 		// (a reloaded fresh-click session restores its exact played-history slice start).
-		expect(parsed!.anchorUid).toBe('kuwo-2');
+		expect(parsed!.anchorUid).toBe('kuwo:2');
 	});
 
 	it('brings volatile fields back nulled / false (reshape defaults)', () => {
 		const parsed = parsePlayerState(
 			serializePlayerState({
 				current: mk(),
-				queue: [mk({ uid: 'qq-1', source: 'qq' })],
+				queue: [mk({ uid: 'qq:1', source: 'qq' })],
 				currentTime: 10,
 				shuffle: false,
 				repeatMode: 'off',
@@ -239,7 +239,7 @@ describe('parsePlayerState — round trip', () => {
 		const raw = JSON.stringify({
 			v: 1,
 			current: {
-				uid: 'netease-r1',
+				uid: 'netease:r1',
 				source: 'netease',
 				songid: 'r1',
 				title: 'Title',
@@ -258,7 +258,7 @@ describe('parsePlayerState — round trip', () => {
 		});
 		const parsed = parsePlayerState(raw);
 		expect(parsed).not.toBeNull();
-		expect(parsed!.current.uid).toBe('netease-r1');
+		expect(parsed!.current.uid).toBe('netease:r1');
 		expect(parsed!.repeatMode).toBe('one');
 		expect(parsed!.seek).toBe(0);
 		// quick-260712-hm9: this legacy blob predates the anchor field, so it must parse to null
@@ -270,24 +270,24 @@ describe('parsePlayerState — round trip', () => {
 describe('parsePlayerState — anchorUid back-compat (quick-260712-hm9)', () => {
 	it('a real string upNextAnchorUid survives verbatim', () => {
 		const parsed = parsePlayerState(
-			JSON.stringify({ v: 1, current: { uid: 'netease-1' }, upNextAnchorUid: 'kuwo-9' })
+			JSON.stringify({ v: 1, current: { uid: 'netease:1' }, upNextAnchorUid: 'kuwo:9' })
 		);
-		expect(parsed!.anchorUid).toBe('kuwo-9');
+		expect(parsed!.anchorUid).toBe('kuwo:9');
 	});
 
 	it('a legacy blob with NO upNextAnchorUid parses to anchorUid: null (never throws)', () => {
-		const raw = JSON.stringify({ v: 1, current: { uid: 'netease-1' } });
+		const raw = JSON.stringify({ v: 1, current: { uid: 'netease:1' } });
 		expect(() => parsePlayerState(raw)).not.toThrow();
 		expect(parsePlayerState(raw)!.anchorUid).toBeNull();
 	});
 
 	it('a garbage (non-string) upNextAnchorUid coerces to null', () => {
 		expect(
-			parsePlayerState(JSON.stringify({ v: 1, current: { uid: 'x-1' }, upNextAnchorUid: 42 }))!
+			parsePlayerState(JSON.stringify({ v: 1, current: { uid: 'kuwo:1' }, upNextAnchorUid: 42 }))!
 				.anchorUid
 		).toBeNull();
 		expect(
-			parsePlayerState(JSON.stringify({ v: 1, current: { uid: 'x-1' }, upNextAnchorUid: null }))!
+			parsePlayerState(JSON.stringify({ v: 1, current: { uid: 'kuwo:1' }, upNextAnchorUid: null }))!
 				.anchorUid
 		).toBeNull();
 	});
@@ -320,12 +320,72 @@ describe('parsePlayerState — null sentinels (never throws)', () => {
 	});
 });
 
+// PLATFORM-SEPARATION PS2 (openmusic-player-restore-source-default-2026-12-19, canon
+// Dawn-App-Playbook §A): a restored track's platform is NEVER defaulted. Fails if reshape() ever
+// files a sourceless track under a fallback platform again.
+describe('parsePlayerState — source is never defaulted (PS2)', () => {
+	it('a sourceless current takes its source from the uid prefix', () => {
+		const parsed = parsePlayerState(JSON.stringify({ v: 1, current: { uid: 'qq:abc' } }));
+		expect(parsed!.current.source).toBe('qq');
+	});
+
+	it('a device uid restores under the device namespace, not netease', () => {
+		const parsed = parsePlayerState(JSON.stringify({ v: 1, current: { uid: 'device:f1' } }));
+		expect(parsed!.current.source).toBe('device');
+	});
+
+	it('an explicit source wins over the uid prefix', () => {
+		const parsed = parsePlayerState(
+			JSON.stringify({ v: 1, current: { uid: 'qq:abc', source: 'joox' } })
+		);
+		expect(parsed!.current.source).toBe('joox');
+	});
+
+	it('a current with neither source nor a uid prefix is not restored (null)', () => {
+		expect(parsePlayerState(JSON.stringify({ v: 1, current: { uid: 'legacy-123' } }))).toBeNull();
+		expect(parsePlayerState(JSON.stringify({ v: 1, current: { uid: ':123' } }))).toBeNull();
+	});
+
+	it('queue tracks with neither are dropped; the rest keep their own platform', () => {
+		const parsed = parsePlayerState(
+			JSON.stringify({
+				v: 1,
+				current: { uid: 'kuwo:1', source: 'kuwo' },
+				queue: [{ uid: 'legacy-9' }, { uid: 'migu:7' }, { uid: 'qq:2', source: 'qq' }, {}]
+			})
+		);
+		expect(parsed!.queue.map((t) => [t.uid, t.source])).toEqual([
+			['migu:7', 'migu'],
+			['qq:2', 'qq']
+		]);
+		expect(parsed!.queue.some((t) => t.source === 'netease')).toBe(false);
+	});
+
+	it('a non-array queue restores as empty instead of throwing', () => {
+		const parsed = parsePlayerState(
+			JSON.stringify({ v: 1, current: { uid: 'kuwo:1' }, queue: 'junk' })
+		);
+		expect(parsed!.queue).toEqual([]);
+	});
+});
+
+describe('sourceFromUid (makeUid inverse)', () => {
+	it('round-trips makeUid and rejects uids without a source prefix', () => {
+		expect(sourceFromUid(makeUid('bandcamp', 'a:b'))).toBe('bandcamp');
+		expect(sourceFromUid('netease-123')).toBeNull();
+		expect(sourceFromUid('')).toBeNull();
+		expect(sourceFromUid(undefined)).toBeNull();
+		expect(sourceFromUid('Bad Prefix:1')).toBeNull();
+	});
+});
+
 describe('parsePlayerState — reshape defaults', () => {
 	it('a current with a uid but nothing else gets reshape defaults', () => {
-		const parsed = parsePlayerState('{"v":1,"current":{"uid":"x-1"}}');
+		const parsed = parsePlayerState('{"v":1,"current":{"uid":"kuwo:1"}}');
 		expect(parsed).not.toBeNull();
-		expect(parsed!.current.uid).toBe('x-1');
-		expect(parsed!.current.source).toBe('netease');
+		expect(parsed!.current.uid).toBe('kuwo:1');
+		// PS2: source comes from the uid prefix, never a 'netease' default.
+		expect(parsed!.current.source).toBe('kuwo');
 		expect(parsed!.current.songid).toBe('');
 		expect(parsed!.current.title).toBe('');
 		expect(parsed!.current.artist).toBe('');
@@ -340,7 +400,7 @@ describe('parsePlayerState — reshape defaults', () => {
 	});
 
 	it('missing queue defaults to []', () => {
-		const parsed = parsePlayerState('{"v":1,"current":{"uid":"x-1"}}');
+		const parsed = parsePlayerState('{"v":1,"current":{"uid":"kuwo:1"}}');
 		expect(parsed!.queue).toEqual([]);
 	});
 });
@@ -348,7 +408,7 @@ describe('parsePlayerState — reshape defaults', () => {
 describe('parsePlayerState — seek clamp', () => {
 	function parseWithTime(currentTime: unknown) {
 		return parsePlayerState(
-			JSON.stringify({ v: 1, current: { uid: 'x-1' }, currentTime })
+			JSON.stringify({ v: 1, current: { uid: 'kuwo:1' }, currentTime })
 		);
 	}
 
@@ -372,7 +432,7 @@ describe('parsePlayerState — seek clamp', () => {
 describe('parsePlayerState — repeatMode migration (D-11)', () => {
 	function parseWithRepeat(repeatMode: unknown) {
 		return parsePlayerState(
-			JSON.stringify({ v: 1, current: { uid: 'x-1' }, repeatMode })
+			JSON.stringify({ v: 1, current: { uid: 'kuwo:1' }, repeatMode })
 		);
 	}
 
@@ -398,12 +458,12 @@ describe('parsePlayerState — repeatMode migration (D-11)', () => {
 describe('updatedAt back-compat (quick-261118-xdresume)', () => {
 	const legacy = {
 		v: 1,
-		current: { uid: 'netease-r1', source: 'netease', songid: 'r1', title: 'T', artist: 'A', album: '', cover: null, quality: null, qualityLabel: null, keyword: '', displayIndex: 1 },
-		queue: [{ uid: 'netease-r1' }],
+		current: { uid: 'netease:r1', source: 'netease', songid: 'r1', title: 'T', artist: 'A', album: '', cover: null, quality: null, qualityLabel: null, keyword: '', displayIndex: 1 },
+		queue: [{ uid: 'netease:r1' }],
 		currentTime: 33,
 		shuffle: true,
 		repeatMode: 'one',
-		upNextAnchorUid: 'netease-r1'
+		upNextAnchorUid: 'netease:r1'
 	};
 
 	it('a legacy blob WITHOUT updatedAt parses identically to the same blob with one', () => {
@@ -418,7 +478,7 @@ describe('updatedAt back-compat (quick-261118-xdresume)', () => {
 	it('serialize → parse round-trips with updatedAt present', () => {
 		const raw = serializePlayerState({ current: mk(), queue: [mk()], currentTime: 5, shuffle: false, repeatMode: 'off', anchorUid: null, updatedAt: 42 });
 		expect(JSON.parse(raw).updatedAt).toBe(42);
-		expect(parsePlayerState(raw)!.current.uid).toBe('netease-123');
+		expect(parsePlayerState(raw)!.current.uid).toBe('netease:123');
 	});
 });
 
@@ -439,7 +499,7 @@ describe('stampUpdatedAt (quick-261118-xdresume)', () => {
 
 	it('a meaningful change (position >= 1s, track, queue, mode) takes now', () => {
 		expect(stampUpdatedAt(prevRaw, { ...snap, currentTime: 12 }, 5000)).toBe(5000);
-		expect(stampUpdatedAt(prevRaw, { ...snap, current: mk({ uid: 'qq-9' }) }, 5000)).toBe(5000);
+		expect(stampUpdatedAt(prevRaw, { ...snap, current: mk({ uid: 'qq:9' }) }, 5000)).toBe(5000);
 		expect(stampUpdatedAt(prevRaw, { ...snap, queue: [] }, 5000)).toBe(5000);
 		expect(stampUpdatedAt(prevRaw, { ...snap, shuffle: true }, 5000)).toBe(5000);
 	});

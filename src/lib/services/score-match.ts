@@ -19,8 +19,9 @@
 // candidates whose canonical title matches the set's elected consensus title, and a full
 // query-title-credit zero-out for a candidate whose canonical title IS the query (a pasted-lyric
 // mistitle, not the song). Both are ctx-gated; the 2-arg resolveStub path is byte-identical.
-import { matchKey, titleKey } from '$lib/services/dedupe';
+import { matchKey, normField, titleKey } from '$lib/services/dedupe';
 import { foldScript } from '$lib/services/zh-convert';
+import { fameTerm } from '$lib/services/fame';
 import type { Track } from '$lib/sources/types';
 
 /** quick-261102-t7i: what scoreMatch reads off a candidate — any row with artist/title/duration
@@ -356,7 +357,29 @@ function isMislabeledLyricTitle(
 	if (!ctx.lyricMode || !ctx.lyricConsensus) return false;
 	const qk = titleKey(query.title);
 	const ck = titleKey(candidate.title);
-	return !!qk && qk === ck && ck !== ctx.lyricConsensus;
+	// conv-524: CONTAINS, not only equals. A lyric video / audiobook episode titles itself with the
+	// whole line plus decoration (`《青花瓷》天青色等烟雨，而我在等你。`, `第356集 喜欢你，那双眼动人…`)
+	// — live 2026-12-17 these took rank 1 for 5 of 12 lyric queries. Carrying the pasted line is
+	// what makes it an upload about the song, not the song.
+	return !!qk && !!ck && ck !== ctx.lyricConsensus && (qk === ck || ck.includes(qk));
+}
+
+/**
+ * conv-524 (Dawn-App-Playbook §F "Lyric search: original artist, original song, rank one"): the
+ * consensus song by the artist the pool unanimously names as its original (score-context
+ * electLyricOriginal) outranks every cover of it. Sized to clear what a cover can gain over the
+ * original inside the consensus bucket — ARTIST_FREQ_BOOST (2) + the < 1 fame band — so the
+ * original wins on presence alone; still below SIM_EXACT so it never outranks an exact
+ * title/artist hit, and only lyric mode with an elected original awards it. Covers keep the
+ * consensus boost (they ARE that song, just not first); a live take of the original keeps it
+ * too but stays in rankPool's variant pool, below the studio cut.
+ */
+export const LYRIC_ORIGINAL_BOOST = ARTIST_FREQ_BOOST + 2; // = 4
+
+function lyricOriginalBoost(candidate: Scorable, ctx: SetContext): number {
+	if (!ctx.lyricMode || !ctx.lyricConsensus || !ctx.lyricOriginal) return 0;
+	if (titleKey(candidate.title) !== ctx.lyricConsensus) return 0;
+	return normField(candidate.artist ?? '') === ctx.lyricOriginal ? LYRIC_ORIGINAL_BOOST : 0;
 }
 
 /**
@@ -506,6 +529,43 @@ function artistIntentBoost(candidate: Scorable, ctx: SetContext): number {
 }
 
 /**
+ * quick-261210-fame (spec #2): the candidate's ARTIST is named like the query AND the query reads
+ * as a song the pool carries on more sources than this artist — "god plan" must not hand the
+ * 9-point artist-intent lead (nor the cross-source artist boost) to an uploader called
+ * "God's Plan" over Drake's God's Plan.
+ */
+function isQueryNamedNamesake(candidate: Scorable, ctx: SetContext): boolean {
+	if (!ctx.fame || !ctx.queryTokens?.length) return false;
+	return isFamousTitleNamesake(candidate, ctx) && fuzzyArtistMatchesQuery(candidate.artist, ctx.queryTokens);
+}
+
+/**
+ * quick-261210-fame (spec #2, "artist == title red flag"): the query reads as a song title the
+ * pool carries on ≥ 2 sources, and this candidate's artist is LESS present across sources than
+ * that song — a cover / aggregator account named after the hit (artist "God's Plan"), never the
+ * act the query means. A real artist whose name is the query (Queen for "queen") is carried by
+ * at least as many sources and is not flagged. Inert without the search pool (no ctx.fame).
+ */
+function isFamousTitleNamesake(candidate: Scorable, ctx: SetContext): boolean {
+	if (!ctx.fame || ctx.queryTitleSources < 2) return false;
+	return ctx.fame.artistSources(candidate.artist) < ctx.queryTitleSources;
+}
+
+/**
+ * quick-261210-fame: the popularity TIE-BREAK band. fameTerm is < 1 point, so it only reorders
+ * candidates whose match scores are within a point of each other — the exact / authentic-first
+ * scores above stay authoritative (spec #6). A low-fame row whose artist IS its title (the
+ * "God's Plan — God's Plan" namesake shape) or a flagged namesake earns no fame credit, so on a
+ * tie it sits behind the original. Inert without the search pool.
+ */
+function fameBoost(candidate: Scorable, ctx: SetContext): number {
+	if (!ctx.fame) return 0;
+	const selfTitled = !!candidate.artist && normField(candidate.artist) === titleKey(candidate.title);
+	if (selfTitled && ctx.fame.artistSources(candidate.artist) < 2) return 0;
+	return fameTerm(ctx.fame.song(candidate.artist, candidate.title));
+}
+
+/**
  * Pure best-match score for one candidate against a {artist, title} query.
  * Higher = better. Base score = similarity − variantPenalty (UNCHANGED for 2-arg callers —
  * resolveStub / tryFallback see byte-identical values). When the optional `ctx` is supplied
@@ -534,11 +594,17 @@ export function scoreMatch(
 		// LYRIC-03: a pasted-lyric title's length "proximity" to the query IS the mislabel —
 		// it must not earn shortTitleBoost either.
 		if (!mislabeled) score += shortTitleBoost(candidate, ctx);
-		score += artistFrequencyBoost(candidate, ctx);
+		// quick-261210-fame: a namesake act (named like the famous song the query names) earns
+		// none of the ARTIST credits — its name matching the query is the collision, not intent.
+		const namesake = isQueryNamedNamesake(candidate, ctx);
+		if (!namesake) score += artistFrequencyBoost(candidate, ctx);
 		score += lyricConsensusBoost(candidate, ctx);
+		score += lyricOriginalBoost(candidate, ctx);
 		// quick-261024-cig: an artist-name query lifts that artist's whole catalogue above
 		// title-collision impostors (see ARTIST_INTENT_BOOST).
-		score += artistIntentBoost(candidate, ctx);
+		if (!namesake) score += artistIntentBoost(candidate, ctx);
+		// quick-261210-fame: popularity breaks near-ties (< 1 point, pool-gated).
+		if (!namesake) score += fameBoost(candidate, ctx);
 	}
 	return score;
 }

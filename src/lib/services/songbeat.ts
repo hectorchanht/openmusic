@@ -12,7 +12,9 @@
 // same four sound identities as Tap-Along's PadIds, via LANE_PADS. Skins decide where
 // lanes sit on screen; the core decides what they mean.
 
-import type { LyricLine } from '$lib/services/lrc';
+import { activeLineAt, lineEndAt, sungEndAt, lyricSongRate, type LyricLine } from '$lib/services/lrc';
+import { charSpansFor, sungUnitSpans } from '$lib/services/lyric-chars';
+import { activeInterludeAt, type InterludeSegment } from '$lib/services/lyrics-editor';
 import type { PadId } from '$lib/services/tapalong';
 import { loudnessAt, sectionAt, type AudioFeatures, type Voice } from '$lib/services/songbeat-audio';
 
@@ -34,22 +36,31 @@ export const DIFFICULTIES: readonly Difficulty[] = ['relaxed', 'standard', 'feve
 /** Greedy thinning floor: a fill/break candidate survives only if it lands at least
  *  this long after the last kept note. Anchors are exempt (never thinned). */
 export const MIN_INTERVAL: Record<Difficulty, number> = {
-	relaxed: 0.45,
-	standard: 0.3,
-	fever: 0.21,
-	hell: 0.15
+	relaxed: 0.42,
+	standard: 0.26,
+	fever: 0.17,
+	// quick-261213-density (Hector 2026-12-13: even the highest difficulty is too easy,
+	// make it denser): hell at 0.11s ≈ 16th-note streams at ~135 BPM — industry expert
+	// density. The old 0.15 floor, loudness-scaled up to 3x, played like a normal chart.
+	hell: 0.11
 };
 
-export const CHART_VERSION = 1;
+// quick-261210-sbtime: v2 — hits sit at each sung unit's ONSET (from the shared character
+// layer, language-aware units) inside the line's SUNG window (interludes excluded). Cached v1
+// charts are rejected by parseChart/parseCharChart and the cache keys carry the version, so no
+// device keeps playing the old centre-of-slot / fill-through-the-interlude chart.
+export const CHART_VERSION = 2;
 
 // ---- skins (brief §2.2/§2.3, Workstream F — skins are RENDERERS over this core) ----
 // Skin application order is LOCKED (feel → Square → Round → Highway → Character-Catch →
 // Pulse → Rain): SONGBEAT_SKIN_IDS grows by exactly one entry per shipped skin, in that
 // order, and the selector (services/songbeat-skins.ts) is driven by this list — an
 // unshipped skin is never selectable and a shipped one never reorders.
-export type SongBeatSkinId = 'square' | 'round' | 'highway' | 'character-catch' | 'pulse' | 'rain';
+// quick-261130-drag: 'trace' (Drag/Trace, Hector 2026-11-23 17:21) appended — the locked six
+// keep their order; the new skin only grows the list at its end.
+export type SongBeatSkinId = 'square' | 'round' | 'highway' | 'character-catch' | 'pulse' | 'rain' | 'trace';
 
-export const SONGBEAT_SKIN_IDS: readonly SongBeatSkinId[] = ['square', 'round', 'highway', 'character-catch', 'pulse', 'rain'];
+export const SONGBEAT_SKIN_IDS: readonly SongBeatSkinId[] = ['square', 'round', 'highway', 'character-catch', 'pulse', 'rain', 'trace'];
 
 export function isSongBeatSkinId(v: unknown): v is SongBeatSkinId {
 	return typeof v === 'string' && (SONGBEAT_SKIN_IDS as readonly string[]).includes(v);
@@ -62,8 +73,11 @@ export interface ChartNote {
 	 *  the caller's activeLineAt convention — notes use raw line times). */
 	t: number;
 	lane: number;
-	type: 'tap' | 'hold';
-	/** Hold duration in seconds (0 for taps). */
+	/** quick-261130-drag: 'drag' = the Drag/Trace action (services/songbeat-trace.ts) —
+	 *  the finger follows `path` (the song's pitch contour) inside a corridor for `dur`
+	 *  seconds. Only the Trace skin's chart carries drags; lane skins never see one. */
+	type: 'tap' | 'hold' | 'drag';
+	/** Hold/drag duration in seconds (0 for taps). */
 	dur: number;
 	/** True for line-start anchors (priority 0 — never thinned, §4.1.1). */
 	anchor: boolean;
@@ -77,6 +91,12 @@ export interface ChartNote {
 	y?: number;
 	/** Section index (verse→chorus phase); skins re-theme on change. */
 	section?: number;
+	/** quick-261130-drag: Trace-field SCREEN position 0 (top) → 1 (bottom) — where a tap/hold
+	 *  sits on the song's pitch shape (high pitch = high on screen). Deliberately NOT `y`
+	 *  (the audio engine's song-relative pitch height, 0 = low). Absent off the Trace chart. */
+	fy?: number;
+	/** quick-261130-drag: a drag's track — time-ordered points (t seconds, y = screen 0 top → 1 bottom). */
+	path?: { t: number; y: number }[];
 }
 
 /** 'lyric-est' / 'grid' = the text-only path; 'audio' = music-only generation (no lyrics
@@ -127,6 +147,52 @@ export function lineEnd(lines: readonly LyricLine[], i: number, duration: number
 	return duration > start ? Math.min(duration, start + 8) : start + 8;
 }
 
+// ---- quick-261210-sbtime: PRE-COMPUTED pronunciation timing (Hector 2026-11-23 02:15/02:26) ----
+// "字發音要提早準備": every sung unit's onset is computed ONCE, ahead of play, when the chart is
+// built — never on the fly while the note approaches. And it follows "the usual" timing: the SAME
+// character layer the lyrics sweep paints with (lyric-chars charSpansFor — explicit enhanced-LRC
+// stamps when the user set them, else the equal pre-allocation), grouped into language-aware sung
+// units (sungUnitSpans: CJK per character, Latin per word). A hit lands on a unit's ONSET — the
+// moment its sound starts — not the centre of its slot (v1's (k + 0.5)/n put every syllable half a
+// slot LATE). The window is the line's SUNG window (lrc sungEndAt): an instrumental break after a
+// line is never stretched into its syllables.
+
+export interface UnitTiming {
+	/** The sung unit: one CJK character, or one word in a spaced script. */
+	text: string;
+	/** Onset (seconds, same clock as the lines) — where the unit's sound begins. */
+	t: number;
+	end: number;
+}
+
+export interface LineTiming {
+	/** Index into the lines the table was built from. */
+	index: number;
+	start: number;
+	/** Where singing stops (sungEndAt) — after it, until the next line, is pure music. */
+	sungEnd: number;
+	/** True when sungEnd is the ESTIMATE (an inferred interlude follows). An estimated window
+	 *  assumes the song's normal pace, so it is no evidence of a held note: never a hold. */
+	inferred: boolean;
+	units: UnitTiming[];
+}
+
+/** The pronunciation timetable for a song: one entry per line, units in singing order. Pure;
+ *  every chart generator consumes it, so a note's time is always a looked-up onset. */
+export function precomputeLineTimings(lines: readonly LyricLine[], duration: number): LineTiming[] {
+	const dur = Number.isFinite(duration) && duration > 0 ? duration : 0;
+	const rate = lyricSongRate(lines ?? [], dur);
+	const out: LineTiming[] = [];
+	for (let i = 0; i < (lines?.length ?? 0); i++) {
+		const line = lines[i];
+		const sungEnd = Math.max(line.time, sungEndAt(lines, i, dur, rate));
+		const inferred = sungEnd < lineEndAt(lines, i, dur);
+		const units = sungUnitSpans(charSpansFor(line, sungEnd)).map((u) => ({ text: u.text, t: u.start, end: u.end }));
+		out.push({ index: i, start: line.time, sungEnd, inferred, units });
+	}
+	return out;
+}
+
 interface Candidate {
 	t: number;
 	priority: 0 | 1 | 2;
@@ -166,25 +232,25 @@ export function generateChart(
 	for (const l of lines) textCount.set(l.text, (textCount.get(l.text) ?? 0) + 1);
 	let firstChorusSeen = false;
 
-	// Median line window → the break-grid phrase step (§4.1.4).
-	const windows: number[] = [];
-	for (let i = 0; i < lines.length; i++) windows.push(Math.max(0, lineEnd(lines, i, dur) - lines[i].time));
+	const timings = precomputeLineTimings(lines, dur);
+	// Median SUNG window → the break-grid phrase step (§4.1.4).
+	const windows = timings.map((lt) => Math.max(0, lt.sungEnd - lt.start));
 	const sortedW = windows.toSorted((a, b) => a - b);
 	const medianWindow = sortedW.length ? sortedW[Math.floor(sortedW.length / 2)] : 0;
 	const phraseStep = Math.min(1.6, Math.max(0.8, medianWindow / 2));
 
 	const candidates: Candidate[] = [];
-	for (let i = 0; i < lines.length; i++) {
-		const line = lines[i];
-		const start = line.time;
-		const end = lineEnd(lines, i, dur);
+	for (const lt of timings) {
+		const line = lines[lt.index];
+		const start = lt.start;
+		const end = lt.sungEnd;
 		const lineDur = Math.max(0, end - start);
-		const chars = sungChars(line.text);
+		const n = lt.units.length;
 		const chorus = (textCount.get(line.text) ?? 0) >= 2;
 		const firstChorus = chorus && !firstChorusSeen;
 		if (chorus) firstChorusSeen = true;
 
-		const sustained = lineDur >= 1.6 && chars.length > 0 && chars.length / Math.max(lineDur, 0.001) <= 2.2;
+		const sustained = !lt.inferred && lineDur >= 1.6 && n > 0 && n / Math.max(lineDur, 0.001) <= 2.2;
 		// Anchor (§4.1.1) — a sustained line's anchor is a hold (§4.1.3).
 		candidates.push({
 			t: start,
@@ -197,20 +263,14 @@ export function generateChart(
 		});
 		if (sustained) continue; // fills dropped — you hold what the singer holds
 
-		// Syllable fills (§4.1.2).
-		const n = chars.length;
+		// Syllable fills (§4.1.2) at each unit's PRE-COMPUTED onset (sbtime). Unit 0's onset is
+		// the line start, which the anchor already covers.
 		for (let k = 0; k < n; k++) {
-			candidates.push({
-				t: start + ((k + 0.5) / n) * lineDur,
-				priority: 1,
-				anchor: false,
-				hold: false,
-				dur: 0,
-				chorus,
-				firstChorus: false
-			});
+			const t = lt.units[k].t;
+			if (t <= start + 1e-6 || t >= end) continue;
+			candidates.push({ t, priority: 1, anchor: false, hold: false, dur: 0, chorus, firstChorus: false });
 		}
-		// Breaks (§4.1.4): a long non-hold window breathes with a sparse grid.
+		// Breaks (§4.1.4): a long SUNG window breathes with a sparse grid.
 		if (lineDur >= 4) {
 			for (let k = 1; k <= 6; k++) {
 				const t = start + k * phraseStep;
@@ -257,10 +317,77 @@ export const AUDIO_SILENCE = 0.08;
 /** Lyric line starts snap to an onset within this many seconds. */
 export const LYRIC_SNAP_SEC = 0.25;
 
-/** Loudness-scaled thinning floor: loud = the difficulty floor, silence-adjacent = 3×. */
+/** Loudness-scaled thinning floor: loud = the difficulty floor, quiet stretches thin out.
+ *  The quiet multiplier shrinks with difficulty (quick-261213-density): relaxed verses
+ *  breathe at 3x, hell stays dense even in quieter passages at 1.6x. */
 export function audioMinInterval(difficulty: Difficulty, loud: number): number {
 	const l = loud < 0 ? 0 : loud > 1 ? 1 : loud;
-	return MIN_INTERVAL[difficulty] * (1 + 2 * (1 - l));
+	const quietK = difficulty === 'hell' ? 0.6 : difficulty === 'fever' ? 1.2 : difficulty === 'standard' ? 2.2 : 2.4;
+	return MIN_INTERVAL[difficulty] * (1 + quietK * (1 - l));
+}
+
+// ---- beat grid (quick-261213-beatgrid, Hector 2026-12-13: "if it is not accurate, people
+// will just think it is broken") ----
+// Industry charts sit ON a beat grid; raw spectral-flux onsets jitter ±20-50 ms around the
+// beat (attack shape, mix, hop quantisation), so un-snapped notes feel drunk even when the
+// detection is right. Estimate tempo+phase from the onsets themselves (weighted circular
+// mean per candidate period, log-normal prior centred on 120 BPM), then snap kept notes to
+// the 16th-note subdivision when they land within 40 ms of it. Gated on fit confidence:
+// rubato / free-time songs keep their raw onsets — a wrong grid is worse than none.
+export interface BeatGrid {
+	/** Seconds per beat. */
+	period: number;
+	/** Time of a beat (mod period). */
+	phase: number;
+	/** 0..1 — share of onset strength within 40 ms of the 8th-note grid. */
+	confidence: number;
+}
+
+export function estimateBeatGrid(onsets: readonly { t: number; strength: number }[]): BeatGrid | null {
+	if (onsets.length < 16) return null;
+	const span = onsets[onsets.length - 1].t - onsets[0].t;
+	if (span < 20) return null;
+	const totalW = onsets.reduce((a, o) => a + Math.max(0.05, o.strength), 0);
+	let best: { period: number; phase: number; score: number } | null = null;
+	for (let period = 0.32; period <= 1.001; period += 0.002) {
+		let re = 0;
+		let im = 0;
+		for (const o of onsets) {
+			const w = Math.max(0.05, o.strength);
+			const th = (2 * Math.PI * o.t) / period;
+			re += w * Math.cos(th);
+			im += w * Math.sin(th);
+		}
+		const r = Math.hypot(re, im) / totalW; // phase coherence 0..1
+		// Prior: most pop/hip-hop sits 85-150 BPM; penalise octave-away periods.
+		const prior = Math.exp(-0.5 * Math.pow(Math.log2(period / 0.5) / 0.55, 2));
+		const score = r * (0.55 + 0.45 * prior);
+		if (!best || score > best.score) {
+			let phase = (Math.atan2(im, re) / (2 * Math.PI)) * period;
+			phase = ((phase % period) + period) % period;
+			best = { period, phase, score };
+		}
+	}
+	if (!best) return null;
+	// Confidence is measured at the 8TH-note grid, not the 16th we snap to: at 16ths a
+	// random onset is already within 45 ms of some grid point ~78% of the time, so that
+	// share proves nothing. At 8ths chance is ~36%; a real grid fits most of the strength.
+	const sub = best.period / 2;
+	let onGrid = 0;
+	for (const o of onsets) {
+		const k = Math.round((o.t - best.phase) / sub);
+		if (Math.abs(o.t - (best.phase + k * sub)) <= 0.04) onGrid += Math.max(0.05, o.strength);
+	}
+	const confidence = onGrid / totalW;
+	if (confidence < 0.6) return null;
+	return { period: best.period, phase: best.phase, confidence };
+}
+
+/** Snap a time to the grid's 16th subdivision when within 40 ms; else leave it raw. */
+export function snapToBeatGrid(t: number, grid: BeatGrid): number {
+	const sub = grid.period / 4;
+	const snapped = grid.phase + Math.round((t - grid.phase) / sub) * sub;
+	return Math.abs(snapped - t) <= 0.04 ? Math.round(snapped * 1000) / 1000 : t;
 }
 
 interface AudioCand {
@@ -307,12 +434,14 @@ function generateAudioChart(
 		}
 		return bestAbs <= LYRIC_SNAP_SEC ? best : -1;
 	};
+	// sbtime: the same pre-computed timetable as the text path — a sung line's hold never
+	// stretches into the interlude after it (the music decides the interlude's hits).
+	const timings = precomputeLineTimings(lines, dur);
 	for (let li = 0; li < lines.length; li++) {
 		const line = lines[li];
-		const end = lineEnd(lines, li, dur);
-		const lineDur = Math.max(0, end - line.time);
-		const chars = sungChars(line.text);
-		const sustained = lineDur >= 1.6 && chars.length > 0 && chars.length / Math.max(lineDur, 0.001) <= 2.2;
+		const lineDur = Math.max(0, timings[li].sungEnd - line.time);
+		const nUnits = timings[li].units.length;
+		const sustained = !timings[li].inferred && lineDur >= 1.6 && nUnits > 0 && nUnits / Math.max(lineDur, 0.001) <= 2.2;
 		const oi = nearestOnset(line.time);
 		let c = oi >= 0 ? byOnset.get(oi) : undefined;
 		if (!c) {
@@ -372,6 +501,18 @@ function generateAudioChart(
 	}
 	kept.sort((a, b) => a.t - b.t);
 
+	// Beat-grid snap (quick-261213-beatgrid): notes land on the musical grid the player
+	// hears, not on detector jitter. Collisions created by snapping keep the anchor /
+	// stronger hit — never a surprise chord the music did not play.
+	const grid = estimateBeatGrid(onsets);
+	if (grid) {
+		for (const c of kept) c.t = snapToBeatGrid(c.t, grid);
+		kept.sort((a, b) => a.t - b.t || Number(b.anchor) - Number(a.anchor) || b.strength - a.strength);
+		for (let i = kept.length - 1; i > 0; i--) {
+			if (Math.abs(kept[i].t - kept[i - 1].t) < 0.001 && kept[i].voice === kept[i - 1].voice) kept.splice(i, 1);
+		}
+	}
+
 	// Pitch → height (dimension 3): song-relative between the 10th and 90th percentile.
 	const pitches = kept.map((c) => c.pitch).filter((p): p is number => p !== null).sort((a, b) => a - b);
 	const pLo = pitches.length ? pitches[Math.floor(0.1 * (pitches.length - 1))] : 0;
@@ -422,9 +563,14 @@ function generateAudioChart(
 			section: sectionAt(f, c.t)
 		});
 		if (c.hold) laneFreeAt[placed] = c.t + c.dur + 0.25;
-		// Fever/Hell doubles: anchors only (§4.1.6's rule), and only where the music is at
-		// its loudest AND hits hardest — a phase change or a sung entry on a big hit.
-		if ((difficulty === 'fever' || difficulty === 'hell') && c.anchor && !c.hold && c.strength >= 0.85 && c.loud >= 0.7) {
+		// Fever/Hell doubles (chords): where the music hits hardest. Fever keeps anchors
+		// only; hell (quick-261213-density) also chords the strongest non-anchor hits —
+		// two-hand hits are core expert-chart vocabulary.
+		if (
+			!c.hold &&
+			((difficulty === 'fever' && c.anchor && c.strength >= 0.8 && c.loud >= 0.65) ||
+				(difficulty === 'hell' && c.strength >= 0.85 && c.loud >= 0.7 && (c.anchor || c.strength >= 0.92)))
+		) {
 			const l2 = placed === 0 ? 1 : 0;
 			if (c.t >= laneFreeAt[l2]) notes.push({ ...notes[notes.length - 1], lane: l2 });
 		}
@@ -538,6 +684,48 @@ export function growOut(signedDt: number, approachSec: number): GrowOutState {
 	};
 }
 
+
+// ---- quick-261210-sbtime: THE hit-box border definition (Hector 2026-11-23 02:15 #3) ----
+// "Box 由內到外（內外之定義係 border）". One definition, read by every skin and pinned by
+// songbeat-timing-interlude.test.ts — no skin interprets its own box edge:
+//   - The BORDER is the hit box's drawn border line. For box skins (Square / Round pads, the
+//     Pulse stage) that is the box's own CSS border, its width carried in --hit-border; the
+//     grow-out shape rests EXACTLY on it at scale 1 (inset: calc(-1 * var(--hit-border)), so the
+//     shape's outer edge coincides with the box's outer border edge). For lane skins (Highway,
+//     Rain, Character-Catch) it is the judge line.
+//   - INSIDE = the shape still within the border (signedDt < 0, scale < 1, before the hit);
+//     ON the border = signedDt 0 = PERFECT; OUTSIDE = grown past it (signedDt > 0, late).
+//   - Distance is counted from the inside OUT (growOut.offset −1 → 0 → +1), and the judgment
+//     windows are symmetric around the border, so "how far inside" and "how far outside" are
+//     the same measure of early and late.
+export type BorderSide = 'inside' | 'border' | 'outside';
+
+export function borderSide(signedDt: number): BorderSide {
+	return signedDt < 0 ? 'inside' : signedDt > 0 ? 'outside' : 'border';
+}
+
+/** The CSS a box skin's grow-out shape uses so its scale-1 edge sits ON the border. */
+export const HIT_SHAPE_INSET = 'calc(-1 * var(--hit-border))';
+
+// ---- quick-261210-sbtime: the lyric strip across an interlude ----
+// The strip above the pads shows the line being sung. During pure music (a segment of
+// lyrics-editor lyricInterludes — the SAME segments NpLyrics shows) it shows NO text (not the
+// finished line, not the next one early, never a word like 間奏): it shows the interlude ring,
+// and the next line enters exactly at its own time.
+export type StripState =
+	| { kind: 'line'; idx: number; text: string }
+	| { kind: 'interlude'; segment: InterludeSegment; progress: number; remaining: number }
+	| { kind: 'idle' };
+
+/** Strip state at `clock` (LYRIC clock: audio time − lyric offset). Pure. */
+export function stripStateAt(lines: readonly LyricLine[], segments: readonly InterludeSegment[], clock: number): StripState {
+	const il = activeInterludeAt(segments, clock);
+	if (il) return { kind: 'interlude', segment: il.segment, progress: il.progress, remaining: il.remaining };
+	const a = activeLineAt(lines as LyricLine[], clock);
+	if (a.idx >= 0 && lines[a.idx]) return { kind: 'line', idx: a.idx, text: lines[a.idx].text };
+	return { kind: 'idle' };
+}
+
 // ---- judgment (§5.1) ----
 
 export type Judgment = 'perfect' | 'great' | 'good' | 'miss';
@@ -597,6 +785,22 @@ export interface Run {
 	difficulty: Difficulty;
 	challenge: boolean;
 	notes: NoteRun[];
+	/** quick-261130-drag: per-drag corridor progress, keyed by note index — owned and
+	 *  re-derived by services/songbeat-trace.ts; absent on charts without drags. */
+	trace?: Record<number, import('$lib/services/songbeat-trace').TraceProgress>;
+}
+
+/** quick-261213-dynamic: splice a full chart into a run that started on head-only
+ *  (partial) features. Notes before `spliceT` keep their identity AND their judged state
+ *  (the player may already have played them); notes from `spliceT` on come from the full
+ *  chart, pending. The visible/approach window is never rewritten under the player. */
+export function spliceRunChart(run: Run, full: Chart, spliceT: number): Run {
+	const kept = run.chart.notes.filter((n) => n.t < spliceT);
+	const appended = full.notes.filter((n) => n.t >= spliceT);
+	const chart: Chart = { ...full, notes: [...kept, ...appended] };
+	const next = createRun(chart, run.difficulty, run.challenge);
+	for (let i = 0; i < kept.length; i++) next.notes[i] = run.notes[i];
+	return next;
 }
 
 export function createRun(chart: Chart, difficulty: Difficulty, challenge: boolean): Run {
@@ -629,7 +833,7 @@ export function tapDown(run: Run, lane: number, songTime: number, calibrationSec
 	let bestAbs = Infinity;
 	for (let i = 0; i < run.chart.notes.length; i++) {
 		const note = run.chart.notes[i];
-		if (note.lane !== lane || run.notes[i].state !== 'pending') continue;
+		if (note.lane !== lane || note.type === 'drag' || run.notes[i].state !== 'pending') continue;
 		const dt = tapT - note.t;
 		const a = Math.abs(dt);
 		if (a <= WINDOW_GOOD && a < bestAbs) {
@@ -639,13 +843,22 @@ export function tapDown(run: Run, lane: number, songTime: number, calibrationSec
 		}
 	}
 	if (best < 0) return { kind: 'ghost', index: -1, judgment: null, dt: 0 };
+	return judgeNoteAt(run, best, bestDt);
+}
+
+/**
+ * quick-261130-drag: judge ONE chosen pending tap/hold note at signed delta `dt` — the
+ * tail of tapDown, shared so the Trace skin (which picks its note by field position,
+ * not by lane) runs the identical judgment path (ONE FUNCTION ONE PATH).
+ */
+export function judgeNoteAt(run: Run, best: number, bestDt: number): TapOutcome {
 	const note = run.chart.notes[best];
 	const nr = run.notes[best];
 	const judgment = judgeDelta(bestDt);
 	nr.judgment = judgment;
 	if (note.type === 'hold') {
 		nr.state = 'holding';
-		nr.holdStart = tapT;
+		nr.holdStart = note.t + bestDt; // = the press time (tap − note = bestDt)
 		nr.weight = weightOf(judgment ?? 'miss');
 	} else {
 		nr.state = 'hit';
@@ -663,7 +876,7 @@ export function tapUp(run: Run, lane: number, songTime: number, calibrationSec =
 	const tapT = songTime + calibrationSec;
 	for (let i = 0; i < run.chart.notes.length; i++) {
 		const note = run.chart.notes[i];
-		if (note.lane !== lane || run.notes[i].state !== 'holding') continue;
+		if (note.lane !== lane || note.type === 'drag' || run.notes[i].state !== 'holding') continue;
 		const nr = run.notes[i];
 		const tail = note.t + note.dur;
 		nr.state = 'hit';
@@ -701,6 +914,9 @@ export function advanceRun(run: Run, songTime: number): AdvanceEvent[] {
 	for (let i = 0; i < run.chart.notes.length; i++) {
 		const note = run.chart.notes[i];
 		const nr = run.notes[i];
+		// quick-261130-drag: drags resolve by the corridor (songbeat-trace advanceTrace),
+		// never by the head-miss / hold-tail rules below.
+		if (note.type === 'drag') continue;
 		if (nr.state === 'pending' && songTime > note.t + MISS_AFTER) {
 			nr.state = 'missed';
 			nr.judgment = 'miss';
@@ -817,7 +1033,7 @@ export function visibleNotes(run: Run, now: number, approachSec: number): Visibl
 export interface CharNote {
 	/** Estimated onset (seconds, lyric-clock) — the char's centre in its line window. */
 	t: number;
-	/** The grapheme itself (one code point, per sungChars). */
+	/** The sung unit: one CJK character, or one word in a spaced script (sbtime ruling 2). */
 	ch: string;
 	lane: number;
 	/** True = a catch target (judged); false = lyric-stream glyph (never judged). */
@@ -833,8 +1049,8 @@ export interface CharChart {
 
 /**
  * The char chart (addendum §3): every sung grapheme of every line, in time order.
- * Onsets: char k of n in a line gets start + (k + 0.5)/n × lineDur — the §4.1.2
- * pre-allocation, identical doctrine to the note chart's syllable fills.
+ * Onsets: each sung unit's pre-computed onset (precomputeLineTimings — sbtime, was the
+ * slot centre (k + 0.5)/n), identical to the note chart's syllable fills.
  * Targets: line-start characters are anchors (always targets, exempt from
  * thinning — the §4.1.1 rule); every other character is a target iff it lands at
  * least MIN_INTERVAL[difficulty] after the last kept target — so 熱血 (fever)
@@ -852,16 +1068,10 @@ export function generateCharChart(
 ): CharChart {
 	const dur = Number.isFinite(duration) && duration > 0 ? duration : 0;
 	const raw: { t: number; ch: string; anchor: boolean }[] = [];
-	for (let i = 0; i < (lines?.length ?? 0); i++) {
-		const line = lines[i];
-		const start = line.time;
-		const end = lineEnd(lines, i, dur);
-		const lineDur = Math.max(0, end - start);
-		const chars = sungChars(line.text);
-		const n = chars.length;
-		for (let k = 0; k < n; k++) {
-			raw.push({ t: start + ((k + 0.5) / n) * lineDur, ch: chars[k], anchor: k === 0 });
-		}
+	// sbtime: one falling glyph per sung unit (CJK character / Latin word) at its pre-computed
+	// ONSET inside the line's sung window — the same timetable as the note chart.
+	for (const lt of precomputeLineTimings(lines ?? [], dur)) {
+		lt.units.forEach((u, k) => raw.push({ t: u.t, ch: u.text, anchor: k === 0 }));
 	}
 	raw.sort((a, b) => a.t - b.t);
 
@@ -1124,8 +1334,15 @@ export function bestEligible(stats: RunStats): boolean {
 
 // ---- chart cache (§4.2: an optimisation, never a source of truth) ----
 
-export function chartCacheKey(songHash: string, difficulty: Difficulty): string {
-	return `openmusic:songbeat:chart:v1:${songHash}:${difficulty}`;
+/** sbtime: the key carries the chart version, and the lyric offset when one is set — charts
+ *  are built on the AUDIO clock (lines shifted by the offset), so a new offset is a new chart. */
+function offsetSeg(offsetSec: number): string {
+	const cs = Math.round((Number.isFinite(offsetSec) ? offsetSec : 0) * 100);
+	return cs ? `:o${cs}` : '';
+}
+
+export function chartCacheKey(songHash: string, difficulty: Difficulty, offsetSec = 0): string {
+	return `openmusic:songbeat:chart:v${CHART_VERSION}:${songHash}:${difficulty}${offsetSeg(offsetSec)}`;
 }
 
 export function serializeChart(chart: Chart): string {
@@ -1133,8 +1350,8 @@ export function serializeChart(chart: Chart): string {
 }
 
 /** Char-chart cache key (addendum §3): the note scheme + a `:char:` segment. */
-export function charChartCacheKey(songHash: string, difficulty: Difficulty): string {
-	return `openmusic:songbeat:chart:v1:${songHash}:char:${difficulty}`;
+export function charChartCacheKey(songHash: string, difficulty: Difficulty, offsetSec = 0): string {
+	return `openmusic:songbeat:chart:v${CHART_VERSION}:${songHash}:char:${difficulty}${offsetSeg(offsetSec)}`;
 }
 
 export function serializeCharChart(cc: CharChart): string {
@@ -1146,6 +1363,7 @@ export function parseCharChart(raw: string | null): CharChart | null {
 	try {
 		const v = JSON.parse(raw) as CharChart;
 		if (!v || !Array.isArray(v.chars) || v.source !== 'char-est') return null;
+		if (v.version !== CHART_VERSION) return null; // sbtime: a stale-version chart regenerates
 		for (const c of v.chars) {
 			if (typeof c.t !== 'number' || typeof c.ch !== 'string' || typeof c.lane !== 'number' || typeof c.target !== 'boolean') return null;
 		}
@@ -1160,6 +1378,7 @@ export function parseChart(raw: string | null): Chart | null {
 	try {
 		const v = JSON.parse(raw) as Chart;
 		if (!v || !Array.isArray(v.notes) || !CHART_SOURCES.includes(v.source)) return null;
+		if (v.version !== CHART_VERSION) return null; // sbtime: a stale-version chart regenerates
 		for (const n of v.notes) {
 			if (typeof n.t !== 'number' || typeof n.lane !== 'number' || (n.type !== 'tap' && n.type !== 'hold')) return null;
 		}

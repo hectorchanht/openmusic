@@ -18,7 +18,7 @@
 import type { Track } from '$lib/sources/types';
 import { sweepMissing } from '$lib/backup/sweep';
 import { blobStore } from '$lib/services/blob-store';
-import { downloadTrackWithDonor } from '$lib/services/download-track';
+import { downloads } from '$lib/stores/downloads.svelte';
 
 export interface HealJob {
 	done: number;
@@ -45,7 +45,9 @@ class HealDownloads {
 			const r = await sweepMissing(tracks, {
 				has: (uid) => blobStore.has(uid),
 				download: async (tr) => {
-					const res = await downloadTrackWithDonor(tr, { save: false });
+					// openmusic-download-centre: each failed song is a 'bulk' job on THE Download Conductor,
+					// whose ladder is the donor fallback (same queue + ledger as every other download).
+					const res = await downloads.enqueueResult(tr, { priority: 'bulk', replace: true });
 					if (res === 'saved' && this.job) this.job = { ...this.job, saved: this.job.saved + 1 };
 					return res;
 				},

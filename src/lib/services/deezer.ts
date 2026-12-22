@@ -76,6 +76,8 @@ export interface DeezerChartArtist {
 	name: string;
 	image: string | null;
 	mbid: null;
+	/** quick-261214-fans: Deezer nb_fan when present (Fans chart ranking). */
+	fans?: number | null;
 }
 export interface DeezerChartResult {
 	tracks: DeezerChartTrack[];

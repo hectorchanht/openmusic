@@ -6,7 +6,8 @@
 // ensureTrackDetails / pendingSeek orchestration — exactly as that store already wraps
 // media-session.ts and sleep-timer.ts (the established "extract a pure helper module the
 // runes store thinly wraps" precedent). The `Track` import below is TYPE-ONLY — erased at
-// runtime, so there is ZERO runtime coupling to the source layer and, crucially, this
+// runtime; the one runtime import is the pure `sourceFromUid` uid helper from types.ts, so there
+// is no coupling to any source adapter and, crucially, this
 // module does NOT import player.svelte.ts (that would be a circular import — forbidden).
 //
 // Extracted in quick-260704-3ov (optimization backlog #7) from player.svelte.ts to de-risk
@@ -17,7 +18,7 @@
 // state still restores unchanged. Since then two ADDITIVE fields joined the `v:1` envelope (no
 // key or field change, legacy blobs parse exactly as before): `upNextAnchorUid`
 // (quick-260712-hm9) and `updatedAt` (quick-261118-xdresume — the cross-device resume LWW clock).
-import type { Track } from '$lib/sources/types';
+import { sourceFromUid, type Track } from '$lib/sources/types';
 
 /**
  * Load-bearing localStorage key — the persisted player shape `openmusic:player:v1`.
@@ -150,11 +151,18 @@ export function stampUpdatedAt(prevRaw: string | null, snapshot: PlayerSnapshot,
  *  and NULL the volatile fields (audioUrl / lrc / lrcUrl re-resolved on next load;
  *  detailsLoaded reset to false). Module-internal — parsePlayerState is the only consumer
  *  (the tests exercise it THROUGH parsePlayerState), matching cover-cache's private helper
- *  pattern. */
-function reshape(p: Partial<Track>): Track {
+ *  pattern.
+ *
+ *  Source is NEVER defaulted (platform-separation PS2, canon Dawn-App-Playbook §A): a track
+ *  saved without `source` takes it from its uid prefix (`<source>:<songid>`, makeUid); with
+ *  neither, the track has no honest platform and is dropped (null) instead of being filed
+ *  under some platform it may not belong to. */
+function reshape(p: Partial<Track>): Track | null {
+	const source = p.source || sourceFromUid(p.uid);
+	if (!source) return null;
 	return {
 		uid: p.uid ?? '',
-		source: p.source ?? ('netease' as Track['source']),
+		source: source as Track['source'],
 		songid: p.songid ?? '',
 		title: p.title ?? '',
 		artist: p.artist ?? '',
@@ -177,8 +185,10 @@ function reshape(p: Partial<Track>): Track {
  * across its old `!raw` / JSON.parse-catch / `!current.uid` early-returns — all three
  * collapse into this single null sentinel with identical observable behavior).
  *
- * Returns null when: raw is null/empty; JSON.parse throws (corrupt / tampered blob); or the
- * payload has no `current.uid` (the null-sentinel gate). Otherwise reshapes current + queue,
+ * Returns null when: raw is null/empty; JSON.parse throws (corrupt / tampered blob); the
+ * payload has no `current.uid` (the null-sentinel gate); or current has neither a `source` nor
+ * a `<source>:` uid prefix (PS2 — never filed under a default platform). Queue tracks with
+ * neither are dropped. Otherwise reshapes current + queue,
  * clamps seek to `Math.max(0, Number(currentTime) || 0)`, and coerces shuffle/repeatMode.
  */
 export function parsePlayerState(raw: string | null): RestoredState | null {
@@ -198,9 +208,14 @@ export function parsePlayerState(raw: string | null): RestoredState | null {
 		return null;
 	}
 	if (!payload?.current?.uid) return null;
+	const current = reshape(payload.current as Partial<Track>);
+	// A current with no source and no uid prefix cannot be restored under any platform.
+	if (!current) return null;
 	return {
-		current: reshape(payload.current as Partial<Track>),
-		queue: (payload.queue ?? []).map(reshape),
+		current,
+		queue: (Array.isArray(payload.queue) ? payload.queue : [])
+			.map(reshape)
+			.filter((t): t is Track => t !== null),
 		seek: Math.max(0, Number(payload.currentTime) || 0),
 		shuffle: !!payload.shuffle,
 		// D-11: 2-state migration — only an explicit 'one' is kept; any persisted repeat-all

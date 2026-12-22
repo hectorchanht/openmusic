@@ -8,7 +8,7 @@
 	},
 	"scripts": {
 		"dev": "BUILD_TARGET=native vite dev",
-		"build": "vite build",
+		"build": "vite build && node scripts/deploy-gate.mjs",
 		"build:native": "BUILD_TARGET=native VITE_API_BASE=https://openmusic.lol vite build",
 		"preview": "wrangler pages dev .svelte-kit/cloudflare --port 4173",
 		"prepare": "svelte-kit sync || echo ''",
@@ -16,12 +16,12 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"test:unit": "vitest",
 		"test": "vitest --run",
-		"test:gate": "vitest --run -t 'PLAYSTATE-ICON|STATUS-CARD-LAYOUT|NO-CANON-UI|SONGBEAT-LINK' src/lib/stores/player.svelte.test.ts src/lib/components/play-glyph-wiring.test.ts src/lib/services/play-truth.test.ts src/lib/components/status-card-layout.test.ts src/lib/i18n/no-canon-ui.test.ts src/lib/services/game-deep-link.test.ts src/lib/stores/np-tab.svelte.test.ts",
+		"test:gate": "node scripts/check-deps.mjs && vitest --run -t 'DEVDEPS-GATE|PLAYSTATE-ICON|STATUS-CARD-LAYOUT|NO-CANON-UI|SONGBEAT-LINK|DAWN-ANALYTICS|NP-LYRICS-OVERLAP|MENU-GATE|FAME-GATE|POU-GATE|SONGBEAT-MODES|SBTIME-GATE|GENIUS-MEANINGS|UPNEXT-OPEN-GATE|TRACE-GATE|PROGRESSIVE-PLAY-GATE|COVER-SINGLETON-GATE|RELEASE-TAG-GUARD|AUTHENTIC-SOURCE-GATE|ZH-LEAK-GATE|RETAG-META-GATE|LYRIC-RANK-EVAL|LOGO-TOKEN' src/lib/stores/player.svelte.test.ts src/lib/components/play-glyph-wiring.test.ts src/lib/services/play-truth.test.ts src/lib/components/status-card-layout.test.ts src/lib/i18n/no-canon-ui.test.ts src/lib/services/game-deep-link.test.ts src/lib/stores/np-tab.svelte.test.ts src/lib/posthog-bridge.test.ts src/lib/components/np-lyrics-overlap.test.ts src/lib/components/track-menu-action-gate.test.ts src/lib/services/search-rank.test.ts src/lib/components/point-of-use-gate.test.ts src/lib/services/songbeat-modes.test.ts src/lib/services/songbeat-timing-interlude.test.ts src/lib/services/genius.test.ts src/lib/services/genius-client.test.ts src/routes/api/genius/server.test.ts src/lib/components/np-meanings-wiring.test.ts src/lib/components/np-upnext-open.dom.test.ts src/lib/services/songbeat-trace.test.ts src/lib/stores/progressive-play-callers.test.ts src/lib/stores/cover-singleton.svelte.test.ts src/lib/release-tag-guard.test.ts src/lib/services/authentic-hunt.test.ts src/lib/stores/zh-ui-script-leak.svelte.test.ts src/lib/check-deps.test.ts src/lib/stores/retag-queue.svelte.test.ts src/lib/services/retag-gate.test.ts src/lib/eval/lyric-rank.test.ts src/lib/services/lyric-original.test.ts src/lib/logo-token.test.ts",
 		"gen": "wrangler types",
 		"health": "node scripts/upstream-health.mjs",
 		"cap:sync": "npx cap sync android",
 		"apk": "pnpm build:native && npx cap sync android && cd android && ./gradlew assembleDebug",
-		"deploy": "pnpm test:gate && pnpm build && wrangler pages deploy .svelte-kit/cloudflare --project-name openmusic"
+		"deploy": "pnpm test:gate && DEPLOY_GATE=1 pnpm build && wrangler pages deploy .svelte-kit/cloudflare --project-name openmusic"
 	},
 	"devDependencies": {
 		"@capacitor/android": "8.5.2",
@@ -31,6 +31,7 @@
 		"@sveltejs/adapter-static": "3.0.10",
 		"@sveltejs/kit": "2.63.0",
 		"@sveltejs/vite-plugin-svelte": "7.3.1",
+		"happy-dom": "^20.0.0",
 		"svelte": "5.57.1",
 		"svelte-check": "^4.7.6",
 		"tongwen-core": "4.1.1",
@@ -59,11 +60,10 @@
 		"@capacitor/status-bar": "^8.0.4",
 		"@codetrix-studio/capacitor-google-auth": "3.3.6",
 		"@dawn-studio/astryx-svelte": "0.2.1",
-		"@dawn-studio/zh-convert": "0.5.0",
+		"@dawn-studio/zh-convert": "github:hectorchanht/dawn-zh-convert#v0.8.2",
 		"@jofr/capacitor-media-session": "4.0.0",
 		"@lucide/svelte": "^1.52.0",
 		"capacitor-blob-writer": "1.1.20",
-		"posthog-js": "^1.438.7",
 		"taglib-wasm": "2.3.0"
 	}
 }

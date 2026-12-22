@@ -12,11 +12,14 @@
 // Verdict + ticket text: src/lib/services/yt-doctor.ts (pure, unit-tested).
 // YELLOW / RED → a board ticket in ~/agent-board/.planning/todos/pending/ with the evidence; when the
 // visionos leg is dead the repair probe tries every `playerCandidates` row and proposes the first one
-// that streams (a config-only change; the fix counts only after a GREEN re-run).
+// that streams (a config-only change; the fix counts only after a GREEN re-run). A run held by the open
+// TubeHaus human gate (edge egress refused + tubehaus=unconfigured) goes to parked/ once, with a GATE line.
 //
 // Run:  node scripts/yt-doctor.mjs [--tubehaus http://100.67.23.125:3010] [--config path.json]
 //       [--origin https://openmusic.lol] [--todos ~/agent-board/.planning/todos/pending]
-//       [--no-ticket] [--json out.json] [--samples id,id,id] [--skip visionos,tubehaus]
+//       [--no-ticket] [--json out.json] [--samples id,id,id] [--skip visionos,tubehaus] [--settle-ms 90000]
+// A dead visionos leg is re-probed once after --settle-ms (default SETTLE_MS) before it counts: googlevideo
+// refuses this host in bursts that outlast the per-sample 3 s retry (YELLOW 2026-12-19).
 // Exit: 0 green · 1 yellow · 2 red.
 // Scheduled daily: the full leg-by-leg run on Mac32 (~/Library/LaunchAgents/lol.openmusic.yt-doctor.plist,
 // files board tickets) + the production-chain legs in CI (.github/workflows/yt-doctor.yml).
@@ -24,7 +27,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { classify, ticketMarkdown } from '../src/lib/services/yt-doctor.ts';
+import { execFileSync } from 'node:child_process';
+import { classify, diagnoseTubehausDown, needsSettle, settleLeg, SETTLE_MS, ticketMarkdown, ticketTarget } from '../src/lib/services/yt-doctor.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const arg = (name, dflt) => {
@@ -119,8 +123,51 @@ async function legVisionos() {
 		return { leg: 'visionos', probed: true, samples: SAMPLES.map((videoId) => ({ videoId, ok: false, error: errText(e) })) };
 	}
 	const samples = [];
-	for (const id of SAMPLES) samples.push(await playWithRow(TABLE.player, id, vd).catch((e) => ({ videoId: id, ok: false, error: errText(e) })));
+	const play = (id) => playWithRow(TABLE.player, id, vd).catch((e) => ({ videoId: id, ok: false, error: errText(e) }));
+	for (const id of SAMPLES) {
+		// Same rule as the edge leg: googlevideo answers 403 in bursts (RED 2026-12-16: 3/3 × 403, then
+		// the same row streamed seconds later), so a sample fails only when a retry 3 s later fails too.
+		let s = await play(id);
+		if (!s.ok) {
+			await new Promise((r) => setTimeout(r, 3000));
+			const again = await play(id);
+			s = again.ok ? { ...again, via: `${again.via} (retry; 1st: ${s.error})` } : { ...again, error: `${again.error} (and 1st: ${s.error})` };
+		}
+		samples.push(s);
+	}
 	return { leg: 'visionos', probed: true, samples, note: `client ${TABLE.player.clientName} ${TABLE.player.clientVersion} from ${path.basename(CONFIG)}` };
+}
+
+// When TubeHaus runs on THIS host, look at it from the host side: who listens on its port, does that
+// binary still exist, and does macOS' firewall list it (YELLOW 2026-12-21: a Homebrew Python upgrade
+// left a firewall-dropped server and the ticket said only `fetch failed`). Best-effort, macOS only:
+// any probe that fails just leaves that fact out. Pure verdict: diagnoseTubehausDown in yt-doctor.ts.
+function tubehausHostFacts() {
+	let u;
+	try {
+		u = new URL(TUBEHAUS);
+	} catch {
+		return null;
+	}
+	const local = Object.values(os.networkInterfaces()).flat().some((a) => a?.address === u.hostname) || ['localhost', '127.0.0.1'].includes(u.hostname);
+	if (!local || process.platform !== 'darwin') return null;
+	const port = Number(u.port || (u.protocol === 'https:' ? 443 : 80));
+	const run = (cmd, args) => {
+		try {
+			return execFileSync(cmd, args, { encoding: 'utf8', timeout: 10_000, stdio: ['ignore', 'pipe', 'ignore'] });
+		} catch (e) {
+			return String(e?.stdout ?? '');
+		}
+	};
+	const pid = Number(run('/usr/sbin/lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t']).trim().split('\n')[0]);
+	const exe = pid ? run('/bin/ps', ['-o', 'comm=', '-p', String(pid)]).trim() : '';
+	const fw = '/usr/libexec/ApplicationFirewall/socketfilterfw';
+	return {
+		port,
+		listener: pid && exe ? { pid, exe, exeExists: fs.existsSync(exe) } : null,
+		firewallOn: /enabled/i.test(run(fw, ['--getglobalstate'])),
+		firewallApps: [...run(fw, ['--listapps']).matchAll(/^\s*\d+ : (.+?)\s*$/gm)].map((m) => m[1])
+	};
 }
 
 async function legTubehaus() {
@@ -133,6 +180,9 @@ async function legTubehaus() {
 		note = `health ${h.status} ok=${j.ok} version=${j.version ?? '?'} warp=${j.warp_proxy}`;
 	} catch (e) {
 		note = 'health unreachable: ' + errText(e);
+		const facts = tubehausHostFacts();
+		const cause = facts ? diagnoseTubehausDown(facts) : '';
+		if (cause) note += '; ' + cause;
 	}
 	const samples = [];
 	for (const id of SAMPLES) {
@@ -225,9 +275,9 @@ async function repairProbe() {
 	for (const row of TABLE.playerCandidates ?? []) {
 		const r = await playWithRow(row, SAMPLES[0], vd).catch((e) => ({ ok: false, error: errText(e) }));
 		tried.push({ client: `${row.clientName} ${row.clientVersion}`, ok: r.ok, ...(r.ok ? {} : { error: r.error }) });
-		if (r.ok) return { row, tried };
+		if (r.ok) return { row, current: TABLE.player, tried };
 	}
-	return { row: null, tried };
+	return { row: null, current: TABLE.player, tried };
 }
 
 const at = new Date().toISOString();
@@ -237,7 +287,14 @@ const legs = await Promise.all([
 	SKIP.has('tubehaus') ? skipped('tubehaus') : legTubehaus(),
 	SKIP.has('edge') ? skipped('edge') : legEdge()
 ]);
-const verdict = classify(legs);
+let verdict = classify(legs);
+if (needsSettle(verdict)) {
+	const waitMs = Number(arg('settle-ms', SETTLE_MS));
+	await new Promise((r) => setTimeout(r, waitMs));
+	const i = legs.findIndex((l) => l.leg === 'visionos');
+	legs[i] = settleLeg(legs[i], await legVisionos(), waitMs);
+	verdict = classify(legs);
+}
 const repair = verdict.states.visionos === 'dead' ? await repairProbe() : null;
 const report = { at, config: CONFIG, verdict, legs, repair };
 
@@ -250,12 +307,19 @@ if (out) fs.writeFileSync(out, JSON.stringify(report, null, 2));
 
 if (verdict.level !== 'green' && !flag('no-ticket')) {
 	const day = new Date().toLocaleDateString('sv'); // local YYYY-MM-DD (board todo naming)
-	const file = path.join(TODOS, `openmusic-yt-doctor-${verdict.level}-${day}.md`);
-	if (fs.existsSync(path.dirname(file))) {
-		fs.writeFileSync(file, ticketMarkdown(verdict, legs, at, repair));
+	const target = ticketTarget(verdict, legs, day);
+	// --todos names the pending column; a gate-held run goes to its sibling parked/ under one stable
+	// name, and is not filed again while that ticket is still open in pending/doing/parked.
+	const dir = target.column === 'pending' ? TODOS : path.join(path.dirname(TODOS), target.column);
+	const file = path.join(dir, target.name);
+	const open = target.gated ? ['pending', 'doing', 'parked'].map((c) => path.join(path.dirname(TODOS), c, target.name)).find((f) => fs.existsSync(f)) : null;
+	if (open) {
+		console.log('  held by an open human gate, ticket already open:', open);
+	} else if (fs.existsSync(dir)) {
+		fs.writeFileSync(file, ticketMarkdown(verdict, legs, at, repair), { flag: target.gated ? 'wx' : 'w' });
 		console.log('  ticket:', file);
 	} else {
-		console.log('  ticket dir missing, not filed:', path.dirname(file));
+		console.log('  ticket dir missing, not filed:', dir);
 	}
 }
 process.exit(verdict.level === 'green' ? 0 : verdict.level === 'yellow' ? 1 : 2);

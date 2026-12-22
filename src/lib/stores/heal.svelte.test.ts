@@ -5,6 +5,11 @@
 // is exercised, not restated.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Track } from '$lib/sources/types';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
+
+// Code under test waits on real setTimeout (retry backoff / settle delays); run those virtually so
+// full-run load cannot push a test past the 5 s budget.
+useAutoAdvancingTimers();
 
 const mocks = vi.hoisted(() => ({
 	has: vi.fn(async (_uid: string) => false),
@@ -12,7 +17,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('$lib/services/blob-store', () => ({ blobStore: { has: mocks.has } }));
-vi.mock('$lib/services/download-track', () => ({ downloadTrackWithDonor: mocks.downloadWithDonor }));
+// openmusic-download-centre: heal-all hands each song to THE Download Conductor.
+vi.mock('$lib/stores/downloads.svelte', () => ({ downloads: { enqueueResult: mocks.downloadWithDonor } }));
 
 import { healDownloads } from './heal.svelte';
 
@@ -30,7 +36,7 @@ describe('healDownloads.healAll (quick-261105-heal)', () => {
 		const r = await healDownloads.healAll([mk(1), mk(2)]);
 		expect(r).toEqual({ saved: 2, total: 2 });
 		expect(mocks.downloadWithDonor).toHaveBeenCalledTimes(2);
-		expect(mocks.downloadWithDonor.mock.calls[0][1]).toEqual({ save: false });
+		expect(mocks.downloadWithDonor.mock.calls[0][1]).toEqual({ priority: 'bulk', replace: true });
 		expect(healDownloads.job).toBeNull();
 	});
 

@@ -140,6 +140,7 @@
 	// and `sources` above — a script's own name is the same in every UI language, so the pills
 	// need no dictionary entry and only the heading + note are translated (2 new keys, not 5).
 	const ZH_SCRIPTS: { v: ZhScriptSetting; label: string }[] = [
+		{ v: 'auto', label: '' },
 		{ v: 'off', label: '' },
 		{ v: 'zh-Hant', label: '繁體中文' },
 		{ v: 'zh-Hans', label: '简体中文' }
@@ -164,7 +165,7 @@
 	// zhScript gets NO preview — the endonym labels 繁體中文 / 简体中文 already ARE the difference,
 	// so a mockup could only redraw the same two words.
 	const zhOptions = $derived(
-		ZH_SCRIPTS.map((z) => ({ v: z.v, label: z.v === 'off' ? t('settings.optOff') : z.label }))
+		ZH_SCRIPTS.map((z) => ({ v: z.v, label: z.v === 'off' ? t('settings.optOff') : z.v === 'auto' ? t('settings.optAuto') : z.label }))
 	);
 
 </script>

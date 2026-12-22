@@ -157,7 +157,7 @@
 
 <PageHeader title={t('boost.title')} backLabel={t('common.back')} onback={back} showSettings>
 	{#snippet trailing()}
-		<button type="button" class="share" aria-label={t('boost.share')} title={t('boost.share')} onclick={share} use:tapBounce><Share2 size={18} /></button>
+		<button type="button" class="share" aria-label={t('boost.share')} title={t('boost.share')} onclick={share /* design-lint: skip T28 — hands off to the OS share sheet (or a local clipboard write); no request to wait on */} use:tapBounce><Share2 size={18} /></button>
 	{/snippet}
 </PageHeader>
 

@@ -1,72 +1,44 @@
-// posthog — third-party product analytics (PostHog, org "dawn studio", the
-// ONE shared "Default project"; every event carries the super property
-// { app: 'openmusic' } so shared-project data stays attributable).
+// posthog — OpenMusic's product-analytics entry point, now a thin bridge to the
+// ONE Dawn fleet module (window.DA, inlined in src/app.html from the canonical
+// github.com/hectorchanht/dawn-analytics browser/dawn-analytics.js).
 //
-// quick-261010-posthog: Complements the first-party D1 play-count analytics
-// in analytics.ts — that module stays untouched; PostHog is the
-// product-analytics complement.
+// dawn-pseudonymous-analytics-rollout (2026-12-10): this file used to run a
+// SECOND PostHog client (posthog-js) beside the inline module — a second
+// anonymous ID per device, the request IP stored, and person processing on.
+// That broke the fleet guardrails (Hector 2026-11-20: one resettable random
+// ID, never bound to an account, no IP stored). Every event now goes through
+// DA.track, so it carries the module's guardrails: the single resettable
+// 'dawn-anon-id', $ip pinned to 0.0.0.0, no person profile, opt-out + DNT.
+// posthog-js is no longer loaded. Pinned by posthog-bridge.test.ts.
 //
-// Browser-only: call initPosthog() from onMount in the root layout. The
-// posthog-js import is dynamic so the SSR/prerender bundle never executes
-// browser SDK code. Anonymous by design — never call posthog.identify().
-// Session replay OFF, autocapture OFF: we capture key events manually only.
-//
-// Key/host resolution: VITE_POSTHOG_KEY / VITE_POSTHOG_HOST when baked at
-// build time, falling back to the shared project's public client key/host
-// (public keys — safe to embed in the frontend bundle). No PII in events,
-// ever: only anonymous behavioural signals (ids, flags, buckets).
+// Call sites keep the same API (initPosthog / track / trackFirstOpen).
+// Fire-and-forget: analytics must never break the app.
 
 import { browser } from '$app/environment';
 
-const FALLBACK_KEY = 'phc_Dn2EebGR8eVrLKfQwArtfwxE4cUKQq2NPhwMRph4LqUf';
-const FALLBACK_HOST = 'https://us.i.posthog.com';
-
-const APP_SUPER_PROP = { app: 'openmusic' } as const;
 const FIRST_OPEN_KEY = 'posthog_first_open_seen';
 
-type PostHogLike = {
-	init: (key: string, opts: Record<string, unknown>) => void;
-	register: (props: Record<string, unknown>) => void;
-	capture: (event: string, props?: Record<string, unknown>) => void;
-};
+type DawnAnalytics = { track: (event: string, props?: Record<string, unknown>) => void };
 
-let client: PostHogLike | null = null;
-let initStarted = false;
-
-/** Browser-only SDK init. Idempotent; safe to call from onMount. */
-export async function initPosthog(): Promise<void> {
-	if (!browser || initStarted) return;
-	initStarted = true;
+function da(): DawnAnalytics | null {
+	if (!browser || typeof window === 'undefined') return null;
 	try {
-		// posthog-js's documented entry is a default-exported singleton; the
-		// namespace cast goes through unknown because the ESM/CJS interop
-		// shape is wider than PostHogLike.
-		const mod = (await import('posthog-js')) as unknown as { default: PostHogLike };
-		const ph = mod.default;
-		ph.init(import.meta.env.VITE_POSTHOG_KEY || FALLBACK_KEY, {
-			api_host: import.meta.env.VITE_POSTHOG_HOST || FALLBACK_HOST,
-			autocapture: false,
-			// quick-261116-perf: session replay was only OFF by comment/default — posthog-js
-			// starts its DOM-recording observers whenever the project enables replay, which
-			// is pure CPU/battery drain inside the Android WebView. Disable it EXPLICITLY.
-			disable_session_recording: true,
-			capture_pageview: true,
-			capture_pageleave: true
-		});
-		// CRITICAL: every event from this app must carry { app: 'openmusic' } —
-		// the shared project is useless without it.
-		ph.register({ ...APP_SUPER_PROP });
-		client = ph;
+		const w = window as unknown as { DA?: DawnAnalytics };
+		return w.DA && typeof w.DA.track === 'function' ? w.DA : null;
 	} catch {
-		// analytics must never break the app — capture() no-ops below.
+		return null; // analytics must never break the app
 	}
 }
 
-/** Fire-and-forget event capture. No-op until initPosthog() completes. */
+/** Kept for call-site compatibility: the inline module self-initialises in app.html. */
+export async function initPosthog(): Promise<void> {}
+
+/** Fire-and-forget event capture through the fleet module. No-op when it is absent. */
 export function track(event: string, props: Record<string, unknown> = {}): void {
-	if (!browser || !client) return;
+	const m = da();
+	if (!m) return;
 	try {
-		client.capture(event, props);
+		m.track(event, props);
 	} catch {
 		/* analytics ping failed — ignore */
 	}
@@ -74,13 +46,20 @@ export function track(event: string, props: Record<string, unknown> = {}): void 
 
 /** app_first_open — exactly once per browser (localStorage flag). */
 export function trackFirstOpen(): void {
-	if (!browser || !client) return;
+	if (!da()) return;
 	try {
 		if (localStorage.getItem(FIRST_OPEN_KEY)) return;
 		localStorage.setItem(FIRST_OPEN_KEY, '1');
 		const params = new URLSearchParams(location.search);
+		let referrerHost = '';
+		try {
+			referrerHost = document.referrer ? new URL(document.referrer).host : '';
+		} catch {
+			/* malformed referrer — send none */
+		}
 		track('app_first_open', {
-			referrer: document.referrer || '',
+			// host only (standard §9.2 `outbound` rule): a full referrer URL can carry a query
+			referrer: referrerHost,
 			utm_source: params.get('utm_source') || '',
 			locale: navigator.language || ''
 		});

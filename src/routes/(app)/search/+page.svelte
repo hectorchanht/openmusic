@@ -1,17 +1,19 @@
 <script lang="ts">
 	import { onDestroy, onMount, tick } from 'svelte';
+	import VirtualList from '$lib/components/VirtualList.svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { searchAll } from '$lib/services/catalog';
 	import { searchView, hasExactMatch, EMPTY_DEADLINE_MS } from '$lib/services/search-view';
 	import { trackSearchMiss } from '$lib/analytics';
 	import { prewarmTrack } from '$lib/services/prewarm';
-	import { dedupeBest } from '$lib/services/dedupe';
-	import { rankPool } from '$lib/services/song-variant';
 	import { pinOwned } from '$lib/services/search-pin';
+	import { searchLocalLibrary, localSongKey } from '$lib/services/local-search';
 	import { getInputDraft, setInputDraft, SEARCH_DRAFT } from '$lib/services/input-drafts';
 	import { library } from '$lib/stores/library.svelte';
-	import { scoreMatch } from '$lib/services/score-match';
-	import { computeSetContext, tokenizeQuery } from '$lib/services/score-context';
+	import { tokenizeQuery } from '$lib/services/score-context';
+	import { rankSearchResults, lyricOriginalAsk } from '$lib/services/search-rank';
+	import { resolveLyricOriginal } from '$lib/services/lyric-original';
+	import type { FameIndex } from '$lib/services/fame';
 	// quick-260910-qwt: the shared row cover read (resolved → track.cover → the shared cache).
 	import { enrichArtist } from '$lib/services/lastfm';
 	import { deezerSearchTopN, type DeezerHit } from '$lib/services/deezer';
@@ -32,6 +34,7 @@
 	import {
 		mergeArtistTiles,
 		prioritizeArtistIntent,
+		deriveArtistTiles,
 		type ArtistTile
 	} from '$lib/services/artist-tiles';
 	import { player } from '$lib/stores/player.svelte';
@@ -71,6 +74,16 @@
 	});
 	let queryInputEl = $state<HTMLInputElement | null>(null);
 	let results = $state<Track[]>([]);
+	// quick-261213-localsearch (Hector 2026-12-13): liked/downloaded matches render
+	// INSTANTLY from the on-device library as the user types — no submit, no network,
+	// works offline. Online results dedupe against them below.
+	let localResults = $derived(searchLocalLibrary(library.liked, library.downloads, q));
+	let displayResults = $derived.by(() => {
+		if (!localResults.length) return results;
+		const keys = new Set(localResults.map(localSongKey));
+		const uids = new Set(localResults.map((t) => t.uid));
+		return results.filter((t) => !uids.has(t.uid) && !keys.has(localSongKey(t)));
+	});
 	// SRCH-02 / COVER-02 cover resolution (the per-row lazyCover + the shared pickRowCover read
 	// over the reactive cover cache) now lives INSIDE SongRow — quick-260919-l9e — so this page no
 	// longer keeps a uid->url map of its own. The behaviour is unchanged: a cover resolved on any
@@ -316,37 +329,15 @@
 	let artistTiles = $state<ArtistTile[]>([]);
 	let artistTilesFor = '';
 
-	function deriveArtistTiles(rows: Track[], query: string): ArtistTile[] {
-		if (!query.trim() || rows.length === 0) return [];
-		// Group by case-insensitive artist key; preserve the FIRST seen casing as the display
-		// name (the case the source actually returned).
-		const groups = new Map<string, { name: string; count: number; firstIdx: number }>();
-		rows.forEach((row, idx) => {
-			const display = (row.artist ?? '').trim();
-			if (!display) return;
-			const key = display.toLowerCase();
-			const existing = groups.get(key);
-			if (existing) existing.count++;
-			else groups.set(key, { name: display, count: 1, firstIdx: idx });
-		});
-		// Sort: track count desc (most-represented first); tie-break on first-seen order so the
-		// row mirrors the song-list relevance ranking when counts are equal.
-		const sorted = [...groups.values()].sort((a, b) =>
-			b.count - a.count || a.firstIdx - b.firstIdx
-		);
-		const tiles = sorted.map((g) => ({
-			name: g.name,
-			image: null,
-			trackCount: g.count,
-			canonical: null
-		}));
-		// quick-261024-cig: count alone put the queried artist's tile fifth behind
-		// high-row-count uploaders — the artist the query NAMES leads the row.
-		return prioritizeArtistIntent(tiles, tokenizeQuery(query));
-	}
+	// quick-261210-fame: the ARTISTS row derivation lives in artist-tiles.ts (deriveArtistTiles) —
+	// same fame signal as the song ranker (lastFame, set by rankList from the raw pool).
+	let lastFame: FameIndex | undefined;
+	// conv-524: the settled query's MusicBrainz original pick (split lyric pools only), reused by
+	// loadMore so a later page ranks with the same original. Plain — the UI never reads it.
+	let lyricHint: string | null = null;
 
 	async function refreshArtistTiles(query: string, rows: Track[]) {
-		const tiles = deriveArtistTiles(rows, query);
+		const tiles = deriveArtistTiles(rows, query, lastFame);
 		const tag = query.trim().toLowerCase();
 		artistTilesFor = tag;
 		artistTiles = tiles; // immediate paint with name + gradient fallback (zero-network)
@@ -441,15 +432,17 @@
 	// quick-261102-t7i (DECISIONS.md §4): THE pool ranker (song-variant rankPool) — official before
 	// variant, full length before clips, THEN scoreMatch with the set context — the same order the
 	// auto-pick and the VersionPicker consume. The page only truncates it.
-	function rankList(rows: Track[], query: string): Track[] {
-		const ctx = computeSetContext(rows, query);
-		const qObj = { artist: query, title: query };
+	// quick-261210-fame: rankList now takes the RAW interleaved pool — rankSearchResults (THE one
+	// search ranker, shared with voice) dedupes it and reads its cross-source fame for the tie-break.
+	function rankList(raw: Track[], query: string): Track[] {
+		const ranked = rankSearchResults(raw, query, settings.preferredSource, lyricHint);
+		lastFame = ranked.fame;
 		// STANDING RULE (Hector 2026-11-21, quick-261122-rules): downloaded / liked songs pin to the
 		// TOP of the results. Applied HERE — the one funnel every commit path (each streamed partial,
 		// the final merge, loadMore) runs through — so the pin holds from the first paint on. Song-
 		// level identity (likedUidFor / downloadUidFor), so another source's copy of an owned song
 		// pins too. Guarded by search-pin.test.ts + search-pin-wiring.test.ts.
-		return pinOwned(rankPool(rows, query, { score: (c) => scoreMatch(qObj, c, ctx) }), isOwnedSong);
+		return pinOwned(ranked.tracks, isOwnedSong);
 	}
 	function isOwnedSong(t: Track): boolean {
 		return library.isLikedTrack(t) || library.downloadUidFor(t) !== null;
@@ -489,7 +482,17 @@
 		// OFFL-03 / D-10: SHORT-CIRCUIT when offline — never enter the loading state / fire
 		// searchAll (which would hang on a dead network and strand a spinner). The inline offline
 		// state renders instead (gated on !online.isOnline in the markup). No redirect (D-09).
-		if (!online.isOnline) return;
+		if (!online.isOnline) {
+			// quick-261213-localsearch: offline is not a dead end — commit the query and
+			// let the local liked/downloaded section answer; no fetch, no spinner.
+			committedQ = kw;
+			activeQ = kw;
+			searched = true;
+			results = [];
+			searchHistory.add(kw);
+			queryInputEl?.blur();
+			return;
+		}
 		// quick-260927-dz0: write the committed query to the address bar as ?q=<term>, the write
 		// half of the dh5 deep link — a typed search is now reloadable and shareable. Written only
 		// once a search actually STARTS (past the empty + offline short-circuits), so the URL always
@@ -514,6 +517,7 @@
 		queryInputEl?.blur();
 		ac = new AbortController();
 		const myAc = ac; // capture for the onPartial stale-guard (survives a later ac swap)
+		lyricHint = null; // conv-524: a new query's partials rank on the pool alone
 		// D-05: record the user-intent query on submit (even a zero-result one, so a
 		// typo'd query the user wants to retry is still listed). De-dupe/cap are in the store.
 		searchHistory.add(kw);
@@ -543,10 +547,17 @@
 				if (myAc.signal.aborted || kw !== q.trim()) return;
 				// SRCH-01/D-02: re-sort by score INSIDE the race guard (Pitfall 3 — a superseded
 				// partial returns above before ever reaching here).
-				results = rankList(dedupeBest(partial.interleaved, settings.preferredSource), kw);
+				results = rankList(partial.interleaved, kw);
 			});
+			// conv-524 (Dawn-App-Playbook §F "Lyric search: original artist, original song, rank one"):
+			// a lyric query whose pool is SPLIT on the original artist asks MusicBrainz for the first
+			// release BEFORE the terminal ranking — bounded wait, edge-cached — so the settle stays the
+			// one terminal ranking event (DECISIONS.md §4: no second re-rank after first paint). Every
+			// other search answers null from lyricOriginalAsk and costs nothing.
+			lyricHint = await resolveLyricOriginal(lyricOriginalAsk(interleaved, kw, settings.preferredSource));
+			if (myAc.signal.aborted) throw new DOMException('superseded', 'AbortError');
 			// Final value is authoritative — re-derive from the complete superset, then re-sort.
-			results = rankList(dedupeBest(interleaved, settings.preferredSource), kw);
+			results = rankList(interleaved, kw);
 			// kyf: derive artist tiles from the settled result set (race-guarded inside).
 			void refreshArtistTiles(kw, results);
 			// Reset pagination: assume more may exist whenever page 1 returned anything;
@@ -602,7 +613,7 @@
 			const { interleaved } = await searchAll(kw, next, {}, moreAc.signal);
 			// SRCH-01/D-02: re-sort the cumulative superset by score. rankList is pure; the
 			// race guard below still prevents a superseded batch from assigning to `results`.
-			const merged = rankList(dedupeBest(interleaved, settings.preferredSource), kw);
+			const merged = rankList(interleaved, kw);
 			// Race guard: user searched something else mid-fetch — bail without touching state.
 			if (kw !== q.trim()) return;
 			if (merged.length <= results.length) {
@@ -902,7 +913,7 @@
 
 <!-- OFFL-03 inline offline state: short-circuits the fetch (run() bails when offline) and
      promotes Downloads/Library. No redirect (D-09); reconnect lets the next search run. -->
-{#if !online.isOnline}
+{#if !online.isOnline && localResults.length === 0}
 	<div class="offline-state">
 		<p class="offline-title">{t('offline.title')}</p>
 		<p class="offline-body">{t('offline.body')}</p>
@@ -931,6 +942,23 @@
 	</li>
 {/snippet}
 
+{#if localResults.length}
+	<!-- quick-261213-localsearch: your library first, instantly, online or off. -->
+	<h2 class="artist-row-h local-h">{t('search.yourLibrary')}</h2>
+	<ul class="list">
+		<VirtualList items={localResults} rowHeight={96} key={(t) => t.uid}>
+				{#snippet row(t)}
+			<li class="row-line">
+				<div class="swipe-wrap">
+					<SwipeReveal />
+					<SongRow track={t} smartArtist showAlbumTag={false} onplay={() => player.tapPlay(t)} onrequestmenu={() => { menuTrack = t; menuOpen = true; }} />
+				</div>
+			</li>
+		{/snippet}
+			</VirtualList>
+	</ul>
+{/if}
+
 {#if view === 'skeleton'}
 	<!-- D-01: first-load skeleton. Gated on a dwell-floored flag (NOT raw `loading`/empty)
 	     so a D-04 cache HIT / fast settle can't collapse it below one paint frame.
@@ -939,7 +967,7 @@
 	<ul class="list">
 		{@render skeletonRows(6)}
 	</ul>
-{:else if view === 'empty' || view === 'empty-pending'}
+{:else if (view === 'empty' || view === 'empty-pending') && localResults.length === 0}
 	<div class="no-results">
 		<p class="no-results-title">{t('search.empty')}</p>
 		{#if view === 'empty-pending'}
@@ -980,7 +1008,8 @@
 		</div>
 	{/if}
 	<ul class="list">
-		{#each results as t (t.uid)}
+		<VirtualList items={displayResults} rowHeight={96} key={(t) => t.uid}>
+				{#snippet row(t)}
 			<!-- quick-260910-qwt: the shared three-rung row cover read. It must sit directly under the
 			     {#each} — Svelte only allows {@const} as an immediate block child. -->
 			<li class="row-line">
@@ -1012,7 +1041,8 @@
 					/>
 				</div>
 			</li>
-		{/each}
+		{/snippet}
+			</VirtualList>
 
 		{#if showMoreSkeleton}
 			{@render skeletonRows(4)}

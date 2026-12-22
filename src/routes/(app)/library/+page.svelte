@@ -1,11 +1,14 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
+	import VirtualList from '$lib/components/VirtualList.svelte';
+	import ModalScrim from '$lib/components/ModalScrim.svelte';
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Heart, ListMusic, Download, Trash2, Play, Clock, Pencil, Check, Users, ListEnd, ListStart, Shuffle, Ellipsis, X, Radio, CircleAlert, Sparkles, BookHeadphones, Wrench } from '@lucide/svelte';
 	import { library } from '$lib/stores/library.svelte';
+	import { downloads } from '$lib/stores/downloads.svelte'; // openmusic-download-centre: THE one download-state reader
 	import { history } from '$lib/stores/history.svelte';
 	import { player } from '$lib/stores/player.svelte';
 	import { names } from '$lib/stores/names.svelte';
@@ -327,7 +330,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	// (the red-glyph rows in the list below). Derived from the store list, not the deduped
 	// view: healing acts on records, and a failed record hidden behind a downloaded twin still
 	// needs its own repair decision by the sweep's blob re-probe.
-	const failedDownloads = $derived(library.downloads.filter((tr) => library.isUnavailable(tr.uid)));
+	const failedDownloads = $derived(library.downloads.filter((tr) => downloads.stateFor(tr) === 'unavailable'));
 
 	// quick-261105-heal: one-click Heal all — the run itself lives in the heal store (it
 	// survives leaving this page); this handler only kicks it off with the current failed
@@ -444,13 +447,10 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	// first screenful, then the rest on the next task — after the route has painted. Only the
 	// RENDER is capped; Play all / Shuffle / queue / edit still act on the full lists.
 	// setTimeout, not rAF: the Browser pane's rAF is frozen.
-	const FIRST_ROWS = 40;
-	let rowCap = $state(FIRST_ROWS);
+	// quick-261214-virt: VirtualList windows the rows now — the old rowCap staging is gone.
 	onMount(() => {
 		library.load();
 		history.load();
-		const id = setTimeout(() => (rowCap = Infinity), 0);
-		return () => clearTimeout(id);
 	});
 
 	/**
@@ -545,7 +545,8 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 {#if tab === 'liked'}
 	{#if library.liked.length}
 		<ul class="list" class:editing={editMode}>
-			{#each likedList.slice(0, rowCap) as track (track.uid)}
+			<VirtualList items={likedList} rowHeight={100} gap={4} key={(track) => track.uid}>
+				{#snippet row(track)}
 				<li class="row-line">
 					<div class="swipe-wrap">
 						<SwipeReveal />
@@ -566,7 +567,8 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 						/>
 					</div>
 				</li>
-			{/each}
+			{/snippet}
+			</VirtualList>
 		</ul>
 	{:else}<p class="empty"><Heart size={28} /><span>{t('library.noLiked')}</span></p>{/if}
 {:else if tab === 'playlists'}
@@ -590,7 +592,8 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 				</div>
 				{#if plList.length}
 					<ul class="list">
-						{#each plList.slice(0, rowCap) as track (track.uid)}
+						<VirtualList items={plList} rowHeight={100} gap={4} key={(track) => track.uid}>
+				{#snippet row(track)}
 							<li class="row-line">
 								<div class="swipe-wrap">
 									<SwipeReveal />
@@ -606,7 +609,8 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 									/>
 								</div>
 							</li>
-						{/each}
+						{/snippet}
+			</VirtualList>
 					</ul>
 				{:else}<p class="empty-sm">{t('library.emptyPlaylist')}</p>{/if}
 			</section>
@@ -644,7 +648,8 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 			/>
 		{/if}
 		<ul class="list">
-			{#each downloadsList.slice(0, rowCap) as track (track.uid)}
+			<VirtualList items={downloadsList} rowHeight={100} gap={4} key={(track) => track.uid}>
+				{#snippet row(track)}
 				<li class="row-line">
 					<div class="swipe-wrap">
 						<SwipeReveal />
@@ -661,7 +666,8 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 						/>
 					</div>
 				</li>
-			{/each}
+			{/snippet}
+			</VirtualList>
 		</ul>
 		<p class="note">{t('library.downloadsNote')}</p>
 	{:else}<p class="empty"><Download size={28} /><span>{t('library.noDownloads')}</span></p>{/if}
@@ -687,11 +693,12 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	<!-- quick-261122-books: like radio, this branch MUST sit before the final else (History).
 	     tabList stays [] here — the series view owns its own Play / Play-from-here (chapter
 	     order, sameList), so the generic Play-all / Shuffle row never shuffles a book. -->
-	<BooksList onrequestmenu={openMenu} />
+	<BooksList onrequestmenu={openMenu} initialGenre={page.url.searchParams.get('genre')} />
 {:else}
 	{#if history.entries.length}
 		<ul class="list">
-			{#each historyList as track (track.uid)}
+			<VirtualList items={historyList} rowHeight={100} gap={4} key={(track) => track.uid}>
+				{#snippet row(track)}
 				<li class="row-line">
 					<div class="swipe-wrap">
 						<SwipeReveal />
@@ -706,14 +713,15 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 						/>
 					</div>
 				</li>
-			{/each}
+			{/snippet}
+			</VirtualList>
 		</ul>
 	{:else}<p class="empty"><Clock size={28} /><span>{t('history.empty')}</span></p>{/if}
 {/if}
 
 <!-- quick-260915-vb9: per-tab list sheet (⋯). Only applicable rows render — no dead entries. -->
 {#if listMenuOpen}
-	<button class="scrim" aria-label={t('menu.close')} onclick={() => (listMenuOpen = false)}></button>
+	<ModalScrim label={t('menu.close')} onclose={() => (listMenuOpen = false)} />
 	<div class="sheet" role="dialog" aria-modal="true" aria-label={tabLabel} transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: () => (listMenuOpen = false) }} use:focusTrap>
 		<div class="sheet-head">{tabLabel}</div>
 		{#if tabList.length}
@@ -808,7 +816,6 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	.fav-tile.edit-row .fav-avatar { filter: brightness(0.65); }
 	.fav-trash { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -60%); color: #fff; pointer-events: none; }
 	/* ---- quick-260915-vb9: per-tab list sheet (mirrors the album page's playlist picker) ---- */
-	.scrim { position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, 0.45); border: none; }
 	.sheet { position: fixed; left: 12px; right: 12px; bottom: 16px; z-index: 81; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 16px; padding: 8px; max-width: 680px; margin: 0 auto; box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5); max-height: 70vh; overflow-y: auto; }
 	.sheet-head { font-size: 0.8125rem; color: var(--color-text-muted); padding: 8px 10px; }
 	.mi { width: 100%; display: flex; align-items: center; gap: 12px; background: none; border: none; color: var(--color-text); font-size: 0.9375rem; padding: 12px; border-radius: 10px; cursor: pointer; text-align: start; }

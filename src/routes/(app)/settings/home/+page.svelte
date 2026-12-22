@@ -76,6 +76,10 @@
 		'chart-songs': 'settings.homeSectionChartSongs',
 		'new-releases': 'settings.homeSectionNewReleases',
 		'chart-artists': 'settings.homeSectionChartArtists',
+		'fans-chart': 'settings.homeSectionFansChart',
+		audiobooks: 'settings.homeSectionAudiobooks',
+		'radio-drama': 'settings.homeSectionRadioDrama',
+		storytelling: 'settings.homeSectionStorytelling',
 		'chart-albums': 'settings.homeSectionChartAlbums',
 		'yt-trending': 'settings.homeSectionYtTrending',
 		genres: 'settings.homeSectionGenres',
@@ -236,7 +240,12 @@
 				return 'Apple Music · Deezer';
 			case 'top-hits':
 			case 'top-artists':
+			case 'fans-chart':
 				return 'Deezer';
+			case 'audiobooks':
+			case 'radio-drama':
+			case 'storytelling':
+				return t('library.books');
 			case 'tags':
 			case 'countries':
 				return 'Last.fm';

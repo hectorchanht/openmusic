@@ -46,7 +46,8 @@ import {
 } from '$lib/services/cover-cache';
 import { hasHttpsScheme } from '$lib/services/url-safety';
 import { getArtistChosen } from '$lib/services/artist-record';
-import { getTrackCoverPin } from '$lib/services/track-record';
+import { getTrackCoverPin, getTrackChosenCover } from '$lib/services/track-record';
+import { isCoverUrlDead } from '$lib/services/dead-cover-urls';
 
 // Module-scoped reactive counter. Held in a small object because top-level `$state` reassignment must be
 // on a `$state` rune target; callers CALL coverVersion() inside a $derived/template to take the dependency
@@ -124,7 +125,25 @@ export function readCoverByUidOrName(uid: string, artist: string, title: string)
 	// its own storage key (see cover-cache.ts PIN_KEY) and getPinnedCover already no-ops an empty uid.
 	// Phase 40 D-14: rung 0 is now readChosenCover (pin → crowd pick), still ahead of the auto layers.
 	// quick-261020-latest: name before uid — the name layer holds the latest write for the song.
-	return readChosenCover(uid, artist, title) ?? getCachedCover(artist, title) ?? (uid ? getCachedCoverByUid(uid) : null);
+	//
+	// conv-450 (Hector, Dawn-App-Playbook §F "same song, same cover everywhere, latest wins"): this
+	// is now THE song-cover resolver — the one ladder every surface reads, the hero included. Before,
+	// the hero (player.displayCover) ran its own ladder with a TrackRecord rung the rows never saw,
+	// and the rows dead-skipped the cache while the hero did not — so once the 14-day cache lapsed
+	// (record still holds the art) or a cached url was proven dead, the nowbar and a list row for the
+	// SAME song showed different art. Now: chosen (pin → crowd, never skipped) → name layer (latest
+	// write) → uid layer → the song's canonical record → null, each auto rung skipping a url an
+	// Image() probe proved dead. A newer cover written anywhere (writeCoverBoth → name layer + bump)
+	// therefore replaces the old one on every surface in the same repaint.
+	const chosen = readChosenCover(uid, artist, title);
+	if (chosen) return chosen;
+	const byName = getCachedCover(artist, title);
+	if (byName && !isCoverUrlDead(byName)) return byName;
+	const byUid = uid ? getCachedCoverByUid(uid) : null;
+	if (byUid && !isCoverUrlDead(byUid)) return byUid;
+	const record = getTrackChosenCover(artist, title);
+	if (record && !isCoverUrlDead(record)) return record;
+	return null;
 }
 
 /**

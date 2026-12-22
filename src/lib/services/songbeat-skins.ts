@@ -19,7 +19,7 @@ export interface SongBeatSkinDef {
 	/** i18n key for the selector label (parity-guarded across all locales). */
 	labelKey: TranslationKey;
 	/** Fixed-geometry family (NO STRETCH: geometry is set by this spec, never content). */
-	geometry: 'pads-2x2' | 'lanes-4' | 'lanes-4-chars' | 'pulse-ring' | 'lanes-4-rain';
+	geometry: 'pads-2x2' | 'lanes-4' | 'lanes-4-chars' | 'pulse-ring' | 'lanes-4-rain' | 'trace-field';
 }
 
 /** The shipped skins, in the LOCKED application order. Square is the default and the
@@ -30,7 +30,9 @@ export const SONGBEAT_SKINS: readonly SongBeatSkinDef[] = [
 	{ id: 'highway', labelKey: 'songbeat.skin.highway', geometry: 'lanes-4' },
 	{ id: 'character-catch', labelKey: 'songbeat.skin.characterCatch', geometry: 'lanes-4-chars' },
 	{ id: 'pulse', labelKey: 'songbeat.skin.pulse', geometry: 'pulse-ring' },
-	{ id: 'rain', labelKey: 'songbeat.skin.rain', geometry: 'lanes-4-rain' }
+	{ id: 'rain', labelKey: 'songbeat.skin.rain', geometry: 'lanes-4-rain' },
+	// quick-261130-drag: Drag/Trace — the pitch-contour track field (appended; the locked six never reorder).
+	{ id: 'trace', labelKey: 'songbeat.skin.trace', geometry: 'trace-field' }
 ];
 
 /** Registry integrity: the defs and the core's selectable ids are the same set, in

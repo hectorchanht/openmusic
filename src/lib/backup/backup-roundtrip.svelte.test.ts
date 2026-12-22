@@ -8,6 +8,16 @@
 // idiom), and it carries the `.svelte.test.ts` suffix because the runes singletons it imports must
 // go through the Svelte transform under the single node Vitest project.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { warmModuleGraph } from '$lib/testing/warm-imports';
+
+// Tests here import after vi.resetModules(); transform that graph once, outside the 5 s test budget.
+warmModuleGraph(
+	() => import('$lib/stores/library.svelte'),
+	() => import('$lib/stores/history.svelte'),
+	() => import('$lib/stores/searchHistory.svelte'),
+	() => import('$lib/stores/settings.svelte')
+);
+
 vi.mock('$app/environment', () => ({ browser: true }));
 
 import { HISTORY_KEY } from '$lib/history/history-logic';

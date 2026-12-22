@@ -10,6 +10,11 @@ import {
 	SONGS_FILTER,
 	VIDEOS_FILTER
 } from '$lib/proxy/ytmusic';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
+
+// Code under test waits on real setTimeout (retry backoff / settle delays); run those virtually so
+// full-run load cannot push a test past the 5 s budget.
+useAutoAdvancingTimers();
 
 const ORIGIN = 'https://openmusic.lol';
 

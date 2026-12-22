@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { GET as descGet } from './+server';
 import { PLAYER_URL, SEARCH_URL } from '$lib/proxy/ytmusic';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
+
+// Code under test waits on real setTimeout (retry backoff / settle delays); run those virtually so
+// full-run load cannot push a test past the 5 s budget.
+useAutoAdvancingTimers();
 
 // quick-261024-about — the description route: gated resolve, definitive answers cache,
 // a gate is a 503 and never a cached verdict.

@@ -13,6 +13,9 @@ declare global {
 				// OPTIONAL Last.fm key for /api/similar — server-side only, never on the
 				// client bundle (threat T-5ug-01, parity with JOOX_TOKEN / T-01-04).
 				LASTFM_KEY?: string;
+				// OPTIONAL Genius API client access token for /api/genius (lyrics meanings layer).
+				// Server-side only — absent ⇒ the route answers { status: 'unconfigured' } + a deep link.
+				GENIUS_ACCESS_TOKEN?: string;
 				// OPTIONAL Last.fm shared secret for SIGNED calls (auth.getSession,
 				// track.love, track.scrobble). Server-side only — used to compute the
 				// md5 api_sig on the edge, never on the client bundle.

@@ -14,8 +14,12 @@
 //  4. timbre / band     — low-band (<250 Hz: kick/bass) vs upper-band share of the onset's flux.
 //  5. section change    — novelty over 0.5 s blocks (loudness/density/band/brightness).
 //  6. density & silence — onsets inside near-silent frames are rejected (rest stays rest).
+//  7. melody contour    — quick-261130-drag: a DENSE pitch line (songbeat-pitch.ts, every
+//     50 ms) — the Drag/Trace action's track. Same decode, same worker: one analysis.
 //
 // Everything is PRECOMPUTED once per song before a run starts (todo: 唔准臨場即算).
+
+import { extractPitchContour, packContour, unpackContour, type PackedContour, type PitchPoint } from './songbeat-pitch';
 
 export const AUDIO_ENGINE_VERSION = 1;
 /** Analysis sample rate — callers decode/resample to this (22.05 kHz keeps a 5-min song ≈ 26 MB). */
@@ -48,6 +52,9 @@ export interface AudioFeatures {
 	onsets: Onset[];
 	/** Section boundary times, always starting with 0 (verse→chorus etc.). */
 	sections: number[];
+	/** quick-261130-drag (dimension 7): dense melody contour, packed. Optional so a features
+	 *  object from before the Drag/Trace action still parses (it simply has no track). */
+	contour?: PackedContour;
 }
 
 // ---- FFT (iterative radix-2, real input via complex arrays) ----
@@ -295,7 +302,15 @@ export function analyzeSamples(x: Float32Array, sampleRate: number): AudioFeatur
 		onsetFrames.push(i);
 	}
 
-	return { version: AUDIO_ENGINE_VERSION, duration, frameSec, loudness, onsets, sections: findSections(loudness, bright, onsets, linLow, linFlux, frameSec, duration) };
+	return {
+		version: AUDIO_ENGINE_VERSION,
+		duration,
+		frameSec,
+		loudness,
+		onsets,
+		sections: findSections(loudness, bright, onsets, linLow, linFlux, frameSec, duration),
+		contour: packContour(extractPitchContour(x, sampleRate))
+	};
 }
 
 /** Section boundaries (dimension 5): checkerboard-style novelty between the 4 s before and
@@ -383,4 +398,9 @@ export function parseFeatures(v: unknown): AudioFeatures | null {
 	if (!Array.isArray(f.loudness) || !Array.isArray(f.onsets) || !Array.isArray(f.sections)) return null;
 	if (typeof f.duration !== 'number' || typeof f.frameSec !== 'number' || f.frameSec <= 0) return null;
 	return f;
+}
+
+/** quick-261130-drag: the melody contour carried by the features (null = none / malformed). */
+export function contourOf(f: AudioFeatures | null): PitchPoint[] | null {
+	return f?.contour ? unpackContour(f.contour) : null;
 }

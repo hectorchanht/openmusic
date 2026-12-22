@@ -1,0 +1,27 @@
+# Typecheck gate — `pnpm check` (svelte-kit sync + svelte-check) must report 0 errors.
+# svelte-check is this repo's only static quality gate (no eslint/prettier), but nothing ran it
+# in CI, so errors piled up and were dismissed as "pre-existing" in 7 result notes
+# (board todo openmusic-cors-probe-check-errors-2026-12-13). This check turns red on the push
+# that adds an error. Warnings do not fail it. No secrets, no deploy.
+name: typecheck
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  typecheck:
+    name: typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: svelte-check (0 errors)
+        run: pnpm check

@@ -52,12 +52,12 @@ export type Bests = { eligible: Track | null; ineligible: Track | null };
  * `ok []` by design and is not retried here (its gate owns the probe window). Cost: zero when every
  * source answered; one single-source-set search per tap otherwise.
  */
-async function withErroredRetried(r: SearchResult, keyword: string): Promise<SearchResult> {
+async function withErroredRetried(r: SearchResult, keyword: string, signal?: AbortSignal): Promise<SearchResult> {
 	const failed = new Set<SourceId>(r.perSource.filter((x) => x.status === 'error').map((x) => x.source));
 	if (failed.size === 0) return r;
 	const prefs: Partial<Record<SourceId, boolean>> = {};
 	for (const id of Object.keys(SOURCES) as SourceId[]) prefs[id] = failed.has(id);
-	const again = await searchAll(keyword, 1, prefs);
+	const again = await searchAll(keyword, 1, prefs, signal);
 	const seen = new Set(r.interleaved.map((t) => t.uid));
 	return {
 		perSource: [...r.perSource.filter((x) => !failed.has(x.source)), ...again.perSource],
@@ -68,7 +68,8 @@ async function withErroredRetried(r: SearchResult, keyword: string): Promise<Sea
 async function attempt(
 	artist: string,
 	title: string,
-	accept?: (t: Track) => boolean
+	accept?: (t: Track) => boolean,
+	signal?: AbortSignal
 ): Promise<Bests> {
 	// quick-261020-speed: TIERED SEARCH. Tier-1 (qq/joox/kuwo/netease/suyin) covers ~95% of
 	// plays; searching only those 5 first cuts the fan-out from 14 sources to 5 (~5s → ~2s).
@@ -80,7 +81,7 @@ async function attempt(
 	// "cold dictionary got official versions rejected" incident).
 	await foldScriptReady(`${artist} ${title}`);
 	const keyword = `${artist} ${title}`;
-	const tier1 = await withErroredRetried(await searchAll(keyword, 1, tier1Only()), keyword);
+	const tier1 = await withErroredRetried(await searchAll(keyword, 1, tier1Only(), signal), keyword, signal);
 	// quick-261102-sy0: only ACCEPTABLE rows can satisfy tier-1 — a plain-titled cover by another
 	// artist used to count as "official", suppress the full fan-out, then get filtered out of the
 	// pick, so kugou/migu were never searched and the song came back null.
@@ -89,7 +90,7 @@ async function attempt(
 		title
 	);
 	const useFull = official.length === 0;
-	const r = useFull ? await withErroredRetried(await searchAll(keyword, 1), keyword) : tier1;
+	const r = useFull ? await withErroredRetried(await searchAll(keyword, 1, {}, signal), keyword, signal) : tier1;
 	const pick = (rows: Track[]): Track | null => {
 		// quick-261102-sy0 (DECISIONS.md §3): THE auto-play acceptance predicate gates the pool
 		// BEFORE ranking — same song (identity or duet credit), same kind of recording, same
@@ -227,8 +228,11 @@ export async function preferEligible(query: ZhName, bests: Bests): Promise<Track
  * byte fetch). Cost: strong eligible = 1 search / 0 lookups; Latin with eligible weak-or-absent +
  * ytmusic strong = +1 lookup (cached) +1 search; a CJK query never looks up.
  */
-export async function resolveStub(artist: string, title: string): Promise<Track | null> {
-	const hit = await resolveStubSearch(artist, title);
+export async function resolveStub(artist: string, title: string, signal?: AbortSignal): Promise<Track | null> {
+	// quick-261214-pipe: a superseded tap aborts its resolve for real (pipeline play lane).
+	if (signal?.aborted) return null;
+	const hit = await resolveStubSearch(artist, title, signal);
+	if (signal?.aborted) return null;
 	if (hit) return hit;
 	// quick-261115-uex (user 2026-11-15): "Couldn't find a playable version" showed before every
 	// credible source was tried. The search pass above is ONE fan-out (tier-1, then the full set
@@ -246,9 +250,10 @@ export async function resolveStub(artist: string, title: string): Promise<Track 
 	}
 }
 
-async function resolveStubSearch(artist: string, title: string): Promise<Track | null> {
+async function resolveStubSearch(artist: string, title: string, signal?: AbortSignal): Promise<Track | null> {
 	try {
-		const bests = await attempt(artist, title);
+		const bests = await attempt(artist, title, undefined, signal);
+		if (signal?.aborted) return null;
 		const query = { artist, title };
 		// quick-260926-c69 COMMON PATH — a strong eligible row: one searchAll, zero lookups.
 		if (bests.eligible && (await strongFolded(query, bests.eligible))) return bests.eligible;
@@ -296,7 +301,7 @@ async function resolveStubSearch(artist: string, title: string): Promise<Track |
 				logAction('resolve.stub', { via: 'none' });
 			}
 			const splitQuery = { artist, title: cjkTitle };
-			const split = await attempt(artist, cjkTitle);
+			const split = await attempt(artist, cjkTitle, undefined, signal);
 			if (split.eligible && (await strongFolded(splitQuery, split.eligible))) return split.eligible;
 			// Settle from the split pool only when it produced an ELIGIBLE row — an
 			// ineligible (ytmusic) split result must not pre-empt the full pool's own

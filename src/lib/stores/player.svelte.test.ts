@@ -53,6 +53,8 @@ vi.mock('$lib/services/blob-store', () => ({
 // it through a dynamic import (download-track imports the player singleton — a static import there
 // would close a module cycle); vi.mock intercepts the dynamic import all the same.
 vi.mock('$lib/services/download-track', () => ({ downloadTrack: vi.fn(async () => 'saved') }));
+// openmusic-download-centre: the silent repair enqueues on THE Download Conductor.
+vi.mock('$lib/stores/downloads.svelte', () => ({ downloads: { enqueue: vi.fn(async () => 'saved') } }));
 // 31-D-09/31-D-11: the cache-bust suite drives the REAL resolve-cache-client (its served-url
 // registry is the self-gate the player relies on), so the ONE seam to control is apiFetch.
 // importOriginal keeps every other api-base export real; the default resolve keeps any incidental
@@ -145,6 +147,18 @@ const localStorageMock: Storage = {
 };
 vi.stubGlobal('localStorage', localStorageMock);
 
+// URL-STUB-GATE (claim-gate-design-lint-t28-slow-buttons-openmusic-2026-12-18): stub ONLY the blob
+// statics and keep URL the real constructor. A plain-object URL stub turned every `new URL()` in the stub
+// window, including undici inside a stray real fetch that lands there under full-suite load, into an
+// unhandled "URL is not a constructor" TypeError: the 1-in-3 full-suite red waved off as a flake.
+const RealURL = globalThis.URL;
+function stubBlobUrl(statics: { createObjectURL?: unknown; revokeObjectURL?: unknown }): typeof URL {
+	class BlobStubURL extends RealURL {}
+	Object.assign(BlobStubURL, statics);
+	vi.stubGlobal('URL', BlobStubURL);
+	return BlobStubURL;
+}
+
 import { player, type SkipReason } from './player.svelte';
 import { sleepTimer } from '$lib/stores/sleepTimer.svelte';
 import { settings } from './settings.svelte';
@@ -157,7 +171,7 @@ import { deviceUid } from '$lib/services/device-track';
 import { tryFallback } from '$lib/services/fallback';
 import { apiPipelineBusyCount, __resetGovernor } from '$lib/services/api-base';
 import { blobStore } from '$lib/services/blob-store';
-import { downloadTrack } from '$lib/services/download-track';
+import { downloads } from '$lib/stores/downloads.svelte';
 import { buildSimilarQueue } from '$lib/services/similar';
 import { buildDiversePicks } from '$lib/services/picks';
 // quick-260809-38i: the two READ helpers are vi.fn()s in this file, so adoptCover's cache write is
@@ -195,6 +209,7 @@ import {
 	registerServedResolve,
 	__resetResolveCacheClient
 } from '$lib/services/resolve-cache-client';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
 
 const mockResolve = vi.mocked(resolveStub);
 const mockEnsure = vi.mocked(ensureTrackDetails);
@@ -203,7 +218,7 @@ const mockBlobGet = vi.mocked(blobStore.get);
 const mockBlobPut = vi.mocked(blobStore.put);
 const mockBlobDel = vi.mocked(blobStore.del);
 const mockBlobHas = vi.mocked(blobStore.has);
-const mockDownloadTrack = vi.mocked(downloadTrack);
+const mockDownloadTrack = vi.mocked(downloads.enqueue);
 const mockSimilar = vi.mocked(buildSimilarQueue);
 const mockPicks = vi.mocked(buildDiversePicks);
 const mockUidCover = vi.mocked(getCachedCoverByUid);
@@ -1508,6 +1523,85 @@ describe('player.playStub — optimistic resolve-on-tap (FIX-A)', () => {
 	});
 });
 
+// conv-445 — PROGRESSIVE-PLAY-GATE (failing-if-broken). Hector: "the first playable song plays
+// while the rest fetches". A list starter must resolve ONLY the song it starts; a slow / hanging
+// resolve for any tail item must never delay that first play, and a dead first song must hand
+// over to the next one instead of failing the whole list.
+describe('player.playFirstPlayable — PROGRESSIVE-PLAY-GATE (conv-445)', () => {
+	const LIST = [
+		{ artist: 'A', title: 'One' },
+		{ artist: 'A', title: 'Two' },
+		{ artist: 'A', title: 'Three' },
+		{ artist: 'A', title: 'Four' }
+	];
+
+	it('slow tail items do not delay first play: only the first song is resolved, tail never awaited', async () => {
+		const first = mk('kuwo', '1', 'A', 'One');
+		// Song 1 resolves at once; every other song's resolve HANGS forever.
+		mockResolve.mockImplementation(async (_artist: string, title: string) =>
+			title === 'One' ? first : new Promise<Track | null>(() => {})
+		);
+
+		const out = await player.playFirstPlayable(LIST, null, 'album', { sameList: true });
+		await flush();
+
+		expect(out).toEqual({ track: first, index: 0 });
+		expect(player.play).toHaveBeenCalledWith(first, { fresh: true, sameList: true });
+		expect(player.current?.uid).toBe(first.uid);
+		// The tail was never touched — one resolve, for the song that plays.
+		expect(mockResolve).toHaveBeenCalledTimes(1);
+
+		// The caller then installs the rest as lazy stubs: still zero tail resolves, first stays current.
+		const stubs = LIST.slice(1).map((s, i) => mk('netease', `stub${i}`, s.artist, s.title));
+		player.setListQueue([first, ...stubs], 'album');
+		await flush();
+		expect(mockResolve).toHaveBeenCalledTimes(1);
+		expect(player.queue[0].uid).toBe(first.uid);
+		expect(player.queue.length).toBe(LIST.length);
+	});
+
+	it('a dead first song hands over to the next playable one (not "unplayable")', async () => {
+		const second = mk('kuwo', '2', 'A', 'Two');
+		mockResolve.mockImplementation(async (_artist: string, title: string) =>
+			title === 'One' ? null : title === 'Two' ? second : new Promise<Track | null>(() => {})
+		);
+
+		const out = await player.playFirstPlayable(LIST, null, 'album');
+		await flush();
+
+		expect(out).toEqual({ track: second, index: 1 });
+		expect(player.current?.uid).toBe(second.uid);
+		expect(mockResolve).toHaveBeenCalledTimes(2); // Three / Four never resolved
+	});
+
+	it('an all-dead list stops after maxTries and returns null with the overlay cleared', async () => {
+		mockResolve.mockResolvedValue(null);
+
+		const out = await player.playFirstPlayable(LIST, null, 'album', { maxTries: 3 });
+
+		expect(out).toBeNull();
+		expect(mockResolve).toHaveBeenCalledTimes(3);
+		expect(player.pendingTrack).toBeNull();
+		expect(player.loading).toBe(false);
+		expect(player.play).not.toHaveBeenCalled();
+	});
+
+	it('a newer tap mid-walk wins: the walk stops even if the newer tap already finished', async () => {
+		const d1 = deferred<Track | null>();
+		const other = mk('qq', 'x', 'B', 'Other');
+		mockResolve.mockReturnValueOnce(d1.promise).mockResolvedValueOnce(other);
+
+		const walk = player.playFirstPlayable(LIST, null, 'album');
+		await player.playStub('B', 'Other'); // newer tap — resolves and plays first
+		d1.resolve(null); // the walk's song 1 then misses
+		await expect(walk).resolves.toBeNull();
+		await flush();
+
+		expect(mockResolve).toHaveBeenCalledTimes(2); // no song-2 attempt from the stale walk
+		expect(player.current?.uid).toBe(other.uid);
+	});
+});
+
 describe('player.prefetchNext — pre-resolve next track for gapless-ish play', () => {
 	// prefetchNext is private + fired from the real play(); drive it directly (bracket access)
 	// after seeding current + queue, so timing stays deterministic regardless of play()'s stub.
@@ -1796,10 +1890,10 @@ describe('player.prefetchNext — pre-resolve next track for gapless-ish play', 
 		const fetchMock = vi.fn(async () => ({ ok: true, blob: async () => new Blob(['audio-bytes']) }));
 		vi.stubGlobal('fetch', fetchMock);
 		const createObjSpy = vi.fn(() => 'blob:next-bytes');
-		vi.stubGlobal('URL', {
+		stubBlobUrl({
 			createObjectURL: createObjSpy,
 			revokeObjectURL: vi.fn()
-		} as unknown as typeof URL);
+		});
 		vi.spyOn(library, 'isDownloaded').mockReturnValue(false);
 		const state = player as unknown as { prebufferedUid: string | null; prebufferedBlobUrl: string | null };
 		state.prebufferedUid = null;
@@ -1847,10 +1941,10 @@ describe('player.prefetchNext — pre-resolve next track for gapless-ish play', 
 		}));
 		vi.stubGlobal('fetch', fetchMock);
 		const createObjSpy = vi.fn(() => 'blob:next-bytes');
-		vi.stubGlobal('URL', {
+		stubBlobUrl({
 			createObjectURL: createObjSpy,
 			revokeObjectURL: vi.fn()
-		} as unknown as typeof URL);
+		});
 		vi.spyOn(library, 'isDownloaded').mockReturnValue(false);
 		const state = player as unknown as { prebufferedUid: string | null; prebufferedBlobUrl: string | null };
 		state.prebufferedUid = null;
@@ -1877,7 +1971,7 @@ describe('player.prefetchNext — pre-resolve next track for gapless-ish play', 
 		// dead URL) — the slot must not end up as { uid: F, blob: A's bytes }.
 		vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })));
 		const revokeSpy = vi.fn();
-		vi.stubGlobal('URL', { createObjectURL: vi.fn(), revokeObjectURL: revokeSpy } as unknown as typeof URL);
+		stubBlobUrl({ createObjectURL: vi.fn(), revokeObjectURL: revokeSpy });
 		vi.spyOn(library, 'isDownloaded').mockReturnValue(false);
 		const state = player as unknown as { prebufferedUid: string | null; prebufferedBlobUrl: string | null };
 		state.prebufferedUid = 'qq:A';
@@ -1908,10 +2002,10 @@ describe('player.prefetchNext — pre-resolve next track for gapless-ish play', 
 		}));
 		vi.stubGlobal('fetch', fetchMock);
 		const createObjSpy = vi.fn(() => 'blob:next-bytes');
-		vi.stubGlobal('URL', {
+		stubBlobUrl({
 			createObjectURL: createObjSpy,
 			revokeObjectURL: vi.fn()
-		} as unknown as typeof URL);
+		});
 		vi.spyOn(library, 'isDownloaded').mockReturnValue(false);
 		const state = player as unknown as { prebufferedUid: string | null; prebufferedBlobUrl: string | null };
 		state.prebufferedUid = null;
@@ -3179,10 +3273,10 @@ describe('player.checkSilentHole — mid-play silent hole on downloaded playback
 		mockLogAction.mockClear();
 		mockBlobGet.mockReset();
 		mockBlobGet.mockResolvedValue(new Blob(['bytes'], { type: 'audio/mpeg' }));
-		vi.stubGlobal('URL', {
+		stubBlobUrl({
 			createObjectURL: vi.fn(() => 'blob:redriven'),
 			revokeObjectURL: vi.fn()
-		} as unknown as typeof URL);
+		});
 		return { track, fake };
 	}
 
@@ -3324,11 +3418,17 @@ describe('player resilience — loop-guard + skip-on-failure (PLAY-07/08)', () =
 			}
 		} as unknown as AbortController;
 
-		await runFallback(a);
-		await flush();
-
-		expect(player.notice?.kind).toBe('never-stop'); // quiet auto-dismissing indicator, NOT the sticky stop
-		expect(player.notice?.msg).toBe('toast.playbackRetrying');
+		// The retrying notice auto-dismisses after a REAL 2.5 s; hold the clock still across this
+		// window so a starved flush under full-run load cannot outlast it (vitest-load-flaky 2026-12-13).
+		vi.useFakeTimers();
+		try {
+			await runFallback(a);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(player.notice?.kind).toBe('never-stop'); // quiet auto-dismissing indicator, NOT the sticky stop
+			expect(player.notice?.msg).toBe('toast.playbackRetrying');
+		} finally {
+			vi.useRealTimers();
+		}
 		expect(player.notice?.action).toBeUndefined(); // recovery needs no tap — no Retry action
 		expect(player.error).not.toBe('toast.playbackStopped');
 		expect(playSpy).not.toHaveBeenCalled(); // no advance into another streaming resolve burst
@@ -3345,9 +3445,16 @@ describe('player resilience — loop-guard + skip-on-failure (PLAY-07/08)', () =
 		player.current = a;
 		library.downloads = [];
 		setFailoverSkips(Player_SYSTEMIC_SKIP_CAP - 1);
-		await runFallback(a);
-		await flush();
-		expect(player.notice?.msg).toBe('toast.playbackRetrying');
+		// The retrying notice auto-dismisses after a REAL 2.5 s; hold the clock still across this
+		// window so a starved flush under full-run load cannot outlast it (vitest-load-flaky 2026-12-13).
+		vi.useFakeTimers();
+		try {
+			await runFallback(a);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(player.notice?.msg).toBe('toast.playbackRetrying');
+		} finally {
+			vi.useRealTimers();
+		}
 
 		const playSpy = player.play as unknown as ReturnType<typeof vi.fn>;
 		playSpy.mockClear();
@@ -3633,7 +3740,7 @@ describe('player resilience — loop-guard + skip-on-failure (PLAY-07/08)', () =
 			uid === buf.uid ? new Blob(['audio-bytes']) : null
 		);
 		mockEnsure.mockRejectedValue(new Error('offline')); // any network resolve would die
-		vi.stubGlobal('URL', {
+		stubBlobUrl({
 			createObjectURL: () => 'blob:local-bytes',
 			revokeObjectURL: vi.fn()
 		});
@@ -5089,10 +5196,10 @@ describe('player.adoptDownloadedCurrent — hot-swap to a downloaded upgrade (qu
 		mockBlobGet.mockReset();
 		el = makeFakeAudio();
 		player.attach(el as unknown as HTMLAudioElement);
-		vi.stubGlobal('URL', {
+		stubBlobUrl({
 			createObjectURL: createObjSpy,
 			revokeObjectURL: revokeSpy
-		} as unknown as typeof URL);
+		});
 		createObjSpy.mockClear();
 		revokeSpy.mockClear();
 		library.downloads = [];
@@ -8748,8 +8855,8 @@ describe('player resilience — corrupt blob self-repair (31-D-12/D-14)', () => 
 		expect(mockDownloadTrack).toHaveBeenCalledTimes(1);
 		const [track, opts] = mockDownloadTrack.mock.calls[0];
 		expect(track.uid).toBe(cur.uid);
-		// save:false — the repair must not pop a save dialog mid-playback.
-		expect(opts).toEqual({ save: false });
+		// A bulk replace job on the conductor — background-only (the conductor never saves to disk).
+		expect(opts).toEqual({ priority: 'bulk', replace: true });
 	});
 
 	it('recovers over the NETWORK after eviction — no strike, no skip from this branch', () => {
@@ -8770,7 +8877,7 @@ describe('player resilience — corrupt blob self-repair (31-D-12/D-14)', () => 
 	it('a PREBUFFER blob error never touches library state and never toasts', async () => {
 		const removeSpy = vi.spyOn(library, 'removeDownload').mockImplementation(() => {});
 		vi.spyOn(internals(), 'runFallback').mockResolvedValue(undefined);
-		vi.stubGlobal('URL', { createObjectURL: () => 'blob:x', revokeObjectURL: vi.fn() });
+		stubBlobUrl({ createObjectURL: () => 'blob:x', revokeObjectURL: vi.fn() });
 		const { el } = armErroredTrack('prebuffer-blob');
 		internals().prebufferedUid = 'netease:corrupt';
 		internals().prebufferedBlobUrl = 'blob:stale';
@@ -9431,7 +9538,7 @@ describe('player.play — offline-served enrichment (Phase 37, 37-D-01..07)', ()
 		settings.upnextMode = 'generated';
 		settings.upnextPerContext = { album: 'same-list' };
 		vi.stubGlobal('navigator', { onLine: true });
-		vi.stubGlobal('URL', { createObjectURL: () => 'blob:local-bytes', revokeObjectURL: vi.fn() });
+		stubBlobUrl({ createObjectURL: () => 'blob:local-bytes', revokeObjectURL: vi.fn() });
 		vi.spyOn(library, 'isDownloaded').mockReturnValue(true);
 		el = makeFakeAudio();
 		player.attach(el as unknown as HTMLAudioElement);
@@ -9641,7 +9748,7 @@ describe('player — the automatic lyric embed (quick-260919-3j1, F3)', () => {
 		player.upNextAnchorUid = null;
 		settings.upnextMode = 'generated';
 		vi.stubGlobal('navigator', { onLine: true });
-		vi.stubGlobal('URL', { createObjectURL: () => 'blob:local-bytes', revokeObjectURL: vi.fn() });
+		stubBlobUrl({ createObjectURL: () => 'blob:local-bytes', revokeObjectURL: vi.fn() });
 		vi.spyOn(library, 'isDownloaded').mockReturnValue(true);
 		library.downloads = [DL, { ...mk('kuwo', 'dev', 'Adele', 'Hello'), uid: deviceUid('77') }];
 		el = makeFakeAudio();
@@ -10602,6 +10709,10 @@ describe('43-D-08 — version-mismatch notice: play it, surface it once per uid'
 });
 
 describe('NEVER-STOP buffer gate — China source waits for a head start (Hector 2026-11-19)', () => {
+	// The gate / hold poll on setTimeout and these tests wait with tick(ms): on the real clock a
+	// starved poll under full-run load could miss its window. Virtual timers fire every poll in
+	// order before each tick resolves (openmusic-vitest-load-flaky-timing-2026-12-13).
+	useAutoAdvancingTimers();
 	// A fake audio WITH an observable buffer: `ranges` is mutated by the test to
 	// simulate the CDN filling the element while play() is gated.
 	function makeBufferedAudio(initial: Array<[number, number]>) {
@@ -10671,6 +10782,10 @@ describe('NEVER-STOP buffer gate — China source waits for a head start (Hector
 });
 
 describe('NEVER-STOP resume hysteresis — mid-song stall holds the resume (Hector 2026-11-19)', () => {
+	// The gate / hold poll on setTimeout and these tests wait with tick(ms): on the real clock a
+	// starved poll under full-run load could miss its window. Virtual timers fire every poll in
+	// order before each tick resolves (openmusic-vitest-load-flaky-timing-2026-12-13).
+	useAutoAdvancingTimers();
 	function makeBufferedAudio(initial: Array<[number, number]>) {
 		const base = makeFakeAudio();
 		const state = { ranges: initial };
@@ -10959,11 +11074,33 @@ describe('NO-STOP-EVER: the four old STOP paths divert to interlude / retrying (
 			realPlayForStreams();
 			mockEnsure.mockImplementation(async (t: Track) => explodingResolve(t));
 			(player as unknown as { failoverSkips: number }).failoverSkips = Player_SYSTEMIC_SKIP_CAP - 1;
+			// The retrying notice auto-dismisses after a REAL 2.5 s; under full-run load a starved
+			// flush could outlast it before the assertion. Hold the clock still (manual fake timers)
+			// so only the code path decides (openmusic-vitest-load-flaky-timing-2026-12-13).
+			vi.useFakeTimers();
 			await player.play(a);
-			await flush();
+			await vi.advanceTimersByTimeAsync(0);
 			expect(player.inRetrying).toBe(true);
 			expect(player.notice?.msg).toBe('toast.playbackRetrying');
 			assertNeverStopped();
+		});
+
+		it('a re-entry into retrying re-arms the notice dismiss — an older timer cannot cut the new notice short', async () => {
+			vi.useFakeTimers();
+			const p = player as unknown as {
+				enterRetryingState(): void;
+				clearNsRetry(): void;
+				nsRetrying: boolean;
+			};
+			p.enterRetryingState(); // dismiss timer #1 due at 2500
+			await vi.advanceTimersByTimeAsync(2000);
+			p.enterRetryingState(); // fresh notice: its own full window, due at 4500
+			await vi.advanceTimersByTimeAsync(600); // past #1's due time
+			expect(player.notice?.msg).toBe('toast.playbackRetrying');
+			await vi.advanceTimersByTimeAsync(2000); // past #2's due time
+			expect(player.notice).toBeNull();
+			p.clearNsRetry();
+			p.nsRetrying = false;
 		});
 
 		it('at the cap WITH Downloads → the local pool plays (interlude)', async () => {
@@ -11275,5 +11412,26 @@ describe('TUBEHAUS CHAIN (e) — a downloaded copy beats every edge resolver tie
 		expect(streamResolves).toHaveLength(0);
 		expect(fetchSpy.mock.calls.some(([u]) => String(u).includes('/api/ytmusic/stream'))).toBe(false);
 		expect(String(el.src).startsWith('blob:')).toBe(true); // the local file, not a stream URL
+	});
+});
+
+describe('URL-STUB-GATE: a blob-URL stub keeps URL a real constructor', () => {
+	it('stubBlobUrl swaps only the blob statics — new URL / instanceof / undici Request still work', () => {
+		const create = vi.fn(() => 'blob:gate');
+		const Stubbed = stubBlobUrl({ createObjectURL: create, revokeObjectURL: vi.fn() });
+		expect(globalThis.URL).toBe(Stubbed);
+		expect(URL.createObjectURL(new Blob(['x']))).toBe('blob:gate');
+		expect(create).toHaveBeenCalledTimes(1);
+		const u = new URL('https://cdn.invalid/next.mp3');
+		expect(u.hostname).toBe('cdn.invalid');
+		expect(u instanceof URL).toBe(true);
+		// undici parses the request URL with the global URL: the exact path a stray fetch takes.
+		expect(() => new Request('https://cdn.invalid/next.mp3')).not.toThrow();
+	});
+
+	it('no test in this file stubs URL with a plain object (the "URL is not a constructor" flake)', () => {
+		const src = readFileSync(resolve(__dirname, 'player.svelte.test.ts'), 'utf8');
+		const plainObjectStub = new RegExp(String.raw`stubGlobal\(\s*['"]URL['"]\s*,\s*\{`);
+		expect(src).not.toMatch(plainObjectStub);
 	});
 });

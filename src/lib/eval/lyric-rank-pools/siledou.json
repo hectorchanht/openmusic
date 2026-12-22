@@ -1,0 +1,642 @@
+{
+ "query": "死了都要愛不淋漓盡致不痛快",
+ "capturedAt": "2026-12-17T13:32:26.366Z",
+ "origin": "https://openmusic.lol",
+ "ask": {
+  "title": "死了都要爱",
+  "contenders": [
+   {
+    "key": "信乐团",
+    "artist": "信乐团"
+   },
+   {
+    "key": "gem邓紫棋",
+    "artist": "G.E.M.邓紫棋"
+   }
+  ]
+ },
+ "mb": [
+  {
+   "a": "信樂團",
+   "t": "死了都要愛",
+   "d": "2002-05-17"
+  },
+  {
+   "a": "信樂團",
+   "t": "死了都要愛",
+   "d": "2006-04-14"
+  }
+ ],
+ "pool": [
+  {
+   "uid": "kuwo:324918",
+   "source": "kuwo",
+   "songid": "324918",
+   "title": "死了都要爱",
+   "artist": "信乐团",
+   "album": "Shin"
+  },
+  {
+   "uid": "kugou:6BEEA9640CA36570BFEDD15E2167C11F",
+   "source": "kugou",
+   "songid": "6BEEA9640CA36570BFEDD15E2167C11F",
+   "title": "死了都要爱",
+   "artist": "信乐团",
+   "album": "Shin",
+   "duration": 270
+  },
+  {
+   "uid": "suyin:215623851",
+   "source": "suyin",
+   "songid": "215623851",
+   "title": "死了都要爱 (DJ版)",
+   "artist": "唐小力",
+   "album": "爱都是开始的很美丽",
+   "duration": 387
+  },
+  {
+   "uid": "ytmusic:tUCtJ_fJflg",
+   "source": "ytmusic",
+   "songid": "tUCtJ_fJflg",
+   "title": "死了都要愛",
+   "artist": "信樂團",
+   "album": "首張同名專輯",
+   "duration": 268
+  },
+  {
+   "uid": "kuwo:220723",
+   "source": "kuwo",
+   "songid": "220723",
+   "title": "死了都要爱",
+   "artist": "信乐团",
+   "album": "2006 KTV点唱精选国语总排行"
+  },
+  {
+   "uid": "kugou:D5A14B30284A31E8EFF3FA61C523D302",
+   "source": "kugou",
+   "songid": "D5A14B30284A31E8EFF3FA61C523D302",
+   "title": "死了都要爱 (女生版)",
+   "artist": "高高在这呢",
+   "album": "死了都要爱",
+   "duration": 256
+  },
+  {
+   "uid": "ytmusic:AoDjP-hjFLE",
+   "source": "ytmusic",
+   "songid": "AoDjP-hjFLE",
+   "title": "離歌",
+   "artist": "信樂團",
+   "album": "天高地厚",
+   "duration": 268
+  },
+  {
+   "uid": "kuwo:556649799",
+   "source": "kuwo",
+   "songid": "556649799",
+   "title": "死了都要爱 (破碎版)",
+   "artist": "白慕寒&师星妤",
+   "album": "最喜欢的抖音热歌2026"
+  },
+  {
+   "uid": "kugou:0AE2EBCAA80C1830315FB7F41A041ECE",
+   "source": "kugou",
+   "songid": "0AE2EBCAA80C1830315FB7F41A041ECE",
+   "title": "死了都要 • 爱",
+   "artist": "G.E.M.邓紫棋",
+   "album": "死了都要 • 爱",
+   "duration": 206
+  },
+  {
+   "uid": "ytmusic:nXco-r4xYgo",
+   "source": "ytmusic",
+   "songid": "nXco-r4xYgo",
+   "title": "死了都要 • 愛",
+   "artist": "G.E.M. 鄧紫棋",
+   "album": "死了都要 • 愛",
+   "duration": 207
+  },
+  {
+   "uid": "kuwo:12632644",
+   "source": "kuwo",
+   "songid": "12632644",
+   "title": "死了都要 • 爱",
+   "artist": "G.E.M.邓紫棋",
+   "album": "死了都要 • 爱"
+  },
+  {
+   "uid": "kugou:04B1A98D2FA97AEBF58B87F30D30B1A4",
+   "source": "kugou",
+   "songid": "04B1A98D2FA97AEBF58B87F30D30B1A4",
+   "title": "死了都要爱 (Live)",
+   "artist": "潘玮柏、G.E.M.邓紫棋",
+   "album": "中国新说唱 第4期",
+   "duration": 192
+  },
+  {
+   "uid": "ytmusic:IcO6MY7ktjo",
+   "source": "ytmusic",
+   "songid": "IcO6MY7ktjo",
+   "title": "千年之戀",
+   "artist": "信樂團",
+   "album": "海闊天空",
+   "duration": 307
+  },
+  {
+   "uid": "kuwo:539426223",
+   "source": "kuwo",
+   "songid": "539426223",
+   "title": "死了都要爱 (2026 TF家族荣耀之战演唱会澳门站现场)",
+   "artist": "TOP登陆少年-张泽禹&TOP登陆少年-张极&TOP登陆少年-苏新皓",
+   "album": ""
+  },
+  {
+   "uid": "kugou:3A1A8DEFA52E939439F7908492094FA4",
+   "source": "kugou",
+   "songid": "3A1A8DEFA52E939439F7908492094FA4",
+   "title": "死了都要爱 (Live)",
+   "artist": "信乐团",
+   "album": "One Night@火星演唱会",
+   "duration": 291
+  },
+  {
+   "uid": "ytmusic:l_ihTeiaOis",
+   "source": "ytmusic",
+   "songid": "l_ihTeiaOis",
+   "title": "死了都要爱 (石川小町怀旧版)",
+   "artist": "pop",
+   "album": "死了都要爱（石川小町怀旧版）",
+   "duration": 264
+  },
+  {
+   "uid": "kuwo:221465949",
+   "source": "kuwo",
+   "songid": "221465949",
+   "title": "死了都要爱",
+   "artist": "信乐团",
+   "album": "信-15年纪念精选"
+  },
+  {
+   "uid": "kugou:2EBAB419DBD2985782DB8C5CAA946B9E",
+   "source": "kugou",
+   "songid": "2EBAB419DBD2985782DB8C5CAA946B9E",
+   "title": "死了都要爱 (Live)",
+   "artist": "李佳薇",
+   "album": "我为歌狂第二季 第6期",
+   "duration": 200
+  },
+  {
+   "uid": "ytmusic:wIUy8ddoTWc",
+   "source": "ytmusic",
+   "songid": "wIUy8ddoTWc",
+   "title": "火燒的寂寞",
+   "artist": "信",
+   "album": "趁我",
+   "duration": 278
+  },
+  {
+   "uid": "kuwo:50623962",
+   "source": "kuwo",
+   "songid": "50623962",
+   "title": "死了都要爱 (Live)",
+   "artist": "G.E.M.邓紫棋&潘玮柏",
+   "album": "中国新说唱 第4期"
+  },
+  {
+   "uid": "kugou:A286FFCFED578238BDADDA506E595FB4",
+   "source": "kugou",
+   "songid": "A286FFCFED578238BDADDA506E595FB4",
+   "title": "死了都要爱 (Live)",
+   "artist": "孙艺洲",
+   "album": "",
+   "duration": 230
+  },
+  {
+   "uid": "ytmusic:XOWVZP19lpo",
+   "source": "ytmusic",
+   "songid": "XOWVZP19lpo",
+   "title": "死了都要愛2.0",
+   "artist": "JUMP",
+   "album": "放進去一下下",
+   "duration": 273
+  },
+  {
+   "uid": "kuwo:56230297",
+   "source": "kuwo",
+   "songid": "56230297",
+   "title": "死了都要爱 (Live)",
+   "artist": "信乐团",
+   "album": "One Night@火星演唱会"
+  },
+  {
+   "uid": "kugou:1E76AF738356E75FC7956CD16361554A",
+   "source": "kugou",
+   "songid": "1E76AF738356E75FC7956CD16361554A",
+   "title": "死了都要爱 (钟馗孟婆版)",
+   "artist": "三界好声音",
+   "album": "让我一次爱个够",
+   "duration": 167
+  },
+  {
+   "uid": "ytmusic:NwVvSCxtFAQ",
+   "source": "ytmusic",
+   "songid": "NwVvSCxtFAQ",
+   "title": "死了都要爱 (Live)",
+   "artist": "G.E.M. 邓紫棋",
+   "album": "中国新说唱 第4期 (Live)",
+   "duration": 193
+  },
+  {
+   "uid": "kuwo:4800046",
+   "source": "kuwo",
+   "songid": "4800046",
+   "title": "死了都要爱 (Live)",
+   "artist": "李佳薇",
+   "album": "我为歌狂第二季 第6期"
+  },
+  {
+   "uid": "kugou:96B6E6FED6FA6B851842ADA7550FD393",
+   "source": "kugou",
+   "songid": "96B6E6FED6FA6B851842ADA7550FD393",
+   "title": "死了都要爱 (DJ豪大大版)",
+   "artist": "吴琳Lin",
+   "album": "死了都要爱",
+   "duration": 312
+  },
+  {
+   "uid": "ytmusic:ghaGFTX1iME",
+   "source": "ytmusic",
+   "songid": "ghaGFTX1iME",
+   "title": "死了都要爱",
+   "artist": "雨天",
+   "album": "遇情Ⅲ",
+   "duration": 248
+  },
+  {
+   "uid": "kuwo:994055",
+   "source": "kuwo",
+   "songid": "994055",
+   "title": "死了都要爱",
+   "artist": "信乐团",
+   "album": "挑信 (新歌+精选)"
+  },
+  {
+   "uid": "kugou:4F2FF77378BCB92FC95F4C5E61CFCE12",
+   "source": "kugou",
+   "songid": "4F2FF77378BCB92FC95F4C5E61CFCE12",
+   "title": "千年的爱 (Live)",
+   "artist": "华晨宇、胡彦斌",
+   "album": "唱游天下 第1期",
+   "duration": 198
+  },
+  {
+   "uid": "ytmusic:sjfzDttN2vI",
+   "source": "ytmusic",
+   "songid": "sjfzDttN2vI",
+   "title": "死了都要爱",
+   "artist": "樂隊請就位",
+   "album": "最好的",
+   "duration": 279
+  },
+  {
+   "uid": "kugou:2873CA083AE7AFA8C1F425758CD5181D",
+   "source": "kugou",
+   "songid": "2873CA083AE7AFA8C1F425758CD5181D",
+   "title": "死了都要爱 (DJ版)",
+   "artist": "唐小力",
+   "album": "爱都是开始的很美丽",
+   "duration": 387
+  },
+  {
+   "uid": "ytmusic:XiHNdvBCmig",
+   "source": "ytmusic",
+   "songid": "XiHNdvBCmig",
+   "title": "死了都要爱",
+   "artist": "杨北有鱼",
+   "album": "死了都要爱",
+   "duration": 283
+  },
+  {
+   "uid": "kugou:EE7090672720535E73FC6321B9477C39",
+   "source": "kugou",
+   "songid": "EE7090672720535E73FC6321B9477C39",
+   "title": "死了都要爱",
+   "artist": "米雅",
+   "album": "情留感 (5)",
+   "duration": 326
+  },
+  {
+   "uid": "ytmusic:BfI4oG1CYhE",
+   "source": "ytmusic",
+   "songid": "BfI4oG1CYhE",
+   "title": "死了都要爱｜ R&B｜完整微醺版",
+   "artist": "武少青",
+   "album": "死了都要爱｜ R&B｜完整微醺版",
+   "duration": 290
+  },
+  {
+   "uid": "kugou:D761920B3221E2F2A55315C122565DE2",
+   "source": "kugou",
+   "songid": "D761920B3221E2F2A55315C122565DE2",
+   "title": "死了都要爱 (动感版)",
+   "artist": "石川小町",
+   "album": "死了都要爱(动感版)",
+   "duration": 283
+  },
+  {
+   "uid": "ytmusic:ePP0L8q9yRQ",
+   "source": "ytmusic",
+   "songid": "ePP0L8q9yRQ",
+   "title": "死了都要爱",
+   "artist": "Zidong Wang",
+   "album": "五百年后的告白",
+   "duration": 195
+  },
+  {
+   "uid": "kugou:01AA6122677B5606C5920D9B7CDBE25D",
+   "source": "kugou",
+   "songid": "01AA6122677B5606C5920D9B7CDBE25D",
+   "title": "死了都要爱",
+   "artist": "吴琳Lin",
+   "album": "死了都要爱",
+   "duration": 257
+  },
+  {
+   "uid": "ytmusic:pNch6AW4B0E",
+   "source": "ytmusic",
+   "songid": "pNch6AW4B0E",
+   "title": "死了都要爱 (治愈女声版)",
+   "artist": "凌奈",
+   "album": "死了都要爱 (治愈女声版)",
+   "duration": 206
+  },
+  {
+   "uid": "kugou:66FEC798D187FFF0968EEE875FC80138",
+   "source": "kugou",
+   "songid": "66FEC798D187FFF0968EEE875FC80138",
+   "title": "死了都要爱 (Live)",
+   "artist": "谭维维",
+   "album": "",
+   "duration": 153
+  },
+  {
+   "uid": "ytmusic:7WM8UllgukE",
+   "source": "ytmusic",
+   "songid": "7WM8UllgukE",
+   "title": "死了都要爱 (律动版)",
+   "artist": "DJ 刀刀",
+   "album": "死了都要爱（DJ刀刀版）",
+   "duration": 241
+  },
+  {
+   "uid": "kugou:9B8166C62CB322AD9AE8FDA97328ACE7",
+   "source": "kugou",
+   "songid": "9B8166C62CB322AD9AE8FDA97328ACE7",
+   "title": "车载dj-劲爆dj舞曲系列之死了都要爱 (DjElectro Rmx 2019)",
+   "artist": "卡普",
+   "album": "车载dj‖老歌‖流行",
+   "duration": 462
+  },
+  {
+   "uid": "ytmusic:Qq9TmKLqKdc",
+   "source": "ytmusic",
+   "songid": "Qq9TmKLqKdc",
+   "title": "死了都要爱 (Live)",
+   "artist": "沙宝亮",
+   "album": "我是歌手第一季 (第九期 Live)",
+   "duration": 261
+  },
+  {
+   "uid": "kugou:660E328E2067BB4335FBF43C4887A299",
+   "source": "kugou",
+   "songid": "660E328E2067BB4335FBF43C4887A299",
+   "title": "死了都要爱",
+   "artist": "北京小飞哥",
+   "album": "死了都要爱",
+   "duration": 269
+  },
+  {
+   "uid": "ytmusic:3egKJJk3YQY",
+   "source": "ytmusic",
+   "songid": "3egKJJk3YQY",
+   "title": "死了都要爱",
+   "artist": "王雅洁",
+   "album": "情留感Vol.5",
+   "duration": 325
+  },
+  {
+   "uid": "kugou:F0997BC21980C5E26AB46B92364AF91E",
+   "source": "kugou",
+   "songid": "F0997BC21980C5E26AB46B92364AF91E",
+   "title": "#王雷 #李小萌 #死了都要爱 不玲离尽致不痛快 宇宙毁灭心还在 #热歌热门分享 #小助手",
+   "artist": "你的音乐",
+   "album": "",
+   "duration": 39
+  },
+  {
+   "uid": "ytmusic:j51avK_Efdk",
+   "source": "ytmusic",
+   "songid": "j51avK_Efdk",
+   "title": "死了都要爱",
+   "artist": "LYLF",
+   "album": "你面前",
+   "duration": 188
+  },
+  {
+   "uid": "ytmusic:s9BwfeI7G00",
+   "source": "ytmusic",
+   "songid": "s9BwfeI7G00",
+   "title": "死了都要爱",
+   "artist": "陈梁媚",
+   "album": "情歌里的你",
+   "duration": 264
+  },
+  {
+   "uid": "ytmusic:pGnexYaSa7o",
+   "source": "ytmusic",
+   "songid": "pGnexYaSa7o",
+   "title": "死了都還要愛",
+   "artist": "石一",
+   "album": "相信才會存在",
+   "duration": 240
+  },
+  {
+   "uid": "ytmusic:p-ehKBc9p9k",
+   "source": "ytmusic",
+   "songid": "p-ehKBc9p9k",
+   "title": "[avex官方] 信樂團 - 死了都要愛 (官方完整版MV)",
+   "artist": "愛貝克思 avex taiwan",
+   "album": "",
+   "duration": 277
+  },
+  {
+   "uid": "ytmusic:-lJvrX7NaoE",
+   "source": "ytmusic",
+   "songid": "-lJvrX7NaoE",
+   "title": "嵐 ⟪死了都不賣⟫｜越買越跌，越跌越買｜改編 信樂團〈死了都要愛〉｜MV #華語流行 #動態歌詞 #抒情",
+   "artist": "Nov 10",
+   "album": ""
+  },
+  {
+   "uid": "ytmusic:HGWD89-V-AA",
+   "source": "ytmusic",
+   "songid": "HGWD89-V-AA",
+   "title": "死了都要爱 - Nova （撕心裂肺）｜ 死了都要愛 不淋漓盡致不痛快",
+   "artist": "声波工厂 Sound Music Channel",
+   "album": "",
+   "duration": 201
+  },
+  {
+   "uid": "ytmusic:a74mz72Z3U0",
+   "source": "ytmusic",
+   "songid": "a74mz72Z3U0",
+   "title": "✿Rainbow彩虹°❤ - 死了都要愛",
+   "artist": "bow Rain (Rainbow)",
+   "album": "",
+   "duration": 247
+  },
+  {
+   "uid": "ytmusic:LYJXXk_Kn00",
+   "source": "ytmusic",
+   "songid": "LYJXXk_Kn00",
+   "title": "G E M鄧紫棋   潘瑋柏《死了都要愛》高音質   動態歌詞版MV",
+   "artist": "Lagu Barat Terbaru - Music home",
+   "album": "",
+   "duration": 193
+  },
+  {
+   "uid": "ytmusic:Vbqb_oT8DLk",
+   "source": "ytmusic",
+   "songid": "Vbqb_oT8DLk",
+   "title": "死了都要爱-Si Le Dou Yao Ai - Translation and Pinyin Lyrics COVER SONG [ FRANKY]",
+   "artist": "Franky Gallaron",
+   "album": "",
+   "duration": 275
+  },
+  {
+   "uid": "ytmusic:KkLpHeqWLvo",
+   "source": "ytmusic",
+   "songid": "KkLpHeqWLvo",
+   "title": "景颜（颜颜）Cover 信乐团：死了都要爱",
+   "artist": "特蕾娅",
+   "album": "",
+   "duration": 219
+  },
+  {
+   "uid": "ytmusic:7d6SgxlljWA",
+   "source": "ytmusic",
+   "songid": "7d6SgxlljWA",
+   "title": "【高音質】鄧紫棋-死了都要愛",
+   "artist": "Peculiar音樂",
+   "album": "",
+   "duration": 210
+  },
+  {
+   "uid": "ytmusic:19YGDCBJdAE",
+   "source": "ytmusic",
+   "songid": "19YGDCBJdAE",
+   "title": "死了都要愛",
+   "artist": "artmindfinds",
+   "album": "",
+   "duration": 275
+  },
+  {
+   "uid": "ytmusic:eS4CMl2IGLI",
+   "source": "ytmusic",
+   "songid": "eS4CMl2IGLI",
+   "title": "Ba Mầy Thiên👻🌙《死了都要爱》(动感版) 石川小町 🥳#Hi版 💗🐼🖤#Bing Chấm Com 🥰💜😹🌙🌙🌙🦖🔥Si Le Dou Yao Ai「03 09 2026」😘",
+   "artist": "thuy tran thi",
+   "album": "",
+   "duration": 432
+  },
+  {
+   "uid": "ytmusic:SkX3MCru6hM",
+   "source": "ytmusic",
+   "songid": "SkX3MCru6hM",
+   "title": "Si Le Dou Yao Ai👻🌙《死了都要爱》(女生版) 高高在这呢 🥳#Hi版 💗🐼🖤#Bing Chấm Com 🥰💜😹🌙🌙🌙🌙🌙🌙🦖🔥Ba Mầy Thiên「03 09 2026」😘",
+   "artist": "thuy tran thi",
+   "album": "",
+   "duration": 264
+  },
+  {
+   "uid": "ytmusic:CWdKWKWAWy4",
+   "source": "ytmusic",
+   "songid": "CWdKWKWAWy4",
+   "title": "G.E.M. 【死了都要‧愛】現場版 HD 鄧紫棋 featuring Tina Guo",
+   "artist": "B612",
+   "album": "",
+   "duration": 240
+  },
+  {
+   "uid": "ytmusic:wPiQu6x6n0M",
+   "source": "ytmusic",
+   "songid": "wPiQu6x6n0M",
+   "title": "信樂團 死了都要愛-鈴聲",
+   "artist": "Koko's 鈴聲小站",
+   "album": "",
+   "duration": 30
+  },
+  {
+   "uid": "ytmusic:x24R_FTfgMM",
+   "source": "ytmusic",
+   "songid": "x24R_FTfgMM",
+   "title": "死了都要愛(嗌) - 信樂團 (G.E.M. version) (thesingingpig cover)",
+   "artist": "chuchu the singing pig",
+   "album": "",
+   "duration": 33
+  },
+  {
+   "uid": "ytmusic:q8dNzmSUtcE",
+   "source": "ytmusic",
+   "songid": "q8dNzmSUtcE",
+   "title": "謝中傑 Alex Chia - 死了都要愛 Official MV - 官方完整版",
+   "artist": "Neway Star Official Channel",
+   "album": "",
+   "duration": 319
+  },
+  {
+   "uid": "ytmusic:MiB6lDo4V8M",
+   "source": "ytmusic",
+   "songid": "MiB6lDo4V8M",
+   "title": "死了都要爱 (Piano Cover)",
+   "artist": "Sharon Teh Xiao Rui",
+   "album": "",
+   "duration": 254
+  },
+  {
+   "uid": "ytmusic:t5bh2CW5XQ0",
+   "source": "ytmusic",
+   "songid": "t5bh2CW5XQ0",
+   "title": "死了都要愛",
+   "artist": "GGentguard",
+   "album": "",
+   "duration": 266
+  },
+  {
+   "uid": "ytmusic:x5lQisnvVjI",
+   "source": "ytmusic",
+   "songid": "x5lQisnvVjI",
+   "title": "G.E.M. 鄧紫棋 / 潘瑋柏 - 死了都要愛",
+   "artist": "SecondFoo Music Channel",
+   "album": "",
+   "duration": 183
+  },
+  {
+   "uid": "ytmusic:A3P8zRazrbQ",
+   "source": "ytmusic",
+   "songid": "A3P8zRazrbQ",
+   "title": "死了都要愛（嘶吼版） mv",
+   "artist": "三民錄音-華語音樂頻道",
+   "album": "",
+   "duration": 228
+  },
+  {
+   "uid": "ytmusic:6dB4DIv16k4",
+   "source": "ytmusic",
+   "songid": "6dB4DIv16k4",
+   "title": "死了都要爱-Si Le Dou Yao Ai - Translation and Pinyin Lyrics",
+   "artist": "Huey Ly",
+   "album": "",
+   "duration": 273
+  }
+ ]
+}

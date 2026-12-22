@@ -10,6 +10,7 @@
 	// overlays open/dismiss $effect with untrack), so the OS/browser Back gesture closes this sheet
 	// through the SINGLE dismiss path — the host $effect cleanup is the only overlays.dismiss caller.
 	import { untrack } from 'svelte';
+	import ModalScrim from '$lib/components/ModalScrim.svelte';
 	import { Check, X } from '@lucide/svelte';
 	import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
@@ -159,7 +160,7 @@
 </script>
 
 {#if open}
-	<button class="scrim" aria-label={t('menu.close')} onclick={onclose}></button>
+	<ModalScrim label={t('menu.close')} onclose={onclose} />
 	<!-- use:dragClose lives on the sheet ROOT only, never on the inputs — a drag inside a text field
 	     is text selection, not a dismiss gesture. -->
 	<div class="menu om-ax" data-astryx-theme="dawn" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose }} use:focusTrap>
@@ -198,7 +199,6 @@
 
 <style>
 	/* Sheet chrome mirrors TrackMenu / VersionPicker — same tokens, same fly, same mobile sizing. */
-	.scrim { position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, 0.45); border: none; }
 	.menu {
 		position: fixed; left: 12px; right: 12px; bottom: 16px; z-index: 81;
 		background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 16px;

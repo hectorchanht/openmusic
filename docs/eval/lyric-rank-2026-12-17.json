@@ -1,0 +1,97 @@
+{
+ "ranAt": "2026-12-17T13:55:35.475Z",
+ "origin": "https://openmusic.lol",
+ "summary": {
+  "cases": 12,
+  "success1": 1,
+  "hits": 12,
+  "mrr": 1
+ },
+ "results": [
+  {
+   "id": "qinghuaci",
+   "query": "天青色等煙雨而我在等你",
+   "originalRank": 1,
+   "top1": "周杰倫 — 青花瓷 [joox]",
+   "pass": true
+  },
+  {
+   "id": "muwen",
+   "query": "如果一手鋸開枯樹木",
+   "originalRank": 1,
+   "top1": "HOCC — 木紋 - Mu Wen [ytmusic]",
+   "pass": true
+  },
+  {
+   "id": "qingtian",
+   "query": "故事的小黃花從出生那年就飄著",
+   "originalRank": 1,
+   "top1": "周杰倫 — 晴天 [joox]",
+   "pass": true
+  },
+  {
+   "id": "pingfan",
+   "query": "我曾經跨過山和大海也穿過人山人海",
+   "originalRank": 1,
+   "top1": "朴树 — 平凡之路 [kugou]",
+   "pass": true
+  },
+  {
+   "id": "weilai",
+   "query": "你是不是像我在太陽下低頭流著汗水",
+   "originalRank": 1,
+   "top1": "张雨生 — 我的未来不是梦 [kugou]",
+   "pass": true
+  },
+  {
+   "id": "houlai",
+   "query": "後來我總算學會了如何去愛",
+   "originalRank": 1,
+   "top1": "刘若英 — 后来 [kugou]",
+   "pass": true
+  },
+  {
+   "id": "haikuo",
+   "query": "原諒我這一生不羈放縱愛自由",
+   "originalRank": 1,
+   "top1": "BEYOND — 海阔天空 [kugou]",
+   "pass": true
+  },
+  {
+   "id": "xihuanni",
+   "query": "喜歡你那雙眼動人笑聲更迷人",
+   "originalRank": 1,
+   "top1": "BEYOND — 喜欢你 [kugou]",
+   "pass": true
+  },
+  {
+   "id": "siledou",
+   "query": "死了都要愛不淋漓盡致不痛快",
+   "originalRank": 1,
+   "top1": "信乐团 — 死了都要爱 [kugou]",
+   "pass": true
+  },
+  {
+   "id": "xiaoniao",
+   "query": "我是一隻小小小小鳥想要飛卻怎麼樣也飛不高",
+   "originalRank": 1,
+   "top1": "赵传 — 我是一只小小鸟 [kugou]",
+   "pass": true
+  },
+  {
+   "id": "shanghaitan",
+   "query": "浪奔浪流萬里滔滔江水永不休",
+   "originalRank": 1,
+   "top1": "叶丽仪 — 上海滩 [kugou]",
+   "pass": true
+  },
+  {
+   "id": "dang",
+   "query": "讓我們紅塵作伴活得瀟瀟灑灑",
+   "originalRank": 1,
+   "top1": "動力火車 — 當 [joox]",
+   "pass": true,
+   "retried": 1
+  }
+ ]
+}

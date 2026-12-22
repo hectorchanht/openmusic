@@ -83,7 +83,8 @@ describe('H batch 5 — sheet + menu action buttons are icon-only', () => {
 		expect(voice).not.toContain("use:tapBounce>{t('voice.done')}</button>");
 	});
 	it('supporter verify is a ShieldCheck glyph (hardcoded EN label kept as aria-label)', () => {
-		expect(supporter).toContain('<ShieldCheck size={18} />');
+		// design-lint T28: the glyph renders through BusyIcon (swaps for the in-place spinner while verifying).
+		expect(supporter).toContain('<BusyIcon icon={ShieldCheck} busy={verifying} size={18} />');
 		expect(supporter).toContain("aria-label={verifying ? 'Verifying…' : 'Verify key'}");
 		expect(supporter).not.toContain("{verifying ? 'Verifying…' : 'Verify key'}\n\t\t\t\t\t</button>");
 	});

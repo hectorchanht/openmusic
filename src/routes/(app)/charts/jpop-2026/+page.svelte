@@ -3,6 +3,7 @@
 	// A static curated list; each row is a stub that resolves through the normal multi-source
 	// search on tap (the charts/top stub pattern), so the pack ships no audio of its own.
 	import PageHeader from '$lib/components/PageHeader.svelte';
+	import VirtualList from '$lib/components/VirtualList.svelte';
 	import SongRow from '$lib/components/SongRow.svelte';
 	import TrackMenu from '$lib/components/TrackMenu.svelte';
 	import YearSelector from '$lib/components/YearSelector.svelte';
@@ -70,8 +71,9 @@
 	async function playAll() {
 		const list = JPOP_2026;
 		if (!list.length) return;
-		const first = await player.playStub(list[0].artist, list[0].title, undefined, 'jpop-2026', { sameList: true });
-		if (first) player.setListQueue(packQueue(list, 0, first), 'jpop-2026');
+		// conv-445: start the first PLAYABLE song (a dead one hands over); the tail stays lazy stubs.
+		const hit = await player.playFirstPlayable(list, undefined, 'jpop-2026', { sameList: true });
+		if (hit) player.setListQueue(packQueue(list.slice(hit.index), 0, hit.track), 'jpop-2026');
 		else if (player.pendingTrack == null) toast.show(t('home.unplayable'));
 	}
 	async function shufflePlay() {
@@ -80,8 +82,9 @@
 		// is already on). quick-261024-sets: the shuffled pack installs unpinned, same as Play.
 		const shuffled = shuffle(JPOP_2026);
 		if (!shuffled.length) return;
-		const first = await player.playStub(shuffled[0].artist, shuffled[0].title, undefined, 'jpop-2026', { sameList: true });
-		if (first) player.setListQueue(packQueue(shuffled, 0, first), 'jpop-2026');
+		// conv-445: start the first PLAYABLE song (a dead one hands over); the tail stays lazy stubs.
+		const hit = await player.playFirstPlayable(shuffled, undefined, 'jpop-2026', { sameList: true });
+		if (hit) player.setListQueue(packQueue(shuffled.slice(hit.index), 0, hit.track), 'jpop-2026');
 		else if (player.pendingTrack == null) toast.show(t('home.unplayable'));
 	}
 	// quick-261023-chartfree: chart packs stay free for everyone (Hector).
@@ -186,7 +189,8 @@
 </header>
 
 <ul class="list">
-	{#each JPOP_2026 as s (s.artist + s.title)}
+	<VirtualList items={JPOP_2026} rowHeight={96} key={(s) => s.artist + s.title}>
+				{#snippet row(s)}
 		<li>
 			<SongRow
 				track={stubTrack(s)}
@@ -196,7 +200,8 @@
 				onrequestmenu={() => openMenu(s)}
 			/>
 		</li>
-	{/each}
+	{/snippet}
+			</VirtualList>
 </ul>
 
 <TrackMenu track={menuTrack} open={menuOpen} loading={menuLoading} onclose={() => (menuOpen = false)} />

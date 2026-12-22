@@ -328,9 +328,9 @@
 			{/if}
 		</div>
 		{#if pipOk}
-			<button class="v-btn" aria-label={t('video.pip')} onclick={goPip}><PictureInPicture2 size={17} /></button>
+			<button class="v-btn" aria-label={t('video.pip')} onclick={goPip /* design-lint: skip T28 — local browser API (requestPictureInPicture), no request; it settles within a frame */}><PictureInPicture2 size={17} /></button>
 		{/if}
-		<button class="v-btn" aria-label={t('video.fullscreen')} onclick={goFullscreen}><Maximize size={17} /></button>
+		<button class="v-btn" aria-label={t('video.fullscreen')} onclick={goFullscreen /* design-lint: skip T28 — local browser API (requestFullscreen toggle), no request; it settles within a frame */}><Maximize size={17} /></button>
 		<button class="v-btn" aria-label={t('nowplaying.closeVideo')} onclick={onclose}><X size={17} /></button>
 	</div>
 </div>

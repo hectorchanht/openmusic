@@ -40,6 +40,7 @@ import {
 } from '$lib/services/buffer-gate';
 import { tryFallback } from '$lib/services/fallback';
 import { onApiPipelineIdle } from '$lib/services/api-base';
+import { actionPipeline } from '$lib/stores/action-pipeline.svelte';
 import { reportDeadUrl } from '$lib/services/resolve-cache-client';
 import { reportDeadDirectUrl } from '$lib/services/direct-url-cache';
 import { reportDeadAudioUrl } from '$lib/services/audio-url-cache';
@@ -62,6 +63,12 @@ import {
 	type PoolMeasure
 } from '$lib/services/never-stop';
 import { shouldAdoptDownloaded } from '$lib/services/download-upgrade';
+import { withProviderSlot } from '$lib/services/traffic/shared';
+import type { Outcome } from '$lib/services/traffic/ledger';
+
+/** openmusic-download-centre: a resolve that found audio is a healthy provider call; one that found
+ *  none is content absence (no health penalty); a throw/abort is recorded as a failure by the slot. */
+const playbackOutcome = (t: Track): Outcome => (t?.audioUrl ? { ok: true } : { ok: false, notFound: true });
 import { dedupeBest, sameSongKey, matchKey, songKey } from '$lib/services/dedupe';
 import { overPrebufferCeiling } from '$lib/services/prebuffer-ceiling';
 // PLAY-TRUTH (Hector 2026-11-30 20:51): the ONE pure derivation of "sound is really coming out".
@@ -110,7 +117,6 @@ import {
 	writeCrowdCover,
 	removeCrowdCover
 } from '$lib/stores/cover-version.svelte';
-import { getTrackChosenCover } from '$lib/services/track-record';
 // quick-260704-3ov: the pure serialize/parse codec was extracted out of this god-object into
 // a colocated, node-tested module (the "runes store thinly wraps a pure helper" precedent).
 import { readLyrics } from '$lib/stores/lyric-pins.svelte';
@@ -390,6 +396,9 @@ class Player {
 	private nsProbeUid: string | null = null;
 	private nsRetrying = false;
 	private nsRetryTimer: ReturnType<typeof setTimeout> | null = null;
+	/** Auto-dismiss for the retrying notice. Held so a re-entry re-arms it: an older timer
+	 *  still running would otherwise dismiss the NEW notice early (it matches on content). */
+	private nsRetryNoticeTimer: ReturnType<typeof setTimeout> | null = null;
 	/**
 	 * ADAPTIVE PRE-BUFFER state (quick-261116-prebuf, Car Mode plan Phase 2, Q7/Q15).
 	 * All PLAIN fields, same discipline as the never-stop state above.
@@ -623,7 +632,9 @@ class Player {
 		// FOREVER, offline included, even after the cover-cache's 14-day TTL lapses.
 		// resolvedCover is now only the optimistic seed / final fallback: a VIEW of the
 		// record's truth, no longer a second truth of its own (brief Phase 3 convergence).
-		return readCoverByUidOrName(cur.uid, cur.artist, cur.title) ?? getTrackChosenCover(cur.artist, cur.title) ?? rc;
+		// conv-450: the record rung now lives INSIDE readCoverByUidOrName — the one song-cover
+		// resolver every row surface reads too — so the hero can never disagree with a row.
+		return readCoverByUidOrName(cur.uid, cur.artist, cur.title) ?? rc;
 	}
 
 	/** quick-261116-dtap: read-only Never-Stop state for the double-tap discovery service
@@ -978,7 +989,12 @@ class Player {
 			}
 			if (!offlineBlob) {
 				// quick-261201-ytfp: deferLyrics — the backfill below fills lyrics off the critical path.
-				resolved = await ensureTrackDetails(target, undefined, undefined, { deferLyrics: true });
+				resolved = await withProviderSlot(
+					target.source,
+					'playback',
+					() => ensureTrackDetails(target, undefined, undefined, { deferLyrics: true }),
+					playbackOutcome
+				); // openmusic-download-centre: playback lane of the one ledger
 				if (gen !== this.playGen) {
 					superseded = true;
 					return;
@@ -2739,7 +2755,9 @@ class Player {
 		try {
 			outcome = await waitForBufferGate(el, {
 				targetSec: SLOW_RESUME_TARGET_SEC,
-				timeoutMs: SLOW_RESUME_TIMEOUT_MS,
+				// quick-261214-badnet: with downloaded songs ready, silence is the sin —
+				// cap the hold at 4s then fall to the downloaded interlude path.
+				timeoutMs: library.downloads.length ? 4000 : SLOW_RESUME_TIMEOUT_MS,
 				isSuperseded: () =>
 					gen !== this.playGen || !this.stallHold || this.current?.uid !== uid
 			});
@@ -2758,7 +2776,7 @@ class Player {
 		// skip → Fallback Interlude / retrying).
 		const cur = this.current;
 		if (outcome !== 'ready' && bufferedAheadSec(el) < 0.5 && cur) {
-			if (++this.holdDeadStreak >= Player.HOLD_DEAD_CAP) {
+			if (++this.holdDeadStreak >= (library.downloads.length ? 1 : Player.HOLD_DEAD_CAP)) {
 				this.holdDeadStreak = 0;
 				logAction('buffer.dead', { uid, outcome });
 				this.audibleSinceSrc = false;
@@ -2946,6 +2964,12 @@ class Player {
 
 	/** slow-cold-start-first-playing: Date.now() of the last driveSrc attach (0 = none). Plain field. */
 	private srcSetAt = 0;
+	/** quick-261214-pipe/seamless: pipeline play job + track-boundary gap measurement. */
+	private pipelineJobId: number | null = null;
+	private pipelineStubIntent = false;
+	private endedAt = 0;
+	/** Uid of the next track whose bytes are local-ready (downloaded/prebuffered) — pipeline UI. */
+	nextReadyUid = $state<string | null>(null);
 	/** slow-cold-start-first-playing: media event types already logged for the current src (one-shot
 	 *  per src so `progress`/`suspend`/`waiting` never flood the log). Plain field. */
 	private mediaLogged = new Set<string>();
@@ -3324,6 +3348,8 @@ class Player {
 			this.syncPlaying();
 			this.syncPlaybackState();
 			logAction('playing', { uid: this.current?.uid, ms: this.srcSetAt ? Date.now() - this.srcSetAt : -1 });
+			if (this.pipelineJobId !== null) actionPipeline.finishPlay(this.pipelineJobId, true);
+			if (this.endedAt) { logAction('seamless.gap', { uid: this.current?.uid, ms: Date.now() - this.endedAt }); this.endedAt = 0; }
 			// `playing` is the event that means audio is ACTUALLY producing output (CR-01).
 			// D-13/D-14: mark the src as having played + disarm the initial-load stall watchdog.
 			// ANALYTICS: exactly one play event per track load — the first real audio output.
@@ -3530,6 +3556,7 @@ class Player {
 		el.addEventListener('loadedmetadata', syncDur);
 		el.addEventListener('durationchange', syncDur);
 		el.addEventListener('ended', () => {
+			this.endedAt = Date.now();
 			logAction('ended', { uid: this.current?.uid });
 			this.syncPlaying(); // PLAYSTATE-ICON: element truth, never a bare `false` (quick-261122-npicon)
 			this.syncPlaybackState();
@@ -3722,11 +3749,12 @@ class Player {
 					}
 					if (!isDeviceUid(uid) && !this.redownloadQueued.has(uid)) {
 						this.redownloadQueued.add(uid);
-						// Dynamic import: download-track imports the player singleton, so a static import
-						// here would close a module cycle. Fire-and-forget + never-throw; `save:false` keeps
-						// the repair silent (no save dialog mid-playback).
-						void import('$lib/services/download-track')
-							.then((m) => m.downloadTrack({ ...track }, { save: false }))
+						// Dynamic import: the downloads store reaches the player singleton through
+						// download-track, so a static import here would close a module cycle.
+						// openmusic-download-centre: the silent repair is a 'bulk' replace job on THE
+						// Download Conductor (background-only — it never saves to disk, never toasts).
+						void import('$lib/stores/downloads.svelte')
+							.then((m) => m.downloads.enqueue({ ...track }, { priority: 'bulk', replace: true }))
 							.catch(() => {});
 					}
 					// The download record is gone, so this re-resolves over the NETWORK — that is the whole
@@ -4319,7 +4347,20 @@ class Player {
 		if (!seedUid) return;
 		const gen = ++this.prefetchArmGen;
 		this.prefetchArmPending = true;
+		// quick-261214-seamless: idle-arm must not wait forever behind downloads/cache
+		// warming — next-track readiness outranks them. Deadline: fire the walk 6s
+		// after arming even if the /api pipeline never drains (governor still caps
+		// concurrency; playback reserve slot protects the current track).
+		const deadline = setTimeout(() => {
+			if (gen !== this.prefetchArmGen || this.current?.uid !== seedUid) return;
+			if (this.prefetchArmedForSrc || this.repeatMode === 'one') return;
+			this.prefetchArmPending = false;
+			this.prefetchArmedForSrc = true;
+			logAction('seamless.prefetch.deadline', { uid: seedUid });
+			void this.prefetchNext();
+		}, 6000);
 		this.prefetchIdleUnsub = onApiPipelineIdle(() => {
+			clearTimeout(deadline);
 			this.prefetchArmPending = false;
 			this.prefetchIdleUnsub = null;
 			if (gen !== this.prefetchArmGen) return; // superseded arm — discard
@@ -4673,6 +4714,7 @@ class Player {
 	}
 
 	private prewarmNextAssets(track: Track) {
+		if (library.downloadUidFor(track)) this.nextReadyUid = track.uid;
 		this.preloadNextCover(track);
 		void this.prebufferNext(track); // bg-lockscreen-stall-noskip: local bytes for the bg src-swap
 	}
@@ -4744,6 +4786,7 @@ class Player {
 			if (sig.aborted) return;
 			if (this.prebufferedBlobUrl) URL.revokeObjectURL(this.prebufferedBlobUrl);
 			this.prebufferedBlobUrl = URL.createObjectURL(blob);
+			this.nextReadyUid = track.uid;
 		} catch {
 			/* abort / CORS / network — uid stays claimed (no re-fetch); play() falls back to the CDN URL */
 		}
@@ -4818,10 +4861,28 @@ class Player {
 		this.error = null;
 
 		let tr: Track | null = null;
-		try {
-			tr = await resolveStub(artist, title);
-		} catch {
-			tr = null; // resolveStub never throws, but stay defensive — never reject.
+		// quick-261214-offline: offline stub tap resolves from local truth only (same as spliceStub).
+		if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+			tr =
+				library.downloads.find((x) => songKey(x.artist, x.title) === key) ??
+				library.liked.find((x) => songKey(x.artist, x.title) === key && library.downloadUidFor(x)) ??
+				null;
+			if (!tr) {
+				this.pendingTrack = null;
+				this.pendingKey = '';
+				this.loading = false;
+				this.error = 'offline.body';
+				return null;
+			}
+		} else {
+			try {
+				const begun = actionPipeline.beginPlay(key, title, artist);
+				this.pipelineJobId = begun.jobId;
+				this.pipelineStubIntent = true;
+				tr = await resolveStub(artist, title, begun.signal);
+			} catch {
+				tr = null; // resolveStub never throws, but stay defensive — never reject.
+			}
 		}
 
 		// Superseded by a newer tap while we were resolving → discard silently. Do NOT touch
@@ -4860,6 +4921,56 @@ class Player {
 	}
 
 	/**
+	 * conv-445 (Hector, Dawn-App-Playbook §F "progressive play"): start a LIST with its FIRST
+	 * PLAYABLE song while the rest stays unresolved. The list starters (album / pack Play +
+	 * Shuffle) used to call playStub(list[0]) and give up with "unplayable" when that one song
+	 * missed — even though song 2 would have played. This walks the list IN ORDER through
+	 * playStub (same optimistic bar, same supersede discipline) until one resolves, and returns
+	 * it with its index so the caller installs `list.slice(index)` as lazy name stubs.
+	 *
+	 * Progressive by construction: only the song being started is ever resolved here. The tail
+	 * is NEVER awaited — a slow (or hanging) resolve for a later item cannot delay the first
+	 * play; the tail resolves one at a time as each entry nears the front (ensureAhead /
+	 * prefetchNext).
+	 *
+	 * Bounded: at most `maxTries` songs are tried (each miss already paid resolveStub's full
+	 * per-source walk), so an all-dead list ends in the caller's unplayable toast, not a long
+	 * silent spin. Superseded (another tap bumped pendingGen between our attempts, or a
+	 * same-song dedupe) → stop and return null without touching the overlay; the newer tap
+	 * owns it. Never throws.
+	 */
+	async playFirstPlayable(
+		list: readonly { artist: string; title: string }[],
+		cover?: string | null,
+		context: QueueContext = null,
+		opts: { sameList?: boolean; maxTries?: number } = {}
+	): Promise<{ track: Track; index: number } | null> {
+		const limit = Math.min(list.length, opts.maxTries ?? Player.FIRST_PLAYABLE_TRIES);
+		for (let i = 0; i < limit; i++) {
+			const s = list[i];
+			// playStub bumps pendingGen SYNCHRONOUSLY (before its first await), so the value read
+			// right after the call is THIS attempt's generation. A later mismatch means another tap
+			// superseded us — even one whose own resolve already finished and cleared the overlay.
+			const attempt = this.playStub(s.artist, s.title, cover, context, { sameList: opts.sameList });
+			const myGen = this.pendingGen;
+			let tr: Track | null = null;
+			try {
+				tr = await attempt;
+			} catch {
+				tr = null; // playStub never throws — defensive, like playStub around resolveStub
+			}
+			if (tr) return { track: tr, index: i };
+			// Only a GENUINE miss for our own generation moves on to the next song: superseded
+			// (gen moved) or deduped (a same-song resolve still shows its overlay) → stop.
+			if (this.pendingGen !== myGen || this.pendingTrack !== null) return null;
+		}
+		return null;
+	}
+
+	/** conv-445: how many list songs playFirstPlayable tries before the caller's unplayable toast. */
+	private static readonly FIRST_PLAYABLE_TRIES = 5;
+
+	/**
 	 * quick-261103-tapsplice (Hector 2026-11-03): playStub's resolve discipline — the same
 	 * optimistic pending bar, same-song double-tap dedupe, same generation supersede — but
 	 * the handoff is `spliceAndPlay`, NOT setQueue + a fresh play. Hector's rule: a song tap
@@ -4887,10 +4998,28 @@ class Player {
 		this.error = null;
 
 		let tr: Track | null = null;
-		try {
-			tr = await resolveStub(artist, title);
-		} catch {
-			tr = null; // resolveStub never throws, but stay defensive — never reject.
+		// quick-261214-offline: offline stub tap resolves from local truth only.
+		if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+			tr =
+				library.downloads.find((x) => songKey(x.artist, x.title) === key) ??
+				library.liked.find((x) => songKey(x.artist, x.title) === key && library.downloadUidFor(x)) ??
+				null;
+			if (!tr) {
+				this.pendingTrack = null;
+				this.pendingKey = '';
+				this.loading = false;
+				this.error = 'offline.body';
+				return null;
+			}
+		} else {
+			try {
+				const begun = actionPipeline.beginPlay(key, title, artist);
+				this.pipelineJobId = begun.jobId;
+				this.pipelineStubIntent = true;
+				tr = await resolveStub(artist, title, begun.signal);
+			} catch {
+				tr = null; // resolveStub never throws, but stay defensive — never reject.
+			}
 		}
 		if (gen !== this.pendingGen) return null; // superseded — the newer tap owns the overlay
 
@@ -4996,6 +5125,12 @@ class Player {
 		opts?: { fresh?: boolean; fromFallback?: boolean; context?: QueueContext; sameList?: boolean; forceGenerated?: boolean }
 	) {
 		logAction('play', { uid: track.uid, source: track.source, fresh: !!opts?.fresh });
+		// quick-261214-pipe PLAY lane: latest intent wins — beginPlay aborts the previous
+		// tap's resolve signal for real; fallback continuations are the SAME intent.
+		if (!opts?.fromFallback && !this.pipelineStubIntent) {
+			this.pipelineJobId = actionPipeline.beginPlay(track.uid || `${track.artist} ${track.title}`, track.title, track.artist).jobId;
+		}
+		this.pipelineStubIntent = false;
 		// quick-261116-nstop: a play of a NON-pool streaming track while a Fallback Interlude
 		// is active supersedes the interlude (the user took over) — exit it silently, no
 		// summary. Pool plays and the revival probe (nsProbeUid, set before its play) are the
@@ -5292,6 +5427,21 @@ class Player {
 				this.postPlayQueue(localTrack, opts);
 				return;
 			}
+			// quick-261214-offline: offline + no local bytes = NO network resolve attempt,
+			// no watchdog wait. Queue the download for reconnect (visible in pipeline,
+			// cancellable) and hand straight to the downloaded-queue offline path.
+			if (
+				typeof navigator !== 'undefined' &&
+				navigator.onLine === false &&
+				!(this.prebufferedUid === track.uid && this.prebufferedBlobUrl)
+			) {
+				logAction('offline.play.queued', { uid: track.uid });
+				void import('$lib/stores/downloads.svelte').then((m) => m.downloads.enqueue(track)).catch(() => {});
+				if (this.pipelineJobId !== null) actionPipeline.finishPlay(this.pipelineJobId, false);
+				this.loading = false;
+				this.handleOffline();
+				return;
+			}
 			// RESOLVE-PHASE WATCHDOG (26-06 / gap-1 BLOCKER, RESOLVE-02). The click-to-play network resolve
 			// used to run with NO signal + NO timeout — a stalled upstream (qijieya/qq flake) sat in
 			// `loading` up to apiFetch's ~25s REQUEST_TIMEOUT_MS with no cross-source fallback and no skip
@@ -5312,6 +5462,11 @@ class Player {
 			preconnectForSource(track.source);
 
 			const ac = new AbortController();
+			const pipeSig = actionPipeline.playSignal();
+			if (pipeSig) {
+				if (pipeSig.aborted) ac.abort();
+				else pipeSig.addEventListener('abort', () => ac.abort(), { once: true });
+			}
 			let timedOut = false;
 			// Kick off the resolve WITH the abort signal (ensureTrackDetails threads it to the adapter →
 			// apiFetch). Attach a swallowing .catch up-front: after the watchdog aborts, the in-flight
@@ -5320,7 +5475,17 @@ class Player {
 			// try/catch below (routed as a failed resolve).
 			// quick-261201-ytfp: deferLyrics — only a playable url may race RESOLVE_WATCHDOG_MS; lyrics
 			// arrive via backfillLyrics (below, on the lrcUnresolved marker) off the critical path.
-			const resolveP = ensureTrackDetails(track, ac.signal, undefined, { deferLyrics: true });
+			// openmusic-download-centre (addendum 3): the play's resolve runs in a PLAYBACK slot of THE
+			// shared provider ledger — never queued (playback outranks downloads), but it counts against
+			// the same per-provider capacity, so downloads yield the reserve slot to it, and its outcome
+			// (incl. a watchdog abort = a slow provider) feeds the same health memory.
+			const resolveP = withProviderSlot(
+				track.source,
+				'playback',
+				() => ensureTrackDetails(track, ac.signal, undefined, { deferLyrics: true }),
+				playbackOutcome,
+				() => ac.signal.aborted && !timedOut // only the watchdog's abort is the provider's fault
+			);
 			resolveP.catch(() => {});
 			let resolveTimer: ReturnType<typeof setTimeout> | undefined;
 			const timeoutP = new Promise<Track>((resolve) => {
@@ -7518,7 +7683,9 @@ class Player {
 		logAction('neverstop.retrying.start', {});
 		this.syncTruth(); // PLAY-TRUTH: nothing is sounding while we wait — ▶ everywhere
 		this.notice = { kind: 'never-stop', msg: 'toast.playbackRetrying' };
-		setTimeout(() => {
+		if (this.nsRetryNoticeTimer) clearTimeout(this.nsRetryNoticeTimer);
+		this.nsRetryNoticeTimer = setTimeout(() => {
+			this.nsRetryNoticeTimer = null;
 			if (this.notice?.kind === 'never-stop' && this.notice.msg === 'toast.playbackRetrying')
 				this.notice = null;
 		}, Player.SKIP_BURST_WINDOW_MS);

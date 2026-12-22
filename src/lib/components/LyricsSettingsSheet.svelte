@@ -25,9 +25,10 @@
      and save() immediately, exactly as the old Settings page did. -->
 <script lang="ts">
 	import { fly } from 'svelte/transition';
-	import { Check, ChevronLeft, ChevronRight, Mic2, Pencil, RefreshCw, Sparkles, X } from '@lucide/svelte';
+	import ModalScrim from '$lib/components/ModalScrim.svelte';
+	import { Check, ChevronLeft, ChevronRight, Mic2, Pencil, RefreshCw, RotateCcw, Sparkles, X } from '@lucide/svelte';
 	import { t } from '$lib/i18n';
-	import { settings, effectiveTarget, type LyricsLang, type SourceLang, type TranslateMode } from '$lib/stores/settings.svelte';
+	import { settings, effectiveTarget, FONT_SCALE_MIN, FONT_SCALE_MAX, type LyricsLang, type SourceLang, type TranslateMode } from '$lib/stores/settings.svelte';
 	import { lyricsTranslation } from '$lib/stores/lyrics-translation.svelte';
 	import { SOURCES } from '$lib/sources/registry';
 	import { names } from '$lib/stores/names.svelte';
@@ -176,6 +177,18 @@
 		candidates = list;
 		loading = false;
 	}
+	// design-lint T28 (conv-558): Retry keeps its place while the re-ask is out — disabled +
+	// spinner in place + bottom bar — instead of vanishing into the first-open wait spinner.
+	let retrying = $state(false);
+	async function retrySource() {
+		if (retrying) return;
+		retrying = true;
+		try {
+			await openSource();
+		} finally {
+			retrying = false;
+		}
+	}
 	function pickCandidate(lrc: string) {
 		if (!track?.uid) return;
 		pinLyrics(track.uid, lrc);
@@ -242,7 +255,7 @@
 </script>
 
 {#if open && track}
-	<button class="scrim" aria-label={t('menu.close')} onclick={onclose}></button>
+	<ModalScrim label={t('menu.close')} onclose={onclose} z={90} />
 	<div
 		class="sheet"
 		role="dialog"
@@ -263,11 +276,11 @@
 		</div>
 
 		{#if level === 'source'}
-			{#if loading && !candidates.length}
+			{#if loading && !candidates.length && !retrying}
 				<div class="wait"><span class="row-spinner motion-always"></span></div>
 			{:else if !candidates.length}
 				<p class="none">{t('menu.lyricsPickerNone')}</p>
-				<MenuActionButton icon={Mic2} onclick={openSource}>{t('menu.lyricsRetry')}</MenuActionButton>
+				<MenuActionButton icon={Mic2} onclick={retrySource} busy={retrying}>{t('menu.lyricsRetry')}</MenuActionButton>
 			{:else}
 				{#each candidates as c (c.source)}
 					{@const current = c.lrc === pinnedLrc}
@@ -290,7 +303,7 @@
 			<MenuActionButton icon={Pencil} onclick={openEditor}>{t('menu.writeOwnLyrics')}</MenuActionButton>
 		{:else}
 			<h3 class="grp">{t('lyricsSettings.source')}</h3>
-			<button class="row" onclick={openSource} use:tapBounce>
+			<button class="row" onclick={openSource /* design-lint: skip T28 — navigation: opens the source level at once, whose list shows its own wait spinner */} use:tapBounce>
 				<span class="row-label">{t('menu.fixLyrics')}</span>
 				<span class="row-value">{hasPin ? t('lyricsSettings.yourVersion') : t('lyricsSettings.autoSource')}</span>
 				<ChevronRight size={16} />
@@ -345,6 +358,14 @@
 				checked={lyricSyncOpen()}
 				onchange={() => setLyricSyncOpen(!lyricSyncOpen())}
 			/>
+			<!-- quick-261201-lyinterlude (Hector 2026-11-23 17:19 CST): the interlude ring's
+			     countdown number — default OFF (ring only), opt-in detail. The ONE flag every
+			     interlude surface reads through InterludeRing. -->
+			<SettingToggle
+				label={t('lyricsSettings.interludeCountdown')}
+				checked={settings.lyricsInterludeCountdown}
+				onchange={() => { settings.lyricsInterludeCountdown = !settings.lyricsInterludeCountdown; settings.save(); }}
+			/>
 			<SettingToggle
 				label={t('settings.embeddedTranslations')}
 				checked={settings.lyricsHideParenLines}
@@ -363,12 +384,30 @@
 				checked={settings.lyricsFurigana}
 				onchange={() => { settings.lyricsFurigana = !settings.lyricsFurigana; settings.save(); }}
 			/>
+			<!-- quick-261201-pou (point-of-use audit batch 1, rows C3/C5): the lyrics DISPLAY
+			     controls that lived in Settings → Appearance (text size inside the NP preview editor,
+			     Nowbar lyric line) now live HERE, beside the lyrics they change — ANTIDOTE BESIDE THE
+			     SNAKE. Same store fields, same save(), no Settings copy left (ONE FUNCTION ONE PATH).
+			     Both apply live. Row C4 (active-line position, settings.lyricsAnchor) is NOT here: the
+			     pane pins the line at 50% since quick-261123-lyricspin, so a slider would be a silent
+			     no-op — it is retired, not moved. -->
+			<div class="rng" data-pou="lyrics-size">
+				<div class="rng-lab"><span>{t('settings.fontSizeLyrics')}</span><span class="rng-val">{settings.fontScaleLyrics}%</span></div>
+				<input type="range" min={FONT_SCALE_MIN} max={FONT_SCALE_MAX} step="5" value={settings.fontScaleLyrics} aria-label={t('settings.fontSizeLyrics')} oninput={(e) => { settings.fontScaleLyrics = Number((e.currentTarget as HTMLInputElement).value); settings.save(); }} />
+			</div>
+			<SettingToggle
+				label={t('settings.nowbarLyrics')}
+				checked={settings.nowbarLyrics}
+				onchange={() => { settings.nowbarLyrics = !settings.nowbarLyrics; settings.save(); }}
+			/>
 
 			<h3 class="grp">{t('lyricsSettings.sync')}</h3>
 			<div class="offset-row">
 				<button type="button" onclick={() => nudge(-0.1)} aria-label={t('lyrics.offsetEarlier')} use:tapBounce>−0.1s</button>
 				<button type="button" class="readout" onclick={resetOffset} aria-label={t('lyrics.offsetReset', { value: formatLyricOffset(offset) })} use:tapBounce>{formatLyricOffset(offset)}</button>
 				<button type="button" onclick={() => nudge(0.1)} aria-label={t('lyrics.offsetLater')} use:tapBounce>+0.1s</button>
+				<!-- quick-261213-offsettitle: explicit one-click reset here too — readout tap alone is undiscoverable. -->
+				<button type="button" class="offset-reset" onclick={resetOffset} aria-label={t('lyrics.offsetResetButton')} use:tapBounce><RotateCcw size={12} aria-hidden="true" />{t('lyrics.offsetResetButton')}</button>
 			</div>
 			<p class="hint">{t('lyricsSettings.perLineHint')}</p>
 		{/if}
@@ -387,7 +426,6 @@
 
 <style>
 	/* Sheet family idiom — see LyricsEditor.svelte / TrackMenu .menu (same tokens). */
-	.scrim { position: fixed; inset: 0; z-index: 90; background: rgb(0 0 0 / 0.45); border: none; cursor: pointer; }
 	.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 91; max-height: 86dvh; overflow-y: auto; background: var(--color-bg); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; box-shadow: var(--ui-sheet-shadow); padding: 10px 14px calc(14px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
 	/* quick-261120-segfix: this sheet is a SCROLLING flex column — its children keep
 	   their geometry and the column scrolls. Without this, flex shrink compressed the
@@ -423,4 +461,9 @@
 	.offset-row button { min-height: 44px; padding: 6px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-surface); color: var(--color-text); cursor: pointer; font-variant-numeric: tabular-nums; }
 	.offset-row .readout { min-width: 84px; font-weight: 600; }
 	.hint { color: var(--color-text-muted); font-size: 0.75rem; line-height: 1.4; margin: 0; }
+	/* quick-261201-pou: the Display group's two sliders (the Appearance page's .lab/.val idiom). */
+	.rng { padding: 4px 2px; }
+	.rng-lab { display: flex; align-items: baseline; justify-content: space-between; font-size: 0.875rem; margin-bottom: 6px; }
+	.rng-val { color: var(--color-primary); font-variant-numeric: tabular-nums; font-size: 0.8125rem; }
+	.rng input[type='range'] { width: 100%; accent-color: var(--color-primary); }
 </style>

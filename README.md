@@ -109,6 +109,13 @@ pnpm check        # strict TypeScript via svelte-check
 pnpm health       # are the music sources still answering?
 ```
 
+Every checkout — including each git worktree — installs from **its own** lockfile:
+`pnpm install --frozen-lockfile` (scripts on; `--ignore-scripts` leaves the git-pinned
+`@dawn-studio/zh-convert` without its built `dist/`). Never symlink or borrow another checkout's
+`node_modules`: every Vitest run starts with a preflight (`scripts/check-deps.mjs`, wired as the
+Vitest `globalSetup`) that stops with `stale node_modules — run: pnpm install --frozen-lockfile`
+when an installed dep differs from `package.json` or `pnpm-lock.yaml`.
+
 <details>
 <summary><b>More commands</b></summary>
 

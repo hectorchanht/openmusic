@@ -5,6 +5,7 @@
 	// Row pattern mirrors the static 2026 pack pages (stubTrack + resolveStub + SongRow).
 	// No rank numbers (quick-261020-norank — Hector: numbering eats title width on every page).
 	import { page } from '$app/state';
+	import VirtualList from '$lib/components/VirtualList.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SoyYearStrip from '$lib/components/SoyYearStrip.svelte';
 	import SongRow from '$lib/components/SongRow.svelte';
@@ -141,16 +142,18 @@
 	// shuffled) whatever the sourcing setting says. Row taps stay unpinned (sets stands).
 	async function playAll() {
 		if (!songs.length) return;
-		const first = await player.playStub(songs[0].artist, songs[0].title, undefined, 'songs-of-year', { sameList: true });
-		if (first) player.setListQueue(packQueue(songs, 0, first), 'songs-of-year');
+		// conv-445: start the first PLAYABLE song (a dead one hands over); the tail stays lazy stubs.
+		const hit = await player.playFirstPlayable(songs, undefined, 'songs-of-year', { sameList: true });
+		if (hit) player.setListQueue(packQueue(songs.slice(hit.index), 0, hit.track), 'songs-of-year');
 		else if (player.pendingTrack == null) toast.show(t('home.unplayable'));
 	}
 	async function shufflePlay() {
 		// Shuffle starts from a shuffled copy; the pack installs unpinned (quick-261024-sets).
 		const shuffled = shuffle(songs);
 		if (!shuffled.length) return;
-		const first = await player.playStub(shuffled[0].artist, shuffled[0].title, undefined, 'songs-of-year', { sameList: true });
-		if (first) player.setListQueue(packQueue(shuffled, 0, first), 'songs-of-year');
+		// conv-445: start the first PLAYABLE song (a dead one hands over); the tail stays lazy stubs.
+		const hit = await player.playFirstPlayable(shuffled, undefined, 'songs-of-year', { sameList: true });
+		if (hit) player.setListQueue(packQueue(shuffled.slice(hit.index), 0, hit.track), 'songs-of-year');
 		else if (player.pendingTrack == null) toast.show(t('home.unplayable'));
 	}
 	// Download all — free for everyone (quick-261020-nogate: Hector cancelled the tip gate).
@@ -262,7 +265,8 @@
 	</header>
 
 	<ul class="list">
-		{#each songs as s (s.artist + s.title)}
+		<VirtualList items={songs} rowHeight={96} key={(s) => s.artist + s.title}>
+				{#snippet row(s)}
 			<li>
 				<SongRow
 					track={stubTrack(s)}
@@ -272,7 +276,8 @@
 					onrequestmenu={() => openMenu(s)}
 				/>
 			</li>
-		{/each}
+		{/snippet}
+			</VirtualList>
 	</ul>
 
 	<TrackMenu track={menuTrack} open={menuOpen} loading={menuLoading} onclose={() => (menuOpen = false)} />

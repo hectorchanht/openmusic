@@ -155,7 +155,7 @@ const SAFE_HEADERS = new Set(['accept', 'accept-language', 'content-language']);
 const SAFE_CT = /^(application\/x-www-form-urlencoded|multipart\/form-data|text\/plain)\b/i;
 
 /** Would a browser send an OPTIONS preflight before this request? (Fetch spec "simple request".)
- * @param {{method?: string, headers?: Record<string,string>}} req */
+ * @param {{url?: string, method?: string, headers?: Record<string,string>}} req */
 export function needsPreflight(req) {
 	const m = (req.method ?? 'GET').toUpperCase();
 	if (!['GET', 'HEAD', 'POST'].includes(m)) return true;
@@ -167,7 +167,8 @@ export function needsPreflight(req) {
 	return false;
 }
 
-/** Does this ACAO value let `origin` read the response? */
+/** Does this ACAO value let `origin` read the response?
+ * @param {string|null|undefined} acao @param {string} [origin] */
 export function acaoAllows(acao, origin = ORIGIN) {
 	if (!acao) return false;
 	const v = acao.trim();
@@ -176,7 +177,7 @@ export function acaoAllows(acao, origin = ORIGIN) {
 
 /**
  * The verdict for one source. Pure — the seam the test pins.
- * @param {{ blocker: Blocker, ok: boolean, acao: string|null, preflight: null|{ok: boolean, acao: string|null} }} r
+ * @param {{ blocker: Blocker, ok: boolean, acao: string|null, preflight: null|{ok: boolean, acao: string|null, status?: number} }} r
  *   ok = the upstream answered 2xx with a body; preflight = the OPTIONS answer when one is needed.
  * @returns {'direct-ok'|'no-cors'|'blocked'|'upstream-down'}
  */
@@ -187,12 +188,14 @@ export function classify(r) {
 	return acaoAllows(r.acao) ? 'direct-ok' : 'no-cors';
 }
 
+/** @param {(number|null)[]} xs @returns {number|null} */
 const median = (xs) => {
-	const s = xs.filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
+	const s = /** @type {number[]} */ (xs.filter((x) => Number.isFinite(x))).sort((a, b) => a - b);
 	return s.length ? s[Math.floor((s.length - 1) / 2)] : null;
 };
 
-/** Time one request; returns { ms, status, acao, bytes } or { error }. */
+/** Time one request; returns { ms, status, acao, bytes } or { error }.
+ * @param {string} url @param {RequestInit} [init] @param {typeof fetch} [fetchImpl] */
 async function timed(url, init = {}, fetchImpl = fetch) {
 	const t0 = performance.now();
 	try {
@@ -200,11 +203,14 @@ async function timed(url, init = {}, fetchImpl = fetch) {
 		const body = init.method === 'OPTIONS' ? '' : await res.text();
 		return { ms: Math.round(performance.now() - t0), status: res.status, acao: res.headers.get('access-control-allow-origin'), bytes: body.length };
 	} catch (e) {
-		return { ms: null, status: 0, acao: null, bytes: 0, error: String(e?.cause?.code ?? e?.name ?? e) };
+		const err = /** @type {any} */ (e);
+		return { ms: null, status: 0, acao: null, bytes: 0, error: String(err?.cause?.code ?? err?.name ?? err) };
 	}
 }
 
-/** Probe one source: n samples each way, plus the preflight when one applies. */
+/** Probe one source: n samples each way, plus the preflight when one applies.
+ * @param {SourceProbe} p
+ * @param {{origin?: string, samples?: number, fetchImpl?: typeof fetch}} [opts] */
 export async function probeSource(p, { origin = ORIGIN, samples = 3, fetchImpl = fetch } = {}) {
 	const first = p.direct(Q[0]);
 	let preflight = null;
@@ -240,13 +246,17 @@ export async function probeSource(p, { origin = ORIGIN, samples = 3, fetchImpl =
 	};
 }
 
-/** The decision a row implies. */
+/** @typedef {Awaited<ReturnType<typeof probeSource>>} ProbeRow */
+
+/** The decision a row implies.
+ * @param {{verdict: string, today: Route}} row */
 export function action(row) {
 	if (row.verdict !== 'direct-ok') return 'stay on proxy';
 	if (row.today === 'direct') return 'already direct';
 	return 'CAN MOVE to browser-direct';
 }
 
+/** @param {Pick<ProbeRow, 'id'|'today'|'blocker'|'verdict'|'acao'|'preflight'|'directMs'|'proxyMs'>[]} rows  the fields the table reads */
 export function toMarkdown(rows) {
 	const out = [
 		'| source | today | ACAO (direct) | preflight | blocker | verdict | direct ms | proxy ms | saving | action |',
@@ -260,6 +270,7 @@ export function toMarkdown(rows) {
 	return out.join('\n');
 }
 
+/** @param {string[]} argv */
 export function parseArgs(argv) {
 	const a = { origin: ORIGIN, samples: 3, json: false };
 	for (let i = 0; i < argv.length; i++) {

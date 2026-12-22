@@ -6,7 +6,7 @@
 	import { cubicOut } from 'svelte/easing';
 	import { goto } from '$app/navigation';
 	import BoostButton from '$lib/components/BoostButton.svelte';
-	import { ChevronDown, MoreVertical, Heart, Clapperboard, Info, SkipBack, SkipForward, Play, Pause, Moon, ListMusic, MicVocal, MessageCircle, Sparkles, VolumeX, Volume1, Volume2, SlidersHorizontal, Gamepad2 } from '@lucide/svelte';
+	import { ChevronDown, MoreVertical, Heart, Clapperboard, Info, SkipBack, SkipForward, Play, Pause, Moon, ListMusic, MicVocal, MessageCircle, Sparkles, VolumeX, Volume1, Volume2, SlidersHorizontal, Gamepad2, BookOpenText } from '@lucide/svelte';
 	import { player, fmtTime } from '$lib/stores/player.svelte';
 	import { sleepTimer } from '$lib/stores/sleepTimer.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
@@ -81,7 +81,10 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	// resolved-cover map, the sheet state, and the two shared overlay openers).
 	import NpUpNext from '$lib/components/NpUpNext.svelte';
 	import NpLyrics from '$lib/components/NpLyrics.svelte';
+	// openmusic-genius-annotations: the lyrics MEANING layer, swapped in place of the synced pane.
+	import NpMeanings from '$lib/components/NpMeanings.svelte';
 	import NpGame from '$lib/components/NpGame.svelte';
+	import { analysisUrls, loadFeatures } from '$lib/services/songbeat-audio-source';
 	import { sheetPinnedByGame } from '$lib/services/songbeat-scroll-lock';
 	import NpRelated from '$lib/components/NpRelated.svelte';
 	// quick-260926-nsz: per-song comments — the 3rd tab on a phone, and the Comments | Related
@@ -96,7 +99,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	// >=1280px, where the column is mounted while sheetState stays 'closed'.
 	import { upNextPaneOpen } from '$lib/services/upnext-scroll';
 
-	type Tab = 'queue' | 'lyrics' | 'comments' | 'related' | 'about' | 'game';
+	type Tab = 'queue' | 'lyrics' | 'genius' | 'comments' | 'related' | 'about' | 'game';
 	// quick-261207-sblink: a request raised before this mount (the `?game=songbeat` deep link) is the
 	// opening tab; otherwise lyrics as before.
 	const openedOn = untrack(() => takePendingNpTab());
@@ -175,6 +178,16 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	// quick-261115-likeid: song-level identity (library.isLikedTrack) — the same song liked
 	// under another resolver must light this heart, and the toast must read the same answer.
 	const currentLiked = $derived(player.current ? library.isLikedTrack(player.current) : false);
+	// quick-261213-dynamic: prefetch Song Beat's music analysis the moment a track loads —
+	// in the background, whatever tab is open — so opening the game is instant instead of
+	// waiting on fetch+decode+analysis. Session-cached per uid; failures retry on game open.
+	let prefetchedUid = '';
+	$effect(() => {
+		const tr = player.current;
+		if (!tr || prefetchedUid === tr.uid) return;
+		prefetchedUid = tr.uid;
+		untrack(() => void loadFeatures(tr.uid, analysisUrls(player.analysisSrc(), tr)));
+	});
 	function toggleCurrentLike() {
 		if (!player.current) return;
 		hapticTick();
@@ -202,6 +215,9 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	let menuOpen = $state(false);
 	// quick-261120-lsheet: the lyrics settings sheet (lyrics tab's sliders button).
 	let lyricsSheetOpen = $state(false);
+	// quick-261213-geniustab (Hector 2026-12-13): Genius is a REAL tab beside Lyrics, not a
+	// toggle hiding inside the lyrics header ("kinda confusing as toggle"). Same tab contract
+	// as every other pane: data-tab, aria-selected, TAB_ORDER, selectTab.
 	function openMenu(t: Track | null) {
 		menuTrack = t;
 		menuOpen = !!t;
@@ -1101,7 +1117,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	// tabindex on the selected tab), Left/Right step (mirrored under RTL), Home/End jump. Selecting on
 	// arrow ("automatic activation") matches a tap: selectTab also opens the sheet from closed.
 	// transport-keys already yields arrows to role="tab", so prev/next never double-fires here.
-	const TAB_ORDER: Tab[] = ['queue', 'lyrics', 'game', 'comments', 'related', 'about'];
+	const TAB_ORDER: Tab[] = ['queue', 'lyrics', 'genius', 'game', 'comments', 'related', 'about'];
 	function tabKey(e: KeyboardEvent) {
 		const list = TAB_ORDER.filter((x) => x !== 'about' || canAbout);
 		const i = list.indexOf(tab);
@@ -1123,6 +1139,13 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 			return; // gesture was a drag on the subnav row — don't switch tabs
 		}
 		tab = next;
+		// quick-261213-geniustab: Genius is a reading pane — on a phone it opens the sheet to
+		// `full` so the cover pins to the top and the annotations get the room.
+		if (next === 'genius' && !split) {
+			sheetState = 'full';
+			sheetDragY = offsetFor('full');
+			return;
+		}
 		// quick-260926-nsz: not at >=1280px. There `closed` is the resting state with every column
 		// fully on screen (see upNextPaneOpen), so a tap on the wide Comments | Related toggle must
 		// switch the column, not move the sheet.
@@ -1547,11 +1570,11 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 			<div class="subnav heads" role="group"
 				onpointerdown={gripDown} onpointermove={gripMove} onpointerup={gripUp} onpointercancel={gripUp}>
 				<button aria-hidden="true" tabindex="-1" title={t('nowplaying.upNext')}><ListMusic size={20} /></button>
-				<span class="head-cell"><button aria-hidden="true" tabindex="-1" title={t('nowplaying.lyrics')}><MicVocal size={20} /></button><button class="lyr-set" aria-label={t('lyricsSettings.title')} title={t('lyricsSettings.title')} onclick={() => (lyricsSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button></span>
+				<span class="head-cell"><button data-tab="lyrics" aria-label={t('nowplaying.lyrics')} title={t('nowplaying.lyrics')} class:active={tab !== 'genius'} aria-pressed={tab !== 'genius'} onclick={() => selectTab('lyrics')} use:tapBounce><MicVocal size={20} /></button><button data-tab="genius" aria-label={t('nowplaying.genius')} title={t('nowplaying.genius')} class:active={tab === 'genius'} aria-pressed={tab === 'genius'} onclick={() => selectTab('genius')} use:tapBounce><BookOpenText size={20} /></button><button class="lyr-set" aria-label={t('lyricsSettings.title')} title={t('lyricsSettings.title')} onclick={() => (lyricsSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button></span>
 				<span class="pair">
 					<!-- quick-261102-s5t: the active column was class-only (visual); aria-pressed exposes it. -->
 					<button data-tab="comments" aria-label={t('nowplaying.comments')} title={t('nowplaying.comments')} class:active={tab === 'comments'} aria-pressed={tab === 'comments'} onclick={() => selectTab('comments')} use:tapBounce><MessageCircle size={20} />{#if commentBadge}<span class="count">{commentBadge}</span>{/if}</button>
-					<button data-tab="related" aria-label={t('nowplaying.related')} title={t('nowplaying.related')} class:active={tab !== 'comments' && tab !== 'about' && tab !== 'game'} aria-pressed={tab !== 'comments' && tab !== 'about' && tab !== 'game'} onclick={() => selectTab('related')} use:tapBounce><Sparkles size={20} /></button>
+					<button data-tab="related" aria-label={t('nowplaying.related')} title={t('nowplaying.related')} class:active={tab !== 'comments' && tab !== 'about' && tab !== 'game' && tab !== 'genius'} aria-pressed={tab !== 'comments' && tab !== 'about' && tab !== 'game' && tab !== 'genius'} onclick={() => selectTab('related')} use:tapBounce><Sparkles size={20} /></button>
 					<button data-tab="game" aria-label={t('nowplaying.game')} title={t('nowplaying.game')} class:active={tab === 'game'} aria-pressed={tab === 'game'} onclick={() => selectTab('game')} use:tapBounce><Gamepad2 size={20} /></button>
 					{#if canAbout}
 						<button data-tab="about" aria-label={t('nowplaying.about')} title={t('nowplaying.about')} class:active={tab === 'about'} aria-pressed={tab === 'about'} onclick={() => selectTab('about')} use:tapBounce><Info size={20} /></button>
@@ -1567,6 +1590,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 				<button aria-hidden="true" tabindex="-1" title={t('nowplaying.upNext')}><ListMusic size={20} /></button>
 				<span class="pair">
 					<button data-tab="lyrics" aria-label={t('nowplaying.lyrics')} title={t('nowplaying.lyrics')} class:active={tab === 'lyrics' || tab === 'queue'} aria-pressed={tab === 'lyrics' || tab === 'queue'} onclick={() => selectTab('lyrics')} use:tapBounce><MicVocal size={20} /></button>
+					<button data-tab="genius" aria-label={t('nowplaying.genius')} title={t('nowplaying.genius')} class:active={tab === 'genius'} aria-pressed={tab === 'genius'} onclick={() => selectTab('genius')} use:tapBounce><BookOpenText size={20} /></button>
 					<button data-tab="game" aria-label={t('nowplaying.game')} title={t('nowplaying.game')} class:active={tab === 'game'} aria-pressed={tab === 'game'} onclick={() => selectTab('game')} use:tapBounce><Gamepad2 size={20} /></button>
 					<button data-tab="comments" aria-label={t('nowplaying.comments')} title={t('nowplaying.comments')} class:active={tab === 'comments'} aria-pressed={tab === 'comments'} onclick={() => selectTab('comments')} use:tapBounce><MessageCircle size={20} />{#if commentBadge}<span class="count">{commentBadge}</span>{/if}</button>
 					<button data-tab="related" aria-label={t('nowplaying.related')} title={t('nowplaying.related')} class:active={tab === 'related'} aria-pressed={tab === 'related'} onclick={() => selectTab('related')} use:tapBounce><Sparkles size={20} /></button>
@@ -1585,6 +1609,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 				onpointerdown={gripDown} onpointermove={gripMove} onpointerup={gripUp} onpointercancel={gripUp}>
 				<button role="tab" id="np-tab-queue" aria-selected={tab === 'queue'} tabindex={tab === 'queue' ? 0 : -1} data-tab="queue" aria-label={t('nowplaying.upNext')} title={t('nowplaying.upNext')} class:active={tab === 'queue'} onclick={() => selectTab('queue')} use:tapBounce><ListMusic size={20} /></button>
 				<button role="tab" id="np-tab-lyrics" aria-selected={tab === 'lyrics'} tabindex={tab === 'lyrics' ? 0 : -1} data-tab="lyrics" aria-label={t('nowplaying.lyrics')} title={t('nowplaying.lyrics')} class:active={tab === 'lyrics'} onclick={() => selectTab('lyrics')} use:tapBounce><MicVocal size={20} /></button>
+				<button role="tab" id="np-tab-genius" aria-selected={tab === 'genius'} tabindex={tab === 'genius' ? 0 : -1} data-tab="genius" aria-label={t('nowplaying.genius')} title={t('nowplaying.genius')} class:active={tab === 'genius'} onclick={() => selectTab('genius')} use:tapBounce><BookOpenText size={20} /></button>
 				<button role="tab" id="np-tab-game" aria-selected={tab === 'game'} tabindex={tab === 'game' ? 0 : -1} data-tab="game" aria-label={t('nowplaying.game')} title={t('nowplaying.game')} class:active={tab === 'game'} onclick={() => selectTab('game')} use:tapBounce><Gamepad2 size={20} /></button>
 				<button role="tab" id="np-tab-comments" aria-selected={tab === 'comments'} tabindex={tab === 'comments' ? 0 : -1} data-tab="comments" aria-label={t('nowplaying.comments')} title={t('nowplaying.comments')} class:active={tab === 'comments'} onclick={() => selectTab('comments')} use:tapBounce><MessageCircle size={20} />{#if commentBadge}<span class="count">{commentBadge}</span>{/if}</button>
 				<button role="tab" id="np-tab-related" aria-selected={tab === 'related'} tabindex={tab === 'related' ? 0 : -1} data-tab="related" aria-label={t('nowplaying.related')} title={t('nowplaying.related')} class:active={tab === 'related'} onclick={() => selectTab('related')} use:tapBounce><Sparkles size={20} /></button>
@@ -1619,6 +1644,9 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 			     settings.lyricsAnchor percent in every sheet state on phone and desktop. -->
 			<NpLyrics {sheetState} />
 		{/snippet}
+		{#snippet geniusPane()}
+			<NpMeanings />
+		{/snippet}
 		{#snippet relatedPane()}
 			<NpRelated {resolvedCovers} onMenu={openMenu} />
 		{/snippet}
@@ -1643,7 +1671,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 			     itself still. -->
 			<div class="cols">
 				<div class="panel">{@render upNextPane()}</div>
-				<div class="panel">{@render lyricsPane()}</div>
+				<div class="panel">{#if tab === 'genius'}{@render geniusPane()}{:else}{@render lyricsPane()}{/if}</div>
 				<!-- quick-260926-nsz: toggling unmounts NpRelated (one searchAll on toggle-back, the
 				     same cost as switching tabs on a phone — accepted). -->
 				<div class="panel">{#if tab === 'comments'}{@render commentsPane()}{:else if tab === 'game'}{@render gamePane()}{:else if tab === 'about' && canAbout}{@render aboutPane()}{:else}{@render relatedPane()}{/if}</div>
@@ -1652,7 +1680,8 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 			<div class="cols two">
 				<div class="panel">{@render upNextPane()}</div>
 				<div class="panel">
-					{#if tab === 'comments'}{@render commentsPane()}
+					{#if tab === 'genius'}{@render geniusPane()}
+					{:else if tab === 'comments'}{@render commentsPane()}
 					{:else if tab === 'related'}{@render relatedPane()}
 					{:else if tab === 'game'}{@render gamePane()}
 					{:else if tab === 'about' && canAbout}{@render aboutPane()}
@@ -1663,6 +1692,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 			<div class="panel" role="tabpanel" aria-labelledby={`np-tab-${tab}`}>
 				{#if tab === 'queue'}{@render upNextPane()}
 				{:else if tab === 'lyrics'}{@render lyricsPane()}
+				{:else if tab === 'genius'}{@render geniusPane()}
 				{:else if tab === 'game'}{@render gamePane()}
 				{:else if tab === 'comments'}{@render commentsPane()}
 				{:else if tab === 'about' && canAbout}{@render aboutPane()}
@@ -1980,6 +2010,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	   heads grid it sits beside the inert lyrics heading, over the lyrics column. */
 	.subnav .head-cell { display: flex; align-items: center; justify-content: center; gap: 2px; }
 	.subnav button.lyr-set { color: var(--color-text-muted); }
+	.subnav button.lyr-set.on { color: var(--color-primary); }
 	.subnav button { position: relative; display: inline-flex; align-items: center; justify-content: center; background: none; border: none; color: var(--color-text-muted); font-size: 0.8125rem; min-height: 44px; padding: 8px 12px; /* quick-261102-t5k: 40 -> 44 */ cursor: pointer; border-bottom: 2px solid transparent; }
 	.subnav button.active { color: var(--color-text); border-bottom-color: var(--color-primary); }
 	.subnav .count { position: absolute; top: 2px; inset-inline-end: 0; line-height: 1.2; padding: 1px 6px; border-radius: 999px; background: var(--color-surface); color: var(--color-text-muted); font-size: 0.6875rem; font-variant-numeric: tabular-nums; }

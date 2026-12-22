@@ -223,3 +223,18 @@ export interface SettledSourceResult {
 export function makeUid(source: SourceId | 'device', songid: string): string {
 	return `${source}:${songid}`;
 }
+
+/**
+ * The inverse of makeUid: the source namespace a COLON-form uid was built with, or null when
+ * the uid carries none (no colon, empty prefix, or not a lowercase id). Used where a persisted
+ * record lost its `source` field — the uid prefix is then the only honest platform label
+ * (canon Dawn-App-Playbook §A: never default a record's platform). Returns the raw prefix
+ * (it may be 'device', which is a uid namespace, not a SourceId).
+ */
+export function sourceFromUid(uid: string | null | undefined): string | null {
+	if (!uid) return null;
+	const sep = uid.indexOf(':');
+	if (sep <= 0) return null;
+	const prefix = uid.slice(0, sep);
+	return /^[a-z0-9]+$/.test(prefix) ? prefix : null;
+}

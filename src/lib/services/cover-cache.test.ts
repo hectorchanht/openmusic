@@ -454,6 +454,11 @@ describe('cover-cache — TTL expiry, LRU cap, legacy grandfathering (quick-2607
 		expect(rec[key]).toEqual({ u: 'https://cdn.example/pure.jpg', t: T0 });
 	});
 
+	// The cap tests do REAL work — thousands of serialize-and-write rounds against the real cap
+	// (~0.5 s idle). That is CPU, not a wait, so it cannot be faked away; under full-run load it
+	// blew the default 5 s budget (openmusic-vitest-load-flaky-timing-2026-12-13). Give it room.
+	const REAL_WORK_TIMEOUT_MS = 30_000;
+
 	// (c) Cap eviction (oldest-write-first): write past the real cap, assert newest survive + oldest gone.
 	it('writing past MAX_ENTRIES evicts oldest-write entries first and keeps the newest', () => {
 		// Pins the REAL cap (2000) and asserts the eviction ORDER (oldest-t evicted, newest-t kept)
@@ -476,7 +481,7 @@ describe('cover-cache — TTL expiry, LRU cap, legacy grandfathering (quick-2607
 		// The record is trimmed at/under the cap.
 		const rec = JSON.parse(store.getItem(CACHE_KEY) as string) as Record<string, unknown>;
 		expect(Object.keys(rec).length).toBeLessThanOrEqual(MAX_ENTRIES);
-	});
+	}, REAL_WORK_TIMEOUT_MS);
 
 	// (c2) Inline sub-cap (quick-261008-audit): `data:` entries are ~10–20 KB each, so they get
 	// their own tight oldest-first cap — the count-based MAX_ENTRIES cannot bound them, and an
@@ -505,7 +510,7 @@ describe('cover-cache — TTL expiry, LRU cap, legacy grandfathering (quick-2607
 			(v) => typeof v === 'object' && v !== null && v.u.startsWith('data:')
 		);
 		expect(inlines.length).toBeLessThanOrEqual(MAX_INLINE_ENTRIES);
-	});
+	}, REAL_WORK_TIMEOUT_MS);
 
 	// (d) Legacy grandfathering: a bare-string value is a valid, TTL-EXEMPT hit even far past TTL.
 	it('a legacy bare-string entry reads as a HIT (grandfathered, never expired)', () => {

@@ -6,6 +6,7 @@
   --color-border: #888888;
   --color-text: #f4f4f6;
   --color-text-muted: #a0a0ad;
+  --color-lyric-active: #ffffff; /* quick-261213-lyrwhite: the sung lyric line is PURE white (Hector: highlight not white enough) */
   --color-primary: #0abab5; /* tiffany-261020: matches DEFAULT_ACCENT; applyTheme() overrides at runtime */
   --color-primary-hover: #09a49f; /* tiffany-261020: darken(DEFAULT_ACCENT, 0.12) */
   --color-on-primary: #0b0b0f; /* quick-261102-rrb: default for tiffany (white is 2.41:1); applyTheme() sets onColor(primary) at runtime */
@@ -28,6 +29,10 @@
      boxes size to it themselves (not via a ::after halo) because accessibility scanners and
      TalkBack read the element box, never a pseudo-element. Pinned by tap-floor.test.ts. */
   --tap-min: 48px;
+  /* design-lint T32 (canon conv-589, Dawn-App-Playbook §E): the ONE logo size token. The header
+     logo renders at height: var(--logo-max) with object-fit: contain — never a per-call size.
+     40px = the fleet floor; fits the 48px top row. Pinned by logo-token.test.ts. */
+  --logo-max: 40px;
   --nowbar-h: 64px;
   --tabbar-h: 56px;
   /* quick-260919-et3 (D-1, D-3): width of the DESKTOP left rail — the same `<nav class="tabbar">`
@@ -87,6 +92,7 @@
   --color-border: #80808a; /* quick-261102-rrb: was #c5c5cf (~1.4:1 vs surface-2); #80808a is 3.32:1 vs #ececf2 (non-text 3:1) */
   --color-text: #1a1a22;
   --color-text-muted: #5a5a66;
+  --color-lyric-active: #000000; /* light theme: the sung line goes pure black, same stand-out */
   --color-danger-text: #c62a47; /* quick-261102-s5t: #ff7a90 is ~2.4:1 on #f7f7fa; this is 7.5:1 */
 }
 
@@ -101,6 +107,7 @@
   --color-border: #6b5a2e;
   --color-text: #f7f0dd;
   --color-text-muted: #b3a684;
+  --color-lyric-active: #ffffff;
 }
 :root[data-theme='sakura'] {
   --color-bg: #120b10;
@@ -109,6 +116,7 @@
   --color-border: #6e4a5a;
   --color-text: #faeef3;
   --color-text-muted: #bd9fab;
+  --color-lyric-active: #ffffff;
 }
 
 * { box-sizing: border-box; }
@@ -570,4 +578,33 @@ button, a, [role="button"] { -webkit-tap-highlight-color: transparent; }
 }
 :root[data-theme='light'] .om-ax {
 	color-scheme: light;
+}
+
+/* design-lint T28 (conv-558, Dawn-App-Playbook §E): primary / full-width buttons run an
+   indeterminate bar along their BOTTOM edge while their request is pending (the in-place spinner
+   is BusyIcon.svelte). Global so every caller shares one recipe: drop
+   `<span class="busy-bar motion-always" aria-hidden="true"></span>` inside a button that is
+   `position: relative; overflow: hidden`, rendered only while busy. `.motion-always` — it means
+   "still working", so it keeps moving under the reduce-motion setting (quick-260809-mvz). */
+.busy-bar {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 2px;
+	overflow: hidden;
+	pointer-events: none;
+}
+.busy-bar::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 40%;
+	background: currentColor;
+	animation: busy-bar-slide 1.1s ease-in-out infinite;
+}
+@keyframes busy-bar-slide {
+	0% { left: -40%; }
+	100% { left: 100%; }
 }

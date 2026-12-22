@@ -250,6 +250,8 @@ export const HOME_SECTIONS = [
 	'chart-songs',
 	'new-releases',
 	'chart-artists',
+	// quick-261214-fans (Hector): Fans chart gets a home shelf entrance like the other charts.
+	'fans-chart',
 	'chart-albums',
 	'yt-trending',
 	'genres',
@@ -261,6 +263,10 @@ export const HOME_SECTIONS = [
 	// quick-261010-soy: the curated "Songs of the Year" shelf (v1: the free Cantopop 2026 pack).
 	// Placed right after the country shelves per Hector 2026-10-10.
 	'songs-of-year',
+	// quick-261214-books-home (Hector): audiobook / radio-drama / storytelling entrances on home.
+	'audiobooks',
+	'radio-drama',
+	'storytelling',
 	'fav-artists',
 	'playlists',
 	'history'
@@ -277,7 +283,7 @@ export type ChartSectionId = (typeof CHART_SECTIONS)[number];
 /**
  * quick-260925-vtg — no longer === HOME_SECTIONS: this is the user's own exported order (personal
  * group radio-first, classic shelves interleaved where the export put them), adopted as the
- * default. It MUST remain a permutation of all 18 HOME_SECTIONS ids (guarded by
+ * default. It MUST remain a permutation of all 22 HOME_SECTIONS ids (guarded by
  * home-layout.test.ts) because resolveSectionOrder returns it verbatim as the fallback.
  * HOME_SECTIONS itself stays the canonical/append order and is unchanged.
  */

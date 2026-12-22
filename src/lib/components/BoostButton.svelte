@@ -12,6 +12,7 @@
 	import { t } from '$lib/i18n';
 	import { OUTCOME_KEY } from '$lib/services/boost-client';
 	import { tapBounce } from '$lib/actions/tapBounce';
+	import BusyIcon from './BusyIcon.svelte';
 
 	let { artist, title, compact = false }: { artist: string; title: string; compact?: boolean } = $props();
 
@@ -52,13 +53,16 @@
 	class:compact
 	class:pulse
 	aria-pressed={mine}
-	aria-busy={busy}
+	aria-busy={busy || undefined}
+	disabled={busy}
 	aria-label={mine ? t('boost.boosted') : t('boost.boost')}
 	title={mine ? t('boost.boosted') : t('boost.boost')}
 	onclick={onTap}
 	use:tapBounce
 >
-	<ChevronsUp size={compact ? 16 : 18} strokeWidth={2.4} />
+	<!-- design-lint T28 (conv-558): while the boost request is out the pill is disabled and its
+	     chevron swaps for the in-place spinner (same size; the live count stays). -->
+	<BusyIcon icon={ChevronsUp} {busy} size={compact ? 16 : 18} strokeWidth={2.4} />
 	<span class="n">{snap ? snap.boosts : '–'}</span>
 </button>
 
@@ -89,7 +93,8 @@
 		color: var(--color-on-primary);
 	}
 	.n { font-variant-numeric: tabular-nums; min-width: 1ch; text-align: end; }
-	.boost[aria-busy='true'] { opacity: 0.7; }
+	/* T28: busy keeps full colour — the spinner, not a fade, says "working". */
+	.boost[aria-busy='true'] { cursor: progress; }
 	.boost.pulse :global(svg) { animation: push 0.7s cubic-bezier(.22, 1, .36, 1); }
 	@keyframes push {
 		0% { transform: translateY(0); }

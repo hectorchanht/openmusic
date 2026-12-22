@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { GET as videoGet } from './+server';
 import { PLAYER_URL, SEARCH_URL } from '$lib/proxy/ytmusic';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
+
+// The resolve rounds back off on real setTimeout between gated retries; run those virtually.
+useAutoAdvancingTimers();
 
 // quick-261024-vid1 — the video byte-proxy: same gated resolve as audio, avc-only pick,
 // per-cap URL cache. Stubs mirror stream.test.ts (fetch routed by URL; Map-backed cache).
