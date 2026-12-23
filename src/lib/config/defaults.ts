@@ -384,7 +384,7 @@ export const UPNEXT_DEFAULTS = {
 // DEFAULT_HOME_TAGS / DEFAULT_HOME_COUNTRIES / DEFAULT_CHART_GENRES / SHELF_DEFAULT /
 // HOME_LAYOUT_VERSION FROM these (one-way), so the two never drift.
 export const HOME_DEFAULTS = {
-	/** quick-260925-vtg: the user's exported order. MUST stay a permutation of all 18
+	/** quick-260925-vtg: the user's exported order. MUST stay a permutation of all 25
 	 *  HOME_SECTIONS ids (home-layout.test.ts) — reorder, never add/remove. */
 	homeSectionOrder: [
 		'radio',
@@ -396,9 +396,19 @@ export const HOME_DEFAULTS = {
 		// the extra-region shelves (us, gb) render as one unbroken HK → USA → UK run. Installs still
 		// on the previous default are moved here once by migrateRegionShelves (homeLayoutVersion 3).
 		'regions',
+		// feat/home-audio-entrances (Hector 2026-12-23): the fans chart + every long-form audio
+		// family sit as one prominent block right after the region run — they were buried at
+		// 9th / 17th–19th and Hector could not find the entrances. Old-default installs move
+		// here once via migrateAudioEntrances (homeLayoutVersion 4); custom orders never reset.
+		'fans-chart', // quick-261214-fans
+		'audiobooks', // quick-261214-books-home
+		'radio-drama',
+		'storytelling',
+		'podcast',
+		'crosstalk',
+		'kids-stories',
 		'new-releases',
 		'chart-artists',
-		'fans-chart', // quick-261214-fans
 		'chart-albums',
 		'yt-trending',
 		'genres',
@@ -408,9 +418,6 @@ export const HOME_DEFAULTS = {
 		'countries',
 		// quick-261010-soy: "Songs of the Year" sits right after the country shelves.
 		'songs-of-year',
-		'audiobooks', // quick-261214-books-home
-		'radio-drama',
-		'storytelling',
 		'fav-artists',
 		'playlists',
 		'history'
@@ -482,8 +489,9 @@ export const HOME_DEFAULTS = {
 	] as ChartGenre[],
 	/** 39-D-40: NOT a preference — the persisted home-layout version that gates the one-time chart
 	 *  migration in settings.load(). Only bump it alongside a new migrateHomeLayout step.
-	 *  quick-261130-hkusauk: 3 = the HK/USA/UK region-shelf default (migrateRegionShelves). */
-	homeLayoutVersion: 3
+	 *  quick-261130-hkusauk: 3 = the HK/USA/UK region-shelf default (migrateRegionShelves).
+	 *  feat/home-audio-entrances: 4 = fans + audio block lifted up (migrateAudioEntrances). */
+	homeLayoutVersion: 4
 } as const;
 
 /** All groups in one place — used to drive the reset-group helpers. */

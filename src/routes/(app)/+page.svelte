@@ -3,7 +3,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { navigating } from '$app/state';
-	import { Search, Settings, RotateCw, ChevronRight, MoreVertical, Car } from '@lucide/svelte';
+	import { Search, Settings, RotateCw, ChevronRight, MoreVertical, Car, Users, BookHeadphones, Drama, ScrollText, Mic, MessagesSquare, Baby, Theater } from '@lucide/svelte';
 	import Logo from '$lib/components/Logo.svelte';
 	import ShelfChevrons from '$lib/components/ShelfChevrons.svelte';
 	import SponsoredStrip from '$lib/components/SponsoredStrip.svelte';
@@ -78,6 +78,18 @@
 	// quick-261214-fans / books-home: Fans chart + long-form entrances.
 	import { fetchFansChart, readCachedFansChart, formatFans, type FansArtist } from '$lib/services/fans-chart';
 	import { BOOK_GENRES, fetchBookShelf, readCachedBookShelf, type BookGenre, type BookShelfSeries } from '$lib/services/books-shelf';
+	import { HOME_ENTRANCES, type HomeEntrance } from '$lib/services/home-entrances';
+	// feat/home-audio-entrances: entrance id → glyph (one icon language, Lucide).
+	const ENTRANCE_ICONS: Record<HomeEntrance['id'], typeof Users> = {
+		'fans-chart': Users,
+		audiobooks: BookHeadphones,
+		'radio-drama': Drama,
+		storytelling: ScrollText,
+		podcast: Mic,
+		crosstalk: MessagesSquare,
+		'kids-stories': Baby,
+		'cantonese-opera': Theater
+	};
 	import { backfillCovers, backfillArtistCovers } from '$lib/services/cover-backfill';
 	import { lazyCover } from '$lib/actions/lazyCover';
 import { pickRowCover } from '$lib/services/row-cover';
@@ -1079,7 +1091,7 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 	let bookShelves = $state<Partial<Record<string, BookShelfSeries[]>>>({});
 	const entranceLoaded = new Set<string>();
 	$effect(() => {
-		for (const id of ['fans-chart', 'audiobooks', 'radio-drama', 'storytelling'] as const) {
+		for (const id of ['fans-chart', ...BOOK_GENRES.map((g) => g.id)] as const) {
 			if (entranceLoaded.has(id) || settings.homeHidden.includes(id)) continue;
 			if ((shelfBudget.per[id] ?? 0) <= 0) continue;
 			entranceLoaded.add(id);
@@ -1270,6 +1282,21 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
      (lyrics / translation / playlists / sync) and dismisses for good. -->
 <DeepGuide />
 
+<!-- feat/home-audio-entrances (Hector 2026-12-23): the always-visible quick-entrance
+     row — fans chart + every long-form audio family + Cantonese opera, one tap to the
+     real destination. It needs no data, so it renders even when a shelf fetch is empty
+     or offline (the shelves below still hide when empty). Fixed-size tiles in a
+     horizontal scroll row: content never stretches a tile (Dawn NO-STRETCH). -->
+<nav class="entrances" aria-label={t('home.audioEntrances')} data-testid="home-entrances">
+	{#each HOME_ENTRANCES as e (e.id)}
+		{@const Icon = ENTRANCE_ICONS[e.id]}
+		<button class="entrance" use:tapBounce onclick={() => goto(e.dest)}>
+			<span class="entrance-icon"><Icon size={22} /></span>
+			<span class="entrance-label">{t(e.label)}</span>
+		</button>
+	{/each}
+</nav>
+
 <section class="section" class:compact={settings.homeDensity === 'list'}>
 	<div class="head">
 		<h2>{t('home.topPicks')}</h2>
@@ -1358,9 +1385,7 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 				{:else if id === 'new-releases'}{@render newReleasesBlock()}
 				{:else if id === 'chart-artists'}{@render chartArtistsBlock()}
 				{:else if id === 'fans-chart'}{@render fansChartBlock()}
-				{:else if id === 'audiobooks'}{@render bookGenreBlock(BOOK_GENRES[0])}
-				{:else if id === 'radio-drama'}{@render bookGenreBlock(BOOK_GENRES[1])}
-				{:else if id === 'storytelling'}{@render bookGenreBlock(BOOK_GENRES[2])}
+				{:else if BOOK_GENRES.some((g) => g.id === id)}{@render bookGenreBlock(BOOK_GENRES.find((g) => g.id === id)!)}
 				{:else if id === 'chart-albums'}{@render chartAlbumsBlock()}
 				{:else if id === 'yt-trending'}{@render ytTrendingBlock()}
 				{:else if id === 'genres'}{@render genresBlock()}
@@ -1976,6 +2001,25 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 		min-height: 48px;
 		display: flex; align-items: center; gap: 8px; cursor: pointer; margin-bottom: 18px;
 		transition: opacity 0.15s ease;
+	}
+	/* feat/home-audio-entrances: fixed tiles, horizontal scroll, label clamps to two
+	   lines — a long locale label can never stretch or overflow the tile/row. */
+	.entrances {
+		display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 14px;
+		scrollbar-width: none; -webkit-overflow-scrolling: touch;
+	}
+	.entrances::-webkit-scrollbar { display: none; }
+	.entrance {
+		flex: 0 0 76px; width: 76px; min-width: 0; min-height: 76px;
+		display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
+		background: var(--color-surface-2); border: 1px solid var(--color-border);
+		border-radius: 16px; padding: 10px 6px; cursor: pointer; color: var(--color-text);
+	}
+	.entrance-icon { display: flex; color: var(--color-accent, var(--color-text)); }
+	.entrance-label {
+		font-size: 0.72rem; line-height: 1.25; text-align: center; max-width: 100%;
+		display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
+		-webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
 	}
 	/* quick-261006-ico: center (was baseline) — the Randomize slot is an icon-only circle now,
 	   and baseline alignment sat it oddly low next to the h2. */

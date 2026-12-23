@@ -264,9 +264,13 @@ export const HOME_SECTIONS = [
 	// Placed right after the country shelves per Hector 2026-10-10.
 	'songs-of-year',
 	// quick-261214-books-home (Hector): audiobook / radio-drama / storytelling entrances on home.
+	// feat/home-audio-entrances (2026-12-23): podcast / crosstalk / kids' stories complete the set.
 	'audiobooks',
 	'radio-drama',
 	'storytelling',
+	'podcast',
+	'crosstalk',
+	'kids-stories',
 	'fav-artists',
 	'playlists',
 	'history'
@@ -283,7 +287,7 @@ export type ChartSectionId = (typeof CHART_SECTIONS)[number];
 /**
  * quick-260925-vtg — no longer === HOME_SECTIONS: this is the user's own exported order (personal
  * group radio-first, classic shelves interleaved where the export put them), adopted as the
- * default. It MUST remain a permutation of all 22 HOME_SECTIONS ids (guarded by
+ * default. It MUST remain a permutation of all 25 HOME_SECTIONS ids (guarded by
  * home-layout.test.ts) because resolveSectionOrder returns it verbatim as the fallback.
  * HOME_SECTIONS itself stays the canonical/append order and is unchanged.
  */
@@ -548,4 +552,65 @@ export function migrateRegionShelves(order: string[], extraRegions: string[]): {
 		order: sameList(order, V2_DEFAULT_SECTION_ORDER) ? [...DEFAULT_SECTION_ORDER] : [...order],
 		extraRegions: sameList(extraRegions, V2_DEFAULT_EXTRA_REGIONS) ? [...HOME_DEFAULTS.homeExtraRegions] : [...extraRegions]
 	};
+}
+
+// ---- One-time audio-entrances default (feat/home-audio-entrances, homeLayoutVersion 4) ----
+
+/**
+ * The home-layout default as it shipped at homeLayoutVersion 3 (quick-261130-hkusauk order +
+ * the quick-261214 fans/books shelves where they were added). Frozen literal — it describes
+ * what v3 installs persisted, which must never move when the live defaults change again.
+ */
+export const V3_DEFAULT_SECTION_ORDER: readonly string[] = [
+	'radio',
+	'downloads',
+	'liked',
+	'chart-songs',
+	'regions',
+	'new-releases',
+	'chart-artists',
+	'fans-chart',
+	'chart-albums',
+	'yt-trending',
+	'genres',
+	'top-hits',
+	'top-artists',
+	'tags',
+	'countries',
+	'songs-of-year',
+	'audiobooks',
+	'radio-drama',
+	'storytelling',
+	'fav-artists',
+	'playlists',
+	'history'
+];
+
+/** The fans + long-form audio section ids whose prominence v4 raises. */
+export const AUDIO_ENTRANCE_SECTIONS: readonly string[] = [
+	'fans-chart',
+	'audiobooks',
+	'radio-drama',
+	'storytelling',
+	'podcast',
+	'crosstalk',
+	'kids-stories'
+];
+
+/**
+ * Hector 2026-12-23: fans chart / audiobooks / dramas / all the audio stuff need real home
+ * entrances. The v4 default lifts the fans + audio block to right after the HK/USA/UK region
+ * run. save() persists the order wholesale, so a persisted order that is exactly an old
+ * default (v3, or v2 with the fans/books ids appended by resolveSectionOrder at render time)
+ * is yesterday's default, not a choice, and moves to the current default. Any other order is
+ * the user's own layout and is returned untouched (a copy) — the new sections still append
+ * via resolveSectionOrder and the entrance row is prominent regardless. Pure + idempotent.
+ */
+export function migrateAudioEntrances(order: string[]): string[] {
+	const stripped = order.filter((id) => !AUDIO_ENTRANCE_SECTIONS.includes(id));
+	const strip = (list: readonly string[]) => list.filter((id) => !AUDIO_ENTRANCE_SECTIONS.includes(id));
+	if (sameList(order, V3_DEFAULT_SECTION_ORDER)) return [...DEFAULT_SECTION_ORDER];
+	if (sameList(stripped, strip(V3_DEFAULT_SECTION_ORDER))) return [...DEFAULT_SECTION_ORDER];
+	if (sameList(stripped, strip(V2_DEFAULT_SECTION_ORDER))) return [...DEFAULT_SECTION_ORDER];
+	return [...order];
 }

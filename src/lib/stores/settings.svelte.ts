@@ -32,7 +32,8 @@ import { isSupporter } from '$lib/config/sponsored';
 // Pure util (no DOM/browser/store imports) — settings stays a LEAF store. Used by
 // applyTheme() to derive --color-primary-hover from the chosen accent (UX-07 root-cause fix).
 import { darken, onColor, focusColor } from '$lib/services/color';
-import { CHART_REGIONS, HOME_LAYOUT_VERSION, clampShelfSize, migrateDensity, migrateHomeLayout, migrateRegionShelves, type ChartRegion, type HomeDensity, type HomeLandingTab, type HomeSectionId } from '$lib/services/home-layout';
+import { CHART_REGIONS, HOME_LAYOUT_VERSION, clampShelfSize, migrateDensity, migrateHomeLayout, migrateRegionShelves,
+	migrateAudioEntrances, type ChartRegion, type HomeDensity, type HomeLandingTab, type HomeSectionId } from '$lib/services/home-layout';
 // quick-261006-mnu: pure catalog + order normalizer for the customizable TrackMenu grid.
 // PURE (imports nothing from stores) — the LEAF invariant holds, same as home-layout above.
 import { MENU_ACTIONS, normalizeMenuOrder, type MenuActionId } from '$lib/services/track-menu-order';
@@ -666,6 +667,13 @@ class Settings {
 					const r = migrateRegionShelves(this.homeSectionOrder, this.homeExtraRegions);
 					this.homeSectionOrder = r.order;
 					this.homeExtraRegions = r.extraRegions;
+					migrated = true;
+				}
+				// feat/home-audio-entrances — v4: fans + long-form audio shelves lifted to a
+				// prominent block. Only an order still equal to an old default moves; a
+				// personalised order is untouched.
+				if (ver < 4) {
+					this.homeSectionOrder = migrateAudioEntrances(this.homeSectionOrder);
 					migrated = true;
 				}
 				this.homeLayoutVersion = HOME_LAYOUT_VERSION;

@@ -80,6 +80,9 @@
 		audiobooks: 'settings.homeSectionAudiobooks',
 		'radio-drama': 'settings.homeSectionRadioDrama',
 		storytelling: 'settings.homeSectionStorytelling',
+		podcast: 'settings.homeSectionPodcast',
+		crosstalk: 'settings.homeSectionCrosstalk',
+		'kids-stories': 'settings.homeSectionKidsStories',
 		'chart-albums': 'settings.homeSectionChartAlbums',
 		'yt-trending': 'settings.homeSectionYtTrending',
 		genres: 'settings.homeSectionGenres',
@@ -245,6 +248,9 @@
 			case 'audiobooks':
 			case 'radio-drama':
 			case 'storytelling':
+			case 'podcast':
+			case 'crosstalk':
+			case 'kids-stories':
 				return t('library.books');
 			case 'tags':
 			case 'countries':

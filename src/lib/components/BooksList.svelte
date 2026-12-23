@@ -13,6 +13,7 @@
 	import VirtualList from '$lib/components/VirtualList.svelte';
 	import { BookHeadphones, Play, ChevronLeft, ChevronDown, X, Bookmark } from '@lucide/svelte';
 	import { searchAll } from '$lib/services/catalog';
+	import { BOOK_GENRES } from '$lib/services/books-shelf';
 	import { groupSeries, sortChapters, seriesKey, seriesQuery, chaptersFrom } from '$lib/services/book-chapters';
 	import { coverGradient } from '$lib/services/cover-gradient';
 	import { hasHttpsScheme } from '$lib/services/url-safety';
@@ -50,11 +51,12 @@
 	// ---- Discover: a few genre seeds, each one search fan-out grouped into series ----
 	// The seeds are SEARCH TERMS in the catalogues' own language (simplified — what the CN
 	// providers index), not UI copy; the chip label is the localised genre name.
-	const GENRES: { q: string; label: TranslationKey }[] = [
-		{ q: '有声书', label: 'books.genreAudiobook' },
-		{ q: '广播剧', label: 'books.genreDrama' },
-		{ q: '评书', label: 'books.genreStorytelling' }
-	];
+	// feat/home-audio-entrances: one genre list for home shelves, entrance row and
+	// these chips — BOOK_GENRES in books-shelf.ts (seeds verified to group into series).
+	const GENRES: { q: string; label: TranslationKey }[] = BOOK_GENRES.map((g) => ({
+		q: g.q,
+		label: g.label
+	}));
 	let genre = $state<string | null>(null);
 	let discoverLoading = $state(false);
 	let discover = $state<{ key: string; name: string; narrator: string; chapters: Track[] }[]>([]);

@@ -5,15 +5,30 @@
 // never raw scattered chapters. Last good shelf persists per genre so it renders
 // stale-but-honest offline. Tap-through lands on /library?tab=books&genre=<q>
 // (the re-entrance: Continue/resume lives there).
+//
+// feat/home-audio-entrances (Hector 2026-12-23, more home entrances for all the
+// audio stuff): the set is completed with Podcast / Crosstalk / Kids' stories —
+// each seed verified live 2026-12-23 to return real grouped series through
+// groupSeries (Kuwo alone: 3 podcast series, a 3-chapter crosstalk collection,
+// a 23-chapter kids' series; Kugou totals 480 each). Cantonese opera is
+// deliberately NOT a book genre: its seed returns 30 tracks but ZERO grouped
+// series (songs, not chapters) — it gets a home entrance tile to /search
+// instead (home-entrances.ts), never an empty shelf.
 import { searchAll } from '$lib/services/catalog';
 import { groupSeries } from '$lib/services/book-chapters';
 import type { TranslationKey } from '$lib/i18n';
 
-export type BookGenreId = 'audiobooks' | 'radio-drama' | 'storytelling';
+export type BookGenreId =
+	| 'audiobooks'
+	| 'radio-drama'
+	| 'storytelling'
+	| 'podcast'
+	| 'crosstalk'
+	| 'kids-stories';
 
 export interface BookGenre {
 	id: BookGenreId;
-	/** Search seed in the catalogues' own language (same seeds as BooksList GENRES). */
+	/** Search seed in the catalogues' own language (BooksList GENRES derives from this). */
 	q: string;
 	label: TranslationKey;
 }
@@ -21,7 +36,10 @@ export interface BookGenre {
 export const BOOK_GENRES: BookGenre[] = [
 	{ id: 'audiobooks', q: '有声书', label: 'books.genreAudiobook' },
 	{ id: 'radio-drama', q: '广播剧', label: 'books.genreDrama' },
-	{ id: 'storytelling', q: '评书', label: 'books.genreStorytelling' }
+	{ id: 'storytelling', q: '评书', label: 'books.genreStorytelling' },
+	{ id: 'podcast', q: '播客', label: 'books.genrePodcast' },
+	{ id: 'crosstalk', q: '相声', label: 'books.genreCrosstalk' },
+	{ id: 'kids-stories', q: '儿童故事', label: 'books.genreKidsStories' }
 ];
 
 export interface BookShelfSeries {

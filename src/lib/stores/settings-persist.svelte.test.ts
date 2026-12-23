@@ -7,7 +7,7 @@
 // its own file with the browser-true harness (the library.svelte.test.ts:10-25 idiom).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HOME_DEFAULTS } from '$lib/config/defaults';
-import { CHART_SECTIONS, CLASSIC_SECTIONS, V2_DEFAULT_SECTION_ORDER } from '$lib/services/home-layout';
+import { CHART_SECTIONS, CLASSIC_SECTIONS, V2_DEFAULT_SECTION_ORDER, V3_DEFAULT_SECTION_ORDER } from '$lib/services/home-layout';
 vi.mock('$app/environment', () => ({ browser: true }));
 
 const memStore = new Map<string, string>();
@@ -483,11 +483,11 @@ describe('settings persistence round-trip — home chart settings (39-D-25)', ()
 	});
 
 	// T-39-36: the version stamp is what stops the one-time layout switch re-running on every load.
-	it('save() writes homeLayoutVersion 3 (quick-261130-hkusauk)', async () => {
+	it('save() writes homeLayoutVersion 4 (feat/home-audio-entrances)', async () => {
 		const settings = await freshSettings();
 		settings.load();
 		settings.save();
-		expect(JSON.parse(localStorage.getItem(KEY) as string).homeLayoutVersion).toBe(3);
+		expect(JSON.parse(localStorage.getItem(KEY) as string).homeLayoutVersion).toBe(4);
 	});
 });
 
@@ -522,7 +522,7 @@ describe('one-time home layout switch (39-D-40 / P39-06)', () => {
 		expect(settings.homeSectionDensity).toEqual({ 'top-hits': 'pile', 'chart-songs': 'pile' });
 		// load() saved: the persisted blob now carries the new layout AND the version marker.
 		const blob = persisted();
-		expect(blob.homeLayoutVersion).toBe(3);
+		expect(blob.homeLayoutVersion).toBe(4);
 		expect(blob.homeSectionOrder).toEqual(order);
 		expect(blob.homeHidden).toEqual([...CLASSIC_SECTIONS]);
 	});
@@ -556,10 +556,10 @@ describe('one-time home layout switch (39-D-40 / P39-06)', () => {
 		expect(reloaded.homeSectionOrder).toEqual(order);
 	});
 
-	it('a blob already at version 3 is untouched and load() does not write', async () => {
+	it('a blob already at version 4 is untouched and load() does not write', async () => {
 		// quick-261116-srchrank: the fixture is current on BOTH one-time migrations — the
 		// sources-defaults marker rides along, or that migration (correctly) writes.
-		const raw = JSON.stringify({ ...OLD_BLOB, homeLayoutVersion: 3, sourcesDefaultsVersion: 1, zhScriptDefaultsVersion: 1 });
+		const raw = JSON.stringify({ ...OLD_BLOB, homeLayoutVersion: 4, sourcesDefaultsVersion: 1, zhScriptDefaultsVersion: 1 });
 		memStore.set(KEY, raw);
 		const settings = await freshSettings();
 		settings.load();
@@ -572,7 +572,7 @@ describe('one-time home layout switch (39-D-40 / P39-06)', () => {
 	it('a non-number homeLayoutVersion is treated as version 1 and migrates', async () => {
 		const settings = await loadWith({ ...OLD_BLOB, homeLayoutVersion: '2' });
 		expect(settings.homeHidden).toEqual([...CLASSIC_SECTIONS]);
-		expect(persisted().homeLayoutVersion).toBe(3);
+		expect(persisted().homeLayoutVersion).toBe(4);
 	});
 
 	it('a fresh install gets the classic-hidden defaults, never migrates and does not save', async () => {
@@ -583,14 +583,14 @@ describe('one-time home layout switch (39-D-40 / P39-06)', () => {
 		expect(localStorage.getItem(KEY)).toBeNull();
 	});
 
-	it('resetHome() yields the new layout and persists version 3', async () => {
+	it('resetHome() yields the new layout and persists version 4', async () => {
 		const settings = await loadWith({ ...OLD_BLOB, homeHidden: ['liked'], homeSectionOrder: ['history', ...OLD_ORDER] });
 		settings.homeHidden = [];
 		settings.resetHome();
 		expect(settings.homeHidden).toEqual([...CLASSIC_SECTIONS]);
 		expect(settings.homeSectionOrder).toEqual(HOME_DEFAULTS.homeSectionOrder);
 		const blob = persisted();
-		expect(blob.homeLayoutVersion).toBe(3);
+		expect(blob.homeLayoutVersion).toBe(4);
 		expect(blob.homeHidden).toEqual([...CLASSIC_SECTIONS]);
 		expect(blob.homeSectionOrder).toEqual(HOME_DEFAULTS.homeSectionOrder);
 	});
@@ -618,12 +618,12 @@ describe('one-time HK / USA / UK region-shelf default (quick-261130-hkusauk)', (
 	}
 	const persisted = () => JSON.parse(localStorage.getItem(KEY) as string);
 
-	it('a v2 install still on the v2 defaults upgrades to the new order + [us, gb] and saves version 3', async () => {
+	it('a v2 install still on the v2 defaults upgrades to the new order + [us, gb] and saves version 4', async () => {
 		const settings = await loadWith(V2_BLOB);
 		expect(settings.homeSectionOrder).toEqual(HOME_DEFAULTS.homeSectionOrder);
 		expect(settings.homeExtraRegions).toEqual(['us', 'gb']);
 		const blob = persisted();
-		expect(blob.homeLayoutVersion).toBe(3);
+		expect(blob.homeLayoutVersion).toBe(4);
 		expect(blob.homeSectionOrder).toEqual(HOME_DEFAULTS.homeSectionOrder);
 		expect(blob.homeExtraRegions).toEqual(['us', 'gb']);
 	});
@@ -955,5 +955,46 @@ describe('settings persistence round-trip — lyricsInterludeCountdown (quick-26
 		settings.resetTranslation();
 		expect(settings.lyricsInterludeCountdown).toBe(false);
 		expect(JSON.parse(localStorage.getItem(KEY) as string).lyricsInterludeCountdown).toBe(false);
+	});
+});
+
+// feat/home-audio-entrances (Hector 2026-12-23): v4 lifts the fans + audio block up for
+// installs still on an old default; a personalised order is never reset.
+describe('one-time audio-entrances default (feat/home-audio-entrances)', () => {
+	beforeEach(() => memStore.clear());
+
+	async function loadWith(blob: Record<string, unknown>) {
+		memStore.set(KEY, JSON.stringify(blob));
+		const settings = await freshSettings();
+		settings.load();
+		return settings;
+	}
+
+	it('a v3 install still on the v3 default upgrades to the v4 order and saves version 4', async () => {
+		const settings = await loadWith({
+			appLang: 'en',
+			homeSectionOrder: [...V3_DEFAULT_SECTION_ORDER],
+			homeHidden: [...CLASSIC_SECTIONS],
+			homeLayoutVersion: 3,
+			sourcesDefaultsVersion: 1,
+			zhScriptDefaultsVersion: 1
+		});
+		expect(settings.homeSectionOrder).toEqual(HOME_DEFAULTS.homeSectionOrder);
+		const blob = JSON.parse(localStorage.getItem(KEY) as string);
+		expect(blob.homeLayoutVersion).toBe(4);
+		expect(blob.homeSectionOrder).toEqual(HOME_DEFAULTS.homeSectionOrder);
+	});
+
+	it('a personalised v3 order is left exactly as it was', async () => {
+		const order = ['history', 'audiobooks', 'liked', 'chart-songs', 'radio'];
+		const settings = await loadWith({
+			appLang: 'en',
+			homeSectionOrder: order,
+			homeHidden: [],
+			homeLayoutVersion: 3,
+			sourcesDefaultsVersion: 1,
+			zhScriptDefaultsVersion: 1
+		});
+		expect(settings.homeSectionOrder).toEqual(order);
 	});
 });
