@@ -29,6 +29,16 @@ function fakeDb() {
 				if (sql.startsWith('SELECT data, updated_at FROM user_sync WHERE')) {
 					return legacy;
 				}
+				if (sql.startsWith('SELECT MAX(updated_at) AS max_at FROM user_sync_keys')) {
+					let max: number | null = null;
+					for (const [k, v] of keyRows) {
+						if (k.startsWith((args[0] as string) + '|')) max = Math.max(max ?? 0, v.updated_at);
+					}
+					return { max_at: max };
+				}
+				if (sql.startsWith('SELECT updated_at FROM user_sync WHERE')) {
+					return legacy ? { updated_at: legacy.updated_at } : null;
+				}
 				return null;
 			},
 			async all() {
@@ -185,6 +195,35 @@ describe('PUT { keys } (incremental)', () => {
 		const body = (await get.json()) as { envelope: { keys: Record<string, unknown> }; updatedAt: number };
 		expect(body.envelope.keys).toEqual({ 'openmusic:history:v1': [7] });
 		expect(body.updatedAt).toBe(5);
+	});
+
+	// sync-p0-gaps: baseUpdatedAt optimistic concurrency — a push computed against a
+	// stale server copy is refused, never blind-applied over a concurrent write.
+	it('409 when baseUpdatedAt is behind the stored copy; nothing is overwritten', async () => {
+		const db = fakeDb();
+		await db._addSession();
+		const p = platform(db);
+		const first = await PUT({ request: req('PUT', { keys: { 'openmusic:history:v1': [1] }, baseUpdatedAt: 0 }), platform: p } as never);
+		expect(first.status).toBe(200);
+		const { updatedAt } = (await first.json()) as { updatedAt: number };
+		// A second device pushes based on the pre-first-write state → conflict.
+		const stale = await PUT({ request: req('PUT', { keys: { 'openmusic:history:v1': [2] }, baseUpdatedAt: 0 }), platform: p } as never);
+		expect(stale.status).toBe(409);
+		const get = await GET({ request: req('GET'), platform: p } as never);
+		const body = (await get.json()) as { envelope: { keys: Record<string, unknown> } };
+		expect(body.envelope.keys['openmusic:history:v1']).toEqual([1]);
+		// Based on the current copy → accepted.
+		const fresh = await PUT({ request: req('PUT', { keys: { 'openmusic:history:v1': [1, 2] }, baseUpdatedAt: updatedAt }), platform: p } as never);
+		expect(fresh.status).toBe(200);
+	});
+
+	it('a PUT with no baseUpdatedAt keeps the legacy unconditional behaviour', async () => {
+		const db = fakeDb();
+		await db._addSession();
+		const p = platform(db);
+		await PUT({ request: req('PUT', { keys: { 'openmusic:history:v1': [1] } }), platform: p } as never);
+		const again = await PUT({ request: req('PUT', { keys: { 'openmusic:history:v1': [2] } }), platform: p } as never);
+		expect(again.status).toBe(200);
 	});
 
 	it('401 without a session', async () => {

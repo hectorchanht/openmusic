@@ -233,7 +233,7 @@ const fr: Dict = {
 	"account.errNetwork": "Impossible de joindre le serveur. Vérifie ta connexion et réessaie.",
 	"account.errNetworkHint": "L'e-mail a peut-être déjà été envoyé — vérifie ta boîte de réception avant d'en redemander un.",
 	"account.syncTitle": "Ce qui se synchronise",
-	"account.syncDesc": "Choisis les données qui te suivent d'un appareil à l'autre. Ce que tu décoches est supprimé de ta copie cloud à la prochaine synchro.",
+	"account.syncDesc": "Choisis les données qui te suivent d'un appareil à l'autre. Décocher un élément arrête seulement sa synchro — tes données restent sur cet appareil et dans la copie cloud.",
 	"account.syncSignedOutNote": "Connecte-toi pour appliquer ces choix — ils sont pour l'instant enregistrés sur cet appareil.",
 	"account.syncSettings": "Réglages",
 	"account.syncSettingsDesc": "Préférences de l'app : langue, apparence, lecture, accueil et plus.",

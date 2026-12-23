@@ -233,7 +233,7 @@ const tr: Dict = {
 	"account.errNetwork": "Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene.",
 	"account.errNetworkHint": "E-posta zaten gönderilmiş olabilir — yenisini istemeden önce gelen kutunu kontrol et.",
 	"account.syncTitle": "Neler eşitlenir",
-	"account.syncDesc": "Hangi verilerin cihazlar arasında seni takip edeceğini seç. İşareti kaldırdıkların bir sonraki eşitlemede bulut kopyandan silinir.",
+	"account.syncDesc": "Hangi verilerin cihazlar arasında seni takip edeceğini seç. İşareti kaldırmak yalnızca eşitlemeyi durdurur — verilerin bu cihazda ve bulut kopyasında kalır.",
 	"account.syncSignedOutNote": "Bu seçimlerin geçerli olması için giriş yap — şimdilik bu cihazda saklanıyor.",
 	"account.syncSettings": "Ayarlar",
 	"account.syncSettingsDesc": "Uygulama tercihleri: dil, görünüm, oynatma, ana sayfa ve daha fazlası.",

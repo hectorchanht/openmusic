@@ -233,7 +233,7 @@ const it: Dict = {
 	"account.errNetwork": "Impossibile raggiungere il server. Controlla la connessione e riprova.",
 	"account.errNetworkHint": "L'e-mail potrebbe essere già stata inviata — controlla la posta prima di richiederne un'altra.",
 	"account.syncTitle": "Cosa si sincronizza",
-	"account.syncDesc": "Scegli quali dati ti seguono tra i dispositivi. Ciò che deselezioni viene rimosso dalla tua copia cloud alla prossima sincronizzazione.",
+	"account.syncDesc": "Scegli quali dati ti seguono tra i dispositivi. Deselezionare un elemento ne ferma solo la sincronizzazione: i tuoi dati restano su questo dispositivo e nella copia cloud.",
 	"account.syncSignedOutNote": "Accedi perché queste scelte abbiano effetto — per ora restano salvate su questo dispositivo.",
 	"account.syncSettings": "Impostazioni",
 	"account.syncSettingsDesc": "Preferenze dell'app: lingua, aspetto, riproduzione, home e altro.",

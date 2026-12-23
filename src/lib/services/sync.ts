@@ -1,15 +1,22 @@
 // Cross-device sync engine (quick-261020-acct) — browser-guarded, never-throw.
 //
 // The server stores ONE backup envelope per user (PUT/GET /api/me/sync); this engine keeps
-// the local copy and the server copy converged:
-//   - any local key differs from the meta's per-key hash → PUSH only those keys (null =
-//     delete a key the client no longer carries); a change here is the newest write by
-//     definition — it just happened. Clean keys never leave the device (quick-261020-incsync).
-//   - local is clean and the server is ahead of our meta → quick-261023-syncmerge: MERGE
+// the local copy and the server copy converged. Every pass GETs first (sync-p0-gaps,
+// 2026-12-23) so a device that changed data offline can never blind-push over a newer
+// cloud copy — the old push-first order lost the other device's concurrent edits:
+//   - local dirty, server NOT ahead of our meta → PUSH only the changed keys (null =
+//     delete a key the client no longer carries), guarded by baseUpdatedAt: if another
+//     device wrote between our GET and PUT the server answers 409 and the pass retries
+//     once through the merge path below. Clean keys never leave the device
+//     (quick-261020-incsync).
+//   - server ahead of our meta (local clean OR dirty) → quick-261023-syncmerge: MERGE
 //     each present family with the local copy (union; tombstones suppress deletes) instead
-//     of replacing, then validate + applyEnvelope + location.reload() (35-D-13: every store
-//     re-runs load() cold; never a live re-hydrate). A family ABSENT from the remote
-//     envelope is delete-wins (the picker's uncheck semantics).
+//     of replacing; when local was dirty too, the merged result is pushed back (only the
+//     keys that differ from the remote) BEFORE validate + applyEnvelope +
+//     location.reload() (35-D-13: every store re-runs load() cold; never a live
+//     re-hydrate). A family ABSENT from the remote envelope is delete-wins for a SELECTED
+//     family; a DESELECTED family is carried through locally untouched (see
+//     keepDeselectedFamilies) — unchecking stops syncing, it never deletes local data.
 //   - server has nothing → PUSH the local envelope as the baseline.
 //   - quick-261023-syncmerge-review: on FIRST sign-in, when both sides hold differing data,
 //     the engine stays parked until the user picks Merge / Keep this device / Use cloud in
@@ -45,6 +52,8 @@ import {
 	SETTINGS_KEY,
 	applyEnvelope,
 	buildEnvelope,
+	cleanPlayerPayload,
+	slimLibraryForSync,
 	storageKeys,
 	validateEnvelope,
 	type BackupEnvelope
@@ -177,15 +186,15 @@ export function readSyncItems(read: (k: string) => string | null): SyncItems {
 
 /**
  * PURE: drop every key the selection excludes from an envelope.
- *  - PUSH side: the cloud copy becomes EXACTLY the selected keys. Unchecking a family
- *    DELETES it from the server on the next push (last-write-wins): the PUT upserts the
- *    whole filtered envelope, so the family is gone for every device — a deliberate,
- *    visible choice, documented here so no one "fixes" it back into a merge.
+ *  - PUSH side: a deselected family simply does not travel. Unchecking STOPS syncing
+ *    that family — it deletes nothing, neither the cloud copy nor any device's local
+ *    copy (sync-p0-gaps, 2026-12-23; the old delete-the-cloud-copy semantics wiped the
+ *    deselecting device's local data on a later pull and could clear another device's
+ *    library outright). diffSyncKeys ignores deselected meta keys so no null tombstone
+ *    is ever pushed for them; re-checking resumes syncing and the union merge reconciles.
  *  - PULL side: filter the server envelope BEFORE validateEnvelope, so a deselected
- *    family is never applied to the local store (the local copy is kept untouched).
- *  NOTE (cross-device): if device A unchecks `library` and pushes, device B (still
- *  checked) pulls an envelope without it. B's apply does not restore it — B converges
- *  to the family-less state; any later local library change on B pushes it back up.
+ *    family is never applied to the local store; keepDeselectedFamilies then carries
+ *    the local copy through the apply-wipe untouched.
  */
 export function filterEnvelopeKeys(env: BackupEnvelope, items: SyncItems): BackupEnvelope {
 	const allowExact = new Set<string>();
@@ -293,25 +302,76 @@ function localEnvelopeHashes(): { keys: Record<string, unknown>; hashes: Record<
  *  what the user checked (filterEnvelopeKeys documents the uncheck-drops-it semantics).
  *  quick-261023-syncmerge: the sync payload strips the device-local downloads/unavailable
  *  (they describe this device's files and never sync). */
+/** The exact storage key each picker family owns (nameTr is a prefix family, handled apart). */
+const FAMILY_KEYS: readonly (readonly [keyof SyncItems, string])[] = [
+	['settings', SETTINGS_KEY],
+	['library', LIBRARY_KEY],
+	['history', HISTORY_KEY],
+	['searchHistory', SEARCH_HISTORY_KEY],
+	['player', PLAYER_KEY]
+];
+
+/** PURE: does the picker selection allow this storage key to travel? */
+export function isKeySelected(key: string, items: SyncItems): boolean {
+	if (key.startsWith(NAME_TR_PREFIX)) return items.nameTr;
+	for (const [family, familyKey] of FAMILY_KEYS) if (key === familyKey) return items[family];
+	return false;
+}
+
 /**
- * quick-261118-xdresume — PURE: keep this device's player state through an apply when the
- * player family is DESELECTED here. applyEnvelope's 35-D-08 wipe clears every exact key the
- * applied envelope lacks, and a deselected family is filtered out of the remote copy before the
- * merge — so without this, turning "Now playing" sync OFF would wipe the local now-playing on
- * every pull, the opposite of the picker's promise. A selected family is untouched (a remote
- * copy WITHOUT a player key stays delete-wins, like every other family).
+ * sync-p0-gaps (2026-12-23) — PURE: keep EVERY deselected family's local copy through an
+ * apply. applyEnvelope's 35-D-08 wipe clears every exact key (and name-tr key) the applied
+ * envelope lacks, and a deselected family is filtered out of the remote copy before the
+ * merge — so without this, turning a family OFF wiped its local data on the next pull (the
+ * player family was exempted in quick-261118-xdresume; the other five were the known bug).
+ * A selected family is untouched: a remote copy WITHOUT it stays delete-wins.
+ * `read`/`allKeys` are the local store's, so name-tr keys enumerate by prefix.
+ */
+export function keepDeselectedFamilies(
+	env: BackupEnvelope,
+	items: SyncItems,
+	read: (k: string) => string | null,
+	allKeys: readonly string[]
+): BackupEnvelope {
+	const carried: Record<string, unknown> = {};
+	for (const [family, familyKey] of FAMILY_KEYS) {
+		if (items[family]) continue;
+		const raw = read(familyKey);
+		if (raw == null) continue;
+		try {
+			carried[familyKey] = JSON.parse(raw);
+		} catch {
+			/* corrupt local blob — nothing worth carrying */
+		}
+	}
+	if (!items.nameTr) {
+		for (const k of allKeys) {
+			if (!k.startsWith(NAME_TR_PREFIX)) continue;
+			const raw = read(k);
+			if (raw == null) continue;
+			try {
+				carried[k] = JSON.parse(raw);
+			} catch {
+				/* corrupt — skip */
+			}
+		}
+	}
+	if (Object.keys(carried).length === 0) return env;
+	return { ...env, keys: { ...env.keys, ...carried } };
+}
+
+/**
+ * quick-261118-xdresume — the player-only predecessor of keepDeselectedFamilies, kept as a
+ * thin wrapper (its tests pin the player semantics; the engine calls the general form).
  */
 export function keepDeselectedPlayer(
 	env: BackupEnvelope,
 	items: SyncItems,
 	localPlayerRaw: string | null
 ): BackupEnvelope {
-	if (items.player || localPlayerRaw == null) return env;
-	try {
-		return { ...env, keys: { ...env.keys, [PLAYER_KEY]: JSON.parse(localPlayerRaw) } };
-	} catch {
-		return env;
-	}
+	return keepDeselectedFamilies(env, { ...items, settings: true, library: true, history: true, searchHistory: true, nameTr: true }, (k) =>
+		k === PLAYER_KEY ? localPlayerRaw : null, []
+	);
 }
 
 /**
@@ -354,28 +414,37 @@ function localEnvelope(): BackupEnvelope {
 	);
 }
 
+/** pushNow outcome: 'conflict' = another device wrote after our base (server 409) — the
+ *  caller retries through the merge path instead of clobbering that write. */
+type PushResult = 'ok' | 'conflict' | 'error';
+
 /**
  * PUSH only the changed keys (quick-261020-incsync); on success the meta's per-key
  * hashes are re-anchored to the server's updatedAt. `changed` maps key → value, or
- * key → null to delete a key the client no longer carries.
+ * key → null to delete a key the client no longer carries. `baseUpdatedAt` (sync-p0-gaps)
+ * is the server updatedAt this push was computed against; the server refuses with 409
+ * when its copy has moved past it. Omit it only for a deliberate force-push (the
+ * first-sync "Keep this device" choice).
  */
 async function pushNow(
 	hooks: SyncHooks,
 	changed: Record<string, unknown>,
 	hashes: Record<string, string>,
-	keepalive = false
-): Promise<boolean> {
+	keepalive = false,
+	baseUpdatedAt?: number
+): Promise<PushResult> {
 	hooks.setStatus('syncing');
 	try {
 		const res = await hooks.request('/api/me/sync', {
 			method: 'PUT',
 			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ keys: changed }),
+			body: JSON.stringify(baseUpdatedAt === undefined ? { keys: changed } : { keys: changed, baseUpdatedAt }),
 			keepalive
 		});
+		if (res.status === 409) return 'conflict';
 		if (!res.ok) {
 			hooks.setStatus('error');
-			return false;
+			return 'error';
 		}
 		const body = (await res.json().catch(() => null)) as { updatedAt?: number } | null;
 		const meta = readSyncMeta(localStorage) ?? { updatedAt: 0, hashes: {} };
@@ -387,28 +456,36 @@ async function pushNow(
 		writeSyncMeta(localStorage, meta);
 		hooks.setStatus('synced');
 		hooks.setLastSyncedAt(Date.now());
-		return true;
+		return 'ok';
 	} catch {
 		hooks.setStatus('error');
-		return false;
+		return 'error';
 	}
 }
 
 /**
  * Diff the filtered envelope against the meta's per-key hashes. Returns null when
- * nothing changed (zero network), else the partial key set to push (null = delete).
+ * nothing changed, else the partial key set to push (null = delete a selected key the
+ * client no longer carries). A DESELECTED family's meta key is ignored (sync-p0-gaps):
+ * unchecking stops syncing, it never pushes a null tombstone that would delete the
+ * cloud copy. `items` defaults to all-on, preserving the pre-picker call shape.
  */
 export function diffSyncKeys(
 	keys: Record<string, unknown>,
 	hashes: Record<string, string>,
-	meta: SyncMeta
+	meta: SyncMeta,
+	items: SyncItems = { ...SYNC_DEFAULTS.items }
 ): Record<string, unknown> | null {
 	const changed: Record<string, unknown> = {};
 	for (const [k, h] of Object.entries(hashes)) {
 		if (meta.hashes[k] !== h) changed[k] = keys[k];
 	}
 	for (const k of Object.keys(meta.hashes)) {
-		if (!(k in hashes)) changed[k] = null;
+		// Tombstone a vanished SELECTED key (cleared data) and any unknown meta key (a
+		// leftover from an older client — cleaning it out of the cloud is correct). Only a
+		// known DESELECTED family is spared: unchecking must delete nothing.
+		const knownFamily = k.startsWith(NAME_TR_PREFIX) || FAMILY_KEYS.some(([, fk]) => fk === k);
+		if (!(k in hashes) && (!knownFamily || isKeySelected(k, items))) changed[k] = null;
 	}
 	return Object.keys(changed).length > 0 ? changed : null;
 }
@@ -571,13 +648,15 @@ export async function resolveFirstSync(
 		hooks.setStatus('syncing');
 		await ensureFoldReady(); // quick-261102-sdm: the merge folds + persists favourite keys
 		// quick-261118-xdresume: the full local player blob rides along (an LWW keep-local never
-		// truncates this device's queue), and a deselected player family is carried through.
-		const merged = keepDeselectedPlayer(
+		// truncates this device's queue); sync-p0-gaps: EVERY deselected family is carried
+		// through locally, not just the player.
+		const merged = keepDeselectedFamilies(
 			choice === 'merge'
 				? mergeEnvelopes(localEnvelope(), remoteEnv, localRead(LIBRARY_KEY), localRead(PLAYER_KEY))
 				: remoteEnv,
 			localItems(),
-			localRead(PLAYER_KEY)
+			localRead,
+			storageKeys(localStorage)
 		);
 		let applied: ReturnType<typeof applyEnvelope>;
 		try {
@@ -606,110 +685,166 @@ export async function resolveFirstSync(
 
 /**
  * One convergence pass (see the header for the decision table). Never throws; failures land
- * on the 'error' status and the next tick (or "Sync now") retries.
+ * on the 'error' status and the next tick (or "Sync now") retries. A 409 conflict (another
+ * device wrote between our GET and PUT) retries the whole pass ONCE through the merge path.
  */
 export async function syncOnce(hooks: SyncHooks): Promise<void> {
 	if (!browser || !hooks.isSignedIn()) return;
 	// quick-261023-syncmerge-review: parked until the user resolves the first-sync review.
 	if (isReviewPending()) return;
+	for (let attempt = 0; attempt < 2; attempt++) {
+		const outcome = await syncOncePass(hooks);
+		if (outcome !== 'conflict') return;
+	}
+	hooks.setStatus('error');
+}
+
+/** One GET-first convergence attempt. 'conflict' asks syncOnce for one merge retry. */
+async function syncOncePass(hooks: SyncHooks): Promise<'done' | 'conflict'> {
+	const items = localItems();
 	const { keys, hashes } = localEnvelopeHashes();
 	const meta = readSyncMeta(localStorage) ?? { updatedAt: 0, hashes: {} };
+	// quick-261020-incsync: only the keys that changed since the meta ever push.
+	const changed = diffSyncKeys(keys, hashes, meta, items);
 
-	// quick-261020-incsync: push ONLY the keys that changed (null when clean = zero
-	// network). A changed key here is the newest write by definition — it just happened.
-	const changed = diffSyncKeys(keys, hashes, meta);
-	if (changed) {
-		await pushNow(hooks, changed, hashes);
-		return;
-	}
-
-	// Local is clean → ask the server whether another device is ahead.
+	// sync-p0-gaps: GET FIRST, even when local is dirty. The old push-first order let a
+	// device that edited offline blind-push its whole library/history blob over a newer
+	// cloud copy, silently losing the other device's concurrent edits. Knowing whether
+	// the server is ahead decides push vs merge-before-push.
 	let body: { envelope: unknown; updatedAt: number | null } | null = null;
 	try {
 		const res = await hooks.request('/api/me/sync');
 		if (!res.ok) {
 			hooks.setStatus('error');
-			return;
+			return 'done';
 		}
 		body = (await res.json().catch(() => null)) as { envelope: unknown; updatedAt: number | null } | null;
 	} catch {
 		hooks.setStatus('error');
-		return;
+		return 'done';
 	}
 	if (!body) {
 		hooks.setStatus('error');
-		return;
+		return 'done';
 	}
 	if (body.envelope == null) {
-		// Signed in but the server has never seen this account → baseline push of every key.
-		await pushNow(hooks, keys, hashes);
-		return;
+		// Signed in but the server has never seen this account → baseline push of every key,
+		// based at 0 so a racing first push from another device conflicts into the merge path
+		// instead of being overwritten.
+		if (Object.keys(keys).length === 0) {
+			hooks.setStatus('synced');
+			hooks.setLastSyncedAt(Date.now());
+			return 'done';
+		}
+		const pushed = await pushNow(hooks, keys, hashes, false, 0);
+		return pushed === 'conflict' ? 'conflict' : 'done';
 	}
 	const serverAt = body.updatedAt ?? 0;
-	if (serverAt > meta.updatedAt) {
-		// Another device is ahead. Validate through the ONE validator before any byte of it
-		// reaches localStorage (the server validates too — defence in depth, not trust).
-		// quick-261020-sync: the server envelope is filtered to the local picker selection
-		// FIRST — a deselected family is never applied to the local store.
-		const verdict = validateEnvelope(JSON.stringify(filterEnvelopeKeys(body.envelope as BackupEnvelope, localItems())));
-		if (!verdict.ok) {
-			hooks.setStatus('error');
-			return;
-		}
-		hooks.setStatus('syncing');
-		// quick-261023-syncmerge: MERGE, not replace. Each family present in the remote
-		// envelope unions with the local copy (tombstones suppress deletes); a family
-		// ABSENT from the remote envelope is delete-wins — mergeEnvelopes omits it, so
-		// applyEnvelope clears it locally (the picker's uncheck-deletes-family semantics).
-		// The merge reads the FULL local library blob (localRead, not the slimmed push
-		// envelope) so the device-local downloads/unavailable survive the round trip.
-		await ensureFoldReady(); // quick-261102-sdm: the merge folds + persists favourite keys
-		// quick-261118-xdresume: the player key merges LWW by updatedAt (merge-logic
-		// mergePlayerLww) against the FULL local blob; a deselected family is carried through.
-		const localPlayerRaw = localRead(PLAYER_KEY);
-		const merged = keepDeselectedPlayer(
-			mergeEnvelopes(localEnvelope(), verdict.envelope, localRead(LIBRARY_KEY), localPlayerRaw),
-			localItems(),
-			localPlayerRaw
-		);
-		// quick-261118-xdresume: IDLE-ONLY application. A different now-playing state must never
-		// reload the page under a playing user — defer the WHOLE pass (no apply, no meta anchor,
-		// no reload). The meta stays behind the server, so the next tick (or the next load)
-		// re-detects the server-ahead state and applies it once playback has stopped.
-		if (shouldDeferPull(merged, localPlayerRaw, hooks.isPlaying)) {
+	if (serverAt <= meta.updatedAt) {
+		// Server is not ahead: a plain incremental push of the local changes, based at the
+		// meta so a write landing between our GET and PUT conflicts instead of clobbering.
+		if (!changed) {
 			hooks.setStatus('synced');
-			return;
+			hooks.setLastSyncedAt(Date.now());
+			return 'done';
 		}
-		let applied: ReturnType<typeof applyEnvelope>;
-		try {
-			applied = applyEnvelope(merged, localStorage, sessionStorage);
-		} catch {
-			hooks.setStatus('error');
-			return;
-		}
-		if (applied !== 'ok') {
-			hooks.setStatus('error');
-			return;
-		}
-		// Anchor the meta to the PULLED state BEFORE the reload, or the post-reload tick
-		// would see server > meta and apply the same envelope forever.
-		writeSyncMeta(localStorage, { updatedAt: serverAt, hashes: localEnvelopeHashes().hashes });
-		hooks.setLastSyncedAt(Date.now());
-		hooks.setStatus('synced');
-		// 35-D-13: a FULL reload so every store re-runs load() on a cold path.
-		location.reload();
-		return;
+		const pushed = await pushNow(hooks, changed, hashes, false, meta.updatedAt);
+		return pushed === 'conflict' ? 'conflict' : 'done';
 	}
-	hooks.setStatus('synced');
+
+	// Another device is ahead. Validate through the ONE validator before any byte of it
+	// reaches localStorage (the server validates too — defence in depth, not trust).
+	// quick-261020-sync: the server envelope is filtered to the local picker selection
+	// FIRST — a deselected family is never applied to the local store.
+	const verdict = validateEnvelope(JSON.stringify(filterEnvelopeKeys(body.envelope as BackupEnvelope, items)));
+	if (!verdict.ok) {
+		hooks.setStatus('error');
+		return 'done';
+	}
+	hooks.setStatus('syncing');
+	// quick-261023-syncmerge: MERGE, not replace. Each family present in the remote
+	// envelope unions with the local copy (tombstones suppress deletes); a SELECTED family
+	// ABSENT from the remote envelope is delete-wins — mergeEnvelopes omits it, so
+	// applyEnvelope clears it locally. A DESELECTED family is carried through untouched
+	// (keepDeselectedFamilies, sync-p0-gaps). The merge reads the FULL local library blob
+	// (localRead, not the slimmed push envelope) so the device-local downloads/unavailable
+	// survive the round trip.
+	await ensureFoldReady(); // quick-261102-sdm: the merge folds + persists favourite keys
+	// quick-261118-xdresume: the player key merges LWW by updatedAt (merge-logic
+	// mergePlayerLww) against the FULL local blob.
+	const localPlayerRaw = localRead(PLAYER_KEY);
+	const merged = keepDeselectedFamilies(
+		mergeEnvelopes(localEnvelope(), verdict.envelope, localRead(LIBRARY_KEY), localPlayerRaw),
+		items,
+		localRead,
+		storageKeys(localStorage)
+	);
+	// quick-261118-xdresume: IDLE-ONLY application. A different now-playing state must never
+	// reload the page under a playing user — defer the WHOLE pass (no push, no apply, no meta
+	// anchor, no reload; pushing local state now would clobber the remote we just read). The
+	// meta stays behind the server, so the next tick (or the next load) re-detects the
+	// server-ahead state and applies it once playback has stopped.
+	if (shouldDeferPull(merged, localPlayerRaw, hooks.isPlaying)) {
+		hooks.setStatus('synced');
+		return 'done';
+	}
+	// sync-p0-gaps: local was dirty TOO — push the merged result back (only the selected
+	// keys that differ from the remote copy) before applying it here, so this device's
+	// offline edits reach the cloud merged WITH the other device's, never over them.
+	let anchoredAt = serverAt;
+	if (changed) {
+		// The merged envelope is built for LOCAL apply (full library incl. device-local
+		// downloads, full player queue) — slim it exactly like buildEnvelope does before
+		// anything travels: downloads/unavailable never sync, the player payload is cleaned.
+		const mergedKeys = filterEnvelopeKeys(merged, items).keys as Record<string, unknown>;
+		if (mergedKeys[LIBRARY_KEY] !== undefined) {
+			mergedKeys[LIBRARY_KEY] = slimLibraryForSync(mergedKeys[LIBRARY_KEY], true);
+		}
+		if (mergedKeys[PLAYER_KEY] !== undefined) {
+			const cleaned = cleanPlayerPayload(mergedKeys[PLAYER_KEY]);
+			if (cleaned === null) delete mergedKeys[PLAYER_KEY];
+			else mergedKeys[PLAYER_KEY] = cleaned;
+		}
+		const remoteKeys = verdict.envelope.keys as Record<string, unknown>;
+		const mergedHashes = hashEachKey(mergedKeys);
+		const pushDiff = diffSyncKeys(mergedKeys, mergedHashes, { updatedAt: serverAt, hashes: hashEachKey(remoteKeys) }, items);
+		if (pushDiff) {
+			const pushed = await pushNow(hooks, pushDiff, mergedHashes, false, serverAt);
+			if (pushed === 'conflict') return 'conflict';
+			if (pushed === 'error') return 'done'; // local dirty state intact; next tick retries
+			anchoredAt = readSyncMeta(localStorage)?.updatedAt ?? serverAt;
+		}
+	}
+	let applied: ReturnType<typeof applyEnvelope>;
+	try {
+		applied = applyEnvelope(merged, localStorage, sessionStorage);
+	} catch {
+		hooks.setStatus('error');
+		return 'done';
+	}
+	if (applied !== 'ok') {
+		hooks.setStatus('error');
+		return 'done';
+	}
+	// Anchor the meta to the converged state BEFORE the reload, or the post-reload tick
+	// would see server > meta and apply the same envelope forever.
+	writeSyncMeta(localStorage, { updatedAt: anchoredAt, hashes: localEnvelopeHashes().hashes });
 	hooks.setLastSyncedAt(Date.now());
+	hooks.setStatus('synced');
+	// 35-D-13: a FULL reload so every store re-runs load() on a cold path.
+	location.reload();
+	return 'done';
 }
 
 /**
  * Start the background engine: an immediate pass, then every SYNC_INTERVAL_MS, on
  * visibilitychange (hidden pushes dirty state promptly — mobile beforeunload is
- * unreliable; visible re-checks for a server-ahead pull), and a keepalive push on
- * beforeunload when the local state is dirty (so closing the tab cannot strand a change
- * the interval had not reached yet).
+ * unreliable; visible re-checks for a server-ahead pull), on `online` / window focus /
+ * pageshow (sync-p0-gaps: reconnecting or returning to the app converges NOW, not at the
+ * next 5-minute tick), and a keepalive push on beforeunload when the local state is
+ * dirty (so closing the tab cannot strand a change the interval had not reached yet;
+ * that last-resort push carries no baseUpdatedAt — the page is going away and cannot
+ * merge, and the visibility-hidden tick before it already ran the full merge path).
  * Returns the engine handle; stop() removes every listener and the timer.
  */
 export function startSyncEngine(hooks: SyncHooks): { stop: () => void; syncNow: () => Promise<void> } {
@@ -734,6 +869,9 @@ export function startSyncEngine(hooks: SyncHooks): { stop: () => void; syncNow: 
 		// so backgrounding is the reliable moment to push dirty state promptly.
 		void tick();
 	};
+	// sync-p0-gaps: reconnect / refocus / bfcache-restore converge immediately. tick() is
+	// single-flight, so a burst of these events costs one pass.
+	const onWake = () => void tick();
 	const onBeforeUnload = () => {
 		// Fire-and-forget by necessity (the page is going away): push only when dirty, and
 		// with keepalive so the request outlives the unload.
@@ -743,13 +881,16 @@ export function startSyncEngine(hooks: SyncHooks): { stop: () => void; syncNow: 
 		if (isReviewPending()) return;
 		const meta = readSyncMeta(localStorage) ?? { updatedAt: 0, hashes: {} };
 		const { keys, hashes } = localEnvelopeHashes();
-		const changed = diffSyncKeys(keys, hashes, meta);
+		const changed = diffSyncKeys(keys, hashes, meta, localItems());
 		if (!changed) return;
 		void pushNow(hooks, changed, hashes, true);
 	};
 
 	document.addEventListener('visibilitychange', onVisibility);
 	window.addEventListener('beforeunload', onBeforeUnload);
+	window.addEventListener('online', onWake);
+	window.addEventListener('focus', onWake);
+	window.addEventListener('pageshow', onWake);
 	const timer = setInterval(() => void tick(), SYNC_INTERVAL_MS);
 	void tick();
 
@@ -759,6 +900,9 @@ export function startSyncEngine(hooks: SyncHooks): { stop: () => void; syncNow: 
 			clearInterval(timer);
 			document.removeEventListener('visibilitychange', onVisibility);
 			window.removeEventListener('beforeunload', onBeforeUnload);
+			window.removeEventListener('online', onWake);
+			window.removeEventListener('focus', onWake);
+			window.removeEventListener('pageshow', onWake);
 		},
 		syncNow: tick
 	};

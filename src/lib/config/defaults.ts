@@ -496,7 +496,7 @@ export const HOME_DEFAULTS = {
  * One member per envelope key family in $lib/backup/backup-logic.ts (SETTINGS_KEY,
  * LIBRARY_KEY, HISTORY_KEY, SEARCH_HISTORY_KEY, NAME_TR_PREFIX, PLAYER_KEY). The sync ENGINE reads
  * this through the settings blob and filters push/pull to the selected set; unchecking
- * a family drops it from the cloud copy on the next push (last-write-wins).
+ * a family stops it syncing — it deletes nothing, local or cloud (sync-p0-gaps).
  */
 export interface SyncItems {
 	settings: boolean;

@@ -244,7 +244,7 @@ const zhHant: Dict = {
 	"account.errNetwork": "無法連接伺服器，請檢查網絡後再試。",
 	"account.errNetworkHint": "電郵可能已經寄出 — 再申請之前請先查收收件匣。",
 	"account.syncTitle": "同步項目",
-	"account.syncDesc": "選擇哪些資料跟你跨裝置同步。取消勾選的項目會在下次同步時從雲端副本移除。",
+	"account.syncDesc": "選擇哪些資料跟你跨裝置同步。取消勾選只會停止同步該項目——資料會保留在本裝置和雲端副本中。",
 	"account.syncSignedOutNote": "登入後這些選擇才會生效 — 目前先儲存在這部裝置上。",
 	"account.syncSettings": "設定",
 	"account.syncSettingsDesc": "App 偏好：語言、外觀、播放、主頁版面等。",

@@ -244,7 +244,7 @@ const zhHans: Dict = {
 	"account.errNetwork": "无法连接伺服器，请检查网路后重试。",
 	"account.errNetworkHint": "邮件可能已经发出 — 重新申请前请先检查收件箱。",
 	"account.syncTitle": "同步项目",
-	"account.syncDesc": "选择哪些数据跟你跨设备同步。取消勾选的项目会在下次同步时从云端副本移除。",
+	"account.syncDesc": "选择哪些数据跟你跨设备同步。取消勾选只会停止同步该项目——数据会保留在本设备和云端副本中。",
 	"account.syncSignedOutNote": "登入后这些选择才会生效 — 目前先保存在这台设备上。",
 	"account.syncSettings": "设定",
 	"account.syncSettingsDesc": "App 偏好：语言、外观、播放、主页布局等。",

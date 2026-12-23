@@ -342,8 +342,10 @@ export function playerStateDiffers(a: unknown, b: unknown): boolean {
  *
  * Per family:
  *  - library / history / search-history / name-tr PRESENT remotely → union (tombstones apply)
- *  - any family ABSENT remotely → OMITTED (delete-wins): applyEnvelope's wipe then clears
- *    it locally, preserving the picker's uncheck-deletes-family semantics
+ *  - any family ABSENT remotely → OMITTED (delete-wins for a SELECTED family):
+ *    applyEnvelope's wipe then clears it locally. A DESELECTED family never reaches
+ *    here as absent-and-wiped — the engine carries its local copy through the apply
+ *    (keepDeselectedFamilies, sync-p0-gaps: unchecking stops syncing, deletes nothing)
  *  - settings PRESENT remotely → the remote blob wins whole (LWW — device prefs, rarely conflict)
  *  - player PRESENT remotely → quick-261118-xdresume: REPLACE-WINS by updatedAt (mergePlayerLww),
  *    never a union. `localPlayerRaw` is the FULL local player blob text: when local wins, the

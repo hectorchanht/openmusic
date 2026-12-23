@@ -10,6 +10,10 @@
 //     leak hands out no usable credential;
 //   - a magic token is single-use and expires 15 minutes after issue;
 //   - a session lasts 30 days and rides in an httpOnly `openmusic_session` cookie on web;
+//     sync-p0-gaps (2026-12-23): the session SLIDES — any authed request in the second
+//     half of its life extends expires_at to now+30d (at most one write per half-life),
+//     and /api/auth/session re-issues the cookie so its Max-Age slides too. An actively
+//     used device therefore never hits the 30-day wall and silently stops syncing;
 //   - rate limits are a D1 fixed window (`rate_limits` table, key / count / window_start).
 //
 // quick-261020-acct (native seam): the Capacitor WebView (origin https://localhost) cannot
@@ -36,6 +40,9 @@ export const MAGIC_LINK_TTL_MS = 15 * 60 * 1000;
 
 /** 30 days, in ms — the `sessions.expires_at` horizon (epoch ms, matching the D1 schema). */
 export const SESSION_TTL_MS = 30 * 24 * 3600 * 1000;
+
+/** sync-p0-gaps: a session with less than this much life left is extended on use. */
+export const SESSION_REFRESH_WINDOW_MS = SESSION_TTL_MS / 2;
 
 /** The one shape every token (magic + session) must have before it is hashed or looked up. */
 export const TOKEN_RE = /^[0-9a-f]{64}$/;
@@ -357,13 +364,28 @@ export async function getUserFromRequest(request: Request, db: D1Database): Prom
 	const token = getAuthToken(request);
 	if (!token) return null;
 	const hash = await sha256hex('session:' + token);
+	const now = Date.now();
 	const row = await db
 		.prepare(
-			'SELECT s.user_id AS id, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?'
+			'SELECT s.user_id AS id, u.email, s.expires_at AS expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?'
 		)
-		.bind(hash, Date.now())
-		.first<{ id: string; email: string }>();
-	return row ? { id: row.id, email: row.email } : null;
+		.bind(hash, now)
+		.first<{ id: string; email: string; expires_at?: number }>();
+	if (!row) return null;
+	// sync-p0-gaps: sliding refresh — extend a session in the second half of its life.
+	// Best-effort: a failed extension never denies an otherwise-valid request, and the
+	// half-life window bounds this to one write per session per 15 days.
+	if (typeof row.expires_at === 'number' && row.expires_at - now < SESSION_REFRESH_WINDOW_MS) {
+		try {
+			await db
+				.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ?')
+				.bind(now + SESSION_TTL_MS, hash)
+				.run();
+		} catch {
+			/* the session still has life left; the next request retries the extension */
+		}
+	}
+	return { id: row.id, email: row.email };
 }
 
 /** Typed result so the route can map each failure to its own status + delete the minted

@@ -288,7 +288,7 @@ const en = {
 	"account.errNetwork": "Couldn't reach the server. Check your connection and try again.",
 	"account.errNetworkHint": "The email may still have been sent — check your inbox before requesting again.",
 	"account.syncTitle": "What syncs",
-	"account.syncDesc": "Choose which of your data follows you across devices. Unchecking a family removes it from your cloud copy on the next sync.",
+	"account.syncDesc": "Choose which of your data follows you across devices. Unchecking a family stops it syncing — your data stays on this device and in the cloud copy.",
 	"account.syncSignedOutNote": "Sign in for these choices to take effect — they're saved on this device for now.",
 	"account.syncSettings": "Settings",
 	"account.syncSettingsDesc": "App preferences: language, appearance, playback, home layout and more.",

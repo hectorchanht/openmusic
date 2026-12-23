@@ -233,7 +233,7 @@ const vi: Dict = {
 	"account.errNetwork": "Không thể kết nối đến máy chủ. Kiểm tra kết nối rồi thử lại.",
 	"account.errNetworkHint": "Email có thể đã được gửi — hãy kiểm tra hộp thư trước khi yêu cầu lại.",
 	"account.syncTitle": "Những gì được đồng bộ",
-	"account.syncDesc": "Chọn dữ liệu nào theo bạn giữa các thiết bị. Mục bỏ chọn sẽ bị xóa khỏi bản sao đám mây ở lần đồng bộ tiếp theo.",
+	"account.syncDesc": "Chọn dữ liệu nào theo bạn giữa các thiết bị. Bỏ chọn một mục chỉ dừng đồng bộ mục đó — dữ liệu của bạn vẫn còn trên thiết bị này và trong bản sao đám mây.",
 	"account.syncSignedOutNote": "Đăng nhập để các lựa chọn này có hiệu lực — hiện tại chúng được lưu trên thiết bị này.",
 	"account.syncSettings": "Cài đặt",
 	"account.syncSettingsDesc": "Tùy chọn ứng dụng: ngôn ngữ, giao diện, phát nhạc, trang chủ và hơn nữa.",

@@ -233,7 +233,7 @@ const id: Dict = {
 	"account.errNetwork": "Tidak dapat terhubung ke server. Periksa koneksimu dan coba lagi.",
 	"account.errNetworkHint": "Email mungkin sudah terkirim — periksa kotak masukmu sebelum meminta lagi.",
 	"account.syncTitle": "Yang disinkronkan",
-	"account.syncDesc": "Pilih data mana yang mengikutimu antarperangkat. Yang tidak dicentang akan dihapus dari salinan cloud-mu pada sinkronisasi berikutnya.",
+	"account.syncDesc": "Pilih data mana yang mengikutimu antarperangkat. Menghapus centang hanya menghentikan sinkronisasinya — datamu tetap ada di perangkat ini dan di salinan cloud.",
 	"account.syncSignedOutNote": "Masuk agar pilihan ini berlaku — untuk sementara tersimpan di perangkat ini.",
 	"account.syncSettings": "Pengaturan",
 	"account.syncSettingsDesc": "Preferensi aplikasi: bahasa, tampilan, pemutaran, beranda, dan lainnya.",

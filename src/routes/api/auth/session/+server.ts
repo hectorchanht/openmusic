@@ -16,12 +16,23 @@
 // 500s: getAccountSupporter is never-throw by contract, and the whole lookup
 // is skipped when there is no user.
 //
+// sync-p0-gaps (2026-12-23): when the request carried the session COOKIE and it
+// resolved to a user, the cookie is re-issued with a fresh 30-day Max-Age — the
+// cookie half of the sliding session (getUserFromRequest extends the D1 row).
+// Without this the browser would drop the cookie at day 30 even though the
+// server session had been extended, silently signing the device out of sync.
+//
 // THIS FILE MAY EXPORT ONLY HTTP-VERB HANDLERS.
 
 import type { RequestHandler } from './$types';
 import type { Env } from '$lib/proxy/proxy-types';
-import { jsonResponse } from '$lib/proxy/http';
-import { getUserFromRequest } from '$lib/auth/auth-core';
+import { corsHeaders, jsonResponse } from '$lib/proxy/http';
+import {
+	TOKEN_RE,
+	buildSessionCookie,
+	getSessionTokenFromCookie,
+	getUserFromRequest
+} from '$lib/auth/auth-core';
 import { getAccountSupporter } from '$lib/auth/supporter-core';
 
 export const GET: RequestHandler = async ({ request, platform }) => {
@@ -33,5 +44,19 @@ export const GET: RequestHandler = async ({ request, platform }) => {
 	if (!user) return jsonResponse({ user: null, supporter: null }, origin);
 	const claim = await getAccountSupporter(db, user.id);
 	const supporter = claim ? { tier: claim.tier, since: claim.verified_at } : null;
+	const cookieToken = getSessionTokenFromCookie(request);
+	if (cookieToken && TOKEN_RE.test(cookieToken)) {
+		// jsonResponse() has no extra-header passthrough, and this response MUST set
+		// Set-Cookie — built here with the same corsHeaders() seam (the verify route
+		// precedent, never `*`).
+		return new Response(JSON.stringify({ user, supporter }), {
+			status: 200,
+			headers: {
+				...corsHeaders(origin),
+				'content-type': 'application/json',
+				'Set-Cookie': buildSessionCookie(cookieToken)
+			}
+		});
+	}
 	return jsonResponse({ user, supporter }, origin);
 };

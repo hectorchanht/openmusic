@@ -65,7 +65,7 @@ function fakeDb() {
 					const s = sessions.get(args[0] as string);
 					if (!s || s.expires_at <= (args[1] as number)) return null;
 					const u = users.get(s.user_id);
-					return u ? { id: u.id, email: u.email } : null;
+					return u ? { id: u.id, email: u.email, expires_at: s.expires_at } : null;
 				}
 				return null;
 			},
@@ -75,6 +75,9 @@ function fakeDb() {
 				} else if (sql.startsWith('UPDATE rate_limits SET count = count + 1')) {
 					const r = rates.get(args[0] as string);
 					if (r) r.count += 1;
+				} else if (sql.startsWith('UPDATE sessions SET expires_at')) {
+					const s = sessions.get(args[1] as string);
+					if (s) s.expires_at = args[0] as number;
 				}
 				return { success: true };
 			}
@@ -215,6 +218,24 @@ describe('getUserFromRequest', () => {
 		sessions.set(await sha256hex('session:' + token), { user_id: 'u1', expires_at: T0 - 1 });
 		expect(await getUserFromRequest(req({ cookie: `${SESSION_COOKIE_NAME}=${token}` }), db)).toBeNull();
 		expect(await getUserFromRequest(req(), db)).toBeNull();
+	});
+
+	// sync-p0-gaps: the session slides — use in the second half of its life extends it
+	// to now+30d, so an active device never silently falls out of sync at day 30.
+	it('extends a session in the second half of its life (sliding refresh)', async () => {
+		const { db, sessions, token } = await seed(); // expires T0+1000 — deep in the window
+		const hash = await sha256hex('session:' + token);
+		await getUserFromRequest(req({ cookie: `${SESSION_COOKIE_NAME}=${token}` }), db);
+		expect(sessions.get(hash)?.expires_at).toBe(T0 + 30 * 24 * 3600 * 1000);
+	});
+
+	it('leaves a fresh session untouched (no write before the half-life)', async () => {
+		const { db, sessions, token } = await seed();
+		const hash = await sha256hex('session:' + token);
+		const fresh = T0 + 29 * 24 * 3600 * 1000;
+		sessions.set(hash, { user_id: 'u1', expires_at: fresh });
+		await getUserFromRequest(req({ authorization: `Bearer ${token}` }), db);
+		expect(sessions.get(hash)?.expires_at).toBe(fresh);
 	});
 });
 

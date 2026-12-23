@@ -19,7 +19,11 @@
 // Body cap 2 MB — a full legacy envelope is ~1.4 MB worst case (backup-logic 35-D-03);
 // incremental pushes are typically tens of KB.
 // Last-write-wins per key by `updated_at`: the conflict rule lives client-side in
-// $lib/services/sync.ts; this route just stores what it is given.
+// $lib/services/sync.ts. sync-p0-gaps (2026-12-23): a PUT may carry `baseUpdatedAt` —
+// the server updatedAt the push was computed against — and is refused with 409 when the
+// stored copy has moved past it, so a device can never blind-push over a concurrent
+// write it had not seen; the client retries through its merge path. Legacy clients that
+// send no base keep the old unconditional behaviour.
 //
 // THIS FILE MAY EXPORT ONLY HTTP-VERB HANDLERS.
 
@@ -150,7 +154,30 @@ export const PUT: RequestHandler = async ({ request, platform }) => {
 		return jsonResponse({ ok: false, err: 'invalid' }, origin, { status: 400 });
 	}
 
-	const updatedAt = Date.now();
+	// sync-p0-gaps: optimistic-concurrency guard. When the client names the server
+	// updatedAt its push was based on and the stored copy is newer, refuse (409) rather
+	// than let a stale whole-key blob overwrite a concurrent device's write.
+	const maxRow = await db
+		.prepare('SELECT MAX(updated_at) AS max_at FROM user_sync_keys WHERE user_id = ?')
+		.bind(user.id)
+		.first<{ max_at: number | null }>();
+	let currentAt = maxRow?.max_at ?? 0;
+	if (currentAt === 0) {
+		const legacy = await db
+			.prepare('SELECT updated_at FROM user_sync WHERE user_id = ?')
+			.bind(user.id)
+			.first<{ updated_at: number }>();
+		currentAt = legacy?.updated_at ?? 0;
+	}
+	const baseUpdatedAt = (body as { baseUpdatedAt?: unknown })?.baseUpdatedAt;
+	if (typeof baseUpdatedAt === 'number' && Number.isFinite(baseUpdatedAt) && currentAt > baseUpdatedAt) {
+		return jsonResponse({ ok: false, err: 'conflict', updatedAt: currentAt }, origin, { status: 409 });
+	}
+
+	// Monotonic per-user version: two PUTs inside the same millisecond must still order,
+	// or the second writer's updatedAt equals the first's and no device ever sees itself
+	// as behind (the merge path would never trigger).
+	const updatedAt = Math.max(Date.now(), currentAt + 1);
 	const stmts = [];
 	for (const [k, v] of Object.entries(keys)) {
 		if (v === null) {

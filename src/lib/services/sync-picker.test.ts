@@ -13,6 +13,8 @@ import {
 	filterEnvelopeKeys,
 	hashEachKey,
 	hashSyncedKeys,
+	isKeySelected,
+	keepDeselectedFamilies,
 	keepDeselectedPlayer,
 	readSyncItems,
 	selectedWantedKeys
@@ -132,7 +134,7 @@ describe('filterEnvelopeKeys', () => {
 		expect(got.keys[LIBRARY_KEY]).toBeDefined();
 	});
 
-	it('drops deselected families (the push side: the cloud copy becomes exactly the selection)', () => {
+	it('drops deselected families from the travelling envelope (sync-p0-gaps: they stop syncing, nothing is deleted)', () => {
 		const got = filterEnvelopeKeys(envelopeWithAll(), { ...ALL_ON, library: false, nameTr: false });
 		expect(got.keys[LIBRARY_KEY]).toBeUndefined();
 		expect(got.keys[`${NAME_TR_PREFIX}1:zh-Hant`]).toBeUndefined();
@@ -144,7 +146,7 @@ describe('filterEnvelopeKeys', () => {
 });
 
 describe('player family through the incremental push (quick-261118-xdresume)', () => {
-	it('a new player key is pushed; deselecting it pushes a null tombstone; no special-casing', () => {
+	it('a new player key is pushed; deselecting it pushes NOTHING (sync-p0-gaps: no null tombstone)', () => {
 		// Baseline: everything but the player has synced before (the meta predates the family).
 		const on = filterEnvelopeKeys(envelopeWithAll(), ALL_ON).keys as Record<string, unknown>;
 		const withoutPlayer = { ...on };
@@ -160,9 +162,58 @@ describe('player family through the incremental push (quick-261118-xdresume)', (
 		const moved = { ...on, [PLAYER_KEY]: { ...PLAYER, currentTime: 99, updatedAt: 200 } };
 		expect(Object.keys(diffSyncKeys(moved, hashEachKey(moved), synced) ?? {})).toEqual([PLAYER_KEY]);
 
-		// Picker OFF → the filtered envelope lacks it → null tombstone deletes the cloud copy.
-		const off = filterEnvelopeKeys(envelopeWithAll(), { ...ALL_ON, player: false }).keys as Record<string, unknown>;
-		expect(diffSyncKeys(off, hashEachKey(off), synced)).toEqual({ [PLAYER_KEY]: null });
+		// Picker OFF → the filtered envelope lacks it, and the diff ignores the deselected
+		// meta key: unchecking stops syncing, it never deletes the cloud copy.
+		const offItems = { ...ALL_ON, player: false };
+		const off = filterEnvelopeKeys(envelopeWithAll(), offItems).keys as Record<string, unknown>;
+		expect(diffSyncKeys(off, hashEachKey(off), synced, offItems)).toBeNull();
+		// A SELECTED key the client no longer carries still tombstones (cleared data).
+		const cleared = { ...on };
+		delete cleared[PLAYER_KEY];
+		expect(diffSyncKeys(cleared, hashEachKey(cleared), synced, ALL_ON)).toEqual({ [PLAYER_KEY]: null });
+	});
+});
+
+describe('keepDeselectedFamilies (sync-p0-gaps)', () => {
+	const env = (keys: Record<string, unknown>): BackupEnvelope => ({ app: 'openmusic-backup', format: 1, exportedAt: '', keys });
+	const local = new Map<string, string>([
+		[SETTINGS_KEY, JSON.stringify({ theme: 'dark', syncItems: { library: false } })],
+		[LIBRARY_KEY, JSON.stringify({ liked: [{ uid: 'a' }] })],
+		[HISTORY_KEY, JSON.stringify([{ uid: 'h' }])],
+		[`${NAME_TR_PREFIX}1:en`, JSON.stringify({ A: 'A' })],
+		[PLAYER_KEY, JSON.stringify(PLAYER)]
+	]);
+	const read = (k: string) => local.get(k) ?? null;
+	const allKeys = [...local.keys()];
+
+	it('carries EVERY deselected family through the apply-wipe, selected ones untouched', () => {
+		const items = { ...ALL_ON, library: false, history: false, nameTr: false };
+		const got = keepDeselectedFamilies(env({ [SETTINGS_KEY]: { theme: 'light' } }), items, read, allKeys);
+		expect(got.keys[LIBRARY_KEY]).toEqual({ liked: [{ uid: 'a' }] });
+		expect(got.keys[HISTORY_KEY]).toEqual([{ uid: 'h' }]);
+		expect(got.keys[`${NAME_TR_PREFIX}1:en`]).toEqual({ A: 'A' });
+		// Selected families keep the merged/remote value, never the local carry.
+		expect(got.keys[SETTINGS_KEY]).toEqual({ theme: 'light' });
+		expect(got.keys[PLAYER_KEY]).toBeUndefined();
+	});
+
+	it('all selected → envelope returned as-is', () => {
+		const e = env({ [SETTINGS_KEY]: {} });
+		expect(keepDeselectedFamilies(e, ALL_ON, read, allKeys)).toBe(e);
+	});
+
+	it('deselected settings carry through (the picker selection itself survives a pull)', () => {
+		const got = keepDeselectedFamilies(env({}), { ...ALL_ON, settings: false }, read, allKeys);
+		expect(got.keys[SETTINGS_KEY]).toEqual({ theme: 'dark', syncItems: { library: false } });
+	});
+});
+
+describe('isKeySelected (sync-p0-gaps)', () => {
+	it('maps exact keys and the name-tr prefix to their families; foreign keys never travel', () => {
+		expect(isKeySelected(LIBRARY_KEY, { ...ALL_ON, library: false })).toBe(false);
+		expect(isKeySelected(`${NAME_TR_PREFIX}1:en`, { ...ALL_ON, nameTr: false })).toBe(false);
+		expect(isKeySelected(PLAYER_KEY, ALL_ON)).toBe(true);
+		expect(isKeySelected('openmusic:diag:v1', ALL_ON)).toBe(false);
 	});
 });
 

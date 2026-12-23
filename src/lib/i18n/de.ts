@@ -233,7 +233,7 @@ const de: Dict = {
 	"account.errNetwork": "Server nicht erreichbar. Prüfe deine Verbindung und versuch es erneut.",
 	"account.errNetworkHint": "Die E-Mail wurde möglicherweise bereits gesendet — prüfe dein Postfach, bevor du eine neue anforderst.",
 	"account.syncTitle": "Was synchronisiert wird",
-	"account.syncDesc": "Wähle, welche Daten dir geräteübergreifend folgen. Abgewähltes wird bei der nächsten Synchronisierung aus deiner Cloud-Kopie entfernt.",
+	"account.syncDesc": "Wähle, welche Daten dir geräteübergreifend folgen. Abwählen stoppt nur die Synchronisierung — deine Daten bleiben auf diesem Gerät und in der Cloud-Kopie.",
 	"account.syncSignedOutNote": "Melde dich an, damit diese Auswahl gilt — sie wird vorerst auf diesem Gerät gespeichert.",
 	"account.syncSettings": "Einstellungen",
 	"account.syncSettingsDesc": "App-Voreinstellungen: Sprache, Aussehen, Wiedergabe, Startseite und mehr.",

@@ -233,7 +233,7 @@ const pt: Dict = {
 	"account.errNetwork": "Não foi possível alcançar o servidor. Verifica a tua ligação e tenta de novo.",
 	"account.errNetworkHint": "O e-mail pode já ter sido enviado — verifica a tua caixa antes de pedir outro.",
 	"account.syncTitle": "O que sincroniza",
-	"account.syncDesc": "Escolhe que dados te seguem entre dispositivos. O que desmarcares é removido da tua cópia na nuvem na próxima sincronização.",
+	"account.syncDesc": "Escolhe que dados te seguem entre dispositivos. Desmarcar um item apenas para a sua sincronização — os teus dados ficam neste dispositivo e na cópia na nuvem.",
 	"account.syncSignedOutNote": "Inicia sessão para aplicar estas escolhas — por agora ficam guardadas neste dispositivo.",
 	"account.syncSettings": "Definições",
 	"account.syncSettingsDesc": "Preferências da app: idioma, aparência, reprodução, início e mais.",
