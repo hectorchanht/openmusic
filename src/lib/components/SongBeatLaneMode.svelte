@@ -5,9 +5,12 @@
 	// the touch target (multi-touch: one pointer per column). Judgment is NOT here: a press
 	// calls onLaneDown(lane, source) and the parent runs laneTarget → core tapDown.
 	import type { Judgment, Run } from '$lib/services/songbeat';
+	import SongBeatFeel from '$lib/components/SongBeatFeel.svelte';
+	import { tapBounce } from '$lib/actions/tapBounce';
+	import { isPerfectNow } from '$lib/services/songbeat-feel';
 	import { laneVisible, barStateAt, type LaneLayout } from '$lib/services/songbeat-modes';
 
-	let { layout, run, now, approachSec, pops, flash, keyLabels, onLaneDown, onLaneUp, groupLabel }: {
+	let { layout, run, now, approachSec, pops, flash, keyLabels, onLaneDown, onLaneUp, groupLabel, combo = 0 }: {
 		layout: LaneLayout;
 		run: Run;
 		now: number;
@@ -18,6 +21,7 @@
 		onLaneDown: (lane: number, source: string, e: PointerEvent) => void;
 		onLaneUp: (source: string) => void;
 		groupLabel: string;
+		combo?: number;
 	} = $props();
 
 	const visible = $derived(laneVisible(layout, run, now, approachSec));
@@ -44,13 +48,13 @@
 	{#each cols as c (c)}
 		{@const fl = flash[c]}
 		{@const pop = pops[c]}
-		<button type="button" class="col" aria-label={`${groupLabel} ${c + 1}`} data-lane={c}
+		<button type="button" class="col" class:perfect-now={visible.some((v) => v.obj.lane === c && isPerfectNow(v.obj.t - now))} use:tapBounce aria-label={`${groupLabel} ${c + 1}`} data-lane={c}
 			onpointerdown={(e) => { activePtr.set(e.pointerId, c); onLaneDown(c, `ptr:${e.pointerId}`, e); }}
 			onpointerup={(e) => { activePtr.delete(e.pointerId); onLaneUp(`ptr:${e.pointerId}`); }}
 			onpointercancel={(e) => { activePtr.delete(e.pointerId); onLaneUp(`ptr:${e.pointerId}`); }}>
-			{#if fl}{#key fl.seq}<span class="beam {fl.j}" aria-hidden="true"></span>{/key}{/if}
+			
 			<span class="key" aria-hidden="true">{keyLabels[c] ?? ''}</span>
-			{#if pop}{#key pop.seq}<span class="pop {pop.cls}">{pop.text}{#if pop.hint}<small>{pop.hint}</small>{/if}</span>{/key}{/if}
+			<SongBeatFeel {pop} flash={fl} {combo} />
 		</button>
 	{/each}
 	<div class="judge" style:top={`${bar.y * 100}%`} style:transform={`rotate(${bar.tilt}deg)`} aria-hidden="true">
@@ -78,9 +82,6 @@
 	.col:last-of-type { border-inline-end: 0; }
 	.col:focus-visible { outline: 2px solid var(--color-accent, #00c2b8); outline-offset: -2px; }
 	.key { position: absolute; left: 0; right: 0; bottom: 4%; text-align: center; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--color-text-muted); }
-	.beam { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: linear-gradient(to top, color-mix(in srgb, var(--color-accent, #00c2b8) 55%, transparent), transparent); animation: beam 0.28s ease-out forwards; pointer-events: none; }
-	.beam.ghost { background: linear-gradient(to top, color-mix(in srgb, var(--color-text-muted) 35%, transparent), transparent); }
-	.beam.miss { background: linear-gradient(to top, color-mix(in srgb, #e5484d 45%, transparent), transparent); }
 	.judge { position: absolute; left: -2%; right: -2%; height: 3px; margin-top: -1.5px; background: var(--color-text); opacity: 0.9; pointer-events: none; display: grid; grid-template-columns: repeat(var(--n), 1fr); transition: none; z-index: 1; }
 	.receptor { justify-self: center; width: 34px; height: 14px; margin-top: -5.5px; border: 2px solid color-mix(in srgb, var(--color-text) 55%, transparent); border-radius: 4px; box-sizing: border-box; }
 	.note.drag::before { background: var(--color-primary, #ffd60a); border-radius: 7px; clip-path: polygon(0 50%, 18% 0, 100% 0, 82% 50%, 100% 100%, 18% 100%); }
@@ -90,13 +91,7 @@
 	.holdbar { position: absolute; width: calc(100% / var(--n)); padding: 0 12px; box-sizing: border-box; pointer-events: none; z-index: 1; }
 	.holdbar::before { content: ''; display: block; height: 100%; border-radius: 3px; background: var(--color-text); opacity: 0.3; }
 	.holdbar.held::before { opacity: 0.6; background: var(--color-accent, #00c2b8); }
-	.pop { position: absolute; left: 50%; top: 70%; transform: translateX(-50%); font-size: 13px; font-weight: 900; letter-spacing: 0.04em; white-space: nowrap; pointer-events: none; animation: popfade 1.4s ease-out forwards /* quick-261213-popfeel: longer hold + fade-out rise (Hector: judgment flashed too briefly) */; z-index: 3; }
-	.pop small { display: block; text-align: center; font-size: 10px; font-weight: 600; color: var(--color-text-muted); }
-	.pop.perfect { color: var(--color-accent, #00c2b8); }
-	.pop.great { color: var(--color-text); }
-	.pop.good { color: var(--color-text-muted); }
-	.pop.miss { color: #e5484d; }
-	@keyframes beam { from { opacity: 1; } to { opacity: 0; } }
-	@keyframes popfade { 0% { opacity: 0; scale: 1.45; translate: 0 6px; } 12% { opacity: 1; scale: 1; translate: 0 0; } 55% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 0.96; translate: 0 -12px; } }
-	@media (prefers-reduced-motion: reduce) { .beam, .pop { animation-duration: 0.01s; } }
+	
+	/* quick-261223-feel: PERFECT moment indicator — target glows inside the window. */
+	.perfect-now { border-color: var(--color-accent, #00c2b8) !important; box-shadow: 0 0 0 3px var(--color-accent, #00c2b8), 0 0 18px color-mix(in srgb, var(--color-accent, #00c2b8) 75%, transparent) !important; }
 </style>

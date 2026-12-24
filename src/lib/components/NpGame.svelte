@@ -14,7 +14,7 @@
 	import { tapBounce } from '$lib/actions/tapBounce';
 	// quick-261122-npfix: Song Beat scroll LOCK — auto-pin on round start, a visible top-corner
 	// toggle as its face + manual override (rules: services/songbeat-scroll-lock.ts).
-	import { Lock, LockOpen, Crosshair, Volume2, Swords, Square, Circle, Columns4, WholeWord, HeartPulse, CloudRain, Spline, RotateCcw, Headphones, MicVocal, AudioWaveform, Grid2x2, CircleDot, ScanLine, Drum, Piano, Move } from '@lucide/svelte';
+	import { Lock, LockOpen, Crosshair, Volume2, Swords, Square, Circle, Columns4, WholeWord, HeartPulse, CloudRain, Spline, RotateCcw, Headphones, MicVocal, AudioWaveform, Grid2x2, CircleDot, ScanLine, Drum, Piano, Move, SlidersHorizontal } from '@lucide/svelte';
 	import { pinScroll } from '$lib/actions/pinScroll';
 	import { nextScrollLock } from '$lib/services/songbeat-scroll-lock';
 	import { readLyrics } from '$lib/stores/lyric-pins.svelte';
@@ -95,6 +95,7 @@
 		type PitchPoint
 	} from '$lib/services/songbeat-trace';
 	import { kick, snare, pluck, shaker } from '$lib/util/haptics';
+	import { feelWeight } from '$lib/services/songbeat-feel'; // quick-261223-feel: one 打擊感 stack
 	// quick-261130-audiogen: the game grows out of the music — analysis is precomputed per
 	// track BEFORE the run starts (never mid-run), then feeds the same generateChart.
 	import { analysisUrls, loadFeatures, PARTIAL_HEAD_SEC } from '$lib/services/songbeat-audio-source';
@@ -270,6 +271,10 @@
 	let endState = $state<'complete' | 'failed' | null>(null);
 	// quick-261122-npfix: the scroll lock (true = the sheet's scroller is pinned under the game).
 	let scrollLocked = $state(false);
+	// quick-261223-selectors (Hector 2026-12-23: 「選擇應該放上面，toggle to show」):
+	// selectors live at the TOP behind a toggle, collapsed during play/lock; the
+	// diagnostic label never competes for attention while playing.
+	let selectorsOpen = $state(false);
 	let cardClosed = $state(false);
 	let best = $state<BestRecord | null>(null);
 	let newBest = $state(false);
@@ -598,7 +603,7 @@
 		if (run && player.playing && !endState) {
 			const out = tapDown(run, lane, player.liveTime(), beat.calibrationMs / 1000);
 			if (out.kind === 'hit' && out.judgment) {
-				weight = out.judgment === 'perfect' ? 1 : out.judgment === 'great' ? 0.7 : 0.4;
+				weight = feelWeight(out.judgment);
 				showPop(lane, out.judgment, out.dt);
 				stats = modeRunStats(gameMode, run);
 			}
@@ -621,7 +626,7 @@
 		} else {
 			playPadSound(pad, 0, vel);
 		}
-		hapticsFor[pad](INTENSITY_SCALES[tapCfg.intensity], velocity);
+		hapticsFor[pad](INTENSITY_SCALES[tapCfg.intensity], velocity * (weight >= 0 ? 0.5 + 0.5 * weight : 1)); // per-grade haptic, same tick as synth accent
 	}
 
 	// quick-261130-modes: positional-mode input. index = the note pressed. The sound
@@ -642,7 +647,7 @@
 			if (lineOk) {
 				const out = tapDown(run, index, tNow, cal);
 				if (out.kind === 'hit' && out.judgment) {
-					weight = out.judgment === 'perfect' ? 1 : out.judgment === 'great' ? 0.7 : 0.4;
+					weight = feelWeight(out.judgment);
 					showPop(index, out.judgment, out.dt);
 					stats = modeRunStats(gameMode, run);
 				}
@@ -677,7 +682,7 @@
 			if (idx >= 0) {
 				const out = tapDown(run, idx, tNow, cal);
 				if (out.kind === 'hit' && out.judgment) {
-					weight = out.judgment === 'perfect' ? 1 : out.judgment === 'great' ? 0.7 : 0.4;
+					weight = feelWeight(out.judgment);
 					showPop(lane, out.judgment, out.dt);
 					if (run.notes[idx].state === 'holding') laneHeld.set(source, idx);
 					stats = modeRunStats(gameMode, run);
@@ -849,7 +854,8 @@
 	<!-- HUD (§3.3): difficulty + skin left, combo centre, score right; the HP bar
 	     renders ONLY in challenge mode — in casual play the slot is absent entirely. -->
 	<div class="hud">
-		<span class="hud-left">{t(DIFF_KEY[beat.difficulty])} · {gameMode === 'classic' ? t(skinDef(effectiveSkin).labelKey) : t(GAME_MODES.find((m) => m.id === gameMode)?.labelKey ?? 'songbeat.mode')}{#if analysis === 'analyzing'}{' · '}{t('songbeat.analyzing')}{:else if audioChart}{' · '}{t('songbeat.audioChart')}{:else if analysis === 'failed' && chart}{' · '}{t('songbeat.audioUnavailable')}{/if}{#if chart?.source === 'grid'}{' · '}{t('songbeat.gridChart')}{/if}{#if traceOn && analysis !== 'analyzing' && contourSrc === 'est'}{' · '}{t('songbeat.traceEst')}{/if}</span>
+		{#if !scrollLocked}<span class="hud-left">{t(DIFF_KEY[beat.difficulty])} · {gameMode === 'classic' ? t(skinDef(effectiveSkin).labelKey) : t(GAME_MODES.find((m) => m.id === gameMode)?.labelKey ?? 'songbeat.mode')}{#if analysis === 'analyzing'}{' · '}{t('songbeat.analyzing')}{:else if audioChart}{' · '}{t('songbeat.audioChart')}{:else if analysis === 'failed' && chart}{' · '}{t('songbeat.audioUnavailable')}{/if}{#if chart?.source === 'grid'}{' · '}{t('songbeat.gridChart')}{/if}{#if traceOn && analysis !== 'analyzing' && contourSrc === 'est'}{' · '}{t('songbeat.traceEst')}{/if}</span>{/if}
+		<button type="button" class="selectors-toggle" class:on={selectorsOpen} aria-expanded={selectorsOpen} aria-label={t('songbeat.mode')} title={t('songbeat.mode')} onclick={() => (selectorsOpen = !selectorsOpen)} use:tapBounce><SlidersHorizontal size={16} aria-hidden="true" /></button>
 		<span class="hud-combo">{#if (stats?.combo ?? 0) >= 2}{stats?.combo} {t('songbeat.combo')}{/if}</span>
 		<span class="hud-score">{(stats?.score ?? 0).toLocaleString()}</span>
 	</div>
@@ -861,45 +867,10 @@
 	<!-- quick-261201-lyinterlude: during an interlude the lyric strip shows the SAME
 	     InterludeRing as NpLyrics (one segment model, one countdown flag) instead of a
 	     stale line; hit generation inside interludes stays the songbeat-interlude item's. -->
-	<div class="lyric-strip" aria-hidden="true" data-strip={strip.kind}>{#if strip.kind === 'interlude'}<InterludeRing progress={strip.progress} remaining={strip.remaining} />{:else if strip.kind === 'line'}{strip.text}{/if}</div>
 
-	{#if !track}
-		<p class="ready">{t('songbeat.ready')}</p>
-	{:else if analysis === 'analyzing' && !run}
-		<p class="ready analyzing" role="status"><AudioWaveform size={18} aria-hidden="true" /> {t('songbeat.analyzing')}</p>
-	{:else}
-		<div class="skin-wrap" data-phase={phase} style:filter={phase ? `hue-rotate(${(phase * 47) % 360}deg)` : undefined}>
-		<!-- Skins (brief §2.3, Workstream F): Square is the default renderer; Round is
-		     the circular variant; Highway is the four-lane field; Character-Catch
-		     rains the lyric characters themselves. All are stateless — switching
-		     preserves the run (Character-Catch parks its own chart family's run). -->
-		{#if gameMode === 'circle' && circleL && run}
-			<SongBeatCircleMode layout={circleL} {run} {now} approachSec={beat.approachSec} {pops} {flash} onObjDown={objDown} onObjUp={padUp} groupLabel={t('nowplaying.game')} />
-		{:else if gameMode === 'scan' && scanL && run}
-			<SongBeatScanMode layout={scanL} {run} {now} {pops} {flash} onObjDown={objDown} onObjUp={padUp} groupLabel={t('nowplaying.game')} />
-		{:else if gameMode === 'taiko' && laneL && run}
-			<SongBeatTaikoMode layout={laneL} {run} {now} approachSec={beat.approachSec} {pops} {flash} keyLabels={laneKeys} donLabel={t('songbeat.taiko.don')} kaLabel={t('songbeat.taiko.ka')} onLaneDown={laneDown} onLaneUp={laneUp} groupLabel={t('nowplaying.game')} />
-		{:else if gameMode === 'lane' && laneL && run}
-			<SongBeatLaneMode layout={laneL} {run} {now} approachSec={beat.approachSec} {pops} {flash} keyLabels={laneKeys} onLaneDown={laneDown} onLaneUp={laneUp} groupLabel={t('songbeat.mode.lane')} />
-		{:else if gameMode === 'arrow' && laneL && run}
-			<SongBeatArrowMode layout={laneL} {run} {now} approachSec={beat.approachSec} {pops} {flash} keyLabels={laneKeys} dirLabels={[t('songbeat.arrow.left'), t('songbeat.arrow.down'), t('songbeat.arrow.up'), t('songbeat.arrow.right')]} onLaneDown={laneDown} onLaneUp={laneUp} groupLabel={t('nowplaying.game')} />
-		{:else if traceOn}
-			<SongBeatTraceSkin notes={traceNotes} approachSec={beat.approachSec} halfWidth={run ? halfWidthFor(run) : TRACE_HALF_WIDTH[beat.difficulty]} {finger} {followY} pop={tracePop} flash={traceFlash} analysing={analysis === 'analyzing'} onTraceDown={traceDownH} onTraceMove={traceMoveH} onTraceUp={traceUpH} groupLabel={t('nowplaying.game')} />
-		{:else if effectiveSkin === 'character-catch'}
-			<SongBeatCharCatchSkin chars={fallingChars} lanes={displayLanes} {pops} {flash} approachSec={beat.approachSec} onPadDown={padDown} onPadUp={padUp} groupLabel={t('nowplaying.game')} />
-		{:else if beat.skin === 'rain'}
-			<SongBeatRainSkin notes={fallingNotes} lanes={displayLanes} {pops} {flash} approachSec={beat.approachSec} onPadDown={padDown} onPadUp={padUp} groupLabel={t('nowplaying.game')} />
-		{:else if beat.skin === 'pulse'}
-			<SongBeatPulseSkin pads={displayPads} {laneOf} {nextNote} {pops} {flash} approachSec={beat.approachSec} onPadDown={padDown} onPadUp={padUp} groupLabel={t('nowplaying.game')} />
-		{:else if beat.skin === 'highway'}
-			<SongBeatHighwaySkin notes={fallingNotes} lanes={displayLanes} {pops} {flash} approachSec={beat.approachSec} onPadDown={padDown} onPadUp={padUp} groupLabel={t('nowplaying.game')} />
-		{:else if beat.skin === 'round'}
-			<SongBeatRoundSkin pads={displayPads} {laneOf} {nextNote} {pops} {flash} approachSec={beat.approachSec} onPadDown={padDown} onPadUp={padUp} groupLabel={t('nowplaying.game')} />
-		{:else}
-			<SongBeatSquareSkin pads={displayPads} {laneOf} {nextNote} {pops} {flash} approachSec={beat.approachSec} onPadDown={padDown} onPadUp={padUp} groupLabel={t('nowplaying.game')} />
-		{/if}
-		</div>
-	{/if}
+	{#if selectorsOpen}
+	<div class="selectors" data-selectors>
+		<p class="diag">{t(DIFF_KEY[beat.difficulty])} · {gameMode}{#if analysis === 'failed' && chart} · {t('songbeat.audioUnavailable')}{/if}{#if chart?.source === 'grid'} · {t('songbeat.gridChart')}{/if}</p>
 
 	<!-- Toolbar (§7): every game setting at the point of use, never in global Settings. -->
 	<!-- Workstream H (Hector 2026-11-23, Icon Status Mapping): every toolbar LABEL is an
@@ -914,7 +885,7 @@
 			{#each GAME_MODES as m (m.id)}
 				<button type="button" class="icon-btn" class:active={gameMode === m.id} aria-pressed={gameMode === m.id}
 					aria-label={t(m.labelKey)} title={t(m.labelKey)} data-mode={m.id}
-					onclick={() => { gameMode = m.id; }}>{#if m.id === 'circle'}<CircleDot size={16} aria-hidden="true" />{:else if m.id === 'scan'}<ScanLine size={16} aria-hidden="true" />{:else if m.id === 'taiko'}<Drum size={16} aria-hidden="true" />{:else if m.id === 'lane'}<Piano size={16} aria-hidden="true" />{:else if m.id === 'arrow'}<Move size={16} aria-hidden="true" />{:else}<Grid2x2 size={16} aria-hidden="true" />{/if}</button>
+					onclick={() => { gameMode = m.id; selectorsOpen = false; }}>{#if m.id === 'circle'}<CircleDot size={16} aria-hidden="true" />{:else if m.id === 'scan'}<ScanLine size={16} aria-hidden="true" />{:else if m.id === 'taiko'}<Drum size={16} aria-hidden="true" />{:else if m.id === 'lane'}<Piano size={16} aria-hidden="true" />{:else if m.id === 'arrow'}<Move size={16} aria-hidden="true" />{:else}<Grid2x2 size={16} aria-hidden="true" />{/if}</button>
 			{/each}
 		</div>
 		{#if gameMode === 'classic'}
@@ -923,7 +894,7 @@
 				<button type="button" class="icon-btn" class:active={beat.skin === def.id} aria-pressed={beat.skin === def.id}
 					aria-label={t(def.labelKey)} title={def.id === 'character-catch' && !charAvailable ? t('songbeat.charUnavailable') : t(def.labelKey)}
 					disabled={def.id === 'character-catch' && !charAvailable}
-					onclick={() => { beat = { ...beat, skin: def.id }; }}>{#if def.id === 'round'}<Circle size={16} aria-hidden="true" />{:else if def.id === 'highway'}<Columns4 size={16} aria-hidden="true" />{:else if def.id === 'character-catch'}<WholeWord size={16} aria-hidden="true" />{:else if def.id === 'pulse'}<HeartPulse size={16} aria-hidden="true" />{:else if def.id === 'rain'}<CloudRain size={16} aria-hidden="true" />{:else if def.id === 'trace'}<Spline size={16} aria-hidden="true" />{:else}<Square size={16} aria-hidden="true" />{/if}</button>
+					onclick={() => { beat = { ...beat, skin: def.id }; selectorsOpen = false; }}>{#if def.id === 'round'}<Circle size={16} aria-hidden="true" />{:else if def.id === 'highway'}<Columns4 size={16} aria-hidden="true" />{:else if def.id === 'character-catch'}<WholeWord size={16} aria-hidden="true" />{:else if def.id === 'pulse'}<HeartPulse size={16} aria-hidden="true" />{:else if def.id === 'rain'}<CloudRain size={16} aria-hidden="true" />{:else if def.id === 'trace'}<Spline size={16} aria-hidden="true" />{:else}<Square size={16} aria-hidden="true" />{/if}</button>
 			{/each}
 		</div>
 		{/if}
@@ -931,7 +902,7 @@
 			{#each ['relaxed', 'standard', 'fever', 'hell'] as d, di (d)}
 				<button type="button" class="icon-btn" class:active={beat.difficulty === d} aria-pressed={beat.difficulty === d}
 					aria-label={t(DIFF_KEY[d as Difficulty])} title={t(DIFF_KEY[d as Difficulty])}
-					onclick={() => { beat = { ...beat, difficulty: d as Difficulty }; }}><span class="diff-bars" aria-hidden="true">{#each [0, 1, 2, 3] as b (b)}<span class="diff-bar" class:filled={b <= di} style:height={`${4 + b * 3}px`}></span>{/each}</span></button>
+					onclick={() => { beat = { ...beat, difficulty: d as Difficulty }; selectorsOpen = false; }}><span class="diff-bars" aria-hidden="true">{#each [0, 1, 2, 3] as b (b)}<span class="diff-bar" class:filled={b <= di} style:height={`${4 + b * 3}px`}></span>{/each}</span></button>
 			{/each}
 		</div>
 		<button type="button" class="toggle icon-btn" class:on={beat.challenge} aria-pressed={beat.challenge}
@@ -959,6 +930,48 @@
 				oninput={(e) => { tapCfg = { ...tapCfg, synthVolume: Number((e.currentTarget as HTMLInputElement).value) / 100 }; }} />
 		</label>
 	</div>
+
+	</div>
+	{/if}
+	<div class="lyric-strip" aria-hidden="true" data-strip={strip.kind}>{#if strip.kind === 'interlude'}<InterludeRing progress={strip.progress} remaining={strip.remaining} />{:else if strip.kind === 'line'}{strip.text}{/if}</div>
+
+	{#if !track}
+		<p class="ready">{t('songbeat.ready')}</p>
+	{:else if analysis === 'analyzing' && !run}
+		<p class="ready analyzing" role="status"><AudioWaveform size={18} aria-hidden="true" /> {t('songbeat.analyzing')}</p>
+	{:else}
+		<div class="skin-wrap" data-phase={phase} style:filter={phase ? `hue-rotate(${(phase * 47) % 360}deg)` : undefined}>
+		<!-- Skins (brief §2.3, Workstream F): Square is the default renderer; Round is
+		     the circular variant; Highway is the four-lane field; Character-Catch
+		     rains the lyric characters themselves. All are stateless — switching
+		     preserves the run (Character-Catch parks its own chart family's run). -->
+		{#if gameMode === 'circle' && circleL && run}
+			<SongBeatCircleMode combo={stats?.combo ?? 0} layout={circleL} {run} {now} approachSec={beat.approachSec} {pops} {flash} onObjDown={objDown} onObjUp={padUp} groupLabel={t('nowplaying.game')} />
+		{:else if gameMode === 'scan' && scanL && run}
+			<SongBeatScanMode combo={stats?.combo ?? 0} layout={scanL} {run} {now} {pops} {flash} onObjDown={objDown} onObjUp={padUp} groupLabel={t('nowplaying.game')} />
+		{:else if gameMode === 'taiko' && laneL && run}
+			<SongBeatTaikoMode combo={stats?.combo ?? 0} layout={laneL} {run} {now} approachSec={beat.approachSec} {pops} {flash} keyLabels={laneKeys} donLabel={t('songbeat.taiko.don')} kaLabel={t('songbeat.taiko.ka')} onLaneDown={laneDown} onLaneUp={laneUp} groupLabel={t('nowplaying.game')} />
+		{:else if gameMode === 'lane' && laneL && run}
+			<SongBeatLaneMode combo={stats?.combo ?? 0} layout={laneL} {run} {now} approachSec={beat.approachSec} {pops} {flash} keyLabels={laneKeys} onLaneDown={laneDown} onLaneUp={laneUp} groupLabel={t('songbeat.mode.lane')} />
+		{:else if gameMode === 'arrow' && laneL && run}
+			<SongBeatArrowMode combo={stats?.combo ?? 0} layout={laneL} {run} {now} approachSec={beat.approachSec} {pops} {flash} keyLabels={laneKeys} dirLabels={[t('songbeat.arrow.left'), t('songbeat.arrow.down'), t('songbeat.arrow.up'), t('songbeat.arrow.right')]} onLaneDown={laneDown} onLaneUp={laneUp} groupLabel={t('nowplaying.game')} />
+		{:else if traceOn}
+			<SongBeatTraceSkin combo={stats?.combo ?? 0} notes={traceNotes} approachSec={beat.approachSec} halfWidth={run ? halfWidthFor(run) : TRACE_HALF_WIDTH[beat.difficulty]} {finger} {followY} pop={tracePop} flash={traceFlash} analysing={analysis === 'analyzing'} onTraceDown={traceDownH} onTraceMove={traceMoveH} onTraceUp={traceUpH} groupLabel={t('nowplaying.game')} />
+		{:else if effectiveSkin === 'character-catch'}
+			<SongBeatCharCatchSkin combo={stats?.combo ?? 0} chars={fallingChars} lanes={displayLanes} {pops} {flash} approachSec={beat.approachSec} onPadDown={padDown} onPadUp={padUp} groupLabel={t('nowplaying.game')} />
+		{:else if beat.skin === 'rain'}
+			<SongBeatRainSkin combo={stats?.combo ?? 0} notes={fallingNotes} lanes={displayLanes} {pops} {flash} approachSec={beat.approachSec} onPadDown={padDown} onPadUp={padUp} groupLabel={t('nowplaying.game')} />
+		{:else if beat.skin === 'pulse'}
+			<SongBeatPulseSkin combo={stats?.combo ?? 0} pads={displayPads} {laneOf} {nextNote} {pops} {flash} approachSec={beat.approachSec} onPadDown={padDown} onPadUp={padUp} groupLabel={t('nowplaying.game')} />
+		{:else if beat.skin === 'highway'}
+			<SongBeatHighwaySkin combo={stats?.combo ?? 0} notes={fallingNotes} lanes={displayLanes} {pops} {flash} approachSec={beat.approachSec} onPadDown={padDown} onPadUp={padUp} groupLabel={t('nowplaying.game')} />
+		{:else if beat.skin === 'round'}
+			<SongBeatRoundSkin combo={stats?.combo ?? 0} pads={displayPads} {laneOf} {nextNote} {pops} {flash} approachSec={beat.approachSec} onPadDown={padDown} onPadUp={padUp} groupLabel={t('nowplaying.game')} />
+		{:else}
+			<SongBeatSquareSkin combo={stats?.combo ?? 0} pads={displayPads} {laneOf} {nextNote} {pops} {flash} approachSec={beat.approachSec} onPadDown={padDown} onPadUp={padUp} groupLabel={t('nowplaying.game')} />
+		{/if}
+		</div>
+	{/if}
 
 	<!-- Results (§5.4): inside the tab, never a modal over the music. -->
 	{#if endState && stats && !cardClosed}
@@ -1049,4 +1062,8 @@
 	.r-actions { display: flex; gap: 8px; margin-top: 6px; }
 	.r-btn { padding: 9px 16px; border-radius: 999px; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); background: transparent; color: var(--color-text); font-size: 13px; cursor: pointer; }
 	.r-btn.primary { background: var(--color-accent, #00c2b8); border-color: var(--color-accent, #00c2b8); color: #04211f; font-weight: 700; }
+	.selectors-toggle { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); background: var(--color-surface-2); color: var(--color-text-muted); cursor: pointer; }
+	.selectors-toggle.on { background: var(--color-accent, #00c2b8); color: #04211f; }
+	.selectors { border: 1px solid var(--color-border, rgba(255,255,255,0.14)); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+	.selectors .diag { margin: 0; font-size: 11px; color: var(--color-text-muted); }
 </style>

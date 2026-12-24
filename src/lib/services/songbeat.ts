@@ -36,12 +36,14 @@ export const DIFFICULTIES: readonly Difficulty[] = ['relaxed', 'standard', 'feve
 /** Greedy thinning floor: a fill/break candidate survives only if it lands at least
  *  this long after the last kept note. Anchors are exempt (never thinned). */
 export const MIN_INTERVAL: Record<Difficulty, number> = {
-	relaxed: 0.42,
-	standard: 0.26,
-	fever: 0.17,
-	// quick-261213-density (Hector 2026-12-13: even the highest difficulty is too easy,
-	// make it denser): hell at 0.11s ≈ 16th-note streams at ~135 BPM — industry expert
-	// density. The old 0.15 floor, loudness-scaled up to 3x, played like a normal chart.
+	// quick-261223-density2 (Hector 2026-12-23): normal ≈ 1 beat/sec is the anchor;
+	// relaxed ~0.5/sec strongest events only; fever 2.5–3/sec; hell ≥5/sec active.
+	// Intensity-real: strong events (strength ≥0.95, rap vocal/hat streams) are never
+	// thinned away, and subdivision fill only follows loudness — a ballad stays sparse,
+	// a rap track runs hot. Difficulty sets threshold+allowance; the song decides.
+	relaxed: 1.7,
+	standard: 0.85,
+	fever: 0.42,
 	hell: 0.11
 };
 
@@ -49,6 +51,21 @@ export const MIN_INTERVAL: Record<Difficulty, number> = {
 // layer, language-aware units) inside the line's SUNG window (interludes excluded). Cached v1
 // charts are rejected by parseChart/parseCharChart and the cache keys carry the version, so no
 // device keeps playing the old centre-of-slot / fill-through-the-interlude chart.
+/** quick-261223-density2 (Hector 2026-12-23: hell felt like easy; 「起碼每秒5次先係
+ * 地獄難度」+「單靠聽歌就可以知道幾時要點擊」+ learn from industry leaders).
+ * Adopted: osu! ranking criteria — every note correlates to a sound in the music,
+ * predictable snap (1/4·1/8·1/16) as the only simplification; Guitar Hero — expert
+ * charts the audible line, lower difficulties are thinned subsets of the SAME line,
+ * chords on accents; Cytus/Deemo — vocal/lyric line is a primary tap source (unit
+ * onsets AND ends); auto-charting MIR — spectral-flux onsets + beat grid + loudness
+ * intensity curve drive density (drops dense, verses breathe). Rejected: neural
+ * transcription / source separation (in-browser budget), off-grid filler (breaks
+ * ear-predictability). Hell fills active-passage gaps with on-grid subdivisions of
+ * the gap between audible events — the ear tracks equal divisions of a heard span. */
+export const TARGET_INTERVAL: Record<Difficulty, number> = {
+	relaxed: 1.7, standard: 0.9, fever: 0.36, hell: 0.19 // hell ≈ 5.3 hits/sec active
+};
+
 export const CHART_VERSION = 2;
 
 // ---- skins (brief §2.2/§2.3, Workstream F — skins are RENDERERS over this core) ----
@@ -223,7 +240,7 @@ export function generateChart(
 	// drives the chart and lyrics are one optional input dimension — never a second game.
 	if (features && features.onsets.length > 0) return generateAudioChart(lines ?? [], dur || features.duration, difficulty, features, version);
 	if (!lines || lines.length === 0) {
-		return { notes: laneAssign(gridCandidates(dur), difficulty, songHash, version), source: 'grid', version };
+		return { notes: laneAssign(gridCandidates(dur, difficulty), difficulty, songHash, version), source: 'grid', version };
 	}
 
 	// Chorus bookkeeping: a line text occurring ≥2× marks its lines as chorus lines;
@@ -261,14 +278,35 @@ export function generateChart(
 			chorus,
 			firstChorus
 		});
-		if (sustained) continue; // fills dropped — you hold what the singer holds
+		if (sustained && difficulty !== 'hell' && difficulty !== 'fever') continue; // you hold what the singer holds
+		if (sustained) {
+			// Hell/fever: the held vocal still rides the beat — subdivision taps under
+			// the hold (osu!: long note + stream), ear-tracked equal divisions.
+			const step = TARGET_INTERVAL[difficulty];
+			for (let t = start + step; t < end - 0.05; t += step)
+				candidates.push({ t, priority: 2, anchor: false, hold: false, dur: 0, chorus, firstChorus: false });
+			continue;
+		}
 
 		// Syllable fills (§4.1.2) at each unit's PRE-COMPUTED onset (sbtime). Unit 0's onset is
 		// the line start, which the anchor already covers.
 		for (let k = 0; k < n; k++) {
 			const t = lt.units[k].t;
-			if (t <= start + 1e-6 || t >= end) continue;
-			candidates.push({ t, priority: 1, anchor: false, hold: false, dur: 0, chorus, firstChorus: false });
+			if (t > start + 1e-6 && t < end)
+				candidates.push({ t, priority: 1, anchor: false, hold: false, dur: 0, chorus, firstChorus: false });
+			// Unit END (Hector: 歌詞開始或者完結) — the release is an audible event too.
+			const e = lt.units[k].end;
+			if (e > start + 0.08 && e < end - 0.02)
+				candidates.push({ t: e, priority: 2, anchor: false, hold: false, dur: 0, chorus, firstChorus: false });
+			// Subdivision fill between sung units (fever/hell): equal divisions of a
+			// heard gap — predictable snap, never random placement.
+			if (difficulty === 'hell' || difficulty === 'fever') {
+				const nextT = k + 1 < n ? lt.units[k + 1].t : end;
+				const gap = nextT - t;
+				const parts = Math.floor(gap / TARGET_INTERVAL[difficulty]);
+				for (let p = 1; p < parts; p++)
+					candidates.push({ t: t + (gap * p) / parts, priority: 2, anchor: false, hold: false, dur: 0, chorus, firstChorus: false });
+			}
 		}
 		// Breaks (§4.1.4): a long SUNG window breathes with a sparse grid.
 		if (lineDur >= 4) {
@@ -322,7 +360,7 @@ export const LYRIC_SNAP_SEC = 0.25;
  *  breathe at 3x, hell stays dense even in quieter passages at 1.6x. */
 export function audioMinInterval(difficulty: Difficulty, loud: number): number {
 	const l = loud < 0 ? 0 : loud > 1 ? 1 : loud;
-	const quietK = difficulty === 'hell' ? 0.6 : difficulty === 'fever' ? 1.2 : difficulty === 'standard' ? 2.2 : 2.4;
+	const quietK = difficulty === 'hell' ? 0.35 : difficulty === 'fever' ? 0.8 : difficulty === 'standard' ? 0.5 : 0.6;
 	return MIN_INTERVAL[difficulty] * (1 + quietK * (1 - l));
 }
 
@@ -459,6 +497,20 @@ function generateAudioChart(
 		}
 	}
 
+	// Vocal line as tap source (Cytus/Deemo): every sung-unit onset + end that the
+	// onset detector missed (soft consonants, releases) joins the ranked event set.
+	for (const lt of timings) {
+		for (const u of lt.units) {
+			for (const t of [u.t, u.end]) {
+				if (t <= 0 || (dur > 0 && t > dur)) continue;
+				if (cands.some((c) => Math.abs(c.t - t) < 0.06)) continue;
+				const loud = loudnessAt(f, t);
+				if (loud < AUDIO_SILENCE) continue;
+				cands.push({ t, strength: 0.55, voice: 'high', pitch: null, anchor: false, hold: false, dur: 0, loud });
+			}
+		}
+	}
+
 	// Section changes (dimension 5): the first hit of each new section is an anchor.
 	for (const s of f.sections) {
 		if (s <= 0) continue;
@@ -494,7 +546,12 @@ function generateAudioChart(
 	const kept: AudioCand[] = [];
 	for (const c of order) {
 		if (!c.anchor) {
-			const gap = audioMinInterval(difficulty, c.loud);
+			// Strong events are never thinned to target (rap streams run hot), but a
+			// per-difficulty floor keeps them playable: standard caps ~4/sec of pure
+			// strong-stream, hell lets the stream through.
+			const strongFloor = difficulty === 'hell' ? 0.09 : difficulty === 'fever' ? 0.3 : difficulty === 'standard' ? 0.24 : 0.5;
+			const strongAt = difficulty === 'hell' ? 0.9 : difficulty === 'fever' ? 0.95 : difficulty === 'standard' ? 0.97 : 0.99;
+			const gap = c.strength >= strongAt ? Math.min(audioMinInterval(difficulty, c.loud), strongFloor) : audioMinInterval(difficulty, c.loud);
 			if (kept.some((k) => Math.abs(k.t - c.t) < gap || (k.hold && c.t > k.t && c.t < k.t + k.dur + 0.25))) continue;
 		}
 		kept.push(c);
@@ -513,6 +570,42 @@ function generateAudioChart(
 		}
 	}
 
+	// Intensity-following subdivision fill (quick-261223-density2): in ACTIVE passages
+	// (loudness gate — verses/intros breathe, drops go dense) fever/hell divide the
+	// gap between audible events into equal on-grid parts down to the target rate.
+	// Hell ≥ ~5 hits/sec where the music is loud; silence never gets a note.
+	if (difficulty === 'hell' || difficulty === 'fever') {
+		const target = TARGET_INTERVAL[difficulty];
+		const loudGate = difficulty === 'hell' ? 0.65 : 0.7;
+		const fills: AudioCand[] = [];
+		for (let i = 0; i + 1 < kept.length; i++) {
+			const a = kept[i];
+			const b = kept[i + 1];
+			const gap = b.t - a.t;
+			if (gap <= target * (difficulty === 'fever' ? 1.15 : 1.4) || gap > target * 4) continue; // sparse song: do not pad
+			if (difficulty === 'fever' && i % 2 === 1) continue; // fever ~2.5-3/sec: fill alternate gaps (phrasing)
+			const parts = Math.ceil(gap / target);
+			for (let p = 1; p < parts; p++) {
+				const t = a.t + (gap * p) / parts;
+				const loud = loudnessAt(f, t);
+				if (loud < loudGate) continue;
+				if (kept.some((k) => k.hold && t > k.t && t < k.t + k.dur)) continue;
+				fills.push({
+					t: Math.round(t * 1000) / 1000,
+					strength: 0.45,
+					voice: p % 2 ? 'high' : 'low',
+					pitch: a.pitch ?? b.pitch,
+					anchor: false,
+					hold: false,
+					dur: 0,
+					loud
+				});
+			}
+		}
+		kept.push(...fills);
+		kept.sort((x, y) => x.t - y.t);
+	}
+
 	// Pitch → height (dimension 3): song-relative between the 10th and 90th percentile.
 	const pitches = kept.map((c) => c.pitch).filter((p): p is number => p !== null).sort((a, b) => a - b);
 	const pLo = pitches.length ? pitches[Math.floor(0.1 * (pitches.length - 1))] : 0;
@@ -525,6 +618,7 @@ function generateAudioChart(
 	const laneFreeAt = [-Infinity, -Infinity, -Infinity, -Infinity];
 	const notes: ChartNote[] = [];
 	let lastY = 0.5;
+	let lastChordT = -Infinity;
 	for (const c of kept) {
 		let y: number;
 		let lane: number;
@@ -568,22 +662,26 @@ function generateAudioChart(
 		// two-hand hits are core expert-chart vocabulary.
 		if (
 			!c.hold &&
-			((difficulty === 'fever' && c.anchor && c.strength >= 0.8 && c.loud >= 0.65) ||
-				(difficulty === 'hell' && c.strength >= 0.85 && c.loud >= 0.7 && (c.anchor || c.strength >= 0.92)))
+			c.t - lastChordT >= 0.3 && // chords are accents, not a second stream
+			((difficulty === 'fever' && c.anchor && c.strength >= 0.75 && c.loud >= 0.6) ||
+				(difficulty === 'hell' && c.strength >= 0.8 && c.loud >= 0.6 && (c.anchor || c.strength >= 0.88)))
 		) {
 			const l2 = placed === 0 ? 1 : 0;
-			if (c.t >= laneFreeAt[l2]) notes.push({ ...notes[notes.length - 1], lane: l2 });
+			if (c.t >= laneFreeAt[l2]) { notes.push({ ...notes[notes.length - 1], lane: l2 }); lastChordT = c.t; }
 		}
 	}
 	notes.sort((a, b) => a.t - b.t || a.lane - b.lane);
 	return { notes, source: lines.length > 0 ? 'lyric-audio' : 'audio', version };
 }
 
-function gridCandidates(duration: number): Candidate[] {
+function gridCandidates(duration: number, difficulty: Difficulty): Candidate[] {
+	// No lyrics + no analysis (Hector screenshot 2026-12-23: empty hell lanes = defect):
+	// a regular ear-predictable grid at the difficulty's target rate, never 1/sec flat.
 	const out: Candidate[] = [];
-	if (duration <= 4) return out;
-	for (let t = 2; t <= duration - 2; t += 1.0) {
-		out.push({ t, priority: 2, anchor: false, hold: false, dur: 0, chorus: false, firstChorus: false });
+	if (duration <= 1) return out;
+	const step = TARGET_INTERVAL[difficulty];
+	for (let t = Math.min(2, duration / 4); t <= duration - 0.2; t += step) {
+		out.push({ t: Math.round(t * 1000) / 1000, priority: 2, anchor: false, hold: false, dur: 0, chorus: false, firstChorus: false });
 	}
 	return out;
 }
@@ -631,7 +729,7 @@ function laneAssign(
 			c.anchor &&
 			!c.hold &&
 			((difficulty === 'standard' && c.firstChorus) ||
-				((difficulty === 'fever' || difficulty === 'hell') && c.chorus && rand() < (difficulty === 'hell' ? 0.65 : 0.5)));
+				((difficulty === 'fever' || difficulty === 'hell') && c.chorus && rand() < (difficulty === 'hell' ? 0.355 : 0.5)));
 		if (wantsDouble) {
 			const lane2 = pickLane(c, lane);
 			if (lane2 !== null && lane2 !== lane) {
@@ -1075,7 +1173,7 @@ export function generateCharChart(
 	}
 	raw.sort((a, b) => a.t - b.t);
 
-	const minInterval = MIN_INTERVAL[difficulty];
+	const minInterval = { relaxed: 0.45, standard: 0.3, fever: 0.21, hell: 0.15 }[difficulty]; // char-catch target floors (addendum), independent of chart density
 	const rand = mulberry32(chartSeed(songHash, difficulty, version));
 	let lastTarget = -Infinity;
 	let prevLane = -1;

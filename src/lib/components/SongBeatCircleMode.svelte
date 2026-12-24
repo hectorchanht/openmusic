@@ -6,6 +6,9 @@
 	// broken follow / stalled spin calls onObjUp(index); the parent judges through the
 	// core run API, so combo / miss / fail / score are the core's, identical to the pads.
 	import type { Judgment } from '$lib/services/songbeat';
+	import SongBeatFeel from '$lib/components/SongBeatFeel.svelte';
+	import { tapBounce } from '$lib/actions/tapBounce';
+	import { isPerfectNow } from '$lib/services/songbeat-feel';
 	import {
 		circleVisible,
 		sliderPoint,
@@ -16,7 +19,7 @@
 	} from '$lib/services/songbeat-modes';
 	import type { Run } from '$lib/services/songbeat';
 
-	let { layout, run, now, approachSec, pops, flash, onObjDown, onObjUp, groupLabel }: {
+	let { layout, run, now, approachSec, pops, flash, onObjDown, onObjUp, groupLabel, combo = 0 }: {
 		layout: CircleLayout;
 		run: Run;
 		now: number;
@@ -26,6 +29,7 @@
 		onObjDown: (index: number, e: PointerEvent) => void;
 		onObjUp: (index: number) => void;
 		groupLabel: string;
+		combo?: number;
 	} = $props();
 
 	/** Hit-circle diameter in px (fixed geometry — NO STRETCH). */
@@ -129,7 +133,7 @@
 		{:else}
 			{@const ball = v.holding ? sliderPoint(o, v.holdProgress) : { x: o.x, y: o.y }}
 			<button type="button" class="circle" class:held={v.holding}
-				class:flash-ghost={fl?.j === 'ghost'}
+				class:flash-ghost={fl?.j === 'ghost'} class:flash-perfect={fl?.j === 'perfect'} class:flash-great={fl?.j === 'great'} class:flash-good={fl?.j === 'good'} class:flash-miss={fl?.j === 'miss'} class:perfect-now={isPerfectNow(v.signedDt)} use:tapBounce
 				style:left={`${ball.x * 100}%`} style:top={`${ball.y * 100}%`}
 				aria-label={`${o.comboNumber}`}
 				onpointerdown={(e) => down(o.index, e, false)}
@@ -149,7 +153,7 @@
 	{#each recentPops as rp (rp.index)}
 		{@const o = layout.objects[rp.index]}
 		{#if o}
-			{#key rp.p.seq}<span class="pop {rp.p.cls}" style:left={`${(o.kind === 'spinner' ? 0.5 : o.x) * 100}%`} style:top={`${(o.kind === 'spinner' ? 0.5 : o.y) * 100}%`}>{rp.p.text}{#if rp.p.hint}<small>{rp.p.hint}</small>{/if}</span>{/key}
+			<SongBeatFeel pop={rp.p} flash={flash[rp.index]} {combo} x={(o.kind === 'spinner' ? 0.5 : o.x) * 100} y={(o.kind === 'spinner' ? 0.5 : o.y) * 100} />
 		{/if}
 	{/each}
 </div>
@@ -170,11 +174,10 @@
 	.spinner.held { border-color: var(--color-accent, #00c2b8); }
 	.spin-ring { position: absolute; inset: 10%; border-radius: 50%; border: 4px solid transparent; border-top-color: var(--color-accent, #00c2b8); pointer-events: none; }
 	.spin-fill { position: absolute; inset: 0; border-radius: 50%; background: var(--color-accent, #00c2b8); opacity: 0.18; pointer-events: none; transition: transform 0.1s linear; }
-	.pop { position: absolute; transform: translate(-50%, -150%); z-index: 3; font-size: 15px; font-weight: 900; letter-spacing: 0.06em; pointer-events: none; animation: popfade 1.4s ease-out forwards /* quick-261213-popfeel: longer hold + fade-out rise (Hector: judgment flashed too briefly) */; white-space: nowrap; }
-	.pop small { display: block; text-align: center; font-size: 10px; font-weight: 600; color: var(--color-text-muted); }
-	.pop.perfect { color: var(--color-accent, #00c2b8); }
-	.pop.great { color: var(--color-text); }
-	.pop.good { color: var(--color-text-muted); }
-	.pop.miss { color: #e5484d; }
-	@keyframes popfade { 0% { opacity: 0; scale: 1.45; translate: 0 6px; } 12% { opacity: 1; scale: 1; translate: 0 0; } 55% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 0.96; translate: 0 -12px; } }
+	/* quick-261223-feel: PERFECT moment indicator — target glows inside the window. */
+	.perfect-now { border-color: var(--color-accent, #00c2b8) !important; box-shadow: 0 0 0 3px var(--color-accent, #00c2b8), 0 0 18px color-mix(in srgb, var(--color-accent, #00c2b8) 75%, transparent) !important; }
+	.flash-perfect { border-color: var(--color-accent, #00c2b8) !important; box-shadow: 0 0 0 3px var(--color-accent, #00c2b8) inset; }
+	.flash-great { border-color: var(--color-accent, #00c2b8) !important; }
+	.flash-good { border-color: var(--color-text-muted) !important; }
+	.flash-miss { border-color: #e5484d !important; }
 </style>

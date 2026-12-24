@@ -21,6 +21,8 @@
 	// Workstream H (Icon Status Mapping): the lane's instrument is the shared
 	// SongBeatPadIcon glyph at the lane's foot; its word is aria-label only.
 	import { tapBounce } from '$lib/actions/tapBounce';
+	import SongBeatFeel from '$lib/components/SongBeatFeel.svelte';
+	import { isPerfectNow } from '$lib/services/songbeat-feel';
 	import { PAD_LABEL } from '$lib/services/songbeat-skins';
 	import { growOut, lanePad, type Judgment, type VisibleChar } from '$lib/services/songbeat';
 	import SongBeatPadIcon from '$lib/components/SongBeatPadIcon.svelte';
@@ -31,7 +33,7 @@
 	/** The fixed square cell (addendum §4): identical for every glyph, forever. */
 	const CELL = 40;
 
-	let { chars, lanes, approachSec, pops, flash, onPadDown, onPadUp, groupLabel }: {
+	let { chars, lanes, approachSec, pops, flash, onPadDown, onPadUp, groupLabel, combo = 0 }: {
 		chars: VisibleChar[];
 		/** Lane indices in display order (mirror-aware, resolved by the caller). */
 		lanes: number[];
@@ -41,6 +43,7 @@
 		onPadDown: (lane: number, e: PointerEvent) => void;
 		onPadUp: (lane: number) => void;
 		groupLabel: string;
+		combo?: number;
 	} = $props();
 </script>
 
@@ -57,6 +60,7 @@
 				class:flash-great={fl?.j === 'great'}
 				class:flash-good={fl?.j === 'good'}
 				class:flash-miss={fl?.j === 'miss'}
+				class:perfect-now={chars.some((n) => n.lane === lane && isPerfectNow(n.signedDt))}
 				aria-label={PAD_LABEL[lanePad(lane)]}
 				onpointerdown={(e) => onPadDown(lane, e)}
 				onpointerup={() => onPadUp(lane)}
@@ -65,9 +69,7 @@
 			>
 				<span class="lane-target" aria-hidden="true"></span>
 				<span class="lane-icon"><SongBeatPadIcon pad={lanePad(lane)} size={26} /></span>
-				{#if pop}
-					{#key pop.seq}<span class="pop {pop.cls}">{pop.text}{#if pop.hint}<small>{pop.hint}</small>{/if}</span>{/key}
-				{/if}
+				<SongBeatFeel {pop} flash={fl} {combo} />
 			</button>
 			{#each chars.filter((c) => c.lane === lane) as c (c.index)}
 				{@const g = growOut(c.signedDt, approachSec)}
@@ -115,11 +117,6 @@
 	.flash-great { background: color-mix(in srgb, var(--color-accent, #00c2b8) 10%, transparent); }
 	.flash-good { background: rgba(255,255,255,0.05); }
 	.flash-miss { background: rgba(229,72,77,0.14); }
-	.pop { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 3; font-size: 14px; font-weight: 900; letter-spacing: 0.06em; pointer-events: none; animation: popfade 1.4s ease-out forwards /* quick-261213-popfeel: longer hold + fade-out rise (Hector: judgment flashed too briefly) */; white-space: nowrap; }
-	.pop small { display: block; text-align: center; font-size: 10px; font-weight: 600; color: var(--color-text-muted); }
-	.pop.perfect { color: var(--color-accent, #00c2b8); }
-	.pop.great { color: var(--color-text); }
-	.pop.good { color: var(--color-text-muted); }
-	.pop.miss { color: #e5484d; }
-	@keyframes popfade { 0% { opacity: 0; scale: 1.45; translate: 0 6px; } 12% { opacity: 1; scale: 1; translate: 0 0; } 55% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 0.96; translate: 0 -12px; } }
+	/* quick-261223-feel: PERFECT moment indicator — target glows inside the window. */
+	.perfect-now { border-color: var(--color-accent, #00c2b8) !important; box-shadow: 0 0 0 3px var(--color-accent, #00c2b8), 0 0 18px color-mix(in srgb, var(--color-accent, #00c2b8) 75%, transparent) !important; }
 </style>

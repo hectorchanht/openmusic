@@ -19,12 +19,14 @@
 	// Workstream H (Icon Status Mapping): instruments are the shared
 	// SongBeatPadIcon glyphs; words survive only as aria-labels (PAD_LABEL).
 	import { tapBounce } from '$lib/actions/tapBounce';
+	import SongBeatFeel from '$lib/components/SongBeatFeel.svelte';
+	import { isPerfectNow } from '$lib/services/songbeat-feel';
 	import { PAD_LABEL } from '$lib/services/songbeat-skins';
 	import { growOut, HIT_SHAPE_INSET, type Judgment } from '$lib/services/songbeat';
 	import type { PadId } from '$lib/services/tapalong';
 	import SongBeatPadIcon from '$lib/components/SongBeatPadIcon.svelte';
 
-	let { pads, laneOf, nextNote, approachSec, pops, flash, onPadDown, onPadUp, groupLabel }: {
+	let { pads, laneOf, nextNote, approachSec, pops, flash, onPadDown, onPadUp, groupLabel, combo = 0 }: {
 		pads: PadId[];
 		laneOf: (pad: PadId) => number;
 		nextNote: (lane: number) => { progress: number; hold: boolean; signedDt: number; holdProgress: number } | null;
@@ -34,6 +36,7 @@
 		onPadDown: (lane: number, e: PointerEvent) => void;
 		onPadUp: (lane: number) => void;
 		groupLabel: string;
+		combo?: number;
 	} = $props();
 
 	// The stage's note: the soonest obligation across the four lanes — a hold in
@@ -62,6 +65,7 @@
 		class:flash-great={stageFlash?.j === 'great'}
 		class:flash-good={stageFlash?.j === 'good'}
 		class:flash-miss={stageFlash?.j === 'miss'}
+		class:perfect-now={!!stage && isPerfectNow(stage.signedDt)}
 		aria-hidden="true"
 	>
 		{#if stage?.hold}
@@ -93,9 +97,7 @@
 				use:tapBounce
 			>
 				<SongBeatPadIcon {pad} size={28} />
-				{#if pop}
-					{#key pop.seq}<span class="pop {pop.cls}">{pop.text}{#if pop.hint}<small>{pop.hint}</small>{/if}</span>{/key}
-				{/if}
+				<SongBeatFeel {pop} flash={fl} {combo} />
 			</button>
 		{/each}
 	</div>
@@ -117,11 +119,6 @@
 	.flash-great { border-color: var(--color-accent, #00c2b8); }
 	.flash-good { border-color: var(--color-text-muted); }
 	.flash-miss { border-color: #e5484d; }
-	.pop { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); z-index: 3; font-size: 13px; font-weight: 900; letter-spacing: 0.06em; pointer-events: none; animation: popfade 1.4s ease-out forwards /* quick-261213-popfeel: longer hold + fade-out rise (Hector: judgment flashed too briefly) */; white-space: nowrap; }
-	.pop small { display: block; text-align: center; font-size: 10px; font-weight: 600; color: var(--color-text-muted); }
-	.pop.perfect { color: var(--color-accent, #00c2b8); }
-	.pop.great { color: var(--color-text); }
-	.pop.good { color: var(--color-text-muted); }
-	.pop.miss { color: #e5484d; }
-	@keyframes popfade { 0% { opacity: 0; scale: 1.45; translate: 0 6px; } 12% { opacity: 1; scale: 1; translate: 0 0; } 55% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 0.96; translate: 0 -12px; } }
+	/* quick-261223-feel: PERFECT moment indicator — target glows inside the window. */
+	.perfect-now { border-color: var(--color-accent, #00c2b8) !important; box-shadow: 0 0 0 3px var(--color-accent, #00c2b8), 0 0 18px color-mix(in srgb, var(--color-accent, #00c2b8) 75%, transparent) !important; }
 </style>

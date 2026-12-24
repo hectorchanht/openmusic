@@ -5,9 +5,12 @@
 	// LINE gate (scanAccepts) and judgment live in the parent's onObjDown — this component
 	// only draws and forwards presses, so the score language is the core's.
 	import type { Judgment, Run } from '$lib/services/songbeat';
+	import SongBeatFeel from '$lib/components/SongBeatFeel.svelte';
+	import { tapBounce } from '$lib/actions/tapBounce';
+	import { isPerfectNow } from '$lib/services/songbeat-feel';
 	import { scanVisible, scanLineY, scanPage, type ScanLayout } from '$lib/services/songbeat-modes';
 
-	let { layout, run, now, pops, flash, onObjDown, onObjUp, groupLabel }: {
+	let { layout, run, now, pops, flash, onObjDown, onObjUp, groupLabel, combo = 0 }: {
 		layout: ScanLayout;
 		run: Run;
 		now: number;
@@ -16,6 +19,7 @@
 		onObjDown: (index: number, e: PointerEvent) => void;
 		onObjUp: (index: number) => void;
 		groupLabel: string;
+		combo?: number;
 	} = $props();
 
 	const NOTE_D = 56;
@@ -47,7 +51,7 @@
 				style:height={`${Math.abs(o.endY - o.y) * 100}%`}></span>
 		{/if}
 		<button type="button" class="note" class:hold={o.kind === 'hold'} class:held={v.holding} class:preview={nextPage}
-			class:flash-ghost={fl?.j === 'ghost'}
+			class:flash-ghost={fl?.j === 'ghost'} class:flash-perfect={fl?.j === 'perfect'} class:flash-great={fl?.j === 'great'} class:flash-good={fl?.j === 'good'} class:flash-miss={fl?.j === 'miss'} class:perfect-now={isPerfectNow(o.t - now)} use:tapBounce
 			style:left={`${o.x * 100}%`} style:top={`${(v.holding ? lineY : o.y) * 100}%`}
 			aria-label={groupLabel}
 			onpointerdown={(e) => onObjDown(o.index, e)}
@@ -61,7 +65,7 @@
 	{#each recentPops as rp (rp.index)}
 		{@const o = layout.objects[rp.index]}
 		{#if o}
-			{#key rp.p.seq}<span class="pop {rp.p.cls}" style:left={`${o.x * 100}%`} style:top={`${o.y * 100}%`}>{rp.p.text}{#if rp.p.hint}<small>{rp.p.hint}</small>{/if}</span>{/key}
+			<SongBeatFeel pop={rp.p} flash={flash[rp.index]} {combo} x={o.x * 100} y={o.y * 100} />
 		{/if}
 	{/each}
 	</div>
@@ -79,11 +83,10 @@
 	.approach { position: absolute; inset: 6px; border-radius: inherit; background: var(--color-text); opacity: 0.55; pointer-events: none; }
 	.holdbar { position: absolute; width: 14px; margin-left: -7px; border-radius: 7px; background: var(--color-accent, #00c2b8); opacity: 0.35; pointer-events: none; z-index: 1; }
 	.holdbar.held { opacity: 0.7; }
-	.pop { position: absolute; transform: translate(-50%, -160%); z-index: 4; font-size: 15px; font-weight: 900; letter-spacing: 0.06em; pointer-events: none; animation: popfade 1.4s ease-out forwards /* quick-261213-popfeel: longer hold + fade-out rise (Hector: judgment flashed too briefly) */; white-space: nowrap; }
-	.pop small { display: block; text-align: center; font-size: 10px; font-weight: 600; color: var(--color-text-muted); }
-	.pop.perfect { color: var(--color-accent, #00c2b8); }
-	.pop.great { color: var(--color-text); }
-	.pop.good { color: var(--color-text-muted); }
-	.pop.miss { color: #e5484d; }
-	@keyframes popfade { 0% { opacity: 0; scale: 1.45; translate: 0 6px; } 12% { opacity: 1; scale: 1; translate: 0 0; } 55% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 0.96; translate: 0 -12px; } }
+	/* quick-261223-feel: PERFECT moment indicator — target glows inside the window. */
+	.perfect-now { border-color: var(--color-accent, #00c2b8) !important; box-shadow: 0 0 0 3px var(--color-accent, #00c2b8), 0 0 18px color-mix(in srgb, var(--color-accent, #00c2b8) 75%, transparent) !important; }
+	.flash-perfect { border-color: var(--color-accent, #00c2b8) !important; box-shadow: 0 0 0 3px var(--color-accent, #00c2b8) inset; }
+	.flash-great { border-color: var(--color-accent, #00c2b8) !important; }
+	.flash-good { border-color: var(--color-text-muted) !important; }
+	.flash-miss { border-color: #e5484d !important; }
 </style>

@@ -75,13 +75,31 @@ describe('SBTIME-GATE · 1 · pronunciation timing is PRE-COMPUTED, from the usu
 			{ time: 0, text: '我愛你', end: 1.2, chars: [{ text: '我', start: 0 }, { text: '愛', start: 0.4 }, { text: '你', start: 0.9 }] }
 		];
 		expect(precomputeLineTimings(stamped, 60)[0].units.map((u) => u.t)).toEqual([0, 0.4, 0.9]);
-		expect(generateChart(stamped, 60, 'hell', HASH).notes.map((n) => n.t)).toEqual([0, 0.4, 0.9]);
+		// quick-261223-density2: hell adds unit ends + equal subdivisions of heard gaps;
+		// the stamped onsets themselves are all present, unmoved.
+		const ts = generateChart(stamped, 60, 'hell', HASH).notes.map((n) => n.t);
+		for (const t of [0, 0.4, 0.9]) expect(ts).toContain(t);
 	});
-	it('every chart note sits on a line start or a unit onset — never a slot centre', () => {
+	it('every chart note sits on a line start, unit onset/end, or heard-gap subdivision', () => {
+		// quick-261223-density2 (Hector: 歌詞開始或者完結 + hell ≥5/sec, ear-predictable):
+		// unit ends and equal divisions of the gap between units are audible-event
+		// positions; slot centres / random placement remain banned.
 		const tt = precomputeLineTimings(lines, 60);
-		const onsets = new Set(tt.flatMap((lt) => [lt.start, ...lt.units.map((u) => u.t)]));
+		const bounds = tt.flatMap((lt) => [lt.start, lt.sungEnd, ...lt.units.flatMap((u) => [u.t, u.end])]).sort((a, b) => a - b);
 		const chart = generateChart(lines, 60, 'hell', HASH);
-		for (const n of chart.notes) expect(onsets.has(n.t)).toBe(true);
+		for (const n of chart.notes) {
+			const onBound = bounds.some((b) => Math.abs(b - n.t) < 1e-6);
+			let subdiv = false;
+			for (let i = 0; i + 1 < bounds.length && !subdiv; i++) {
+				const a = bounds[i];
+				const b = bounds[i + 1];
+				if (n.t <= a || n.t >= b) continue;
+				const parts = Math.round((b - a) / (n.t - a));
+				subdiv = parts >= 2 && Math.abs(a + (b - a) / parts - n.t) < 1e-6;
+			}
+			const stepGrid = tt.some((lt) => n.t > lt.start && n.t < lt.sungEnd && Math.abs((n.t - lt.start) / 0.19 - Math.round((n.t - lt.start) / 0.19)) < 1e-6);
+			expect(onBound || subdiv || stepGrid, `note ${n.t}`).toBe(true);
+		}
 		// v1 put 你 at 0.5 / 好 at 1.5 (centre): the onsets are 0 / 1.
 		expect(chart.notes.some((n) => n.t === 0.5 || n.t === 1.5)).toBe(false);
 	});

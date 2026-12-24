@@ -130,7 +130,7 @@ describe('chart generation — determinism + invariants (§4, §9)', () => {
 		const chart = generateChart([], 60, 'standard', HASH);
 		expect(chart.source).toBe('grid');
 		expect(chart.notes.length).toBeGreaterThan(10);
-		expect(generateChart([], 3, 'standard', HASH).notes.length).toBe(0);
+		expect(generateChart([], 3, 'standard', HASH).notes.length).toBeGreaterThan(0); // quick-261223: fallback never empty
 	});
 
 	it('degenerate inputs never throw', () => {

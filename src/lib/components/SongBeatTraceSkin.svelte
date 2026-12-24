@@ -12,6 +12,8 @@
 	// only; every y lies inside the field margins and every corridor half-width fits
 	// inside them (TRACE_Y_MARGIN pin), so the track can never leave the screen.
 	import { growOut, type Judgment } from '$lib/services/songbeat';
+	import SongBeatFeel from '$lib/components/SongBeatFeel.svelte';
+	import { isPerfectNow } from '$lib/services/songbeat-feel';
 	import type { VisibleTraceNote } from '$lib/services/songbeat-trace';
 
 	const FIELD_H = 280;
@@ -28,7 +30,8 @@
 		onTraceDown,
 		onTraceMove,
 		onTraceUp,
-		groupLabel
+		groupLabel,
+		combo = 0
 	}: {
 		notes: VisibleTraceNote[];
 		approachSec: number;
@@ -44,6 +47,7 @@
 		onTraceMove: (y: number) => void;
 		onTraceUp: () => void;
 		groupLabel: string;
+		combo?: number;
 	} = $props();
 
 	let width = $state(360);
@@ -89,7 +93,7 @@
 >
 	<svg class="layer" width={width} height={FIELD_H} viewBox={`0 0 ${width} ${FIELD_H}`} aria-hidden="true">
 		<!-- the judge column: the border / perfect line -->
-		<line class="judge" x1={cx} x2={cx} y1="0" y2={FIELD_H} />
+		<line class="judge" class:perfect-now={notes.some((n) => isPerfectNow(n.signedDt))} x1={cx} x2={cx} y1="0" y2={FIELD_H} />
 		{#each notes as n (n.index)}
 			{@const now = n.t + n.signedDt}
 			{#if n.type === 'drag'}
@@ -115,9 +119,7 @@
 	{#if analysing}
 		<div class="analysing" aria-hidden="true"><span class="spin"></span></div>
 	{/if}
-	{#if pop}
-		{#key pop.seq}<span class="pop {pop.cls}">{pop.text}{#if pop.hint}<small>{pop.hint}</small>{/if}</span>{/key}
-	{/if}
+	<SongBeatFeel {pop} {flash} {combo} />
 </div>
 
 <style>
@@ -139,11 +141,6 @@
 	.analysing { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 	.spin { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--color-border, rgba(255,255,255,0.14)); border-top-color: var(--color-accent, #00c2b8); animation: spin 0.9s linear infinite; }
 	@keyframes spin { to { transform: rotate(360deg); } }
-	.pop { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 3; font-size: 14px; font-weight: 900; letter-spacing: 0.06em; pointer-events: none; animation: popfade 1.4s ease-out forwards /* quick-261213-popfeel: longer hold + fade-out rise (Hector: judgment flashed too briefly) */; white-space: nowrap; }
-	.pop small { display: block; text-align: center; font-size: 10px; font-weight: 600; color: var(--color-text-muted); }
-	.pop.perfect { color: var(--color-accent, #00c2b8); }
-	.pop.great { color: var(--color-text); }
-	.pop.good { color: var(--color-text-muted); }
-	.pop.miss { color: #e5484d; }
-	@keyframes popfade { 0% { opacity: 0; scale: 1.45; translate: 0 6px; } 12% { opacity: 1; scale: 1; translate: 0 0; } 55% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 0.96; translate: 0 -12px; } }
+	/* quick-261223-feel: PERFECT moment indicator — target glows inside the window. */
+	.perfect-now { border-color: var(--color-accent, #00c2b8) !important; box-shadow: 0 0 0 3px var(--color-accent, #00c2b8), 0 0 18px color-mix(in srgb, var(--color-accent, #00c2b8) 75%, transparent) !important; }
 </style>
