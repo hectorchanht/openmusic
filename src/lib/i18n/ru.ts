@@ -1176,6 +1176,8 @@ const ru: Dict = {
 	"songbeat.scrollLock": "Блокировка прокрутки",
 	"songbeat.hideUpNext": "Скрыть Далее",
 	"songbeat.showUpNext": "Показать Далее",
+	"songbeat.fullscreen": "Во весь экран",
+	"songbeat.exitFullscreen": "Выйти из полноэкранного режима",
 	"songbeat.skin": "Скин",
 	"songbeat.skin.square": "Квадрат",
 	"songbeat.skin.round": "Круг",

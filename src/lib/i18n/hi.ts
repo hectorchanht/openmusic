@@ -1176,6 +1176,8 @@ const hi: Dict = {
 	"songbeat.scrollLock": "स्क्रॉल लॉक",
 	"songbeat.hideUpNext": "अगला छिपाएँ",
 	"songbeat.showUpNext": "अगला दिखाएँ",
+	"songbeat.fullscreen": "फ़ुल स्क्रीन",
+	"songbeat.exitFullscreen": "फ़ुल स्क्रीन से बाहर निकलें",
 	"songbeat.skin": "स्किन",
 	"songbeat.skin.square": "वर्ग",
 	"songbeat.skin.round": "गोल",

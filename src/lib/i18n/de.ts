@@ -1176,6 +1176,8 @@ const de: Dict = {
 	"songbeat.scrollLock": "Scrollsperre",
 	"songbeat.hideUpNext": "Als nächstes ausblenden",
 	"songbeat.showUpNext": "Als nächstes einblenden",
+	"songbeat.fullscreen": "Vollbild",
+	"songbeat.exitFullscreen": "Vollbild beenden",
 	"songbeat.skin": "Skin",
 	"songbeat.skin.square": "Quadratisch",
 	"songbeat.skin.round": "Rund",

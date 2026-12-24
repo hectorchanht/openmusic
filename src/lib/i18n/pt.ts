@@ -1176,6 +1176,8 @@ const pt: Dict = {
 	"songbeat.scrollLock": "Bloqueio de rolagem",
 	"songbeat.hideUpNext": "Ocultar A seguir",
 	"songbeat.showUpNext": "Mostrar A seguir",
+	"songbeat.fullscreen": "Ecrã inteiro",
+	"songbeat.exitFullscreen": "Sair do ecrã inteiro",
 	"songbeat.skin": "Skin",
 	"songbeat.skin.square": "Quadrado",
 	"songbeat.skin.round": "Redondo",

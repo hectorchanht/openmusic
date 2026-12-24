@@ -1176,6 +1176,8 @@ const vi: Dict = {
 	"songbeat.scrollLock": "Khóa cuộn",
 	"songbeat.hideUpNext": "Ẩn Tiếp theo",
 	"songbeat.showUpNext": "Hiện Tiếp theo",
+	"songbeat.fullscreen": "Toàn màn hình",
+	"songbeat.exitFullscreen": "Thoát toàn màn hình",
 	"songbeat.skin": "Giao diện",
 	"songbeat.skin.square": "Vuông",
 	"songbeat.skin.round": "Tròn",

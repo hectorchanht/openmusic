@@ -1176,6 +1176,8 @@ const es: Dict = {
 	"songbeat.scrollLock": "Bloqueo de desplazamiento",
 	"songbeat.hideUpNext": "Ocultar A continuación",
 	"songbeat.showUpNext": "Mostrar A continuación",
+	"songbeat.fullscreen": "Pantalla completa",
+	"songbeat.exitFullscreen": "Salir de pantalla completa",
 	"songbeat.skin": "Aspecto",
 	"songbeat.skin.square": "Cuadrado",
 	"songbeat.skin.round": "Redondo",

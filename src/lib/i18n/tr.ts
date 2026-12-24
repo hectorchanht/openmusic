@@ -1176,6 +1176,8 @@ const tr: Dict = {
 	"songbeat.scrollLock": "Kaydırma kilidi",
 	"songbeat.hideUpNext": "Sonraki öğesini gizle",
 	"songbeat.showUpNext": "Sonraki öğesini göster",
+	"songbeat.fullscreen": "Tam ekran",
+	"songbeat.exitFullscreen": "Tam ekrandan çık",
 	"songbeat.skin": "Görünüm",
 	"songbeat.skin.square": "Kare",
 	"songbeat.skin.round": "Yuvarlak",

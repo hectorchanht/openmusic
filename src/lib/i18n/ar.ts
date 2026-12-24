@@ -1176,6 +1176,8 @@ const ar: Dict = {
 	"songbeat.scrollLock": "قفل التمرير",
 	"songbeat.hideUpNext": "إخفاء التالي",
 	"songbeat.showUpNext": "إظهار التالي",
+	"songbeat.fullscreen": "ملء الشاشة",
+	"songbeat.exitFullscreen": "الخروج من ملء الشاشة",
 	"songbeat.skin": "المظهر",
 	"songbeat.skin.square": "مربع",
 	"songbeat.skin.round": "دائري",

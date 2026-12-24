@@ -1176,6 +1176,8 @@ const th: Dict = {
 	"songbeat.scrollLock": "ล็อกการเลื่อน",
 	"songbeat.hideUpNext": "ซ่อนต่อไป",
 	"songbeat.showUpNext": "แสดงต่อไป",
+	"songbeat.fullscreen": "เต็มจอ",
+	"songbeat.exitFullscreen": "ออกจากเต็มจอ",
 	"songbeat.skin": "สกิน",
 	"songbeat.skin.square": "สี่เหลี่ยม",
 	"songbeat.skin.round": "วงกลม",

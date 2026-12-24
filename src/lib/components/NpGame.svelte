@@ -14,9 +14,11 @@
 	import { tapBounce } from '$lib/actions/tapBounce';
 	// quick-261122-npfix: Song Beat scroll LOCK — auto-pin on round start, a visible top-corner
 	// toggle as its face + manual override (rules: services/songbeat-scroll-lock.ts).
-	import { Lock, LockOpen, Crosshair, Volume2, Swords, Square, Circle, Columns4, WholeWord, HeartPulse, CloudRain, Spline, RotateCcw, Headphones, MicVocal, AudioWaveform, Grid2x2, CircleDot, ScanLine, Drum, Piano, Move, SlidersHorizontal, PanelLeftClose, PanelLeftOpen } from '@lucide/svelte';
+	import { Lock, LockOpen, Crosshair, Volume2, Swords, Square, Circle, Columns4, WholeWord, HeartPulse, CloudRain, Spline, RotateCcw, Headphones, MicVocal, AudioWaveform, Grid2x2, CircleDot, ScanLine, Drum, Piano, Move, SlidersHorizontal, PanelLeftClose, PanelLeftOpen, Maximize, Minimize } from '@lucide/svelte';
 	import { pinScroll } from '$lib/actions/pinScroll';
 	import { nextScrollLock } from '$lib/services/songbeat-scroll-lock';
+	// quick-261223-fullscreen: two-layer fullscreen (immersive CSS + native API).
+	import { SongBeatFullscreen } from '$lib/services/songbeat-fullscreen';
 	import { readLyrics } from '$lib/stores/lyric-pins.svelte';
 	import { parseLyrics } from '$lib/stores/lyric-script.svelte';
 	import { getTunedLyricOffset } from '$lib/stores/lyric-offset.svelte';
@@ -280,6 +282,24 @@
 	// selectors live at the TOP behind a toggle, collapsed during play/lock; the
 	// diagnostic label never competes for attention while playing.
 	let selectorsOpen = $state(false);
+	// quick-261223-fullscreen (Hector 2026-12-23: "show game field in full
+	// screen so the game is real real game" — osu experience in a web music
+	// player): the SAME .game root expands (CSS immersive) + native
+	// Fullscreen API where supported. No remount: score/combo/chart survive
+	// enter/exit. Momentary only — never persisted, never auto-entered.
+	let immersive = $state(false);
+	let gameEl = $state<HTMLElement | null>(null);
+	const fullscreen = new SongBeatFullscreen({
+		doc: typeof document !== 'undefined' ? document : null,
+		el: () => gameEl,
+		onChange: (st) => { immersive = st.immersive; }
+	});
+	$effect(() => {
+		if (!immersive || typeof window === 'undefined') return;
+		const onKey = (e: KeyboardEvent) => { if (fullscreen.handleKey(e.key)) e.preventDefault(); };
+		window.addEventListener('keydown', onKey);
+		return () => window.removeEventListener('keydown', onKey);
+	});
 	let cardClosed = $state(false);
 	let best = $state<BestRecord | null>(null);
 	let newBest = $state(false);
@@ -422,6 +442,7 @@
 	});
 
 	onDestroy(() => {
+		fullscreen.dispose(); // quick-261223-fullscreen: leaving never strands native fullscreen
 		onLockChange?.(false); // quick-261130-sbpin: leaving the game tab never strands a pinned sheet
 		if (run && runKey) {
 			settleParked(runKey, run);
@@ -851,7 +872,7 @@
 	}
 </script>
 
-<div class="game" use:pinScroll={scrollLocked}>
+<div class="game" class:immersive bind:this={gameEl} use:pinScroll={scrollLocked}>
 	<!-- quick-261122-npfix: the scroll LOCK's visible face (Hector 2026-11-22). Top corner of the
 	     game surface, 44×44, icon = the CURRENT state one-to-one (locked → Lock, unlocked →
 	     LockOpen), aria-pressed mirrors it. A tap is the manual override; a round start re-pins. -->
@@ -869,6 +890,10 @@
 			     layouts only — on a phone the game already owns the panel. -->
 			<button type="button" class="upnext-toggle" class:on={beat.hideUpNext} aria-pressed={beat.hideUpNext} aria-label={t(beat.hideUpNext ? 'songbeat.showUpNext' : 'songbeat.hideUpNext')} title={t(beat.hideUpNext ? 'songbeat.showUpNext' : 'songbeat.hideUpNext')} onclick={() => (beat = { ...beat, hideUpNext: !beat.hideUpNext })} use:tapBounce>{#if beat.hideUpNext}<PanelLeftOpen size={18} aria-hidden="true" />{:else}<PanelLeftClose size={18} aria-hidden="true" />{/if}</button>
 		{/if}
+		<!-- quick-261223-fullscreen: fullscreen toggle joins the HUD cluster —
+		     44x44, Maximize/Minimize = current state one-to-one, aria-pressed
+		     mirrors immersive. Always shown (phone too: osu field anywhere). -->
+		<button type="button" class="fullscreen-toggle" class:on={immersive} aria-pressed={immersive} aria-label={t(immersive ? 'songbeat.exitFullscreen' : 'songbeat.fullscreen')} title={t(immersive ? 'songbeat.exitFullscreen' : 'songbeat.fullscreen')} onclick={() => void fullscreen.toggle()} use:tapBounce>{#if immersive}<Minimize size={18} aria-hidden="true" />{:else}<Maximize size={18} aria-hidden="true" />{/if}</button>
 		<span class="hud-combo">{#if (stats?.combo ?? 0) >= 2}{stats?.combo} {t('songbeat.combo')}{/if}</span>
 		<span class="hud-score">{(stats?.score ?? 0).toLocaleString()}</span>
 	</div>
@@ -953,7 +978,7 @@
 	{:else if analysis === 'analyzing' && !run}
 		<p class="ready analyzing" role="status"><AudioWaveform size={18} aria-hidden="true" /> {t('songbeat.analyzing')}</p>
 	{:else}
-		<div class="skin-wrap" data-phase={phase} style:filter={phase ? `hue-rotate(${(phase * 47) % 360}deg)` : undefined}>
+		<div class="skin-wrap" data-phase={phase} data-mode={gameMode} data-skin={effectiveSkin} style:filter={phase ? `hue-rotate(${(phase * 47) % 360}deg)` : undefined}>
 		<!-- Skins (brief §2.3, Workstream F): Square is the default renderer; Round is
 		     the circular variant; Highway is the four-lane field; Character-Catch
 		     rains the lyric characters themselves. All are stateless — switching
@@ -1081,4 +1106,25 @@
 	.upnext-toggle.on { background: var(--color-accent, #00c2b8); color: #04211f; }
 	.selectors { border: 1px solid var(--color-border, rgba(255,255,255,0.14)); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 	.selectors .diag { margin: 0; font-size: 11px; color: var(--color-text-muted); }
+	.fullscreen-toggle { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); background: var(--color-surface-2); color: var(--color-text-muted); cursor: pointer; flex: none; }
+	.fullscreen-toggle.on { background: var(--color-accent, #00c2b8); color: #04211f; }
+	/* quick-261223-fullscreen: immersive = the whole viewport is the game
+	   (osu field). Same root, CSS only — no remount, run state untouched.
+	   Above Now Playing chrome (z 50) and its loader (z 60); safe-area
+	   padding; theme background letterboxes, playfield centred, NO STRETCH. */
+	.game.immersive, .game:fullscreen { position: fixed; inset: 0; z-index: 80; background: var(--color-bg); padding: calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); overflow: hidden; }
+	.game.immersive .skin-wrap, .game:fullscreen .skin-wrap { flex: 1; min-height: 0; width: 100%; max-width: min(1100px, 100%); margin-inline: auto; display: flex; align-items: center; justify-content: center; }
+	.game.immersive .skin-wrap > :global(*), .game:fullscreen .skin-wrap > :global(*) { width: 100%; max-height: 100%; }
+	.game.immersive .hud, .game:fullscreen .hud { width: 100%; max-width: min(1100px, 100%); margin-inline: auto; }
+	.game.immersive .lyric-strip, .game:fullscreen .lyric-strip { width: 100%; max-width: min(1100px, 100%); margin-inline: auto; }
+	/* %-geometry fields grow to the full immersive height (notes/judge are
+	   percentage-seated); px-geometry fields (highway/rain/char-catch judge
+	   at fixed 140px) keep their height and take the full width centred —
+	   stretching them would misalign judgment. */
+	.game.immersive .skin-wrap[data-mode='lane'] > :global(.field), .game:fullscreen .skin-wrap[data-mode='lane'] > :global(.field),
+	.game.immersive .skin-wrap[data-mode='arrow'] > :global(.field), .game:fullscreen .skin-wrap[data-mode='arrow'] > :global(.field) { height: 100%; }
+	.game.immersive .skin-wrap[data-mode='circle'] > :global(.field), .game:fullscreen .skin-wrap[data-mode='circle'] > :global(.field),
+	.game.immersive .skin-wrap[data-mode='scan'] > :global(.field), .game:fullscreen .skin-wrap[data-mode='scan'] > :global(.field) { width: auto; height: 100%; max-height: 100%; max-width: 100%; margin-inline: auto; }
+	.game.immersive .skin-wrap :global(.pad), .game:fullscreen .skin-wrap :global(.pad) { height: clamp(104px, 20dvh, 190px); }
+	.game.immersive .skin-wrap :global(.pulse-stage), .game:fullscreen .skin-wrap :global(.pulse-stage) { width: min(48dvh, 440px); height: min(48dvh, 440px); }
 </style>

@@ -1208,6 +1208,8 @@ const zhHant: Dict = {
 	"songbeat.scrollLock": "鎖定捲動",
 	"songbeat.hideUpNext": "收起待播",
 	"songbeat.showUpNext": "顯示待播",
+	"songbeat.fullscreen": "全螢幕",
+	"songbeat.exitFullscreen": "退出全螢幕",
 	"songbeat.skin": "皮膚",
 	"songbeat.skin.square": "方形",
 	"songbeat.skin.round": "圓形",

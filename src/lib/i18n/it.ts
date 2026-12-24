@@ -1176,6 +1176,8 @@ const it: Dict = {
 	"songbeat.scrollLock": "Blocco scorrimento",
 	"songbeat.hideUpNext": "Nascondi Avanti",
 	"songbeat.showUpNext": "Mostra Avanti",
+	"songbeat.fullscreen": "Schermo intero",
+	"songbeat.exitFullscreen": "Esci da schermo intero",
 	"songbeat.skin": "Skin",
 	"songbeat.skin.square": "Quadrato",
 	"songbeat.skin.round": "Rotondo",

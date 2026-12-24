@@ -1176,6 +1176,8 @@ const id: Dict = {
 	"songbeat.scrollLock": "Kunci gulir",
 	"songbeat.hideUpNext": "Sembunyikan Selanjutnya",
 	"songbeat.showUpNext": "Tampilkan Selanjutnya",
+	"songbeat.fullscreen": "Layar penuh",
+	"songbeat.exitFullscreen": "Keluar layar penuh",
 	"songbeat.skin": "Skin",
 	"songbeat.skin.square": "Kotak",
 	"songbeat.skin.round": "Bulat",

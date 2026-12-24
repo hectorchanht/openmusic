@@ -1208,6 +1208,8 @@ const zhHans: Dict = {
 	"songbeat.scrollLock": "锁定滚动",
 	"songbeat.hideUpNext": "收起待播",
 	"songbeat.showUpNext": "显示待播",
+	"songbeat.fullscreen": "全屏",
+	"songbeat.exitFullscreen": "退出全屏",
 	"songbeat.skin": "皮肤",
 	"songbeat.skin.square": "方形",
 	"songbeat.skin.round": "圆形",

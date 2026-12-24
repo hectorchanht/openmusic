@@ -1224,6 +1224,8 @@ const en = {
 	"songbeat.scrollLock": "Scroll lock",
 	"songbeat.hideUpNext": "Hide Up Next",
 	"songbeat.showUpNext": "Show Up Next",
+	"songbeat.fullscreen": "Fullscreen",
+	"songbeat.exitFullscreen": "Exit fullscreen",
 	"songbeat.skin": "Skin",
 	"songbeat.skin.square": "Square",
 	"songbeat.skin.round": "Round",
