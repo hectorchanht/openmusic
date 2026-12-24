@@ -170,6 +170,12 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	// LOCK is on, the phone sheet is pinned FULL (game at the top of the screen) and no sheet
 	// gesture moves it. Release = the lock toggle, a round end, or leaving the game tab.
 	let gameLocked = $state(false);
+	// quick-261223-upnext (Hector 2026-12-23: "Allow to hide up next list so the game
+	// field can take more space and centered"): the persisted preference lives in
+	// NpGame's SongBeat settings; it reports up here, and only bites on split
+	// layouts while the game tab is open — every other tab/layout is untouched.
+	let gameUpNextHidden = $state(false);
+	const gameFocus = $derived(split && tab === 'game' && gameUpNextHidden);
 	// shuffle/repeat moved to the store (gte) so the audio `ended` handler + next() can read
 	// them. The transport buttons below bind to player.shuffle / player.repeatMode directly.
 
@@ -1567,9 +1573,9 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 		     overlay pill on the Comments icon. `data-tab` is unchanged, and `.closest()` resolves
 		     through the SVG child, so tap/drag tab switching is untouched. -->
 		{#if wide}
-			<div class="subnav heads" role="group"
+			<div class="subnav heads" class:game-focus={gameFocus} role="group"
 				onpointerdown={gripDown} onpointermove={gripMove} onpointerup={gripUp} onpointercancel={gripUp}>
-				<button aria-hidden="true" tabindex="-1" title={t('nowplaying.upNext')}><ListMusic size={20} /></button>
+				{#if !gameFocus}<button aria-hidden="true" tabindex="-1" title={t('nowplaying.upNext')}><ListMusic size={20} /></button>{/if}
 				<span class="head-cell"><button data-tab="lyrics" aria-label={t('nowplaying.lyrics')} title={t('nowplaying.lyrics')} class:active={tab !== 'genius'} aria-pressed={tab !== 'genius'} onclick={() => selectTab('lyrics')} use:tapBounce><MicVocal size={20} /></button><button data-tab="genius" aria-label={t('nowplaying.genius')} title={t('nowplaying.genius')} class:active={tab === 'genius'} aria-pressed={tab === 'genius'} onclick={() => selectTab('genius')} use:tapBounce><BookOpenText size={20} /></button><button class="lyr-set" aria-label={t('lyricsSettings.title')} title={t('lyricsSettings.title')} onclick={() => (lyricsSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button></span>
 				<span class="pair">
 					<!-- quick-261102-s5t: the active column was class-only (visual); aria-pressed exposes it. -->
@@ -1585,9 +1591,9 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 			<!-- quick-261115-inj: two-up heads — inert Up Next heading over the left column, the
 			     remaining tabs over the right one. `queue` is not a choice here (it is on screen), so
 			     a carried-over `queue` tab reads as Lyrics. -->
-			<div class="subnav heads two" role="group"
+			<div class="subnav heads two" class:game-focus={gameFocus} role="group"
 				onpointerdown={gripDown} onpointermove={gripMove} onpointerup={gripUp} onpointercancel={gripUp}>
-				<button aria-hidden="true" tabindex="-1" title={t('nowplaying.upNext')}><ListMusic size={20} /></button>
+				{#if !gameFocus}<button aria-hidden="true" tabindex="-1" title={t('nowplaying.upNext')}><ListMusic size={20} /></button>{/if}
 				<span class="pair">
 					<button data-tab="lyrics" aria-label={t('nowplaying.lyrics')} title={t('nowplaying.lyrics')} class:active={tab === 'lyrics' || tab === 'queue'} aria-pressed={tab === 'lyrics' || tab === 'queue'} onclick={() => selectTab('lyrics')} use:tapBounce><MicVocal size={20} /></button>
 					<button data-tab="genius" aria-label={t('nowplaying.genius')} title={t('nowplaying.genius')} class:active={tab === 'genius'} aria-pressed={tab === 'genius'} onclick={() => selectTab('genius')} use:tapBounce><BookOpenText size={20} /></button>
@@ -1658,7 +1664,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 		{/snippet}
 		{#snippet gamePane()}
 			<!-- quick-261121-beat: Song Beat — the game's results card exits back to lyrics. -->
-			<NpGame onExit={() => selectTab('lyrics')} onLockChange={(v) => (gameLocked = v)} />
+			<NpGame onExit={() => selectTab('lyrics')} onLockChange={(v) => (gameLocked = v)} canHideUpNext={split} onUpNextHiddenChange={(v) => (gameUpNextHidden = v)} />
 		{/snippet}
 
 		{#if wide}
@@ -1669,17 +1675,17 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 			     ~310px that makes a cover+title+artist row cramped. Each column is its own `.panel`
 			     scroller, so they scroll independently and `.np`'s `overflow: hidden` keeps the page
 			     itself still. -->
-			<div class="cols">
-				<div class="panel">{@render upNextPane()}</div>
+			<div class="cols" class:game-focus={gameFocus}>
+				{#if !gameFocus}<div class="panel">{@render upNextPane()}</div>{/if}
 				<div class="panel">{#if tab === 'genius'}{@render geniusPane()}{:else}{@render lyricsPane()}{/if}</div>
 				<!-- quick-260926-nsz: toggling unmounts NpRelated (one searchAll on toggle-back, the
 				     same cost as switching tabs on a phone — accepted). -->
-				<div class="panel">{#if tab === 'comments'}{@render commentsPane()}{:else if tab === 'game'}{@render gamePane()}{:else if tab === 'about' && canAbout}{@render aboutPane()}{:else}{@render relatedPane()}{/if}</div>
+				<div class="panel" class:game-panel={gameFocus}>{#if tab === 'comments'}{@render commentsPane()}{:else if tab === 'game'}{@render gamePane()}{:else if tab === 'about' && canAbout}{@render aboutPane()}{:else}{@render relatedPane()}{/if}</div>
 			</div>
 		{:else if mid}
-			<div class="cols two">
-				<div class="panel">{@render upNextPane()}</div>
-				<div class="panel">
+			<div class="cols two" class:game-focus={gameFocus}>
+				{#if !gameFocus}<div class="panel">{@render upNextPane()}</div>{/if}
+				<div class="panel" class:game-panel={gameFocus}>
 					{#if tab === 'genius'}{@render geniusPane()}
 					{:else if tab === 'comments'}{@render commentsPane()}
 					{:else if tab === 'related'}{@render relatedPane()}
@@ -2075,4 +2081,14 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	/* quick-261115-inj: the two-up rung (768–1279) — same grid, one fewer column. */
 	.cols.two,
 	.subnav.heads.two { grid-template-columns: 1fr 1.4fr; }
+	/* quick-261223-upnext: game focus — Up Next column gone, the game field takes
+	   the freed space and centres. Wide keeps Lyrics beside a wider game column;
+	   mid becomes one centred column. The game surface caps at 880px and centres
+	   with auto margins (NO STRETCH: geometry capped, never content-sized), and
+	   the panel keeps its own scroll. Shown state = the grids above, untouched. */
+	.cols.game-focus,
+	.subnav.heads.game-focus { grid-template-columns: 1.4fr 1.6fr; }
+	.cols.two.game-focus,
+	.subnav.heads.two.game-focus { grid-template-columns: minmax(0, 1fr); }
+	.cols.game-focus > .panel.game-panel > :global(.game) { width: 100%; max-width: 880px; margin-inline: auto; }
 </style>

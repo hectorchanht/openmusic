@@ -1174,6 +1174,8 @@ const id: Dict = {
 	"songbeat.analyzing": "Mendengarkan musik…",
 	"songbeat.audioUnavailable": "Analisis musik tidak tersedia — waktu lirik",
 	"songbeat.scrollLock": "Kunci gulir",
+	"songbeat.hideUpNext": "Sembunyikan Selanjutnya",
+	"songbeat.showUpNext": "Tampilkan Selanjutnya",
 	"songbeat.skin": "Skin",
 	"songbeat.skin.square": "Kotak",
 	"songbeat.skin.round": "Bulat",

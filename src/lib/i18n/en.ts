@@ -1222,6 +1222,8 @@ const en = {
 	"songbeat.analyzing": "Listening to the music…",
 	"songbeat.audioUnavailable": "Music analysis unavailable — lyric timing",
 	"songbeat.scrollLock": "Scroll lock",
+	"songbeat.hideUpNext": "Hide Up Next",
+	"songbeat.showUpNext": "Show Up Next",
 	"songbeat.skin": "Skin",
 	"songbeat.skin.square": "Square",
 	"songbeat.skin.round": "Round",

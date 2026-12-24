@@ -1174,6 +1174,8 @@ const ru: Dict = {
 	"songbeat.analyzing": "Слушаем музыку…",
 	"songbeat.audioUnavailable": "Анализ музыки недоступен — тайминг текста",
 	"songbeat.scrollLock": "Блокировка прокрутки",
+	"songbeat.hideUpNext": "Скрыть Далее",
+	"songbeat.showUpNext": "Показать Далее",
 	"songbeat.skin": "Скин",
 	"songbeat.skin.square": "Квадрат",
 	"songbeat.skin.round": "Круг",

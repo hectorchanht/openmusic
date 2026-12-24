@@ -1206,6 +1206,8 @@ const zhHans: Dict = {
 	"songbeat.analyzing": "正在聆听音乐…",
 	"songbeat.audioUnavailable": "未能分析音乐 — 使用歌词时间",
 	"songbeat.scrollLock": "锁定滚动",
+	"songbeat.hideUpNext": "收起待播",
+	"songbeat.showUpNext": "显示待播",
 	"songbeat.skin": "皮肤",
 	"songbeat.skin.square": "方形",
 	"songbeat.skin.round": "圆形",

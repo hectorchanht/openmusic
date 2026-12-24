@@ -1174,6 +1174,8 @@ const de: Dict = {
 	"songbeat.analyzing": "Musik wird analysiert…",
 	"songbeat.audioUnavailable": "Musikanalyse nicht verfügbar — Lyrics-Timing",
 	"songbeat.scrollLock": "Scrollsperre",
+	"songbeat.hideUpNext": "Als nächstes ausblenden",
+	"songbeat.showUpNext": "Als nächstes einblenden",
 	"songbeat.skin": "Skin",
 	"songbeat.skin.square": "Quadratisch",
 	"songbeat.skin.round": "Rund",

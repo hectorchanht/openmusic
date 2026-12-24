@@ -1174,6 +1174,8 @@ const tr: Dict = {
 	"songbeat.analyzing": "Müzik dinleniyor…",
 	"songbeat.audioUnavailable": "Müzik analizi yok — söz zamanlaması",
 	"songbeat.scrollLock": "Kaydırma kilidi",
+	"songbeat.hideUpNext": "Sonraki öğesini gizle",
+	"songbeat.showUpNext": "Sonraki öğesini göster",
 	"songbeat.skin": "Görünüm",
 	"songbeat.skin.square": "Kare",
 	"songbeat.skin.round": "Yuvarlak",

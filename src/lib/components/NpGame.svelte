@@ -14,7 +14,7 @@
 	import { tapBounce } from '$lib/actions/tapBounce';
 	// quick-261122-npfix: Song Beat scroll LOCK — auto-pin on round start, a visible top-corner
 	// toggle as its face + manual override (rules: services/songbeat-scroll-lock.ts).
-	import { Lock, LockOpen, Crosshair, Volume2, Swords, Square, Circle, Columns4, WholeWord, HeartPulse, CloudRain, Spline, RotateCcw, Headphones, MicVocal, AudioWaveform, Grid2x2, CircleDot, ScanLine, Drum, Piano, Move, SlidersHorizontal } from '@lucide/svelte';
+	import { Lock, LockOpen, Crosshair, Volume2, Swords, Square, Circle, Columns4, WholeWord, HeartPulse, CloudRain, Spline, RotateCcw, Headphones, MicVocal, AudioWaveform, Grid2x2, CircleDot, ScanLine, Drum, Piano, Move, SlidersHorizontal, PanelLeftClose, PanelLeftOpen } from '@lucide/svelte';
 	import { pinScroll } from '$lib/actions/pinScroll';
 	import { nextScrollLock } from '$lib/services/songbeat-scroll-lock';
 	import { readLyrics } from '$lib/stores/lyric-pins.svelte';
@@ -132,7 +132,7 @@
 	// The pane's only parent seam: the results card's "back to lyrics" (the tab itself
 	// is NowPlaying state). Everything else the game reads straight from the stores.
 	// quick-261130-sbpin: onLockChange — the sheet pins itself FULL while the game is locked.
-	let { onExit, onLockChange }: { onExit?: () => void; onLockChange?: (locked: boolean) => void } = $props();
+	let { onExit, onLockChange, canHideUpNext = false, onUpNextHiddenChange }: { onExit?: () => void; onLockChange?: (locked: boolean) => void; canHideUpNext?: boolean; onUpNextHiddenChange?: (hidden: boolean) => void } = $props();
 
 	// ---- persisted settings (§7: game keys under SONGBEAT_SETTINGS_KEY; instrument
 	// volume/intensity are Tap-Along's keys — read/written here, never duplicated) ----
@@ -155,6 +155,11 @@
 	let tapCfg = $state<TapAlongSettings>(parseTapAlongSettings(lsGet('openmusic:tapalong:v1')));
 	$effect(() => {
 		lsSet(SONGBEAT_SETTINGS_KEY, serializeSongBeatSettings(beat));
+	});
+	// quick-261223-upnext: the parent owns the column layout; this pane owns the
+	// persisted preference and reports it up (same seam shape as onLockChange).
+	$effect(() => {
+		onUpNextHiddenChange?.(beat.hideUpNext);
 	});
 	// quick-261130-modes: the mode lives under its OWN key (the core settings record is
 	// untouched by the mode layer). Default 'classic' = the pads, exactly as before.
@@ -856,6 +861,14 @@
 	<div class="hud">
 		{#if !scrollLocked}<span class="hud-left">{t(DIFF_KEY[beat.difficulty])} · {gameMode === 'classic' ? t(skinDef(effectiveSkin).labelKey) : t(GAME_MODES.find((m) => m.id === gameMode)?.labelKey ?? 'songbeat.mode')}{#if analysis === 'analyzing'}{' · '}{t('songbeat.analyzing')}{:else if audioChart}{' · '}{t('songbeat.audioChart')}{:else if analysis === 'failed' && chart}{' · '}{t('songbeat.audioUnavailable')}{/if}{#if chart?.source === 'grid'}{' · '}{t('songbeat.gridChart')}{/if}{#if traceOn && analysis !== 'analyzing' && contourSrc === 'est'}{' · '}{t('songbeat.traceEst')}{/if}</span>{/if}
 		<button type="button" class="selectors-toggle" class:on={selectorsOpen} aria-expanded={selectorsOpen} aria-label={t('songbeat.mode')} title={t('songbeat.mode')} onclick={() => (selectorsOpen = !selectorsOpen)} use:tapBounce><SlidersHorizontal size={16} aria-hidden="true" /></button>
+		{#if canHideUpNext}
+			<!-- quick-261223-upnext (Hector 2026-12-23): hide the Up Next column so the
+			     game field takes the space and centres. Top HUD beside the selectors
+			     toggle, 44x44, icon = the action/state one-to-one (shown -> close
+			     panel, hidden -> open panel), aria-pressed mirrors hidden. Split
+			     layouts only — on a phone the game already owns the panel. -->
+			<button type="button" class="upnext-toggle" class:on={beat.hideUpNext} aria-pressed={beat.hideUpNext} aria-label={t(beat.hideUpNext ? 'songbeat.showUpNext' : 'songbeat.hideUpNext')} title={t(beat.hideUpNext ? 'songbeat.showUpNext' : 'songbeat.hideUpNext')} onclick={() => (beat = { ...beat, hideUpNext: !beat.hideUpNext })} use:tapBounce>{#if beat.hideUpNext}<PanelLeftOpen size={18} aria-hidden="true" />{:else}<PanelLeftClose size={18} aria-hidden="true" />{/if}</button>
+		{/if}
 		<span class="hud-combo">{#if (stats?.combo ?? 0) >= 2}{stats?.combo} {t('songbeat.combo')}{/if}</span>
 		<span class="hud-score">{(stats?.score ?? 0).toLocaleString()}</span>
 	</div>
@@ -1064,6 +1077,8 @@
 	.r-btn.primary { background: var(--color-accent, #00c2b8); border-color: var(--color-accent, #00c2b8); color: #04211f; font-weight: 700; }
 	.selectors-toggle { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); background: var(--color-surface-2); color: var(--color-text-muted); cursor: pointer; }
 	.selectors-toggle.on { background: var(--color-accent, #00c2b8); color: #04211f; }
+	.upnext-toggle { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); background: var(--color-surface-2); color: var(--color-text-muted); cursor: pointer; }
+	.upnext-toggle.on { background: var(--color-accent, #00c2b8); color: #04211f; }
 	.selectors { border: 1px solid var(--color-border, rgba(255,255,255,0.14)); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 	.selectors .diag { margin: 0; font-size: 11px; color: var(--color-text-muted); }
 </style>

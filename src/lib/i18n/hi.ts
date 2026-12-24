@@ -1174,6 +1174,8 @@ const hi: Dict = {
 	"songbeat.analyzing": "संगीत सुना जा रहा है…",
 	"songbeat.audioUnavailable": "संगीत विश्लेषण उपलब्ध नहीं — बोल का समय",
 	"songbeat.scrollLock": "स्क्रॉल लॉक",
+	"songbeat.hideUpNext": "अगला छिपाएँ",
+	"songbeat.showUpNext": "अगला दिखाएँ",
 	"songbeat.skin": "स्किन",
 	"songbeat.skin.square": "वर्ग",
 	"songbeat.skin.round": "गोल",

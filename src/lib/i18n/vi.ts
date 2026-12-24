@@ -1174,6 +1174,8 @@ const vi: Dict = {
 	"songbeat.analyzing": "Đang nghe nhạc…",
 	"songbeat.audioUnavailable": "Không phân tích được nhạc — dùng thời gian lời",
 	"songbeat.scrollLock": "Khóa cuộn",
+	"songbeat.hideUpNext": "Ẩn Tiếp theo",
+	"songbeat.showUpNext": "Hiện Tiếp theo",
 	"songbeat.skin": "Giao diện",
 	"songbeat.skin.square": "Vuông",
 	"songbeat.skin.round": "Tròn",

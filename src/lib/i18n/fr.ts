@@ -1174,6 +1174,8 @@ const fr: Dict = {
 	"songbeat.analyzing": "Écoute de la musique…",
 	"songbeat.audioUnavailable": "Analyse musicale indisponible — rythme des paroles",
 	"songbeat.scrollLock": "Verrouillage du défilement",
+	"songbeat.hideUpNext": "Masquer Suivant",
+	"songbeat.showUpNext": "Afficher Suivant",
 	"songbeat.skin": "Apparence",
 	"songbeat.skin.square": "Carré",
 	"songbeat.skin.round": "Rond",

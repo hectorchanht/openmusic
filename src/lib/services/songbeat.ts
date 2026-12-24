@@ -1349,6 +1349,11 @@ export interface SongBeatSettings {
 	/** 純音樂模式 (quick-261130-audiogen): chart from the music alone, lyrics ignored —
 	 *  the same engine with the lyric input switched off. Default OFF (lyrics + music). */
 	musicOnly: boolean;
+	/** quick-261223-upnext (Hector 2026-12-23: "Allow to hide up next list so the
+	 *  game field can take more space and centered"): on split layouts (mid/wide)
+	 *  the Up Next column hides while the game tab is open and the playfield
+	 *  expands + centres. Default OFF = today's layout exactly. */
+	hideUpNext: boolean;
 }
 
 export const SONGBEAT_SETTINGS_KEY = 'openmusic:songbeat:v1';
@@ -1362,7 +1367,8 @@ export const DEFAULT_SONGBEAT_SETTINGS: SongBeatSettings = {
 	approachSec: 1.6,
 	calibrationMs: 0,
 	mirror: false,
-	musicOnly: false
+	musicOnly: false,
+	hideUpNext: false
 };
 
 /** Never-throw per-field parse (house pattern, mirrors parseTapAlongSettings). */
@@ -1382,7 +1388,8 @@ export function parseSongBeatSettings(raw: string | null): SongBeatSettings {
 					? Math.min(150, Math.max(-150, Math.round(v.calibrationMs)))
 					: d.calibrationMs,
 			mirror: typeof v.mirror === 'boolean' ? v.mirror : d.mirror,
-			musicOnly: typeof v.musicOnly === 'boolean' ? v.musicOnly : d.musicOnly
+			musicOnly: typeof v.musicOnly === 'boolean' ? v.musicOnly : d.musicOnly,
+		hideUpNext: typeof v.hideUpNext === 'boolean' ? v.hideUpNext : d.hideUpNext
 		};
 	} catch {
 		return { ...d };

@@ -1174,6 +1174,8 @@ const ar: Dict = {
 	"songbeat.analyzing": "جارٍ الاستماع إلى الموسيقى…",
 	"songbeat.audioUnavailable": "تعذّر تحليل الموسيقى — توقيت الكلمات",
 	"songbeat.scrollLock": "قفل التمرير",
+	"songbeat.hideUpNext": "إخفاء التالي",
+	"songbeat.showUpNext": "إظهار التالي",
 	"songbeat.skin": "المظهر",
 	"songbeat.skin.square": "مربع",
 	"songbeat.skin.round": "دائري",
