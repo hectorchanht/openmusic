@@ -14,11 +14,13 @@
 	import { tapBounce } from '$lib/actions/tapBounce';
 	// quick-261122-npfix: Song Beat scroll LOCK — auto-pin on round start, a visible top-corner
 	// toggle as its face + manual override (rules: services/songbeat-scroll-lock.ts).
-	import { Lock, LockOpen, Crosshair, Volume2, Swords, Square, Circle, Columns4, WholeWord, HeartPulse, CloudRain, Spline, RotateCcw, Headphones, MicVocal, AudioWaveform, Grid2x2, CircleDot, ScanLine, Drum, Piano, Move, SlidersHorizontal, PanelLeftClose, PanelLeftOpen, Maximize, Minimize } from '@lucide/svelte';
+	import { Lock, LockOpen, Crosshair, Volume2, Swords, Square, Circle, Columns4, WholeWord, HeartPulse, CloudRain, Spline, RotateCcw, Headphones, MicVocal, AudioWaveform, Grid2x2, CircleDot, ScanLine, Drum, Piano, Move, SlidersHorizontal, PanelLeftClose, PanelLeftOpen, Maximize, Minimize, SkipForward } from '@lucide/svelte';
 	import { pinScroll } from '$lib/actions/pinScroll';
 	import { nextScrollLock } from '$lib/services/songbeat-scroll-lock';
 	// quick-261223-fullscreen: two-layer fullscreen (immersive CSS + native API).
 	import { SongBeatFullscreen } from '$lib/services/songbeat-fullscreen';
+	// quick-261223-goat: tap calibration + resume countdown (pure logic).
+	import { calibrationFromTaps, RESUME_COUNTDOWN, RESUME_STEP_MS } from '$lib/services/songbeat-calibration';
 	import { readLyrics } from '$lib/stores/lyric-pins.svelte';
 	import { parseLyrics } from '$lib/stores/lyric-script.svelte';
 	import { getTunedLyricOffset } from '$lib/stores/lyric-offset.svelte';
@@ -300,6 +302,69 @@
 		window.addEventListener('keydown', onKey);
 		return () => window.removeEventListener('keydown', onKey);
 	});
+	// quick-261223-goat: pause-on-hidden + resume countdown. Notes never fly
+	// while the tab is hidden: hiding mid-run pauses the music; returning
+	// counts 3-2-1 (osu-style grace) before the song resumes. Only auto-resumes
+	// a pause WE caused — a manual pause stays paused.
+	let resumeCount = $state<number | null>(null);
+	let autoPaused = false;
+	$effect(() => {
+		if (typeof document === 'undefined') return;
+		let timers: ReturnType<typeof setTimeout>[] = [];
+		const clear = () => { timers.forEach(clearTimeout); timers = []; };
+		const onVis = () => {
+			if (document.hidden) {
+				clear();
+				resumeCount = null;
+				if (player.playing && run && !endState) {
+					autoPaused = true;
+					player.toggle();
+				}
+			} else if (autoPaused) {
+				autoPaused = false;
+				RESUME_COUNTDOWN.forEach((n, i) => {
+					timers.push(setTimeout(() => (resumeCount = n), i * RESUME_STEP_MS));
+				});
+				timers.push(setTimeout(() => {
+					resumeCount = null;
+					if (!player.playing && run && !endState) player.toggle();
+				}, RESUME_COUNTDOWN.length * RESUME_STEP_MS));
+			}
+		};
+		document.addEventListener('visibilitychange', onVis);
+		return () => { document.removeEventListener('visibilitychange', onVis); clear(); };
+	});
+
+	// quick-261223-goat: tap-to-the-beat calibration. 8 metronome clicks at
+	// 100 BPM; tap the pad on each; median error -> calibrationMs (persisted
+	// in the existing settings record, slider stays as manual fine-tune).
+	let calib = $state<{ clicks: number[]; taps: number[]; done: string | null } | null>(null);
+	let calibTimers: ReturnType<typeof setTimeout>[] = [];
+	function startCalibration(): void {
+		unlockSynth();
+		calibTimers.forEach(clearTimeout);
+		const beatMs = 600;
+		const start = performance.now() + 600;
+		const clicks = Array.from({ length: 12 }, (_, i) => start + i * beatMs);
+		calib = { clicks, taps: [], done: null };
+		clicks.forEach((c, i) => {
+			calibTimers.push(setTimeout(() => playPadSound(i % 4 === 0 ? 'kick' : 'shaker', 0, 0.7), c - performance.now()));
+		});
+		calibTimers.push(setTimeout(() => {
+			if (!calib) return;
+			const r = calibrationFromTaps(calib.clicks, calib.taps, beatMs);
+			if (r) {
+				beat = { ...beat, calibrationMs: r.offsetMs };
+				calib = { ...calib, done: t('songbeat.calibrated', { ms: r.offsetMs }) };
+			} else {
+				calib = { ...calib, done: t('songbeat.calibrateHint') };
+			}
+		}, clicks[clicks.length - 1] - performance.now() + beatMs));
+	}
+	function calibTap(): void {
+		if (calib && !calib.done) calib = { ...calib, taps: [...calib.taps, performance.now()] };
+	}
+
 	let cardClosed = $state(false);
 	let best = $state<BestRecord | null>(null);
 	let newBest = $state(false);
@@ -525,6 +590,7 @@
 		const mode = beat.challenge ? 'challenge' : 'casual';
 		const key = bestKey(modeBestHash(songHash, gameMode), beat.difficulty, mode);
 		const existing = parseBest(lsGet(key));
+		prevBestScore = existing?.score ?? null;
 		if (bestEligible(st) && (!existing || st.score > existing.score)) {
 			const rec: BestRecord = { score: st.score, grade: st.grade, accuracy: st.accuracy, maxCombo: st.maxCombo };
 			lsSet(key, JSON.stringify(rec));
@@ -537,6 +603,9 @@
 
 	// ---- judgment popups + pad flash (per lane) ----
 	let pops = $state<Record<number, { text: string; cls: string; hint: string; seq: number }>>({});
+	// quick-261223-goat: hit-error meter (osu) — last 20 signed deltas, ms.
+	let recentDeltas = $state<number[]>([]);
+	let prevBestScore = $state<number | null>(null);
 	let flash = $state<Record<number, { j: Judgment | 'ghost'; seq: number }>>({});
 	let seq = 0;
 	function showPop(lane: number, j: Judgment, dt: number): void {
@@ -546,6 +615,7 @@
 		const ms = Math.round(dt * 1000);
 		const hint = j === 'miss' ? '' : Math.abs(dt) > 0.04 ? `${dt < 0 ? t('songbeat.early') : t('songbeat.late')} ${Math.abs(ms)}ms` : `${ms > 0 ? '+' : ''}${ms}ms`;
 		pops = { ...pops, [lane]: { text: t(JUDGE_KEY[j]), cls: j, hint, seq } };
+		if (j !== 'miss') recentDeltas = [...recentDeltas.slice(-19), Math.round(dt * 1000)];
 		flash = { ...flash, [lane]: { j, seq } };
 		tracePop = { text: t(JUDGE_KEY[j]), cls: j, hint, seq };
 		traceFlash = { j, seq };
@@ -866,13 +936,26 @@
 		player.seekFraction(0); // auto-plays if paused (the tap-to-seek contract)
 	}
 
+	// quick-261223-goat: results keyboard flow — R retry, N next song.
+	$effect(() => {
+		if (!endState || cardClosed || typeof window === 'undefined') return;
+		const onKey = (e: KeyboardEvent) => {
+			if (e.metaKey || e.ctrlKey || e.altKey) return;
+			if (e.key === 'r' || e.key === 'R') playAgain();
+			else if (e.key === 'n' || e.key === 'N') player.next();
+		};
+		window.addEventListener('keydown', onKey);
+		return () => window.removeEventListener('keydown', onKey);
+	});
+
 	function keepListening(): void {
 		cardClosed = true;
 		if (!player.playing) player.toggle();
 	}
 </script>
 
-<div class="game" class:immersive bind:this={gameEl} use:pinScroll={scrollLocked}>
+<div class="game" class:immersive bind:this={gameEl} use:pinScroll={scrollLocked} style:--sb-cover={player.displayCover ? `url("${player.displayCover.replaceAll('"', '')}")` : undefined}>
+	{#if resumeCount !== null}<div class="resume-count" role="status" aria-live="polite">{resumeCount}</div>{/if}
 	<!-- quick-261122-npfix: the scroll LOCK's visible face (Hector 2026-11-22). Top corner of the
 	     game surface, 44×44, icon = the CURRENT state one-to-one (locked → Lock, unlocked →
 	     LockOpen), aria-pressed mirrors it. A tap is the manual override; a round start re-pins. -->
@@ -902,6 +985,9 @@
 		<div class="hp" class:soul={gameMode === 'taiko'} aria-hidden="true"><div class="hp-fill" style:width={`${stats?.hp ?? 100}%`}></div>{#if gameMode === 'taiko'}<span class="norma" style:left={`${taikoNorma(beat.difficulty) * 100}%`}></span>{/if}</div>
 	{/if}
 
+	{#if recentDeltas.length > 0}
+		<div class="err-meter" aria-hidden="true"><span class="err-centre"></span>{#each recentDeltas as d, i (i)}<span class="err-tick" style:left={`${50 + Math.max(-50, Math.min(50, (d / 120) * 50))}%`} style:opacity={0.25 + (0.75 * (i + 1)) / recentDeltas.length}></span>{/each}</div>
+	{/if}
 	<!-- quick-261201-lyinterlude: during an interlude the lyric strip shows the SAME
 	     InterludeRing as NpLyrics (one segment model, one countdown flag) instead of a
 	     stale line; hit generation inside interludes stays the songbeat-interlude item's. -->
@@ -962,6 +1048,13 @@
 			<input type="range" min="-150" max="150" step="5" value={beat.calibrationMs} aria-label={t('songbeat.calibration')}
 				oninput={(e) => { beat = { ...beat, calibrationMs: Number((e.currentTarget as HTMLInputElement).value) }; }} />
 		</label>
+		<button type="button" class="toggle" onclick={startCalibration}>{t('songbeat.calibrate')}</button>
+		{#if calib}
+			<div class="calib">
+				<p class="diag">{calib.done ?? t('songbeat.calibrateHint')}</p>
+				<button type="button" class="calib-pad" onpointerdown={calibTap} use:tapBounce>{t('songbeat.calibrateTap')}</button>
+			</div>
+		{/if}
 		<label class="slider" aria-label={t('songbeat.volume')}>
 			<Volume2 size={16} aria-hidden="true" />
 			<input type="range" min="0" max="100" step="1" value={Math.round(tapCfg.synthVolume * 100)} aria-label={t('songbeat.volume')}
@@ -1014,6 +1107,7 @@
 	<!-- Results (§5.4): inside the tab, never a modal over the music. -->
 	{#if endState && stats && !cardClosed}
 		<div class="results" role="status">
+			{#if track}<div class="r-song">{track.title} — {track.artist} · {t(DIFF_KEY[beat.difficulty])} · {gameMode === 'classic' ? t(skinDef(effectiveSkin).labelKey) : t(GAME_MODES.find((m) => m.id === gameMode)?.labelKey ?? 'songbeat.mode')}</div>{/if}
 			{#if endState === 'failed'}
 				<div class="r-grade fail">{t('songbeat.gameOver')}</div>
 				<div class="r-line">{t('songbeat.completed', { pct: stats.total ? Math.round((stats.settled / stats.total) * 100) : 0 })}</div>
@@ -1022,7 +1116,7 @@
 			{/if}
 			<div class="r-score">{stats.score.toLocaleString()}</div>
 			<div class="r-line">
-				{t('songbeat.accuracy')} {Math.round(stats.accuracy * 100)}% · {t('songbeat.maxCombo')} {stats.maxCombo}
+				{t('songbeat.accuracy')} {(stats.accuracy * 100).toFixed(2)}% · {t('songbeat.maxCombo')} {stats.maxCombo}{#if stats.allPerfect} · <span class="fc">ALL PERFECT</span>{:else if stats.fullCombo} · <span class="fc">{t('songbeat.fullCombo')}</span>{/if}
 			</div>
 			{#if gameMode === 'classic' && effectiveSkin === 'character-catch'}
 				<!-- Skin D's signature number (addendum §3): per-character catch accuracy —
@@ -1035,11 +1129,15 @@
 				<span class="good">{t('songbeat.good')} {stats.counts.good}</span>
 				<span class="miss">{t('songbeat.miss')} {stats.counts.miss}</span>
 			</div>
+			{#if stats.early + stats.late > 0}
+				<div class="r-line">{t('songbeat.early')} {stats.early} · {t('songbeat.late')} {stats.late} · {stats.meanDeltaMs > 0 ? '+' : ''}{stats.meanDeltaMs}ms</div>
+			{/if}
 			{#if best}
-				<div class="r-line best">{t('songbeat.best')} {best.score.toLocaleString()}{#if newBest && endState === 'complete'} · {t('songbeat.newRecord')}{/if}</div>
+				<div class="r-line best">{t('songbeat.best')} {best.score.toLocaleString()}{#if newBest && endState === 'complete'} · {t('songbeat.newRecord')}{#if prevBestScore !== null} +{(stats.score - prevBestScore).toLocaleString()}{/if}{:else if prevBestScore !== null && endState === 'complete'} · −{(prevBestScore - stats.score).toLocaleString()}{/if}</div>
 			{/if}
 			<div class="r-actions">
 				<button type="button" class="r-btn primary" aria-label={t('songbeat.playAgain')} title={t('songbeat.playAgain')} onclick={playAgain} use:tapBounce><RotateCcw size={18} /></button>
+				<button type="button" class="r-btn" aria-label={t('nowplaying.next')} title={t('nowplaying.next')} onclick={() => player.next()} use:tapBounce><SkipForward size={18} /></button>
 				{#if endState === 'failed'}
 					<button type="button" class="r-btn" aria-label={t('songbeat.keepListening')} title={t('songbeat.keepListening')} onclick={keepListening} use:tapBounce><Headphones size={18} /></button>
 				{:else}
@@ -1118,13 +1216,39 @@
 	.game.immersive .hud, .game:fullscreen .hud { width: 100%; max-width: min(1100px, 100%); margin-inline: auto; }
 	.game.immersive .lyric-strip, .game:fullscreen .lyric-strip { width: 100%; max-width: min(1100px, 100%); margin-inline: auto; }
 	/* %-geometry fields grow to the full immersive height (notes/judge are
-	   percentage-seated); px-geometry fields (highway/rain/char-catch judge
-	   at fixed 140px) keep their height and take the full width centred —
-	   stretching them would misalign judgment. */
+	   percentage-seated at every height — quick-261223-goat converted the
+	   last px-geometry skins, so ALL fields are full-height now). */
 	.game.immersive .skin-wrap[data-mode='lane'] > :global(.field), .game:fullscreen .skin-wrap[data-mode='lane'] > :global(.field),
 	.game.immersive .skin-wrap[data-mode='arrow'] > :global(.field), .game:fullscreen .skin-wrap[data-mode='arrow'] > :global(.field) { height: 100%; }
 	.game.immersive .skin-wrap[data-mode='circle'] > :global(.field), .game:fullscreen .skin-wrap[data-mode='circle'] > :global(.field),
 	.game.immersive .skin-wrap[data-mode='scan'] > :global(.field), .game:fullscreen .skin-wrap[data-mode='scan'] > :global(.field) { width: auto; height: 100%; max-height: 100%; max-width: 100%; margin-inline: auto; }
 	.game.immersive .skin-wrap :global(.pad), .game:fullscreen .skin-wrap :global(.pad) { height: clamp(104px, 20dvh, 190px); }
 	.game.immersive .skin-wrap :global(.pulse-stage), .game:fullscreen .skin-wrap :global(.pulse-stage) { width: min(48dvh, 440px); height: min(48dvh, 440px); }
+	/* quick-261223-goat: highway/rain/char-catch are %-geometry now — full
+	   height in fullscreen like every other skin, judgment aligned by %. */
+	.game.immersive .skin-wrap[data-skin='highway'] > :global(.field), .game:fullscreen .skin-wrap[data-skin='highway'] > :global(.field),
+	.game.immersive .skin-wrap[data-skin='rain'] > :global(.rain-field), .game:fullscreen .skin-wrap[data-skin='rain'] > :global(.rain-field),
+	.game.immersive .skin-wrap[data-skin='character-catch'] > :global(.field), .game:fullscreen .skin-wrap[data-skin='character-catch'] > :global(.field) { height: 100%; }
+	/* quick-261223-goat: osu-style dimmed cover backdrop in fullscreen.
+	   Transform/opacity only, no glass, sits behind everything. */
+	.game.immersive::before, .game:fullscreen::before { content: ''; position: absolute; inset: 0; background-image: var(--sb-cover); background-size: cover; background-position: center; opacity: 0.16; filter: blur(2px) saturate(1.2); pointer-events: none; }
+	.game.immersive > *, .game:fullscreen > * { position: relative; z-index: 1; }
+	.game.immersive > .lock-toggle, .game:fullscreen > .lock-toggle { position: absolute; z-index: 2; }
+	/* quick-261223-goat: resume countdown + calibration pad + results reveal. */
+	.resume-count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 96px; font-weight: 900; color: var(--color-accent, #00c2b8); z-index: 5; pointer-events: none; text-shadow: 0 4px 32px rgba(0,0,0,0.6); }
+	.calib { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+	.calib-pad { min-height: 72px; border-radius: 14px; border: 2px dashed var(--color-accent, #00c2b8); background: transparent; color: var(--color-text); font-size: 18px; font-weight: 800; cursor: pointer; touch-action: none; }
+	.results { animation: sb-results-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+	.r-grade { animation: sb-grade-in 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+	.r-song { font-size: 12px; color: var(--color-text-muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.fc { color: var(--color-accent, #00c2b8); font-weight: 800; }
+	@keyframes sb-results-in { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
+	@keyframes sb-grade-in { from { opacity: 0; transform: scale(1.8); } to { opacity: 1; transform: scale(1); } }
+	.err-meter { position: relative; height: 10px; max-width: 320px; width: 100%; margin-inline: auto; border-bottom: 1px solid var(--color-border, rgba(255,255,255,0.14)); }
+	.err-centre { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--color-accent, #00c2b8); }
+	.err-tick { position: absolute; top: 1px; width: 2px; height: 8px; margin-left: -1px; background: var(--color-text); border-radius: 1px; }
+	@media (prefers-reduced-motion: reduce) {
+		.results, .r-grade { animation: none; }
+		.skin-wrap { transition: none; }
+	}
 </style>

@@ -10,7 +10,8 @@
 	// the line while approaching EQUALS distance below it after the hit moment
 	// (offset −1 → +1 maps to the field's full height symmetrically). The hit
 	// target box drawn on the line is what the note aligns with at PERFECT.
-	// Fixed geometry (NO STRETCH): field height and note height are constants.
+	// Fixed note height (NO STRETCH); field height is the container's (280px
+	// in-panel, full height in fullscreen) — positions are % so they scale.
 	//
 	// Workstream H (Icon Status Mapping): the lane's instrument is its ICON —
 	// the shared SongBeatPadIcon glyph at the lane's foot; the instrument word
@@ -22,10 +23,10 @@
 	import { growOut, lanePad, type Judgment, type VisibleNote } from '$lib/services/songbeat';
 	import SongBeatPadIcon from '$lib/components/SongBeatPadIcon.svelte';
 
-	/** Half the field height: the judge line's distance from either edge — the
-	 *  inside travel and the outside travel are this same 140px, by construction. */
-	const HALF = 140;
-	const NOTE_H = 18;
+	// quick-261223-goat: %-geometry — judge line at 50%, note centres in % of
+	// field height, so fullscreen is truly full-height and judgment (core,
+	// time-based) can never misalign with the visual line at any height. The
+	// inside/outside travel mirror by construction (offset -1..+1 -> 0..100%).
 
 	let { notes, lanes, approachSec, pops, flash, onPadDown, onPadUp, groupLabel, combo = 0 }: {
 		notes: VisibleNote[];
@@ -67,14 +68,14 @@
 			</button>
 			{#each notes.filter((n) => n.lane === lane) as n (n.index)}
 				{@const g = growOut(n.signedDt, approachSec)}
-				{@const y = HALF * (1 + g.offset)}
+				{@const y = 50 * (1 + g.offset)}
 				{#if n.type === 'hold'}
 					<!-- The trail spans tail→head on the same growOut scale: its length is
 					     dur/window × HALF, and it drains through the line as the hold runs. -->
-					{@const tailY = HALF * (1 + g.offset - n.dur / Math.max(0.1, approachSec))}
-					<span class="trail" class:holding={n.holding} style:top={`${tailY}px`} style:height={`${Math.max(0, y - tailY)}px`}></span>
+					{@const tailY = 50 * (1 + g.offset - n.dur / Math.max(0.1, approachSec))}
+					<span class="trail" class:holding={n.holding} style:top={`${tailY}%`} style:height={`${Math.max(0, y - tailY)}%`}></span>
 				{/if}
-				<span class="note" class:holding={n.holding} class:low={n.voice === 'low'} style:border-width={n.strength !== undefined ? `${2 + 3 * n.strength}px` : undefined} style:top={`${y - NOTE_H / 2}px`}></span>
+				<span class="note" class:holding={n.holding} class:low={n.voice === 'low'} style:border-width={n.strength !== undefined ? `${2 + 3 * n.strength}px` : undefined} style:top={`${y}%`}></span>
 			{/each}
 		</div>
 	{/each}
@@ -82,14 +83,14 @@
 
 <style>
 	.field { position: relative; display: flex; height: 280px; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); border-radius: 14px; background: var(--color-surface-2); overflow: hidden; }
-	.judge-line { position: absolute; left: 0; right: 0; top: 140px; height: 0; border-top: 2px solid var(--color-accent, #00c2b8); opacity: 0.85; z-index: 2; pointer-events: none; }
+	.judge-line { position: absolute; left: 0; right: 0; top: 50%; height: 0; border-top: 2px solid var(--color-accent, #00c2b8); opacity: 0.85; z-index: 2; pointer-events: none; }
 	.lane { position: relative; flex: 1 1 0; min-width: 0; }
 	.lane + .lane { border-inline-start: 1px solid var(--color-border, rgba(255,255,255,0.14)); }
 	.lane-hit { position: absolute; inset: 0; width: 100%; border: 0; background: transparent; color: var(--color-text); cursor: pointer; touch-action: none; }
 	.lane-hit:active { background: var(--color-surface-3, rgba(255,255,255,0.05)); }
-	.lane-target { position: absolute; left: 6px; right: 6px; top: 131px; height: 18px; border: 1px dashed var(--color-border, rgba(255,255,255,0.14)); border-radius: 6px; pointer-events: none; }
+	.lane-target { position: absolute; left: 6px; right: 6px; top: 50%; transform: translateY(-50%); height: 18px; border: 1px dashed var(--color-border, rgba(255,255,255,0.14)); border-radius: 6px; pointer-events: none; }
 	.lane-icon { position: absolute; left: 0; right: 0; bottom: 8px; display: grid; place-items: center; color: var(--color-text-muted); pointer-events: none; }
-	.note { position: absolute; left: 6px; right: 6px; height: 18px; border-radius: 6px; border: 2px solid var(--color-accent, #00c2b8); background: color-mix(in srgb, var(--color-accent, #00c2b8) 30%, transparent); pointer-events: none; z-index: 1; }
+	.note { position: absolute; left: 6px; right: 6px; height: 18px; transform: translateY(-50%); border-radius: 6px; border: 2px solid var(--color-accent, #00c2b8); background: color-mix(in srgb, var(--color-accent, #00c2b8) 30%, transparent); pointer-events: none; z-index: 1; }
 	/* quick-261130-audiogen: music dimensions — border weight = hit strength, warm = low band. */
 	.note.low { border-color: #f5a524; background: color-mix(in srgb, #f5a524 30%, transparent); }
 	.note.holding { background: var(--color-accent, #00c2b8); }

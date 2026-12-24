@@ -63,10 +63,10 @@ describe('Rain skin — droplets on the grow-out skeleton', () => {
 		expect(rain).toContain('rain-field');
 		expect(rain).toContain('surface-line');
 		expect(rain).toContain('growOut(n.signedDt, approachSec)');
-		expect(rain).toContain('HALF * (1 + g.offset)');
+		expect(rain).toContain('50 * (1 + g.offset)');
 		// Fixed geometry: 280px field, line at its centre, 22px drops, 44×14 puddles.
 		expect(rain).toContain('height: 280px');
-		expect(rain).toContain('top: 140px');
+		expect(rain).toContain('top: 50%');
 		expect(rain).toContain('width: 22px; height: 22px');
 		expect(rain).toContain('width: 44px; height: 14px');
 	});
@@ -148,8 +148,8 @@ describe('Highway skin — four lanes on the grow-out skeleton', () => {
 		expect(highway).toContain('growOut(n.signedDt, approachSec)');
 		// Fixed geometry: 280px field, the line at its centre (140px), 18px notes.
 		expect(highway).toContain('height: 280px');
-		expect(highway).toContain('top: 140px');
-		expect(highway).toContain('HALF * (1 + g.offset)');
+		expect(highway).toContain('top: 50%');
+		expect(highway).toContain('50 * (1 + g.offset)');
 	});
 
 	it('lanes render the shared pad ICON, never a visible text label (Workstream H)', () => {

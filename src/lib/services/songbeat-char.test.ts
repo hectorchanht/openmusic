@@ -202,7 +202,7 @@ describe('Character-Catch skin — source pins', () => {
 		expect(skin).toContain('width: 40px; height: 40px');
 		expect(skin).toContain('growOut(c.signedDt, approachSec)');
 		expect(skin).toContain('judge-line');
-		expect(skin).toContain('HALF * (1 + g.offset)');
+		expect(skin).toContain('50 * (1 + g.offset)');
 		// Workstream H: lanes carry the shared pad icon, never a visible text label.
 		expect(skin).toContain('<SongBeatPadIcon pad={lanePad(lane)}');
 		expect(skin).not.toContain('lane-label');

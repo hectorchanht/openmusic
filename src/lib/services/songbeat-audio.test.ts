@@ -216,7 +216,7 @@ describe('music-only mode: an instrumental with no lyrics plays start to finish'
 		expect(chart.notes.filter((n) => n.t > 34 && n.t < 57).length).toBeGreaterThan(20);
 	});
 
-	it('a perfect player completes the run with an S', () => {
+	it('a perfect player completes the run with an SS', () => {
 		const run = createRun(chart, 'standard', false);
 		for (const n of chart.notes) {
 			const out = tapDown(run, n.lane, n.t);
@@ -226,7 +226,7 @@ describe('music-only mode: an instrumental with no lyrics plays start to finish'
 		advanceRun(run, 61);
 		const st = runStats(run);
 		expect(st.complete).toBe(true);
-		expect(st.grade).toBe('S');
+		expect(st.grade).toBe('SS');
 	});
 });
 
@@ -294,8 +294,8 @@ describe('dynamic loading splice (quick-261213-dynamic)', () => {
 	it('played head notes keep judgments; the full chart appends after the splice', () => {
 		const mk = (ts: number[]): Chart => ({ source: 'lyric-audio', version: 1, notes: ts.map((t) => ({ t, lane: 0, type: 'tap' as const, dur: 0, anchor: false })) });
 		const run = createRun(mk([1, 2, 3, 50]), 'standard', false);
-		run.notes[0] = { state: 'hit', judgment: 'perfect', weight: 1, broke: false, holdStart: null };
-		run.notes[1] = { state: 'missed', judgment: 'miss', weight: 0, broke: false, holdStart: null };
+		run.notes[0] = { state: 'hit', judgment: 'perfect', weight: 1, broke: false, holdStart: null, hitDelta: null };
+		run.notes[1] = { state: 'missed', judgment: 'miss', weight: 0, broke: false, holdStart: null, hitDelta: null };
 		const next = spliceRunChart(run, mk([1, 2, 3, 41, 42, 43]), 40);
 		expect(next.chart.notes.map((n) => n.t)).toEqual([1, 2, 3, 41, 42, 43]);
 		expect(next.notes[0].judgment).toBe('perfect');

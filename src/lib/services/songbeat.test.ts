@@ -200,7 +200,7 @@ describe('holds (§5.1)', () => {
 		expect(run.notes[0].broke).toBe(false);
 	});
 
-	it('released at <60% → break: weight 0.4, combo resets', () => {
+	it('released at <60% → break: weight 0.3 (GOOD weight), combo resets', () => {
 		const run = createRun(
 			manualChart([{ t: 5, lane: 1 }, { t: 10, lane: 0, type: 'hold', dur: 2 }, { t: 15, lane: 1 }]),
 			'standard',
@@ -212,7 +212,7 @@ describe('holds (§5.1)', () => {
 		tapDown(run, 1, 15);
 		const stats = runStats(run);
 		expect(run.notes[1].broke).toBe(true);
-		expect(run.notes[1].weight).toBeCloseTo(0.4);
+		expect(run.notes[1].weight).toBeCloseTo(0.3);
 		expect(stats.maxCombo).toBe(1); // break reset the chain both sides
 	});
 
@@ -230,7 +230,7 @@ describe('score + grade (§5.2)', () => {
 		for (const n of perfect.chart.notes) tapDown(perfect, n.lane, n.t);
 		const ps = runStats(perfect);
 		expect(ps.score).toBe(1_000_000);
-		expect(ps.grade).toBe('S');
+		expect(ps.grade).toBe('SS'); // quick-261223-goat: SS = 100%
 
 		const missed = createRun(manualChart(specs), 'standard', false);
 		advanceRun(missed, 100);
@@ -243,10 +243,11 @@ describe('score + grade (§5.2)', () => {
 	it('grade boundaries', () => {
 		expect(gradeOf(0.95)).toBe('S');
 		expect(gradeOf(0.949)).toBe('A');
-		expect(gradeOf(0.88)).toBe('A');
-		expect(gradeOf(0.75)).toBe('B');
-		expect(gradeOf(0.6)).toBe('C');
-		expect(gradeOf(0.599)).toBe('D');
+		// quick-261223-goat: osu!mania thresholds A90 B80 C70
+		expect(gradeOf(0.9)).toBe('A');
+		expect(gradeOf(0.8)).toBe('B');
+		expect(gradeOf(0.7)).toBe('C');
+		expect(gradeOf(0.699)).toBe('D');
 	});
 });
 

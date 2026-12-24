@@ -11,7 +11,8 @@
 	// mirrors the fall below it exactly; the puddle is what the drop aligns
 	// with at PERFECT. Holds fall as one long streak (tail→head on the same
 	// scale), draining through the line as the hold runs.
-	// Fixed geometry (NO STRETCH): 280px field, 22px drops, 44×14px puddles.
+	// Fixed piece sizes (NO STRETCH): 22px drops, 44×14px puddles; field
+	// height is the container's (280px panel / full height fullscreen).
 	//
 	// Workstream H (Icon Status Mapping): the lane's instrument is the shared
 	// SongBeatPadIcon glyph at the lane's foot; its word is aria-label only.
@@ -22,10 +23,9 @@
 	import { growOut, lanePad, type Judgment, type VisibleNote } from '$lib/services/songbeat';
 	import SongBeatPadIcon from '$lib/components/SongBeatPadIcon.svelte';
 
-	/** Half the field height — the surface line's distance from either edge;
-	 *  the inside and outside travel are this same 140px by construction. */
-	const HALF = 140;
-	const DROP = 22;
+	// quick-261223-goat: %-geometry (surface line 50%, drops in % of height)
+	// so fullscreen is full-height; judgment is time-based in the core and
+	// the visual line can never drift from it. Drop size stays fixed px.
 
 	let { notes, lanes, approachSec, pops, flash, onPadDown, onPadUp, groupLabel, combo = 0 }: {
 		notes: VisibleNote[];
@@ -67,16 +67,16 @@
 			</button>
 			{#each notes.filter((n) => n.lane === lane) as n (n.index)}
 				{@const g = growOut(n.signedDt, approachSec)}
-				{@const y = HALF * (1 + g.offset)}
+				{@const y = 50 * (1 + g.offset)}
 				{#if n.type === 'hold'}
 					<!-- A hold is one long streak of rain: tail→head on the growOut
 					     scale, draining through the surface line as it is held. -->
-					{@const tailY = HALF * (1 + g.offset - n.dur / Math.max(0.1, approachSec))}
-					<span class="streak" class:holding={n.holding} style:top={`${tailY}px`} style:height={`${Math.max(0, y - tailY)}px`}></span>
+					{@const tailY = 50 * (1 + g.offset - n.dur / Math.max(0.1, approachSec))}
+					<span class="streak" class:holding={n.holding} style:top={`${tailY}%`} style:height={`${Math.max(0, y - tailY)}%`}></span>
 				{:else}
-					<span class="fall-streak" style:top={`${y - DROP / 2 - 24}px`}></span>
+					<span class="fall-streak" style:top={`${y}%`}></span>
 				{/if}
-				<span class="drop" class:holding={n.holding} class:low={n.voice === 'low'} style:opacity={n.strength !== undefined ? 0.55 + 0.45 * n.strength : undefined} style:top={`${y - DROP / 2}px`}></span>
+				<span class="drop" class:holding={n.holding} class:low={n.voice === 'low'} style:opacity={n.strength !== undefined ? 0.55 + 0.45 * n.strength : undefined} style:top={`${y}%`}></span>
 			{/each}
 		</div>
 	{/each}
@@ -84,20 +84,20 @@
 
 <style>
 	.rain-field { position: relative; display: flex; height: 280px; border-radius: 14px; background: var(--color-surface-2); overflow: hidden; }
-	.surface-line { position: absolute; left: 0; right: 0; top: 140px; height: 0; border-top: 2px solid var(--color-accent, #00c2b8); opacity: 0.7; z-index: 2; pointer-events: none; }
+	.surface-line { position: absolute; left: 0; right: 0; top: 50%; height: 0; border-top: 2px solid var(--color-accent, #00c2b8); opacity: 0.7; z-index: 2; pointer-events: none; }
 	.lane { position: relative; flex: 1 1 0; min-width: 0; }
 	.lane + .lane { border-inline-start: 1px dotted var(--color-border, rgba(255,255,255,0.14)); }
 	.lane-hit { position: absolute; inset: 0; width: 100%; border: 0; background: transparent; color: var(--color-text); cursor: pointer; touch-action: none; }
 	.lane-hit:active { background: var(--color-surface-3, rgba(255,255,255,0.05)); }
 	/* The puddle: the drop's landing target on the surface line (44×14 fixed). */
-	.puddle { position: absolute; left: 50%; transform: translateX(-50%); top: 133px; width: 44px; height: 14px; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); border-radius: 50%; pointer-events: none; }
+	.puddle { position: absolute; left: 50%; transform: translate(-50%, -50%); top: 50%; width: 44px; height: 14px; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); border-radius: 50%; pointer-events: none; }
 	.lane-icon { position: absolute; left: 0; right: 0; bottom: 8px; display: grid; place-items: center; color: var(--color-text-muted); pointer-events: none; }
 	/* The drop: a fixed 22px droplet — same size for every note, forever. */
-	.drop { position: absolute; left: 50%; margin-left: -11px; width: 22px; height: 22px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--color-accent, #00c2b8) 55%, white), var(--color-accent, #00c2b8) 65%); pointer-events: none; z-index: 1; }
+	.drop { position: absolute; left: 50%; margin-left: -11px; transform: translateY(-50%); width: 22px; height: 22px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--color-accent, #00c2b8) 55%, white), var(--color-accent, #00c2b8) 65%); pointer-events: none; z-index: 1; }
 	/* quick-261130-audiogen: music dimensions — the size law holds; strength = opacity, warm = low band. */
 	.drop.low { background: radial-gradient(circle at 35% 30%, color-mix(in srgb, #f5a524 55%, white), #f5a524 65%); }
 	.drop.holding { outline: 2px solid var(--color-accent, #00c2b8); outline-offset: 2px; }
-	.fall-streak { position: absolute; left: 50%; margin-left: -0.5px; width: 1px; height: 24px; background: linear-gradient(to top, var(--color-accent, #00c2b8), transparent); opacity: 0.5; pointer-events: none; z-index: 0; }
+	.fall-streak { position: absolute; left: 50%; margin-left: -0.5px; width: 1px; height: 24px; transform: translateY(calc(-100% - 11px)); background: linear-gradient(to top, var(--color-accent, #00c2b8), transparent); opacity: 0.5; pointer-events: none; z-index: 0; }
 	.streak { position: absolute; left: 50%; width: 4px; transform: translateX(-50%); border-radius: 2px; background: linear-gradient(to bottom, transparent, var(--color-accent, #00c2b8)); opacity: 0.55; pointer-events: none; z-index: 0; }
 	.streak.holding { opacity: 0.85; }
 	.flash-perfect { background: color-mix(in srgb, var(--color-accent, #00c2b8) 18%, transparent); }

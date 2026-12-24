@@ -66,7 +66,7 @@ export const TARGET_INTERVAL: Record<Difficulty, number> = {
 	relaxed: 1.7, standard: 0.9, fever: 0.36, hell: 0.19 // hell ≈ 5.3 hits/sec active
 };
 
-export const CHART_VERSION = 2;
+export const CHART_VERSION = 2; // quick-261223-goat lane-walk: version kept — seed feeds density gates; cached charts keep old lanes, fresh charts walk
 
 // ---- skins (brief §2.2/§2.3, Workstream F — skins are RENDERERS over this core) ----
 // Skin application order is LOCKED (feel → Square → Round → Highway → Character-Catch →
@@ -692,6 +692,21 @@ function gridCandidates(duration: number, difficulty: Difficulty): Candidate[] {
  * anchor only, Relaxed never); a hold's lane stays clear until holdEnd + 0.25s —
  * conflicting notes are re-laned, and only a non-anchor is ever dropped.
  */
+/** quick-261223-goat: phrasing lane-walk — patterns move like a melody line
+ *  (mostly stepwise ±1, sometimes stay, jumps reserved for anchors/chorus),
+ *  never uniform-random teleporting. Seeded, deterministic per song. */
+export function walkLane(rand: () => number, prevLane: number, accent: boolean): number {
+	if (prevLane < 0) return Math.floor(rand() * 4);
+	const r = rand();
+	let delta: number;
+	if (accent) delta = r < 0.25 ? 0 : r < 0.6 ? (rand() < 0.5 ? -1 : 1) : rand() < 0.5 ? -2 : 2;
+	else delta = r < 0.15 ? 0 : r < 0.8 ? (rand() < 0.5 ? -1 : 1) : rand() < 0.5 ? -2 : 2;
+	let lane = prevLane + delta;
+	if (lane < 0) lane = -lane;
+	if (lane > 3) lane = 6 - lane;
+	return Math.max(0, Math.min(3, lane));
+}
+
 function laneAssign(
 	kept: Candidate[],
 	difficulty: Difficulty,
@@ -699,13 +714,16 @@ function laneAssign(
 	version: number
 ): ChartNote[] {
 	const rand = mulberry32(chartSeed(songHash, difficulty, version));
+	// quick-261223-goat: lane-walk draws from its OWN stream so the doubles
+	// gate's rand sequence (density contract) is untouched by pattern choice.
+	const walkRand = mulberry32(chartSeed(songHash, difficulty, version) ^ 0x9e3779b9);
 	const laneFreeAt = [-Infinity, -Infinity, -Infinity, -Infinity];
 	const out: ChartNote[] = [];
 	let prevLane = -1;
 	let prevPrevLane = -1;
 
 	const pickLane = (c: Candidate, avoid: number): number | null => {
-		let lane = Math.floor(rand() * 4);
+		let lane = walkLane(walkRand, prevLane, c.anchor || c.chorus);
 		if (lane === prevLane && lane === prevPrevLane) lane = (lane + 1 + Math.floor(rand() * 3)) % 4;
 		// Try the drawn lane, then the others in rotation, for a hold-clear slot.
 		for (let k = 0; k < 4; k++) {
@@ -844,12 +862,13 @@ export function judgeDelta(dt: number): Judgment | null {
 }
 
 export function weightOf(j: Judgment): number {
-	return j === 'perfect' ? 1 : j === 'great' ? 0.7 : j === 'good' ? 0.4 : 0;
+	return j === 'perfect' ? 1 : j === 'great' ? 0.7 : j === 'good' ? 0.3 : 0; // quick-261223-goat: Cytus TP weights 100/70/30
 }
 
-/** Grade from accuracy (§5.2): S ≥95 · A ≥88 · B ≥75 · C ≥60 · D below. */
+/** Grade from accuracy (§5.2 + quick-261223-goat SS tier, osu-style):
+ *  SS ≥99 · S ≥95 · A ≥88 · B ≥75 · C ≥60 · D below. */
 export function gradeOf(accuracy: number): string {
-	return accuracy >= 0.95 ? 'S' : accuracy >= 0.88 ? 'A' : accuracy >= 0.75 ? 'B' : accuracy >= 0.6 ? 'C' : 'D';
+	return accuracy >= 0.9995 ? 'SS' : accuracy >= 0.95 ? 'S' : accuracy >= 0.9 ? 'A' : accuracy >= 0.8 ? 'B' : accuracy >= 0.7 ? 'C' : 'D'; // osu!mania thresholds; FC/AP separate badges
 }
 
 // ---- HP model (§5.3, challenge toggle ON only; hell drains faster per Hector 01:26) ----
@@ -876,6 +895,8 @@ export interface NoteRun {
 	broke: boolean;
 	/** Song time the hold head was pressed (tap time incl. calibration), while holding. */
 	holdStart: number | null;
+	/** quick-261223-goat: signed hit delta (tap − note, sec) for early/late stats. */
+	hitDelta: number | null;
 }
 
 export interface Run {
@@ -906,7 +927,7 @@ export function createRun(chart: Chart, difficulty: Difficulty, challenge: boole
 		chart,
 		difficulty,
 		challenge,
-		notes: chart.notes.map(() => ({ state: 'pending', judgment: null, weight: 0, broke: false, holdStart: null }))
+		notes: chart.notes.map(() => ({ state: 'pending', judgment: null, weight: 0, broke: false, holdStart: null, hitDelta: null }))
 	};
 }
 
@@ -954,6 +975,7 @@ export function judgeNoteAt(run: Run, best: number, bestDt: number): TapOutcome 
 	const nr = run.notes[best];
 	const judgment = judgeDelta(bestDt);
 	nr.judgment = judgment;
+	nr.hitDelta = bestDt; // quick-261223-goat: timing stats
 	if (note.type === 'hold') {
 		nr.state = 'holding';
 		nr.holdStart = note.t + bestDt; // = the press time (tap − note = bestDt)
@@ -1175,13 +1197,14 @@ export function generateCharChart(
 
 	const minInterval = { relaxed: 0.45, standard: 0.3, fever: 0.21, hell: 0.15 }[difficulty]; // char-catch target floors (addendum), independent of chart density
 	const rand = mulberry32(chartSeed(songHash, difficulty, version));
+	const walkRand = mulberry32(chartSeed(songHash, difficulty, version) ^ 0x9e3779b9);
 	let lastTarget = -Infinity;
 	let prevLane = -1;
 	let prevPrevLane = -1;
 	const chars: CharNote[] = raw.map((c) => {
 		const target = c.anchor || c.t - lastTarget >= minInterval;
 		if (target) lastTarget = c.t;
-		let lane = Math.floor(rand() * 4);
+		let lane = walkLane(walkRand, prevLane, c.anchor);
 		if (lane === prevLane && lane === prevPrevLane) lane = (lane + 1 + Math.floor(rand() * 3)) % 4;
 		prevPrevLane = prevLane;
 		prevLane = lane;
@@ -1263,6 +1286,15 @@ export interface RunStats {
 	failed: boolean;
 	/** True once every note is settled and at least one note exists. */
 	complete: boolean;
+	/** quick-261223-goat: hits pressed early (dt < -10ms) / late (dt > +10ms). */
+	early: number;
+	late: number;
+	/** Mean signed hit delta in ms (negative = rushing); 0 with no hits. */
+	meanDeltaMs: number;
+	/** Every resolved note hit, no miss/break, chart complete. */
+	fullCombo: boolean;
+	/** Every resolved note PERFECT (Deemo All Charming / Cytus Million Master). */
+	allPerfect: boolean;
 }
 
 export function runStats(run: Run): RunStats {
@@ -1316,6 +1348,18 @@ export function runStats(run: Run): RunStats {
 		}
 	}
 
+	// quick-261223-goat: early/late timing profile from recorded hit deltas.
+	let early = 0;
+	let late = 0;
+	let deltaSum = 0;
+	let deltaN = 0;
+	for (const nr of run.notes) {
+		if (nr.state !== 'hit' || nr.hitDelta === null) continue;
+		deltaSum += nr.hitDelta;
+		deltaN++;
+		if (nr.hitDelta < -0.01) early++;
+		else if (nr.hitDelta > 0.01) late++;
+	}
 	const accuracy = resolved > 0 ? weightSum / resolved : 0;
 	const score = resolved > 0 ? Math.round(900_000 * (weightSum / resolved) + 100_000 * (maxCombo / resolved)) : 0;
 	return {
@@ -1330,7 +1374,16 @@ export function runStats(run: Run): RunStats {
 		grade: gradeOf(accuracy),
 		hp: run.challenge ? hp : 100,
 		failed: run.challenge && failed,
-		complete: run.chart.notes.length > 0 && settled >= run.chart.notes.length
+		complete: run.chart.notes.length > 0 && settled >= run.chart.notes.length,
+		early,
+		late,
+		meanDeltaMs: deltaN > 0 ? Math.round((deltaSum / deltaN) * 1000) : 0,
+		fullCombo:
+			run.chart.notes.length > 0 &&
+			settled >= run.chart.notes.length &&
+			counts.miss === 0 &&
+			!run.notes.some((n) => n.broke),
+		allPerfect: resolved > 0 && counts.perfect === resolved
 	};
 }
 

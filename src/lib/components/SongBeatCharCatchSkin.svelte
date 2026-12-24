@@ -27,11 +27,9 @@
 	import { growOut, lanePad, type Judgment, type VisibleChar } from '$lib/services/songbeat';
 	import SongBeatPadIcon from '$lib/components/SongBeatPadIcon.svelte';
 
-	/** Half the field height — the judge line's distance from either edge; the
-	 *  inside and outside travel are this same 140px by construction. */
-	const HALF = 140;
-	/** The fixed square cell (addendum §4): identical for every glyph, forever. */
-	const CELL = 40;
+	// quick-261223-goat: %-geometry (judge line 50%, cells in % of height) so
+	// fullscreen is full-height; the cell itself stays a fixed 40px square
+	// (addendum §4, NO STRETCH) and judgment is time-based in the core.
 
 	let { chars, lanes, approachSec, pops, flash, onPadDown, onPadUp, groupLabel, combo = 0 }: {
 		chars: VisibleChar[];
@@ -73,14 +71,14 @@
 			</button>
 			{#each chars.filter((c) => c.lane === lane) as c (c.index)}
 				{@const g = growOut(c.signedDt, approachSec)}
-				{@const y = HALF * (1 + g.offset)}
+				{@const y = 50 * (1 + g.offset)}
 				<span
 					class="cell"
 					class:target={c.target}
 					class:stream={!c.target}
 					class:caught={c.state === 'hit'}
 					class:missed={c.state === 'missed'}
-					style:top={`${y - CELL / 2}px`}
+					style:top={`${y}%`}
 					aria-hidden="true"
 				>
 					{#if c.target && c.state === 'pending'}
@@ -95,16 +93,16 @@
 
 <style>
 	.field { position: relative; display: flex; height: 280px; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); border-radius: 14px; background: var(--color-surface-2); overflow: hidden; }
-	.judge-line { position: absolute; left: 0; right: 0; top: 140px; height: 0; border-top: 2px solid var(--color-accent, #00c2b8); opacity: 0.85; z-index: 2; pointer-events: none; }
+	.judge-line { position: absolute; left: 0; right: 0; top: 50%; height: 0; border-top: 2px solid var(--color-accent, #00c2b8); opacity: 0.85; z-index: 2; pointer-events: none; }
 	.lane { position: relative; flex: 1 1 0; min-width: 0; }
 	.lane + .lane { border-inline-start: 1px solid var(--color-border, rgba(255,255,255,0.14)); }
 	.lane-hit { position: absolute; inset: 0; width: 100%; border: 0; background: transparent; color: var(--color-text); cursor: pointer; touch-action: none; }
 	.lane-hit:active { background: var(--color-surface-3, rgba(255,255,255,0.05)); }
-	.lane-target { position: absolute; left: 50%; transform: translateX(-50%); top: 120px; width: 40px; height: 40px; border: 1px dashed var(--color-border, rgba(255,255,255,0.14)); border-radius: 8px; pointer-events: none; }
+	.lane-target { position: absolute; left: 50%; transform: translate(-50%, -50%); top: 50%; width: 40px; height: 40px; border: 1px dashed var(--color-border, rgba(255,255,255,0.14)); border-radius: 8px; pointer-events: none; }
 	.lane-icon { position: absolute; left: 0; right: 0; bottom: 8px; display: grid; place-items: center; color: var(--color-text-muted); pointer-events: none; }
 	/* The fixed cell: 40×40 for every glyph — a wide Latin letter and a 漢字 get
 	   the same box, the same font size, the same fall (addendum §4, NO STRETCH). */
-	.cell { position: absolute; left: 50%; margin-left: -20px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 8px; pointer-events: none; z-index: 1; overflow: visible; }
+	.cell { position: absolute; left: 50%; margin-left: -20px; transform: translateY(-50%); width: 40px; height: 40px; display: grid; place-items: center; border-radius: 8px; pointer-events: none; z-index: 1; overflow: visible; }
 	.cell .glyph { font-size: 20px; font-weight: 700; line-height: 1; }
 	.cell.target { border: 1px solid var(--color-border, rgba(255,255,255,0.14)); background: var(--color-surface-2); color: var(--color-text); }
 	.cell.stream { color: var(--color-text-muted); opacity: 0.55; }
