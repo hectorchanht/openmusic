@@ -1003,6 +1003,7 @@
 	     on as aria-label/title only. Pure quantities stay NUMERIC (approach seconds,
 	     calibration ms value, score) — an icon cannot carry a number. -->
 	<div class="toolbar">
+		<div class="sel-group" data-sel-group="mode">
 		<!-- quick-261130-modes: GAME MODE picker — simple default (Classic pads, first and
 		     preselected), the other modes one tap away; skins belong to Classic only. -->
 		<div class="seg" role="group" aria-label={t('songbeat.mode')}>
@@ -1022,6 +1023,8 @@
 			{/each}
 		</div>
 		{/if}
+		</div>
+		<div class="sel-group" data-sel-group="play">
 		<div class="seg" role="group" aria-label={t('songbeat.difficulty')}>
 			{#each ['relaxed', 'standard', 'fever', 'hell'] as d, di (d)}
 				<button type="button" class="icon-btn" class:active={beat.difficulty === d} aria-pressed={beat.difficulty === d}
@@ -1042,6 +1045,8 @@
 					onclick={() => { beat = { ...beat, approachSec: a }; }}>{a.toFixed(2).replace(/0$/, '')}s</button>
 			{/each}
 		</div>
+		</div>
+		<div class="sel-group sel-group-sliders" data-sel-group="tune">
 		<label class="slider" aria-label={t('songbeat.calibration')}>
 			<Crosshair size={16} aria-hidden="true" />
 			<span class="slider-value">{beat.calibrationMs > 0 ? '+' : ''}{beat.calibrationMs}ms</span>
@@ -1060,6 +1065,7 @@
 			<input type="range" min="0" max="100" step="1" value={Math.round(tapCfg.synthVolume * 100)} aria-label={t('songbeat.volume')}
 				oninput={(e) => { tapCfg = { ...tapCfg, synthVolume: Number((e.currentTarget as HTMLInputElement).value) / 100 }; }} />
 		</label>
+		</div>
 	</div>
 
 	</div>
@@ -1168,24 +1174,31 @@
 	.ready.analyzing { display: flex; align-items: center; justify-content: center; gap: 8px; }
 	.toggle.music-only.on { background: var(--color-accent, #00c2b8); border-color: var(--color-accent, #00c2b8); color: #04211f; }
 	.ready { text-align: center; color: var(--color-text-muted); font-size: 13px; padding: 18px 8px; }
-	.toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+	/* quick-261224-selector-wrap (Hector iPad fullscreen screenshot: selector
+	   row squeezed/clipped edge-to-edge). Grouped rows wrap, never squeeze:
+	   mode(+skin) / difficulty+speed / calibration+volume. NO STRETCH. */
+	.toolbar { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+	.sel-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+	.sel-group .seg { flex: 0 1 auto; max-width: 100%; }
+	.sel-group .calib { flex: 1 1 100%; min-width: 0; }
 	.seg { display: inline-flex; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); border-radius: 999px; overflow: hidden; }
-	.seg button { padding: 6px 10px; font-size: 12px; background: transparent; color: var(--color-text-muted); border: 0; cursor: pointer; }
+	.seg button { padding: 6px 10px; min-height: 44px; font-size: 12px; background: transparent; color: var(--color-text-muted); border: 0; cursor: pointer; }
 	.seg button.active { background: var(--color-accent, #00c2b8); color: #04211f; font-weight: 700; }
 	/* Skin D unavailable on a no-lyrics song (addendum §2): the selector entry dims
 	   and refuses the tap; its title carries the honest reason. */
 	.seg button:disabled { opacity: 0.45; cursor: not-allowed; }
-	.toggle { padding: 6px 12px; font-size: 12px; border-radius: 999px; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); background: transparent; color: var(--color-text-muted); cursor: pointer; }
+	.toggle { padding: 6px 12px; min-height: 44px; font-size: 12px; border-radius: 999px; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); background: transparent; color: var(--color-text-muted); cursor: pointer; }
 	.toggle.on { background: #e5484d; border-color: #e5484d; color: #fff; font-weight: 700; }
 	/* Workstream H: icon-only toolbar buttons keep the seg/toggle geometry (NO STRETCH —
 	   fixed padding box, glyph centred, content never resizes the control). */
-	.seg button.icon-btn, .toggle.icon-btn { display: inline-grid; place-items: center; min-width: 36px; min-height: 28px; line-height: 0; }
+	.seg button.icon-btn, .toggle.icon-btn { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; line-height: 0; }
 	.toggle.icon-btn { padding: 6px 10px; }
 	.diff-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 13px; }
 	.diff-bar { width: 3px; border-radius: 1px; background: currentColor; opacity: 0.25; }
 	.diff-bar.filled { opacity: 1; }
-	.slider { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--color-text-muted); }
-	.slider input { width: 110px; accent-color: var(--color-accent, #00c2b8); }
+	.slider { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--color-text-muted); flex: 1 1 200px; min-width: 0; min-height: 44px; }
+	.slider input { flex: 1 1 auto; width: auto; min-width: 110px; accent-color: var(--color-accent, #00c2b8); }
+	.slider-value { flex: none; font-variant-numeric: tabular-nums; }
 	.results { border: 1px solid var(--color-border, rgba(255,255,255,0.14)); background: var(--color-surface-2); border-radius: 14px; padding: 16px; text-align: center; display: flex; flex-direction: column; gap: 6px; align-items: center; }
 	.r-grade { font-size: 44px; font-weight: 900; line-height: 1; color: var(--color-accent, #00c2b8); }
 	.r-grade.fail { font-size: 24px; color: #e5484d; }
@@ -1198,11 +1211,11 @@
 	.r-actions { display: flex; gap: 8px; margin-top: 6px; }
 	.r-btn { padding: 9px 16px; border-radius: 999px; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); background: transparent; color: var(--color-text); font-size: 13px; cursor: pointer; }
 	.r-btn.primary { background: var(--color-accent, #00c2b8); border-color: var(--color-accent, #00c2b8); color: #04211f; font-weight: 700; }
-	.selectors-toggle { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); background: var(--color-surface-2); color: var(--color-text-muted); cursor: pointer; }
+	.selectors-toggle { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); background: var(--color-surface-2); color: var(--color-text-muted); cursor: pointer; }
 	.selectors-toggle.on { background: var(--color-accent, #00c2b8); color: #04211f; }
 	.upnext-toggle { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); background: var(--color-surface-2); color: var(--color-text-muted); cursor: pointer; }
 	.upnext-toggle.on { background: var(--color-accent, #00c2b8); color: #04211f; }
-	.selectors { border: 1px solid var(--color-border, rgba(255,255,255,0.14)); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+	.selectors { border: 1px solid var(--color-border, rgba(255,255,255,0.14)); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; width: 100%; max-width: min(880px, 100%); margin-inline: auto; min-width: 0; }
 	.selectors .diag { margin: 0; font-size: 11px; color: var(--color-text-muted); }
 	.fullscreen-toggle { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); background: var(--color-surface-2); color: var(--color-text-muted); cursor: pointer; flex: none; }
 	.fullscreen-toggle.on { background: var(--color-accent, #00c2b8); color: #04211f; }
