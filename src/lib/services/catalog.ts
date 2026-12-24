@@ -12,6 +12,7 @@ import { cached, evictCached, peekCached, putCached, __clearSearchCache } from '
 import { matchKey, cjkSearchQuery } from './dedupe';
 import { scoreMatch } from './score-match';
 import { lyricsOvhLrc } from './lyrics-ovh';
+import { lyricsMatchAcceptable, lyricVersionExact } from './song-variant';
 import { walkSource, huntAuthentic, DEGRADED_PRIORITY_WINDOW_MS } from './fallback';
 import { readResolveCache, registerServedResolve } from './resolve-cache-client';
 import { logAction } from '$lib/stores/actionLog.svelte';
@@ -705,7 +706,7 @@ async function lyricWalk(
 		for (const src of order) {
 			if (signal.aborted) return null;
 			if (src === skipSource || LYRICLESS_SOURCES.has(src)) continue;
-			const lrc = await lyricFromSource(src, query, wantKey, q, signal);
+			const lrc = await lyricFromSource(src, query, wantKey, q, signal, false, durationSec);
 			if (lrc) return lrc;
 			// dry / lyric-less — advance to the next lyric-capable source (bounded walk).
 		}
@@ -737,7 +738,11 @@ async function lyricFromSource(
 	// quick-261014-lyrnotitle: when true, identity is TITLE-ONLY — the candidate's artist is
 	// ignored both in the match-key filter and (via q.artist === '') in scoreMatch. Only the
 	// picker's title-only fallback pass sets this; the walk keeps the strict artist+title gate.
-	titleOnly = false
+	titleOnly = false,
+	wantDurationSec = 0,
+	// Picker (collectLyricCandidates) passes strict=false: the user is CHOOSING, so every
+	// version stays offerable; the automatic walk is strict — wrong lyrics worse than none.
+	strict = true
 ): Promise<string | null> {
 	try {
 		const sr = await searchAll(query, 1, onlySource(src), signal);
@@ -748,12 +753,36 @@ async function lyricFromSource(
 					? matchKey('', c.title || '') === wantKey
 					: matchKey(c.artist || '', c.title || '') === wantKey
 			)
-			.sort((a, b) => scoreMatch(q, b) - scoreMatch(q, a))[0];
+			// 2026-12-24 lyric match gate: matchKey strips (Clean)/(Live)/(Remix) — version class
+			// and duration must ALSO agree before adopting another recording's words/timing.
+			.filter(
+				(c) =>
+					!strict ||
+					lyricsMatchAcceptable(
+						{ title: q.title, duration: wantDurationSec },
+						{ title: c.title || '', duration: c.duration }
+					)
+			)
+			.sort(
+				(a, b) =>
+					Number(lyricVersionExact(q.title, b.title || '')) -
+						Number(lyricVersionExact(q.title, a.title || '')) ||
+					scoreMatch(q, b) - scoreMatch(q, a)
+			)[0];
 		if (!best) return null;
 		// Use an inline lrc (qq/kuwo return it in the detail body) or resolve this ONE candidate.
 		if (best.lrc && best.lrc.trim()) return best.lrc;
 		const resolvedCand = await SOURCES[best.source].resolve(best, signal);
 		if (signal.aborted) return null;
+		// Search rows often carry no duration; the resolved candidate does — re-gate on it.
+		if (
+			strict &&
+			!lyricsMatchAcceptable(
+				{ title: q.title, duration: wantDurationSec },
+				{ title: resolvedCand.title || best.title || '', duration: resolvedCand.duration }
+			)
+		)
+			return null;
 		if (resolvedCand.lrc && resolvedCand.lrc.trim()) return resolvedCand.lrc;
 		return null;
 	} catch {
@@ -821,13 +850,14 @@ export function __clearLyricCandidatesCache(): void {
 export async function collectLyricCandidates(
 	artist: string,
 	title: string,
-	signal: AbortSignal
+	signal: AbortSignal,
+	durationSec = 0
 ): Promise<LyricCandidate[]> {
 	try {
 		if (!artist && !title) return [];
 		if (signal.aborted) return [];
 		// quick-261021-cache1: memo hit — instant.
-		const memoKey = `${artist}|${title}`.toLowerCase();
+		const memoKey = `${artist}|${title}|${Math.round(durationSec)}`.toLowerCase();
 		if (lyricCandidatesMemo.has(memoKey)) {
 			return lyricCandidatesMemo.get(memoKey)!;
 		}
@@ -848,7 +878,7 @@ export async function collectLyricCandidates(
 			// throwing or timing out still yields the others' candidates.
 			const safe = async (src: SourceId): Promise<LyricCandidate | null> => {
 				try {
-					const lrc = await lyricFromSource(src, query, wantKey, q, signal, titleOnly);
+					const lrc = await lyricFromSource(src, query, wantKey, q, signal, titleOnly, 0, false);
 					return lrc ? { source: src, lrc } : null;
 				} catch {
 					return null;

@@ -12,7 +12,10 @@ import {
 	candidateTier,
 	isNotableVersionMismatch,
 	isAutoAcceptableArtist,
-	ALLOW_COVER_AS_AUTO_SUBSTITUTE
+	ALLOW_COVER_AS_AUTO_SUBSTITUTE,
+	lyricsMatchAcceptable,
+	lyricVersionExact,
+	lyricVersionClasses
 } from './song-variant';
 
 // quick-261102-t7i: findOfficial / pickOfficial were folded into rankPool; these pin the same
@@ -458,5 +461,36 @@ describe('43-D-08 — isNotableVersionMismatch', () => {
 
 	it('flags an implausibly short clip', () => {
 		expect(isNotableVersionMismatch({ title: 'Song', duration: 20 }, { title: 'Song', duration: 240 })).toBe(true);
+	});
+});
+
+describe('LYRICS-MATCH-GATE — version class + duration (2026-12-24 LOYALTY. (Clean) specimen)', () => {
+	const want = { title: 'LOYALTY. (Clean)', duration: 227 };
+	it('rejects Explicit-tagged lyrics for a Clean track (and vice versa)', () => {
+		expect(lyricsMatchAcceptable(want, { title: 'LOYALTY. (Explicit)', duration: 227 })).toBe(false);
+		expect(
+			lyricsMatchAcceptable({ title: 'Song (Explicit)', duration: 200 }, { title: 'Song (Clean)', duration: 200 })
+		).toBe(false);
+	});
+	it('rejects live/remix/instrumental lyrics under a studio track', () => {
+		for (const t of ['LOYALTY. (Live)', 'LOYALTY. - Remix', 'LOYALTY. (Instrumental)', 'LOYALTY. (Sped Up)'])
+			expect(lyricsMatchAcceptable(want, { title: t, duration: 227 })).toBe(false);
+	});
+	it('accepts exact Clean and untagged same-duration candidates; exact ranks first', () => {
+		expect(lyricsMatchAcceptable(want, { title: 'LOYALTY. (Clean)', duration: 228 })).toBe(true);
+		expect(lyricsMatchAcceptable(want, { title: 'LOYALTY.', duration: 227 })).toBe(true);
+		expect(lyricVersionExact(want.title, 'LOYALTY. (Clean)')).toBe(true);
+		expect(lyricVersionExact(want.title, 'LOYALTY.')).toBe(false);
+	});
+	it('rejects a different edit by duration; unknown duration never convicts', () => {
+		expect(lyricsMatchAcceptable(want, { title: 'LOYALTY.', duration: 180 })).toBe(false);
+		expect(lyricsMatchAcceptable(want, { title: 'LOYALTY.', duration: 0 })).toBe(true);
+		expect(lyricsMatchAcceptable({ title: 'LOYALTY.' }, { title: 'LOYALTY.', duration: 999 })).toBe(true);
+	});
+	it('a live track may take live lyrics; plain titles carry no class', () => {
+		expect(
+			lyricsMatchAcceptable({ title: 'Song (Live)', duration: 300 }, { title: 'Song (Live)', duration: 305 })
+		).toBe(true);
+		expect(lyricVersionClasses('Live Forever').size).toBe(0);
 	});
 });

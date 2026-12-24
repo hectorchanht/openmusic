@@ -24,10 +24,20 @@ export async function lyricsOvhPlain(
 	title: string,
 	signal?: AbortSignal
 ): Promise<string | null> {
-	const a = (artist ?? '').trim();
-	const t = (title ?? '').trim();
+	// 2026-12-24: query by PRIMARY artist + bare title. "Kendrick Lamar · Rihanna" /
+	// "LOYALTY. (Clean)" as-is misses or mismatches upstream, which keys on the plain
+	// recording. The cache key keeps the version tag, so Clean and Explicit never share
+	// an entry even though they query the same bare title.
+	const a = (artist ?? '').split(/[·,&]|\bfeat\.?\b|\bft\.?\b/i)[0].trim();
+	const rawTitle = (title ?? '').trim();
+	const t = rawTitle
+		.replace(/[（(【\[].*?[)）\]】]/g, ' ')
+		.replace(/\s+(?:feat\.?|ft\.)\s.*$/i, ' ')
+		.replace(/\s+/g, ' ')
+		.trim();
 	if (!a || !t || signal?.aborted) return null;
-	return cached(`lovh:${a.toLowerCase()}|${t.toLowerCase()}`, TTL_MS, async () => {
+	const version = /\bclean\b/i.test(rawTitle) ? 'clean' : /\bexplicit\b/i.test(rawTitle) ? 'explicit' : '';
+	return cached(`lovh:${a.toLowerCase()}|${t.toLowerCase()}|${version}`, TTL_MS, async () => {
 		const qs = new URLSearchParams({ artist: a, title: t }).toString();
 		const res = await apiFetch(`${PATH}?${qs}`, { signal: combinedSignal(FETCH_TIMEOUT_MS, signal) });
 		if (!res.ok) throw new Error(String(res.status)); // transient → not cached

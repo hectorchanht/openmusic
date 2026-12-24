@@ -483,3 +483,75 @@ export function isCoverOf(song: Named, cand: { artist?: string | null; title?: s
 	}
 	return true;
 }
+
+// --- LYRIC MATCH GATE (2026-12-24, Hector screenshot: LOYALTY. (Clean) showing explicit text) ---
+// The cross-source lyric walk gated ONLY on matchKey, whose preNorm strips every bracketed
+// qualifier — so (Clean)/(Explicit)/(Live)/(Remix) all key identical, and duration was never
+// consulted. Audio fallback is double-gated (sameSongKey + isAcceptableSubstitute); lyrics were
+// single-gated. Wrong lyrics are worse than no lyrics: a candidate whose VERSION CLASS differs
+// from the playing track, or whose duration is far off, is rejected and the walk moves on.
+
+export type LyricVersionClass =
+	| 'clean' | 'explicit' | 'live' | 'remix' | 'acoustic' | 'instrumental'
+	| 'cover' | 'sped' | 'slowed' | 'radio-edit' | 'extended' | 'demo';
+
+const LYRIC_CLASS_MARKERS: Record<LyricVersionClass, readonly string[]> = {
+	clean: ['clean', 'radio clean', 'censored'],
+	explicit: ['explicit'],
+	live: ['live', '现场', '現場', '演唱会', '演唱會'],
+	remix: ['remix', '混音'],
+	acoustic: ['acoustic', 'unplugged', '不插电', '不插電'],
+	instrumental: ['instrumental', 'karaoke', '纯音乐', '純音樂', '伴奏'],
+	cover: ['cover', '翻唱'],
+	sped: ['sped up', 'speed up', '加速'],
+	slowed: ['slowed', 'reverb', '慢速'],
+	'radio-edit': ['radio edit', 'radio version', '电台版', '電台版'],
+	extended: ['extended', '加长版', '加長版'],
+	demo: ['demo']
+};
+
+/** Version classes a title advertises in its bracketed / dash-suffix segments (variantSegments
+ *  scoping — a song legitimately titled "Live Forever" carries no class). Remaster is ignored:
+ *  same recording, same lyrics, same timing. */
+export function lyricVersionClasses(title: string): Set<LyricVersionClass> {
+	const seg = variantSegments(title);
+	const out = new Set<LyricVersionClass>();
+	if (!seg.trim()) return out;
+	for (const [cls, markers] of Object.entries(LYRIC_CLASS_MARKERS) as [LyricVersionClass, readonly string[]][]) {
+		if (markers.some((m) => (/[\u4e00-\u9fff]/.test(m) ? seg.includes(m) : hasLatinToken(seg, m)))) out.add(cls);
+	}
+	return out;
+}
+
+/** Ranking bonus: candidate advertises exactly the version the track advertises (e.g. both
+ *  Clean) — preferred over an untagged candidate whose text may be the explicit original. */
+export function lyricVersionExact(wantTitle: string, candTitle: string): boolean {
+	const want = lyricVersionClasses(wantTitle);
+	if (!want.size) return false;
+	const cand = lyricVersionClasses(candTitle);
+	return [...want].every((c) => cand.has(c));
+}
+
+/**
+ * May this candidate's LYRICS be adopted for the playing track? Rejects when:
+ *  - the candidate adds a version class the track does not carry (live/remix/instrumental/…
+ *    lyrics under a studio track — timing and words both wrong);
+ *  - clean/explicit are tagged OPPOSITE (Clean track + Explicit-tagged lyrics, or vice versa);
+ *  - both durations are known and differ by more than max(10s, 7%) — a different edit.
+ * An untagged candidate for a Clean track is ALLOWED (most catalogues never tag clean; rejecting
+ * would blank lyrics fleet-wide) but ranks below an exact-version candidate via lyricVersionExact.
+ * Unknown duration (0/undefined) never convicts.
+ */
+export function lyricsMatchAcceptable(
+	want: { title: string; duration?: number },
+	cand: { title: string; duration?: number }
+): boolean {
+	const w = lyricVersionClasses(want.title);
+	const c = lyricVersionClasses(cand.title);
+	if ((w.has('clean') && c.has('explicit')) || (w.has('explicit') && c.has('clean'))) return false;
+	for (const cls of c) if (!w.has(cls)) return false;
+	const wd = want.duration ?? 0;
+	const cd = cand.duration ?? 0;
+	if (wd > 0 && cd > 0 && Math.abs(wd - cd) > Math.max(10, wd * 0.07)) return false;
+	return true;
+}

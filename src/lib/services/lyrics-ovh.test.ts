@@ -26,6 +26,16 @@ describe('lyricsOvhPlain', () => {
 		expect(String(mockApi.mock.calls[0][0])).toBe('/api/lyrics-ovh?artist=Coldplay&title=Yellow');
 	});
 
+	it('queries primary artist + bare title; Clean/Explicit cache separately', async () => {
+		mockApi.mockResolvedValue(json(200, { lyrics: 'la' }));
+		await lyricsOvhPlain('Kendrick Lamar · Rihanna', 'LOYALTY. (Clean)');
+		expect(String(mockApi.mock.calls[0][0])).toBe(
+			'/api/lyrics-ovh?artist=Kendrick+Lamar&title=LOYALTY.'
+		);
+		await lyricsOvhPlain('Kendrick Lamar', 'LOYALTY. (Explicit)');
+		expect(mockApi).toHaveBeenCalledTimes(2); // different version → no shared cache entry
+	});
+
 	it('miss → null, also cached (no re-ask within the TTL)', async () => {
 		mockApi.mockResolvedValue(json(200, { lyrics: null }));
 		expect(await lyricsOvhPlain('a', 'b')).toBeNull();
