@@ -61,6 +61,8 @@
 	.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 91; max-height: 86dvh; overflow-y: auto; background: var(--color-bg); color: var(--color-text); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; box-shadow: var(--ui-sheet-shadow); padding: 10px 14px calc(14px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
 	/* A scrolling flex column: children keep their geometry, the column scrolls (quick-261120-segfix). */
 	.sheet > :global(*) { flex: none; }
+	/* A picker keeps its own width instead of stretching across the column. */
+	.sheet > :global(.seg) { align-self: flex-start; }
 	@media (min-width: 640px) { .sheet { left: 50%; right: auto; width: min(560px, calc(100vw - 32px)); transform: translateX(-50%); border-radius: var(--radius-sheet); bottom: 16px; } }
 	.sheet-head { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 0.95rem; min-height: 44px; }
 	.x { margin-inline-start: auto; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: none; border-radius: 50%; background: var(--color-surface); color: var(--color-text); cursor: pointer; }
