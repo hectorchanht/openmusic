@@ -70,7 +70,7 @@ describe('selectedWantedKeys', () => {
 	it('the player family maps to exactly PLAYER_KEY (quick-261118-xdresume)', () => {
 		expect(selectedWantedKeys({ ...ALL_ON, player: false }, [])).not.toContain(PLAYER_KEY);
 		expect(
-			selectedWantedKeys({ settings: false, library: false, history: false, searchHistory: false, nameTr: false, player: true }, [])
+			selectedWantedKeys({ settings: false, library: false, history: false, searchHistory: false, nameTr: false, player: true, learned: false }, [])
 		).toEqual([PLAYER_KEY]);
 	});
 
@@ -84,7 +84,7 @@ describe('selectedWantedKeys', () => {
 
 	it('an empty selection selects nothing', () => {
 		expect(
-			selectedWantedKeys({ settings: false, library: false, history: false, searchHistory: false, nameTr: false, player: false }, ['a'])
+			selectedWantedKeys({ settings: false, library: false, history: false, searchHistory: false, nameTr: false, player: false, learned: false }, ['a'])
 		).toEqual([]);
 	});
 });
@@ -103,7 +103,7 @@ describe('readSyncItems', () => {
 			syncItems: { settings: false, library: true, history: 'yes', searchHistory: 0, nameTr: null, extra: true }
 		});
 		// quick-261118-xdresume: an absent `player` member (every pre-resume blob) → default ON.
-		expect(readSyncItems(() => blob)).toEqual({ settings: false, library: true, history: true, searchHistory: true, nameTr: true, player: true });
+		expect(readSyncItems(() => blob)).toEqual({ settings: false, library: true, history: true, searchHistory: true, nameTr: true, player: true, learned: true });
 	});
 
 	it('honours a persisted player:false and defaults a tampered player to ON', () => {

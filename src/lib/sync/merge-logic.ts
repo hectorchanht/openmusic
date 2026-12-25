@@ -41,6 +41,7 @@ import {
 import { HISTORY_CAP, HISTORY_KEY } from '$lib/history/history-logic';
 import { SEARCH_HISTORY_CAP, SEARCH_HISTORY_KEY } from '$lib/search/search-history-logic';
 import { foldScript } from '$lib/services/zh-convert';
+import { GLOSSARY_LEARN_KEY, mergeLearn } from '$lib/services/glossary-learn';
 
 /** quick-261023-syncmerge: tombstone cap — FIFO-pruned, so the deleted set stays bounded. */
 export const TOMBSTONE_CAP = 500;
@@ -393,6 +394,11 @@ export function mergeEnvelopes(
 		}
 		out[PLAYER_KEY] = mergePlayerLww(localPlayer, rk[PLAYER_KEY]);
 	}
+	// openmusic-academy-tap-to-define: kept even when the remote copy has none. applyEnvelope wipes
+	// a key the merge omits, and a cloud copy written before this family existed omits it, so the
+	// usual absent-is-delete-wins rule would erase the words on the first pull. There is no delete.
+	if (rk[GLOSSARY_LEARN_KEY] !== undefined || lk[GLOSSARY_LEARN_KEY] !== undefined)
+		out[GLOSSARY_LEARN_KEY] = mergeLearn(lk[GLOSSARY_LEARN_KEY], rk[GLOSSARY_LEARN_KEY]);
 	for (const [k, v] of Object.entries(rk)) {
 		if (k.startsWith(NAME_TR_PREFIX)) out[k] = mergeNameTrRecords(lk[k], v);
 	}

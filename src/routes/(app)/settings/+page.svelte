@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	// quick-260919-ebi: ChevronRight + tapBounce now live inside SettingRow; Radio stays only for
 	// the commented-out Last.fm row below.
-	import { Globe, Type, LayoutGrid, Languages, Music, Radio, HardDriveDownload, Database, ScrollText, Info, Heart, ChevronRight, CircleUserRound, Share2, RotateCcw, Sun, Palette, Zap, Paintbrush, Smartphone, Car, Mic, Volume2 } from '@lucide/svelte';
+	import { Globe, Type, LayoutGrid, Languages, Music, Radio, HardDriveDownload, Database, ScrollText, Info, Heart, ChevronRight, CircleUserRound, Share2, RotateCcw, Sun, Palette, Zap, Paintbrush, Smartphone, Car, Mic, Volume2, GraduationCap } from '@lucide/svelte';
 	import { settings, ACCENT_PRESETS, SUPPORTER_THEMES, FONT_SCALE_MIN, FONT_SCALE_MAX, type Theme } from '$lib/stores/settings.svelte';
 	import { support } from '$lib/stores/support.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
@@ -54,6 +54,7 @@
 		{ href: '/settings/home', icon: LayoutGrid, title: 'settings.groupHome', desc: 'settings.groupHomeDesc' },
 		{ href: '/settings/translation', icon: Languages, title: 'settings.groupTranslation', desc: 'settings.groupTranslationDesc' },
 		// { href: '/settings/lastfm', icon: Radio, title: 'settings.groupLastfm', desc: 'settings.groupLastfmDesc' },
+		{ href: '/academy', icon: GraduationCap, title: 'academy.title', desc: 'academy.desc' },
 		{ href: '/settings/data', icon: Database, title: 'settings.groupData', desc: 'settings.groupDataDesc' },
 		{ href: '/settings/activity', icon: ScrollText, title: 'settings.groupActivity', desc: 'settings.groupActivityDesc' },
 		// quick-261023-support: the /settings/sponsored page is GONE — folded into the

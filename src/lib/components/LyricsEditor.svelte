@@ -1,4 +1,5 @@
 <script lang="ts">
+	import GlossaryText from '$lib/components/GlossaryText.svelte';
 	import InterludeRing from '$lib/components/InterludeRing.svelte';
 	import ModalScrim from '$lib/components/ModalScrim.svelte';
 	import { fly } from 'svelte/transition';
@@ -731,6 +732,7 @@ import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 			<TextInput class="le-field" label={t('tags.fieldTitle')} bind:value={title} />
 			<TextInput class="le-field" label={t('tags.fieldArtist')} bind:value={artist} />
 			<p class="hint">{t('lyricsEditor.confirmHint')}</p>
+			<p class="hint"><GlossaryText own text={t('lyricsEditor.sectionHint')} /></p>
 			<!-- quick-261122-ugcb3: share with everyone (community B3). -->
 			{#if signedIn}
 				<label class="share">

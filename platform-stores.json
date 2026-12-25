@@ -3,6 +3,12 @@
  "stores": [
   {
    "kind": "localStorage",
+   "name": "openmusic:glossary-learn:v1",
+   "file": "src/lib/services/glossary-learn.ts",
+   "ok": "music words the user tapped and their review dates, word ids only, no platform records"
+  },
+  {
+   "kind": "localStorage",
    "name": "openmusic:history:v1",
    "file": "src/lib/stores/history.svelte.ts",
    "source": {

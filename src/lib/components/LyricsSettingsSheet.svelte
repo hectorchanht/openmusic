@@ -56,6 +56,7 @@
 	import MenuActionButton from '$lib/components/MenuActionButton.svelte';
 	import SettingPicker from '$lib/components/SettingPicker.svelte';
 	import SettingToggle from '$lib/components/SettingToggle.svelte';
+	import GlossaryText from '$lib/components/GlossaryText.svelte';
 	import LyricsEditor from '$lib/components/LyricsEditor.svelte';
 	import CommunityLyricsList from '$lib/components/CommunityLyricsList.svelte';
 
@@ -366,6 +367,16 @@
 				checked={settings.lyricsInterludeCountdown}
 				onchange={() => { settings.lyricsInterludeCountdown = !settings.lyricsInterludeCountdown; settings.save(); }}
 			/>
+			<!-- openmusic-academy-tap-to-define: section labels, default OFF. The description is
+			     visible (not an (i)) because its words are themselves tappable. -->
+			<div>
+				<SettingToggle
+					label={t('lyricsSettings.sectionLabels')}
+					checked={settings.lyricsSectionLabels}
+					onchange={() => { settings.lyricsSectionLabels = !settings.lyricsSectionLabels; settings.save(); }}
+				/>
+				<p class="hint"><GlossaryText own text={t('lyricsSettings.sectionLabelsDesc')} /></p>
+			</div>
 			<SettingToggle
 				label={t('settings.embeddedTranslations')}
 				checked={settings.lyricsHideParenLines}

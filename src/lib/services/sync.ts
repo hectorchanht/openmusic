@@ -62,6 +62,7 @@ import {
 // already-pure modules the node test project imports without globals.
 import { HISTORY_KEY } from '$lib/history/history-logic';
 import { SEARCH_HISTORY_KEY } from '$lib/search/search-history-logic';
+import { GLOSSARY_LEARN_KEY } from '$lib/services/glossary-learn';
 // quick-261020-sync: SYNC_DEFAULTS is a pure value module (defaults.ts has no runtime
 // imports from any store — only type imports + pure value modules), so the engine can
 // read the selection straight from the settings blob without importing the settings
@@ -149,6 +150,7 @@ export function selectedWantedKeys(items: SyncItems, allKeys: readonly string[])
 	if (items.nameTr) out.push(...allKeys.filter((k) => k.startsWith(NAME_TR_PREFIX)));
 	// quick-261118-xdresume: the now-playing state (35-D-02 superseded for player state).
 	if (items.player) out.push(PLAYER_KEY);
+	if (items.learned) out.push(GLOSSARY_LEARN_KEY);
 	return out;
 }
 
@@ -177,7 +179,8 @@ export function readSyncItems(read: (k: string) => string | null): SyncItems {
 			searchHistory: typeof r.searchHistory === 'boolean' ? r.searchHistory : def.searchHistory,
 			nameTr: typeof r.nameTr === 'boolean' ? r.nameTr : def.nameTr,
 			// quick-261118-xdresume: absent in every pre-resume blob → the default (ON).
-			player: typeof r.player === 'boolean' ? r.player : def.player
+			player: typeof r.player === 'boolean' ? r.player : def.player,
+			learned: typeof r.learned === 'boolean' ? r.learned : def.learned
 		};
 	} catch {
 		return def;
@@ -204,6 +207,7 @@ export function filterEnvelopeKeys(env: BackupEnvelope, items: SyncItems): Backu
 	if (items.searchHistory) allowExact.add(SEARCH_HISTORY_KEY);
 	// quick-261118-xdresume: the player family maps to exactly PLAYER_KEY, like the others.
 	if (items.player) allowExact.add(PLAYER_KEY);
+	if (items.learned) allowExact.add(GLOSSARY_LEARN_KEY);
 	const keys: Record<string, unknown> = {};
 	for (const [k, v] of Object.entries(env.keys)) {
 		if (k.startsWith(NAME_TR_PREFIX)) {
@@ -308,7 +312,8 @@ const FAMILY_KEYS: readonly (readonly [keyof SyncItems, string])[] = [
 	['library', LIBRARY_KEY],
 	['history', HISTORY_KEY],
 	['searchHistory', SEARCH_HISTORY_KEY],
-	['player', PLAYER_KEY]
+	['player', PLAYER_KEY],
+	['learned', GLOSSARY_LEARN_KEY]
 ];
 
 /** PURE: does the picker selection allow this storage key to travel? */
@@ -369,7 +374,7 @@ export function keepDeselectedPlayer(
 	items: SyncItems,
 	localPlayerRaw: string | null
 ): BackupEnvelope {
-	return keepDeselectedFamilies(env, { ...items, settings: true, library: true, history: true, searchHistory: true, nameTr: true }, (k) =>
+	return keepDeselectedFamilies(env, { ...items, settings: true, library: true, history: true, searchHistory: true, nameTr: true, learned: true }, (k) =>
 		k === PLAYER_KEY ? localPlayerRaw : null, []
 	);
 }
@@ -671,7 +676,11 @@ export async function resolveFirstSync(
 			return true;
 		}
 		// Anchor the meta to the adopted state BEFORE the reload (the pull-path idiom).
-		writeSyncMeta(localStorage, { updatedAt: serverAt, hashes: localEnvelopeHashes().hashes });
+		const { hashes } = localEnvelopeHashes();
+		// openmusic-academy-tap-to-define: words only this device had were just merged in; leave them
+		// un-anchored so the next tick uploads them instead of calling them already synced.
+		if (choice === 'merge') delete hashes[GLOSSARY_LEARN_KEY];
+		writeSyncMeta(localStorage, { updatedAt: serverAt, hashes });
 		hooks.setLastSyncedAt(Date.now());
 		hooks.setStatus('synced');
 		// 35-D-13: a FULL reload so every store re-runs load() on a cold path.

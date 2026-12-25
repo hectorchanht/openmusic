@@ -64,6 +64,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	import SupporterSheet from '$lib/components/SupporterSheet.svelte';
 	// quick-261122-sharefeed: the ready-written share sheet (track ⋮ menu → Share).
 	import PromoShareSheet from '$lib/components/PromoShareSheet.svelte';
+	import GlossarySheet from '$lib/components/GlossarySheet.svelte';
 	import ToastHost from '$lib/components/ToastHost.svelte';
 
 	let { children } = $props();
@@ -686,6 +687,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 
 	<!-- Single global toast host (D-15): mounted ONCE here so every page shares it. Pages call
 	     toast.show(msg); this is the only place the message is rendered. -->
+	<GlossarySheet />
 	<ToastHost />
 
 	<!-- quick-260919-npfix (Fix 1) — the nav is GATED on the overlay, not merely painted under it.

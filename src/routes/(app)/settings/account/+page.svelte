@@ -6,6 +6,7 @@
 	import {
 		CircleUserRound,
 		CirclePlay,
+		GraduationCap,
 		History,
 		Languages,
 		LibraryBig,
@@ -234,7 +235,8 @@
 		{ key: 'searchHistory', icon: Search, label: 'account.syncSearchHistory', hint: 'account.syncSearchHistoryDesc' },
 		{ key: 'nameTr', icon: Languages, label: 'account.syncNameTr', hint: 'account.syncNameTrDesc' },
 		// quick-261118-xdresume: cross-device resume (35-D-02 superseded for player state, 2026-11-18).
-		{ key: 'player', icon: CirclePlay, label: 'account.syncPlayer', hint: 'account.syncPlayerDesc' }
+		{ key: 'player', icon: CirclePlay, label: 'account.syncPlayer', hint: 'account.syncPlayerDesc' },
+		{ key: 'learned', icon: GraduationCap, label: 'account.syncLearned', hint: 'account.syncLearnedDesc' }
 	];
 
 	async function doSignOut() {

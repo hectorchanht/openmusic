@@ -1403,6 +1403,7 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 <!-- quick-261118-free: Home's footer — one quiet link to the /free manifesto page. -->
 <footer class="home-footer">
 	<a href="/free" data-testid="footer-free-link">{t('free.footerLink')}</a>
+	<a href="/academy" data-testid="footer-academy-link">{t('academy.title')}</a>
 </footer>
 
 <!-- D-14: the whole section-title row is one tap target → its destination (chart page /

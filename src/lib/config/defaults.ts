@@ -198,7 +198,10 @@ export const TRANSLATION_DEFAULTS = {
 	 *  only ring and they can toggle to reveal countdown label": simple is the default,
 	 *  detail is opt-in. One flag, read by every interlude surface (NpLyrics, the editor's
 	 *  live preview, the SongBeat lyric strip) via InterludeRing. */
-	lyricsInterludeCountdown: false
+	lyricsInterludeCountdown: false,
+	/** openmusic-academy-tap-to-define: Verse / Chorus / Bridge labels beside the lyrics. Default
+	 *  OFF: simple is the default, detail is opt-in. */
+	lyricsSectionLabels: false
 } as const;
 
 // ---- Playback --------------------------------------------------------------------------
@@ -516,6 +519,9 @@ export interface SyncItems {
 	 *  now-playing state (current song, queue, position) — cross-device resume. Merges
 	 *  last-write-wins by the blob's updatedAt, never a union (merge-logic mergePlayerLww). */
 	player: boolean;
+	/** openmusic-academy-tap-to-define: the music words tapped and their review schedule
+	 *  (GLOSSARY_LEARN_KEY). Merges per word, never drops one (glossary-learn mergeLearn). */
+	learned: boolean;
 }
 
 export const SYNC_DEFAULTS = {
@@ -527,7 +533,8 @@ export const SYNC_DEFAULTS = {
 		searchHistory: true,
 		nameTr: true,
 		// quick-261118-xdresume: ON by default, like every family — resume is the point.
-		player: true
+		player: true,
+		learned: true
 	} satisfies SyncItems
 };
 

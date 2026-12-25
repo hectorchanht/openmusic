@@ -773,7 +773,8 @@ describe('settings persistence round-trip — syncItems (quick-261020-sync)', ()
 			searchHistory: true,
 			nameTr: true,
 			// quick-261118-xdresume: absent in pre-resume blobs → default ON.
-			player: true
+			player: true,
+			learned: true
 		});
 	});
 
@@ -794,7 +795,8 @@ describe('settings persistence round-trip — syncItems (quick-261020-sync)', ()
 			searchHistory: true,
 			nameTr: true,
 			// quick-261118-xdresume: absent in pre-resume blobs → default ON.
-			player: true
+			player: true,
+			learned: true
 		});
 	});
 
@@ -809,7 +811,8 @@ describe('settings persistence round-trip — syncItems (quick-261020-sync)', ()
 			searchHistory: true,
 			nameTr: true,
 			// quick-261118-xdresume: absent in pre-resume blobs → default ON.
-			player: true
+			player: true,
+			learned: true
 		});
 	});
 
@@ -826,7 +829,8 @@ describe('settings persistence round-trip — syncItems (quick-261020-sync)', ()
 			searchHistory: true,
 			nameTr: true,
 			// quick-261118-xdresume: absent in pre-resume blobs → default ON.
-			player: true
+			player: true,
+			learned: true
 		});
 	});
 
@@ -996,5 +1000,27 @@ describe('one-time audio-entrances default (feat/home-audio-entrances)', () => {
 			zhScriptDefaultsVersion: 1
 		});
 		expect(settings.homeSectionOrder).toEqual(order);
+	});
+});
+
+// openmusic-academy-tap-to-define (Hector 2026-11-23): section labels are opt-in — default OFF.
+describe('GLOSSARY-GATE: settings persistence — lyricsSectionLabels', () => {
+	beforeEach(() => memStore.clear());
+
+	it('is OFF by default and on a corrupt value; ON survives a restart; reset turns it off', async () => {
+		let settings = await freshSettings();
+		settings.load();
+		expect(settings.lyricsSectionLabels).toBe(false);
+		memStore.set(KEY, JSON.stringify({ appLang: 'en', lyricsSectionLabels: 1 }));
+		settings = await freshSettings();
+		settings.load();
+		expect(settings.lyricsSectionLabels).toBe(false);
+		settings.lyricsSectionLabels = true;
+		settings.save();
+		settings = await freshSettings();
+		settings.load();
+		expect(settings.lyricsSectionLabels).toBe(true);
+		settings.resetTranslation();
+		expect(settings.lyricsSectionLabels).toBe(false);
 	});
 });

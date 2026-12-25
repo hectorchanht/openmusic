@@ -231,6 +231,8 @@ class Settings {
 	lyricsToolbar = $state<boolean>(TRANSLATION_DEFAULTS.lyricsToolbar);
 	/** quick-261201-lyinterlude: countdown number inside the interlude ring (default OFF). */
 	lyricsInterludeCountdown = $state<boolean>(TRANSLATION_DEFAULTS.lyricsInterludeCountdown);
+	/** openmusic-academy-tap-to-define: section labels beside the lyrics (default OFF). */
+	lyricsSectionLabels = $state<boolean>(TRANSLATION_DEFAULTS.lyricsSectionLabels);
 
 	// --- appearance / per-part sizing (quick-260607-fnp) -----------------------------------
 	// Percent scales (100 = today's size). Applied app-wide as CSS custom properties in
@@ -532,6 +534,10 @@ class Settings {
 					typeof v.lyricsInterludeCountdown === 'boolean'
 						? v.lyricsInterludeCountdown
 						: TRANSLATION_DEFAULTS.lyricsInterludeCountdown;
+				this.lyricsSectionLabels =
+					typeof v.lyricsSectionLabels === 'boolean'
+						? v.lyricsSectionLabels
+						: TRANSLATION_DEFAULTS.lyricsSectionLabels;
 				this.defaultQuality = (v.defaultQuality as DefaultQuality) ?? PLAYBACK_DEFAULTS.defaultQuality;
 				this.downloadQuality = (v.downloadQuality as DefaultQuality) ?? PLAYBACK_DEFAULTS.downloadQuality;
 				this.defaultSource = (v.defaultSource as DefaultSource) ?? PLAYBACK_DEFAULTS.defaultSource;
@@ -699,7 +705,8 @@ class Settings {
 						searchHistory: typeof r.searchHistory === 'boolean' ? r.searchHistory : d.searchHistory,
 						nameTr: typeof r.nameTr === 'boolean' ? r.nameTr : d.nameTr,
 						// quick-261118-xdresume: absent in every pre-resume blob → the default (ON).
-						player: typeof r.player === 'boolean' ? r.player : d.player
+						player: typeof r.player === 'boolean' ? r.player : d.player,
+						learned: typeof r.learned === 'boolean' ? r.learned : d.learned
 					} satisfies SyncItems;
 				})();
 			} else {
@@ -765,6 +772,7 @@ class Settings {
 					lyricsFurigana: this.lyricsFurigana,
 					lyricsToolbar: this.lyricsToolbar,
 					lyricsInterludeCountdown: this.lyricsInterludeCountdown,
+					lyricsSectionLabels: this.lyricsSectionLabels,
 					defaultQuality: this.defaultQuality,
 					downloadQuality: this.downloadQuality,
 					defaultSource: this.defaultSource,
@@ -930,6 +938,7 @@ class Settings {
 		this.lyricsFurigana = d.lyricsFurigana;
 		this.lyricsToolbar = d.lyricsToolbar;
 		this.lyricsInterludeCountdown = d.lyricsInterludeCountdown;
+		this.lyricsSectionLabels = d.lyricsSectionLabels;
 		// quick-261201-pou: the lyrics sheet's Display group (moved in from Appearance).
 		this.fontScaleLyrics = DEFAULTS.appearance.fontScaleLyrics;
 		this.lyricsAnchor = DEFAULTS.appearance.lyricsAnchor;

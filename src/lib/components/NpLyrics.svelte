@@ -35,6 +35,8 @@
 	// LyricsEditor uses (services/lyrics-editor), never a second interlude model.
 	import { lyricInterludes, activeInterludeAt, interludePreviewAt } from '$lib/services/lyrics-editor';
 	import InterludeRing from '$lib/components/InterludeRing.svelte';
+	import GlossaryChip from '$lib/components/GlossaryChip.svelte';
+	import { songSections, parseSectionMarker, type SongSection } from '$lib/services/song-sections';
 	// quick-261116-lyrux (Fix 2): the publication seam the Nowbar reads for replace mode.
 	import { lyricsTranslation, translationDuplicatesOriginal } from '$lib/stores/lyrics-translation.svelte';
 	// quick-260919-2jo: the Chinese script lock for lyric text. `parseLyrics` replaces `parseLRC`
@@ -97,6 +99,18 @@
 			return src ? splitParenLines(reorderPairs(parseLyrics(src))) : [];
 		})()
 	);
+	// openmusic-academy-tap-to-define: opt-in section labels (default OFF → nothing is computed and
+	// nothing renders). A marker the lyric carries becomes the label in its own line; every other
+	// known part gets a label slot before its first line (index lines.length = after the last).
+	const sectionLabels = $derived(settings.lyricsSectionLabels);
+	const sectionSlots = $derived.by(() => {
+		const at = new Map<number, SongSection[]>();
+		if (!sectionLabels || !player.current) return at;
+		for (const s of songSections(lines, player.duration, player.current)) {
+			if (s.from !== 'marker') at.set(s.index, [...(at.get(s.index) ?? []), s]);
+		}
+		return at;
+	});
 	// quick-261019-lyrspin: while the track is still resolving (player.loading) or a lyric
 	// backfill walk is in flight for it (player.lyricsFetching), an empty pane means "not yet",
 	// not "none" — the template shows the spinner instead of the no-lyrics line.
@@ -415,6 +429,7 @@
 		void settings.lyricsHideParenTranslation;
 		void settings.lyricsFurigana;
 		void settings.lyricsDedupeIdentical;
+		void sectionSlots;
 		void translated.length;
 		if (!autoScroll || idx < 0 || !lyricsEl) return;
 		// quick-260618-t7p Task 2: `idx` (activeLine) is an index into the FULL `lines` array, but the
@@ -1083,7 +1098,9 @@
 				     ring would have taken anyway. -->
 				<div class="interlude-slot"><InterludeRing progress={0} remaining={0} preview /></div>
 			{/if}
-			{#if !isHiddenParen && !hideForReplace}
+			{@const marker = sectionLabels ? parseSectionMarker(l.text) : null}
+			{#each sectionSlots.get(i) ?? [] as s (s.id)}<div class="section-slot"><GlossaryChip id={s.id} /></div>{/each}
+			{#if marker || (!isHiddenParen && !hideForReplace)}
 				{@const hideTrForLine = isTr && settings.lyricsHideParenTranslation}
 				{@const furi = furiLines?.[i]}
 				{@const chs = activeChars.get(i)}
@@ -1104,7 +1121,9 @@
 				<!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 				<p data-i={i} class:active={l.time === activeTime && activeTime >= 0} class:paren={l.fromParen} class:sweep={sweepLine} onclick={() => seekToLine(l)} onkeydown={(e) => seekToLineKey(e, l)} role="button" tabindex={i === focusIdx ? 0 : -1}>
-					{#if showTr && settings.translateMode === 'replace' && !hideTrForLine}
+					{#if marker}
+						<GlossaryChip id={marker} />
+					{:else if showTr && settings.translateMode === 'replace' && !hideTrForLine}
 						{trLines[i]}{#if trPending[i]}<span class="tr-spin motion-always" aria-hidden="true"></span>{/if}
 					{:else if furi?.some((s) => s.chosen)}
 						<!-- quick-261120-furi: annotated line — each read word is a ruby
@@ -1150,6 +1169,7 @@
 		     the estimated sung end, lineEndAt runs to the duration), so that
 		     ring never showed; end-matches-no-line covers explicit and legacy
 		     alike and keeps preview → active in the same slot. -->
+		{#each sectionSlots.get(lines.length) ?? [] as s (s.id)}<div class="section-slot"><GlossaryChip id={s.id} /></div>{/each}
 		{#if activeInterlude && lines.length && !lines.some((l) => Math.abs(l.time - activeInterlude.segment.end) < 0.05)}
 			<div class="interlude-slot"><InterludeRing progress={activeInterlude.progress} remaining={activeInterlude.remaining} /></div>
 		{:else if previewInterlude && lines.length && !lines.some((l) => Math.abs(l.time - previewInterlude.end) < 0.05)}
@@ -1201,6 +1221,7 @@
 	/* quick-261201-lyinterlude: the interlude slot (was the cascade bar) — holds the
 	   InterludeRing, centred, no text of its own. */
 	.interlude-slot { margin: 6px 0; }
+	.section-slot { margin: 10px 0 2px; }
 	.lyrics p.active { color: var(--color-lyric-active); text-shadow: 0 0 0.75px currentColor, 0 0 0.75px currentColor, 0 0 18px color-mix(in srgb, var(--color-lyric-active) 38%, transparent); }
 	/* quick-261122-sweepfix (Hector 2026-11-22): a line carrying the per-character sweep must
 	   NEVER flash fully white when it becomes active — the whole-line colour + faux-bold shadow

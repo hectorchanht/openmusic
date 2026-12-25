@@ -142,7 +142,7 @@ describe('never exports', () => {
 		expect(BACKUP_EXACT_KEYS).toContain('openmusic:player:v1');
 		expect(BACKUP_EXACT_KEYS).not.toContain('openmusic:diag:v1');
 		expect([...BACKUP_EXACT_KEYS].sort()).toEqual(
-			[LIBRARY_KEY, HISTORY_KEY, SEARCH_HISTORY_KEY, SETTINGS_KEY, PLAYER_KEY].sort()
+			[LIBRARY_KEY, HISTORY_KEY, SEARCH_HISTORY_KEY, SETTINGS_KEY, PLAYER_KEY, 'openmusic:glossary-learn:v1'].sort()
 		);
 	});
 

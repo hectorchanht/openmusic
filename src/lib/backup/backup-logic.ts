@@ -15,6 +15,7 @@
 // Vitest project, exactly as download-track.ts declines to localize (D-17 there).
 import { HISTORY_KEY } from '$lib/history/history-logic';
 import { SEARCH_HISTORY_KEY } from '$lib/search/search-history-logic';
+import { GLOSSARY_LEARN_KEY, cleanRecord } from '$lib/services/glossary-learn';
 
 /** Magic marker in every file we write. 35-D-11 message 1: absent/different → "not ours". */
 export const BACKUP_MAGIC = 'openmusic-backup';
@@ -77,7 +78,8 @@ export const BACKUP_EXACT_KEYS: readonly string[] = [
 	HISTORY_KEY,
 	SEARCH_HISTORY_KEY,
 	SETTINGS_KEY,
-	PLAYER_KEY
+	PLAYER_KEY,
+	GLOSSARY_LEARN_KEY
 ];
 
 /**
@@ -98,7 +100,8 @@ const DOMAINS: ReadonlyArray<readonly [string, string]> = [
 	['openmusic:settings:', SETTINGS_KEY],
 	// quick-261118-xdresume (35-D-02 superseded for player state, 2026-11-18): a future
 	// `openmusic:player:v2` in a file is refused per-key and named, like every other domain.
-	['openmusic:player:', PLAYER_KEY]
+	['openmusic:player:', PLAYER_KEY],
+	['openmusic:glossary-learn:', GLOSSARY_LEARN_KEY]
 ];
 
 export interface BackupEnvelope {
@@ -414,6 +417,7 @@ function shapeOk(key: string, v: unknown): boolean {
 	if (key === SETTINGS_KEY) return isPlainObject(v);
 	// quick-261118-xdresume: the player key's shape gate IS the cleaner (null = refused).
 	if (key === PLAYER_KEY) return cleanPlayerPayload(v) !== null;
+	if (key === GLOSSARY_LEARN_KEY) return cleanRecord(v) !== null;
 	return false;
 }
 

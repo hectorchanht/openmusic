@@ -12,6 +12,9 @@
 	// link-back sit at the top whenever annotations show (Genius terms).
 	import { player } from '$lib/stores/player.svelte';
 	import { t } from '$lib/i18n';
+	import GlossaryText from '$lib/components/GlossaryText.svelte';
+	import GlossaryChip from '$lib/components/GlossaryChip.svelte';
+	import { parseSectionMarker } from '$lib/services/song-sections';
 	import LoadingState from '$lib/components/LoadingState.svelte';
 	import { readLyrics } from '$lib/stores/lyric-pins.svelte';
 	import { parseLyrics } from '$lib/stores/lyric-script.svelte';
@@ -57,13 +60,15 @@
 </script>
 
 {#snippet note(r: GeniusReferent)}
+	{@const part = parseSectionMarker(r.fragment)}
 	<div class="note" id="mn-{r.id}">
+		{#if part}<div><GlossaryChip id={part} /></div>{/if}
 		{#each r.annotations.slice(0, 2) as a, k (k)}
 			<div class="anno">
 				{#if a.verified}
 					<span class="verified"><BadgeCheck size={14} aria-hidden="true" />{t('meanings.verified')}</span>
 				{/if}
-				<p>{a.body}</p>
+				<p><GlossaryText text={a.body} /></p>
 			</div>
 		{/each}
 		{#if r.url}

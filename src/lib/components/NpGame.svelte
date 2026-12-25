@@ -27,6 +27,7 @@
 	import { reorderPairs, splitParenLines, shiftLyricLines, type LyricLine } from '$lib/services/lrc';
 	import { lyricInterludes } from '$lib/services/lyrics-editor';
 	import InterludeRing from '$lib/components/InterludeRing.svelte';
+	import GlossaryChip from '$lib/components/GlossaryChip.svelte';
 	import { commentThreadKey } from '$lib/services/comments';
 	import {
 		generateChart,
@@ -1066,6 +1067,8 @@
 				oninput={(e) => { tapCfg = { ...tapCfg, synthVolume: Number((e.currentTarget as HTMLInputElement).value) / 100 }; }} />
 		</label>
 		</div>
+		<!-- openmusic-academy-tap-to-define: the words this game is built on, tappable. -->
+		<div class="sel-group" data-sel-group="words"><GlossaryChip id="bpm" /><GlossaryChip id="onset" /></div>
 	</div>
 
 	</div>
@@ -1246,6 +1249,8 @@
 	   Transform/opacity only, no glass, sits behind everything. */
 	.game.immersive::before, .game:fullscreen::before { content: ''; position: absolute; inset: 0; background-image: var(--sb-cover); background-size: cover; background-position: center; opacity: 0.16; filter: blur(2px) saturate(1.2); pointer-events: none; }
 	.game.immersive > *, .game:fullscreen > * { position: relative; z-index: 1; }
+	/* The definition sheet lives outside the fullscreen element, so its entry hides there too. */
+	.game:fullscreen [data-sel-group='words'] { display: none; }
 	.game.immersive > .lock-toggle, .game:fullscreen > .lock-toggle { position: absolute; z-index: 2; }
 	/* quick-261223-goat: resume countdown + calibration pad + results reveal. */
 	.resume-count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 96px; font-weight: 900; color: var(--color-accent, #00c2b8); z-index: 5; pointer-events: none; text-shadow: 0 4px 32px rgba(0,0,0,0.6); }
