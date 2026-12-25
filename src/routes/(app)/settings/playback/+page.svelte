@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { Music, Radio, Maximize2, Download, Sliders, ListMusic, SquareActivity, RotateCcw, Clapperboard, History, ArrowLeftRight, SkipForward, SkipBack, Heart, ListStart, ListEnd, Ban } from '@lucide/svelte';
+	import { Music, Radio, Maximize2, Download, Sliders, RotateCcw, Clapperboard, ArrowLeftRight, SkipForward, SkipBack, Heart, ListStart, ListEnd, Ban } from '@lucide/svelte';
 	import { settings, type DefaultQuality, type DefaultSource } from '$lib/stores/settings.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SettingPicker from '$lib/components/SettingPicker.svelte';
 	import SettingHint from '$lib/components/SettingHint.svelte';
-	import { PACK_CONTEXTS, SWIPE_ACTS } from '$lib/config/defaults';
-	import type { UpnextMode, TapUpnextMode, UpnextSettingKey, SwipeAct } from '$lib/config/defaults';
+	import { SWIPE_ACTS } from '$lib/config/defaults';
+	import type { SwipeAct } from '$lib/config/defaults';
 	import { SOURCES } from '$lib/sources/registry';
 	import type { SourceId } from '$lib/sources/types';
 	import { names } from '$lib/stores/names.svelte';
@@ -61,64 +61,11 @@
 		settings.save();
 	}
 
-	// Phase 17 (QUEUE-03 / D-01/D-02): per-context up-next sourcing. One selector row per
-	// context (Settings → Playback ONLY — no queue-header chip). Each row reflects the
-	// effective mode and writes a per-context override, mirroring the setSource handler.
-	// Labels reuse existing surface keys where they exist (liked/playlists/downloads/history/
-	// album) and use the Phase-17 ctx* keys for the rest.
-	// quick-261024-sets (Hector 2026-10-24): the six chart-pack contexts join the list — pack
-	// pages install their pack unpinned now, so their sourcing is governed here like every
-	// other surface; the pack rows reuse the packs' own title keys.
-	const upnextContexts: { ctx: UpnextSettingKey; key: TranslationKey }[] = [
-		{ ctx: 'liked', key: 'library.liked' },
-		{ ctx: 'search', key: 'settings.ctxSearch' },
-		{ ctx: 'downloads', key: 'library.downloads' },
-		{ ctx: 'playlist', key: 'library.playlists' },
-		{ ctx: 'album', key: 'settings.ctxAlbum' },
-		{ ctx: 'artist', key: 'settings.ctxArtist' },
-		{ ctx: 'home-discovery', key: 'settings.ctxHomeDiscovery' },
-		{ ctx: 'history', key: 'history.heading' },
-		// quick-261024-sets4: ONE row for every country pack — the 'pack' family key.
-		{ ctx: 'pack', key: 'settings.ctxPack' },
-		{ ctx: 'songs-of-year', key: 'home.songsOfYear' }
-	];
-	function setUpnext(ctx: UpnextSettingKey, v: UpnextMode) {
-		if (ctx === 'pack') {
-			// quick-261024-sets4: writing the family key clears any per-pack leftovers, so the
-			// one pack value truly governs every country pack from this tap on.
-			const next = { ...settings.upnextPerContext };
-			for (const p of PACK_CONTEXTS) delete next[p];
-			next.pack = v;
-			settings.upnextPerContext = next;
-		} else {
-			settings.upnextPerContext = { ...settings.upnextPerContext, [ctx]: v };
-		}
-		settings.save();
-	}
-
 	// quick-260919-ebi: the labelled controls on this page now come from the ONE SettingPicker.
 	// $derived so a live app-language change relabels them, exactly as the old inline t() calls did.
 	const qualityOptions = $derived(
 		qualities.map((q) => ({ v: q.v, label: q.key ? t(q.key as TranslationKey) : (q.literal ?? '') }))
 	);
-	// quick-260919-ebi: these two per-context buttons were icon-only with NO accessible name at all
-	// — 16 unlabelled buttons. SettingPicker gives every option an aria-label for free, so the
-	// icon-only look survives and the a11y hole closes.
-	const upnextOptions = $derived([
-		{ v: 'same-list' as UpnextMode, label: t('settings.upnextSameList'), icon: ListMusic },
-		{ v: 'generated' as UpnextMode, label: t('settings.upnextGenerated'), icon: Radio }
-	]);
-	// quick-261103-tapsplice (Hector 2026-11-03): the casual song-tap choice — ONE global
-	// row above the per-context list-sourcing rows. Preserve = the tap splices into the
-	// queue; Generate = the tail rebuilds from the tapped song. History is kept under both.
-	const tapOptions = $derived([
-		{ v: 'preserve' as TapUpnextMode, label: t('settings.tapPreserve'), icon: History },
-		{ v: 'generate' as TapUpnextMode, label: t('settings.tapGenerate'), icon: Radio }
-	]);
-	function setTapUpnext(v: TapUpnextMode) {
-		settings.tapUpnext = v;
-		settings.save();
-	}
 	// quick-261108-swp: the swipe pickers. Labels reuse the existing transport / menu keys.
 	const swipeOpt = $derived({
 		next: { v: 'next' as SwipeAct, label: t('nowplaying.next'), icon: SkipForward },
@@ -273,48 +220,8 @@
 
 </section>
 
-<section>
-	<h2><SquareActivity size={15} /> {t('settings.upnextSourcing')}</h2>
-		<span class="muted">
-			<ListMusic size={12} />	
-			{t('settings.upnextSameList')}
-			/
-			<Radio size={14} />	
-			{t('settings.upnextGenerated')}
-		</span>
-	<!-- quick-261024-sets: visible explainer (Hector) — what the two modes DO and which
-	     surfaces default to which, so the rows below need no guessing. -->
-	<p class="upnext-desc">{t('settings.upnextSourcingDesc')}</p>
-
-	<!-- quick-261103-tapsplice: the tap choice governs casual song taps app-wide; the
-	     per-context rows below govern list plays (Play / Shuffle on a list). -->
-	<div class="upnext-row">
-		<span class="ctx-label">{t('settings.tapUpnext')}</span>
-		<SettingPicker
-			label={t('settings.tapUpnext')}
-			options={tapOptions}
-			value={settings.tapUpnext}
-			onpick={setTapUpnext}
-			iconOnly
-		/>
-	</div>
-	<p class="upnext-desc">{t('settings.tapUpnextDesc')}</p>
-
-	{#each upnextContexts as c (c.ctx)}
-		<div class="upnext-row">
-			<span class="ctx-label">{t(c.key)}</span>
-			<!-- quick-260919-ebi: no preview — up-next is about where the NEXT song comes from,
-			     which is behaviour, not a look. The two icons already carry it. -->
-			<SettingPicker
-				label={`${t(c.key)} · ${t('settings.upnextSourcing')}`}
-				options={upnextOptions}
-				value={settings.upnextModeForKey(c.ctx)}
-				onpick={(v) => setUpnext(c.ctx, v)}
-				iconOnly
-			/>
-		</div>
-	{/each}
-</section>
+<!-- quick-261224-pou35 (B6/B7): Up Next sourcing + the tap choice moved to UpNextSettingsSheet, one
+     tap from the Up Next pane they change. No copy here. -->
 
 <!-- quick-261108-swp (Hector): what a sideways swipe does, per direction. Defaults live in
      config/defaults.ts PLAYBACK_DEFAULTS (swipePlayer / swipeRow); the shared executor is

@@ -19,6 +19,7 @@ const allSettings = settingsPages(SETTINGS_DIR).map((p) => [p, read(p)] as const
 const sheet = read('src/lib/components/LyricsSettingsSheet.svelte');
 const np = read('src/lib/components/NowPlaying.svelte');
 const npEditor = read('src/lib/components/NpPreviewEditor.svelte');
+const upNextSheet = read('src/lib/components/UpNextSettingsSheet.svelte');
 const video = read('src/lib/components/VideoStage.svelte');
 const search = read('src/routes/(app)/search/+page.svelte');
 
@@ -59,5 +60,22 @@ describe('POU-GATE — moved rows have ONE home, at the point of use (quick-2612
 			expect(src, p).not.toContain('SEARCH_HISTORY_KEY');
 			expect(src, p).not.toMatch(/searchHistory\.clear\(\)\s*[;}]/);
 		}
+	});
+
+	// quick-261224-pou35, batch 3 (B6 + B7).
+	it('POU-GATE B6/B7 Up Next settings: the Up Next sheet writes them, no Settings page touches them', () => {
+		expect(upNextSheet).toMatch(/settings\.tapUpnext\s*=/);
+		expect(upNextSheet).toMatch(/settings\.upnextPerContext\s*=/);
+		for (const [p, src] of allSettings) {
+			expect(src, p).not.toContain('settings.tapUpnext');
+			expect(src, p).not.toContain('settings.upnextPerContext');
+			expect(src, p).not.toContain('upnextModeForKey');
+		}
+	});
+
+	it('POU-GATE B6/B7 the Up Next corner opens the sheet in all three Now Playing layouts', () => {
+		expect(np).toContain('<UpNextSettingsSheet open={upNextSheetOpen}');
+		// wide heading, two-up heading, phone tab row
+		expect(np.match(/onclick=\{\(\) => \(upNextSheetOpen = true\)\}/g) ?? []).toHaveLength(3);
 	});
 });

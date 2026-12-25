@@ -70,6 +70,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	import { splitArtists } from '$lib/util/artist-split';
 	import { resolveArtistNames } from '$lib/services/artist-names';
 	import TrackMenu from '$lib/components/TrackMenu.svelte';
+	import UpNextSettingsSheet from '$lib/components/UpNextSettingsSheet.svelte';
 	import LyricsSettingsSheet from '$lib/components/LyricsSettingsSheet.svelte';
 	import VersionPicker from '$lib/components/VersionPicker.svelte';
 	import Nowbar from '$lib/components/Nowbar.svelte';
@@ -221,6 +222,8 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	let menuOpen = $state(false);
 	// quick-261120-lsheet: the lyrics settings sheet (lyrics tab's sliders button).
 	let lyricsSheetOpen = $state(false);
+	// quick-261224-pou35: the Up Next settings sheet (the Up Next corner's sliders button).
+	let upNextSheetOpen = $state(false);
 	// quick-261213-geniustab (Hector 2026-12-13): Genius is a REAL tab beside Lyrics, not a
 	// toggle hiding inside the lyrics header ("kinda confusing as toggle"). Same tab contract
 	// as every other pane: data-tab, aria-selected, TAB_ORDER, selectTab.
@@ -1575,7 +1578,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 		{#if wide}
 			<div class="subnav heads" class:game-focus={gameFocus} role="group"
 				onpointerdown={gripDown} onpointermove={gripMove} onpointerup={gripUp} onpointercancel={gripUp}>
-				{#if !gameFocus}<button aria-hidden="true" tabindex="-1" title={t('nowplaying.upNext')}><ListMusic size={20} /></button>{/if}
+				{#if !gameFocus}<span class="head-cell"><button aria-hidden="true" tabindex="-1" title={t('nowplaying.upNext')}><ListMusic size={20} /></button><button class="lyr-set upn-set" aria-label={t('upnextSettings.title')} title={t('upnextSettings.title')} onclick={() => (upNextSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button></span>{/if}
 				<span class="head-cell"><button data-tab="lyrics" aria-label={t('nowplaying.lyrics')} title={t('nowplaying.lyrics')} class:active={tab !== 'genius'} aria-pressed={tab !== 'genius'} onclick={() => selectTab('lyrics')} use:tapBounce><MicVocal size={20} /></button><button data-tab="genius" aria-label={t('nowplaying.genius')} title={t('nowplaying.genius')} class:active={tab === 'genius'} aria-pressed={tab === 'genius'} onclick={() => selectTab('genius')} use:tapBounce><BookOpenText size={20} /></button><button class="lyr-set" aria-label={t('lyricsSettings.title')} title={t('lyricsSettings.title')} onclick={() => (lyricsSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button></span>
 				<span class="pair">
 					<!-- quick-261102-s5t: the active column was class-only (visual); aria-pressed exposes it. -->
@@ -1593,7 +1596,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 			     a carried-over `queue` tab reads as Lyrics. -->
 			<div class="subnav heads two" class:game-focus={gameFocus} role="group"
 				onpointerdown={gripDown} onpointermove={gripMove} onpointerup={gripUp} onpointercancel={gripUp}>
-				{#if !gameFocus}<button aria-hidden="true" tabindex="-1" title={t('nowplaying.upNext')}><ListMusic size={20} /></button>{/if}
+				{#if !gameFocus}<span class="head-cell"><button aria-hidden="true" tabindex="-1" title={t('nowplaying.upNext')}><ListMusic size={20} /></button><button class="lyr-set upn-set" aria-label={t('upnextSettings.title')} title={t('upnextSettings.title')} onclick={() => (upNextSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button></span>{/if}
 				<span class="pair">
 					<button data-tab="lyrics" aria-label={t('nowplaying.lyrics')} title={t('nowplaying.lyrics')} class:active={tab === 'lyrics' || tab === 'queue'} aria-pressed={tab === 'lyrics' || tab === 'queue'} onclick={() => selectTab('lyrics')} use:tapBounce><MicVocal size={20} /></button>
 					<button data-tab="genius" aria-label={t('nowplaying.genius')} title={t('nowplaying.genius')} class:active={tab === 'genius'} aria-pressed={tab === 'genius'} onclick={() => selectTab('genius')} use:tapBounce><BookOpenText size={20} /></button>
@@ -1621,6 +1624,10 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 				<button role="tab" id="np-tab-related" aria-selected={tab === 'related'} tabindex={tab === 'related' ? 0 : -1} data-tab="related" aria-label={t('nowplaying.related')} title={t('nowplaying.related')} class:active={tab === 'related'} onclick={() => selectTab('related')} use:tapBounce><Sparkles size={20} /></button>
 				{#if canAbout}
 					<button role="tab" id="np-tab-about" aria-selected={tab === 'about'} tabindex={tab === 'about' ? 0 : -1} data-tab="about" aria-label={t('nowplaying.about')} title={t('nowplaying.about')} class:active={tab === 'about'} onclick={() => selectTab('about')} use:tapBounce><Info size={20} /></button>
+				{/if}
+				<!-- quick-261224-pou35 (B6/B7): Up Next's own settings, same corner as the lyrics ones. -->
+				{#if tab === 'queue'}
+					<button class="lyr-set upn-set" aria-label={t('upnextSettings.title')} title={t('upnextSettings.title')} onclick={() => (upNextSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button>
 				{/if}
 				{#if tab === 'lyrics'}
 					<button class="lyr-set" aria-label={t('lyricsSettings.title')} title={t('lyricsSettings.title')} onclick={() => (lyricsSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button>
@@ -1708,6 +1715,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	</div>
 
 	<TrackMenu track={menuTrack} open={menuOpen} onclose={() => (menuOpen = false)} />
+	<UpNextSettingsSheet open={upNextSheetOpen} onclose={() => (upNextSheetOpen = false)} />
 	<LyricsSettingsSheet track={player.current} open={lyricsSheetOpen} onclose={() => (lyricsSheetOpen = false)} />
 
 	<!-- Gap 4 (26-10): ONE VersionPicker mount driven by the per-row trigger. `loading` is bound to the
