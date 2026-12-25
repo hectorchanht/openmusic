@@ -2,8 +2,10 @@
 // output before anything reaches Cloudflare (Hector's law 2026-11-19: nothing ships
 // without a PASS). Pins the wiring so a refactor cannot quietly drop the gate.
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
 
 const root = join(__dirname, '..', '..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
@@ -34,6 +36,33 @@ describe('DEPLOY-GATE wiring', () => {
 		expect(script).toContain('hectorchanht/dawn-test-kit/${GATE_REF}/deploy-gate/deploy_gate.py');
 		expect(script.match(/process\.exit\(1\)/g)?.length).toBe(2); // missing output, gate unfetchable
 		expect(script).toContain('e.status : 1)'); // gate FAIL or crash fails the build
+	});
+
+	// openmusic-pages-build-skips-test-gate-2026-12-25: a push to main deploys through the Pages
+	// build alone. Runs the real script with a stub `pnpm` that records its args and exits 7.
+	function runGate(env: Record<string, string>) {
+		const bin = mkdtempSync(join(tmpdir(), 'deploy-gate-stub-'));
+		try {
+			const log = join(bin, 'calls');
+			writeFileSync(join(bin, 'pnpm'), `#!/bin/sh\necho "$@" >> "${log}"\nexit 7\n`);
+			chmodSync(join(bin, 'pnpm'), 0o755);
+			const { CF_PAGES: _cf, DEPLOY_GATE: _dg, ...clean } = process.env;
+			const run = spawnSync(process.execPath, [join(root, 'scripts/deploy-gate.mjs')], {
+				env: { ...clean, ...env, PATH: `${bin}${delimiter}${process.env.PATH}` },
+				encoding: 'utf8'
+			});
+			return { status: run.status, calls: existsSync(log) ? readFileSync(log, 'utf8').trim() : '' };
+		} finally {
+			rmSync(bin, { recursive: true, force: true });
+		}
+	}
+
+	it('a red test:gate fails the Cloudflare Pages build', () => {
+		expect(runGate({ CF_PAGES: '1' })).toEqual({ status: 7, calls: 'test:gate' });
+	});
+
+	it('a local build does not run test:gate', () => {
+		expect(runGate({})).toEqual({ status: 0, calls: '' });
 	});
 
 	it('allowlists stay deliberate: no md ships, only assetlinks under .well-known', () => {

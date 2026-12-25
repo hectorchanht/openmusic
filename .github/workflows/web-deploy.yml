@@ -2,8 +2,9 @@ name: web-deploy
 # Manual web deploy to Cloudflare Pages — the CI mirror of `pnpm deploy`
 # (pnpm build && wrangler pages deploy .svelte-kit/cloudflare --project-name openmusic).
 # Trigger: Actions tab -> web-deploy -> Run workflow. Uses the repo's
-# CLOUDFLARE_API_TOKEN secret. Kept manual (workflow_dispatch only) so a
-# push to main never deploys the site by surprise.
+# CLOUDFLARE_API_TOKEN secret. Manual only (workflow_dispatch): a push to
+# main already deploys through the Cloudflare Pages build, which runs the same gates
+# (scripts/deploy-gate.mjs).
 on:
   workflow_dispatch:
 jobs:
@@ -20,8 +21,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # DEPLOY GATE (BTW-HOOK, quick-261122-npicon): regression checks that must pass on EVERY
       # deploy, not only in the unit suite. The manifest is package.json `test:gate` — add a check
-      # there and both this workflow and `pnpm deploy` pick it up. Currently: PLAYSTATE-ICON
-      # (play/pause glyph == real <audio> state; NowPlaying/Nowbar wiring).
+      # there and this workflow, `pnpm deploy` and every Cloudflare Pages build pick it up.
+      # Currently: PLAYSTATE-ICON (play/pause glyph == real <audio> state; NowPlaying/Nowbar wiring).
       # MENU-GATE (quick-261201-sharegate): every TrackMenu action x state answers a tap —
       # no silent no-op, no `disabled` dead cell, menu->sheet handoffs via overlays.replace().
       - name: Deploy gate (pnpm test:gate)

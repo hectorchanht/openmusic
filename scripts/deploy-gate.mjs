@@ -5,9 +5,13 @@
 // the output carries a dotfile, a secret-pattern file or an internal *.md, so a
 // failing set never reaches Cloudflare. Allowlists live in .deploy-gate.json.
 //
+// On a Cloudflare Pages build it first runs the regression gate (`pnpm test:gate`): a push to
+// main deploys through that build alone, so a red gate must fail it. `pnpm deploy` and
+// web-deploy run `pnpm test:gate` as their own step before the build, so it is not repeated there.
+//
 // When it runs: every Cloudflare Pages build (CF_PAGES=1), `pnpm deploy` and the
 // web-deploy workflow (DEPLOY_GATE=1). A plain local `pnpm build` says it skipped.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -21,6 +25,16 @@ const setDir = join(root, '.svelte-kit', 'cloudflare');
 if (!process.env.CF_PAGES && !process.env.DEPLOY_GATE) {
 	console.log('deploy gate: skipped (local build). It runs on every Cloudflare build, `pnpm deploy` and web-deploy.');
 	process.exit(0);
+}
+if (process.env.CF_PAGES) {
+	const started = Date.now();
+	const tests = spawnSync('pnpm', ['test:gate'], { cwd: root, stdio: 'inherit' });
+	const secs = Math.round((Date.now() - started) / 1000);
+	if (tests.status !== 0) {
+		console.error(`deploy gate: FAIL - pnpm test:gate is red after ${secs}s (${tests.error?.message ?? `exit ${tests.status ?? tests.signal}`}); nothing deploys`);
+		process.exit(tests.status || 1);
+	}
+	console.log(`deploy gate: pnpm test:gate passed in ${secs}s`);
 }
 if (!existsSync(setDir)) {
 	console.error(`deploy gate: FAIL - build output ${setDir} missing`);

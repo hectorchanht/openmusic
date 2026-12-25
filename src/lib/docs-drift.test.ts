@@ -57,7 +57,6 @@ describe('DOCS-DRIFT: shared primitives and gates', () => {
 		expect(gates.size).toBeGreaterThan(5);
 		expect([...gates].filter((g) => !names.includes(g)).sort()).toEqual([
 			'ALBCOVER-GATE',
-			'DEPLOY-GATE',
 			'PIPELINE-GATE',
 			'SCRIM-GATE',
 			'URL-STUB-GATE',
