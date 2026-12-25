@@ -46,7 +46,7 @@ describe('SONGBEAT-HIDE-UPNEXT-GATE (quick-261223-upnext)', () => {
 		expect(np).toContain('canHideUpNext={split}');
 		// Both split branches gate the Up Next panel + its heading on !gameFocus.
 		expect(np.match(/\{#if !gameFocus\}<div class="panel">\{@render upNextPane\(\)\}<\/div>\{\/if\}/g)).toHaveLength(2);
-		expect(np.match(/\{#if !gameFocus\}<button aria-hidden="true"/g)).toHaveLength(2);
+		expect(np.match(/\{#if !gameFocus\}<span class="head-cell"><button aria-hidden="true"/g)).toHaveLength(2);
 		// Expanded + centred container state on cols, heads and the game panel.
 		expect(np).toContain('class="cols" class:game-focus={gameFocus}');
 		expect(np).toContain('class="cols two" class:game-focus={gameFocus}');
