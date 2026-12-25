@@ -2047,7 +2047,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	.subnav button { position: relative; display: inline-flex; align-items: center; justify-content: center; background: none; border: none; color: var(--color-text-muted); font-size: 0.8125rem; min-height: 44px; padding: 8px 12px; /* quick-261102-t5k: 40 -> 44 */ cursor: pointer; border-bottom: 2px solid transparent; }
 	/* quick-261224-pou35: seven or eight 44px buttons are wider than a small phone, which pushed the
 	   corner settings button off the right edge. Share the row instead: nothing leaves the screen. */
-	@media (max-width: 400px) { .subnav:not(.heads) button { flex: 1 1 0; min-width: 0; padding-inline: 0; } }
+	.subnav:not(.heads) button { flex: 0 1 44px; min-width: 0; padding-inline: 0; }
 	.subnav button.active { color: var(--color-text); border-bottom-color: var(--color-primary); }
 	.subnav .count { position: absolute; top: 2px; inset-inline-end: 0; line-height: 1.2; padding: 1px 6px; border-radius: 999px; background: var(--color-surface); color: var(--color-text-muted); font-size: 0.6875rem; font-variant-numeric: tabular-nums; }
 	/* NP-02: contain over-scroll/bounce to the panel edges so half-open scroll never chains to

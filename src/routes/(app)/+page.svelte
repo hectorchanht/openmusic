@@ -1990,10 +1990,12 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 	.top-actions { display: flex; align-items: center; gap: 8px; }
 	.brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1.35rem; }
 	.brand-music { color: var(--color-primary); }
-	/* quick-261224-pou35: the row holds two 48px buttons now. On small phones the wordmark gives up
-	   room first (then steps back to the logo alone), so no button is pushed off the right edge. */
-	@media (max-width: 389px) { .top-actions { gap: 0; } .topnav .brand { font-size: 1.15rem; } }
-	@media (max-width: 355px) { .topnav .brand-name { display: none; } }
+	/* quick-261224-pou35: the row holds two 48px buttons now, so on a small phone the wordmark gives up
+	   the room: it scales down with the viewport, then (when it cannot fit whole) wraps out of the
+	   one-line box and leaves the logo alone. Intrinsic, no new breakpoint; no button leaves the screen. */
+	.topnav .brand { flex: 0 1 auto; min-width: 40px; height: 40px; flex-wrap: wrap; overflow: hidden; font-size: clamp(1.15rem, 10.7vw - 20px, 1.35rem); }
+	.topnav .brand-name { line-height: 40px; white-space: nowrap; }
+	.topnav .top-actions { flex: none; gap: 0; }
 	/* openmusic-pilot-fixes #1: the BOX is the 48px floor (a11y node bounds), the visible 38px
 	   hover circle is the padding box inside a 5px transparent border. */
 	.gear { position: relative; background: none; border: 5px solid transparent; background-clip: padding-box; color: var(--color-text); cursor: pointer; width: var(--tap-min); height: var(--tap-min); display: grid; place-items: center; border-radius: 50%; transition: opacity 0.15s ease; }
