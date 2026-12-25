@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { Music, Radio, Maximize2, Download, Sliders, RotateCcw, Clapperboard, ArrowLeftRight, SkipForward, SkipBack, Heart, ListStart, ListEnd, Ban } from '@lucide/svelte';
-	import { settings, type DefaultQuality, type DefaultSource } from '$lib/stores/settings.svelte';
+	import { Radio, Maximize2, Sliders, RotateCcw, Clapperboard, ArrowLeftRight, SkipForward, SkipBack, Heart, ListStart, ListEnd, Ban } from '@lucide/svelte';
+	import { settings, type DefaultSource } from '$lib/stores/settings.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SettingPicker from '$lib/components/SettingPicker.svelte';
 	import SettingHint from '$lib/components/SettingHint.svelte';
@@ -21,13 +21,6 @@
 	// native window.confirm).
 	let resetOpen = $state(false);
 
-	// Quality tokens (320k/128k) are literal; Auto/Lossless are chrome.
-	const qualities: { v: DefaultQuality; key?: string; literal?: string }[] = [
-		{ v: 'auto', key: 'settings.optAuto' },
-		{ v: 'lossless', key: 'settings.optLossless' },
-		{ v: '320', literal: '320k' },
-		{ v: '128', literal: '128k' }
-	];
 	// Proper-noun source labels stay literal; only 'Auto (all)' is chrome.
 	const sources: { v: DefaultSource; key?: string; literal?: string }[] = [
 		{ v: 'auto', key: 'settings.optAutoAll' },
@@ -39,8 +32,6 @@
 		{ v: 'joox', literal: 'JOOX' }
 	];
 
-	function setQuality(v: DefaultQuality) { settings.defaultQuality = v; settings.save(); }
-	function setDownloadQuality(v: DefaultQuality) { settings.downloadQuality = v; settings.save(); }
 	function setSource(v: DefaultSource) { settings.defaultSource = v; settings.save(); }
 	// quick-261024-vid1: the MV layer master switch. quick-261201-pou (point-of-use audit B11,
 	// DUP): the video height cap lives ONLY in the VideoStage quality menu (v-qbtn) now — it was
@@ -61,11 +52,6 @@
 		settings.save();
 	}
 
-	// quick-260919-ebi: the labelled controls on this page now come from the ONE SettingPicker.
-	// $derived so a live app-language change relabels them, exactly as the old inline t() calls did.
-	const qualityOptions = $derived(
-		qualities.map((q) => ({ v: q.v, label: q.key ? t(q.key as TranslationKey) : (q.literal ?? '') }))
-	);
 	// quick-261108-swp: the swipe pickers. Labels reuse the existing transport / menu keys.
 	const swipeOpt = $derived({
 		next: { v: 'next' as SwipeAct, label: t('nowplaying.next'), icon: SkipForward },
@@ -119,20 +105,8 @@
 	onclose={() => (resetOpen = false)}
 />
 
-<section>
-	<h2><Music size={15} /> {t('settings.defaultQuality')}<SettingHint label={t('settings.defaultQuality')} text={t('settings.defaultQualityNote')} /></h2>
-	<!-- quick-260919-ebi: NO preview here on purpose — stream quality is a network + behaviour
-	     setting. A mockup would have to draw a difference the user cannot see on screen, so the
-	     labels and the note stay. -->
-	<SettingPicker label={t('settings.defaultQuality')} options={qualityOptions} value={settings.defaultQuality} onpick={setQuality} />
-</section>
-
-<section>
-	<h2><Download size={15} /> {t('settings.downloadQuality')}<SettingHint label={t('settings.downloadQuality')} text={t('settings.downloadQualityNote')} /></h2>
-	<!-- quick-260919-ebi: kept beside defaultQuality (not moved to Downloads) precisely so the two
-	     read as an identical control the user can compare. Same reason it gets no preview. -->
-	<SettingPicker label={t('settings.downloadQuality')} options={qualityOptions} value={settings.downloadQuality} onpick={setDownloadQuality} />
-</section>
+<!-- quick-261224-pou35 (B1/B2): streaming quality moved behind the Now Playing quality tag, download
+     quality into the "Download from…" sheet. No copy here. -->
 
 <section>
 	<h2><Radio size={15} /> {t('settings.defaultSource')}<SettingHint label={t('settings.defaultSource')} text={t('settings.defaultSourceNote')} /></h2>

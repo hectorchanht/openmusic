@@ -70,6 +70,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	import { splitArtists } from '$lib/util/artist-split';
 	import { resolveArtistNames } from '$lib/services/artist-names';
 	import TrackMenu from '$lib/components/TrackMenu.svelte';
+	import StreamQualitySheet from '$lib/components/StreamQualitySheet.svelte';
 	import UpNextSettingsSheet from '$lib/components/UpNextSettingsSheet.svelte';
 	import LyricsSettingsSheet from '$lib/components/LyricsSettingsSheet.svelte';
 	import VersionPicker from '$lib/components/VersionPicker.svelte';
@@ -224,6 +225,8 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	let lyricsSheetOpen = $state(false);
 	// quick-261224-pou35: the Up Next settings sheet (the Up Next corner's sliders button).
 	let upNextSheetOpen = $state(false);
+	// quick-261224-pou35: the streaming-quality sheet (tap the quality tag).
+	let qualitySheetOpen = $state(false);
 	// quick-261213-geniustab (Hector 2026-12-13): Genius is a REAL tab beside Lyrics, not a
 	// toggle hiding inside the lyrics header ("kinda confusing as toggle"). Same tab contract
 	// as every other pane: data-tab, aria-selected, TAB_ORDER, selectTab.
@@ -1435,8 +1438,8 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 			keeps use:marquee + the in:/out:fade crossfade; names are joined by an INERT ` · `
 			separator span (not a link). When there is a single name (the common case) exactly one
 			link renders with no separator — visually unchanged from before. -->
-			<div class="artist" use:marquee in:fade={{ duration: xfadeMs }} out:fade={{ duration: xfadeMs }}><span class="marquee-inner">{#each artistNames as name, i (name + i)}{#if i > 0}<span class="artist-sep" aria-hidden="true"> · </span>{/if}<button class="artist-link" use:tapBounce onclick={() => openArtistName(name)}>{names.dnArtist(name)}</button>{/each}</span>
-				
+			<div class="artist-row">
+			<div class="artist" use:marquee in:fade={{ duration: xfadeMs }} out:fade={{ duration: xfadeMs }}><span class="marquee-inner">{#each artistNames as name, i (name + i)}{#if i > 0}<span class="artist-sep" aria-hidden="true"> · </span>{/if}<button class="artist-link" use:tapBounce onclick={() => openArtistName(name)}>{names.dnArtist(name)}</button>{/each}</span></div>
 			<!-- quick-260831-k5y: opt-in quality tag. OUTSIDE the {#key} block on purpose — the value
 					lands asynchronously after ensureTrackDetails, so it repaints in place rather than
 					remounting with the title/artist crossfade. Renders nothing at all when the track has
@@ -1445,14 +1448,22 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 					the same right-hand cluster (.np-tags) — one wrapper, so the pair keeps the exact
 					spot the lone quality tag held at the row's end on desktop AND mobile. Each pill
 					keeps its own toggle: settings.showSourceTag / settings.showQualityTag. -->
-			{#if (settings.showSourceTag && sourceTag) || (settings.showQualityTag && qualityTag)}
+			<!-- quick-261224-pou35 (B1): the quality tag IS the streaming-quality control. With the tag
+					hidden in Appearance, or no tier known yet, a bare glyph stays: this is the setting's
+					only home, so hiding the readout must never take the control with it. -->
+			{#if player.current}
 				<div class="np-tags">
 					{#if settings.showSourceTag && sourceTag}
 						<div class="quality-tag source-tag">{sourceTag}</div>
 					{/if}
-					{#if settings.showQualityTag && qualityTag}
-						<div class="quality-tag">{qualityTag}</div>
-					{/if}
+					<button
+						class="quality-tag quality-btn"
+						aria-haspopup="dialog"
+						aria-label={settings.showQualityTag && qualityTag ? `${qualityTag} · ${t('settings.defaultQuality')}` : t('settings.defaultQuality')}
+						title={t('settings.defaultQuality')}
+						onclick={() => (qualitySheetOpen = true)}
+						use:tapBounce
+					>{#if settings.showQualityTag && qualityTag}{qualityTag}<ChevronDown size={11} />{:else}<SlidersHorizontal size={12} />{/if}</button>
 				</div>
 			{/if}
 			</div>
@@ -1715,6 +1726,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	</div>
 
 	<TrackMenu track={menuTrack} open={menuOpen} onclose={() => (menuOpen = false)} />
+	<StreamQualitySheet open={qualitySheetOpen} onclose={() => (qualitySheetOpen = false)} />
 	<UpNextSettingsSheet open={upNextSheetOpen} onclose={() => (upNextSheetOpen = false)} />
 	<LyricsSettingsSheet track={player.current} open={lyricsSheetOpen} onclose={() => (lyricsSheetOpen = false)} />
 
@@ -1918,6 +1930,10 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	.np-volrange { -webkit-appearance: none; appearance: none; width: 90px; height: 4px; border-radius: 999px; background: color-mix(in srgb, var(--color-text-muted) 30%, transparent); cursor: pointer; } /* quick-261102-s5t: same muted-30% track as .scrubber; white 25% vanished on light */
 	.np-volrange::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 12px; height: 12px; border-radius: 50%; background: var(--color-text); cursor: pointer; }
 	.np-volrange::-moz-range-thumb { width: 12px; height: 12px; border: none; border-radius: 50%; background: var(--color-text); cursor: pointer; }
+	/* quick-261224-pou35: the tags sit BESIDE the clipped, marquee-measured artist line, not inside it,
+	   so the quality button's hit area is not cut off by that overflow. */
+	.artist-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
+	.artist-row > .artist { flex: 0 1 auto; width: auto; min-width: 0; }
 	.artist { display: flex; width: 100%; justify-content: space-between; align-items: center; background: transparent; border: none; padding: 1px; color: var(--color-text); font-size: calc(1rem * var(--fs-np-artist, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	/* quick-260625-pzs-01: per-artist tappable link inside the .artist row. Carries the underline +
 	   pointer the old single .artist button had; the inert separator is non-interactive. */
@@ -1930,6 +1946,9 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	/* quick-261102-srcpill: the source+quality pill cluster at the artist row's end. The
 	   wrapper is the flex child the lone quality tag used to be (the row's space-between
 	   parks it right); inside, the source pill leads and the quality pill follows. */
+	.quality-btn { position: relative; display: inline-flex; align-items: center; gap: 3px; min-height: 22px; background: none; font-family: inherit; cursor: pointer; }
+	.quality-btn::after { content: ''; position: absolute; inset: -11px -10px; }
+	.quality-btn:hover { color: var(--color-text); }
 	.np-tags { display: flex; align-items: flex-start; gap: 6px; flex-shrink: 0; }
 	/* Marquee lives globally in app.css (transform-based .marquee-inner). The .title/.artist
 	   clips above + the use:marquee action + inner .marquee-inner span in the markup are the

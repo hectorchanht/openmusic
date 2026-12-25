@@ -20,6 +20,8 @@ const sheet = read('src/lib/components/LyricsSettingsSheet.svelte');
 const np = read('src/lib/components/NowPlaying.svelte');
 const npEditor = read('src/lib/components/NpPreviewEditor.svelte');
 const upNextSheet = read('src/lib/components/UpNextSettingsSheet.svelte');
+const qualityPicker = read('src/lib/components/QualityPicker.svelte');
+const trackMenu = read('src/lib/components/TrackMenu.svelte');
 const video = read('src/lib/components/VideoStage.svelte');
 const search = read('src/routes/(app)/search/+page.svelte');
 
@@ -77,5 +79,33 @@ describe('POU-GATE — moved rows have ONE home, at the point of use (quick-2612
 		expect(np).toContain('<UpNextSettingsSheet open={upNextSheetOpen}');
 		// wide heading, two-up heading, phone tab row
 		expect(np.match(/onclick=\{\(\) => \(upNextSheetOpen = true\)\}/g) ?? []).toHaveLength(3);
+	});
+
+	// quick-261224-pou35, batch 4 (B1 + B2).
+	it('POU-GATE B1/B2 quality: one shared picker, one mount per field, no Settings copy', () => {
+		expect(qualityPicker).toMatch(/settings\[field\]\s*=/);
+		expect(read('src/lib/components/StreamQualitySheet.svelte')).toContain('<QualityPicker field="defaultQuality"');
+		expect(np).toContain('<StreamQualitySheet open={qualitySheetOpen}');
+		expect(trackMenu).toContain('<QualityPicker field="downloadQuality" onpicked={onDownloadQualityPicked}');
+		for (const [p, src] of allSettings) {
+			expect(src, p).not.toContain('settings.defaultQuality =');
+			expect(src, p).not.toContain('settings.downloadQuality =');
+			expect(src, p).not.toContain('QualityPicker');
+		}
+	});
+
+	it('POU-GATE B1 the quality button survives a hidden or unknown quality tag (its only home)', () => {
+		const at = np.indexOf('class="quality-tag quality-btn"');
+		expect(at).toBeGreaterThan(-1);
+		// The nearest guard above the button is "a track is loaded", never the tag's own visibility.
+		const guards = np.slice(0, at).match(/\{#if [^}]+\}|\{\/if\}/g) ?? [];
+		const open: string[] = [];
+		for (const g of guards) g === '{/if}' ? open.pop() : open.push(g);
+		expect(open.at(-1)).toBe('{#if player.current}');
+	});
+
+	it('POU-GATE B2 a new download tier drops every measurement taken at the old one', () => {
+		const fn = trackMenu.slice(trackMenu.indexOf('function onDownloadQualityPicked()'));
+		expect(fn.slice(0, 160)).toMatch(/dlProbe = null;\s*void openDownloadPicker\(\);/);
 	});
 });

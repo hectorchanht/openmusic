@@ -46,6 +46,7 @@
 	import VersionPicker from '$lib/components/VersionPicker.svelte';
 	import DownloadRing from '$lib/components/DownloadRing.svelte';
 	import LyricsTimingToggle from '$lib/components/LyricsTimingToggle.svelte';
+	import QualityPicker from '$lib/components/QualityPicker.svelte';
 	import MenuActionButton from '$lib/components/MenuActionButton.svelte';
 import CoverArt from '$lib/components/CoverArt.svelte';
 	// quick-260919-1eh: the tag-edit sheet. Same co-mount arrangement as VersionPicker above — it
@@ -1300,6 +1301,8 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		}
 		const ac = new AbortController();
 		dlProbing = true;
+		// quick-261224-pou35: the tier is a dependency — it can change from inside this menu now.
+		void settings.downloadQuality;
 		// untrack: probeDownload reads settings/player internally and those reads would otherwise
 		// re-invalidate this effect (the restore-effect self-invalidation loop). Same discipline as the
 		// blobPresent effect above; the cleanup aborts on close so no stale label lands on the next song.
@@ -1412,6 +1415,13 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 				}
 			}
 		);
+	}
+	// quick-261224-pou35 (B2): the default tier changed from inside this sheet. Every measured row (and
+	// the menu's own Download probe) was resolved at the OLD tier, and a tap saves exactly what was
+	// measured, so drop them all and probe again.
+	function onDownloadQualityPicked() {
+		dlProbe = null;
+		void openDownloadPicker();
 	}
 	function closeDownloadPicker() {
 		dlPickOpen = false;
@@ -2220,6 +2230,13 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	<ModalScrim label={t('menu.close')} onclose={closeDownloadPicker} />
 	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: closeDownloadPicker }} use:focusTrap>
 		<div class="menu-head row"><span>{t('menu.downloadFrom')}</span><button class="x" aria-label={t('menu.close')} onclick={closeDownloadPicker} use:tapBounce><X size={18} /></button></div>
+		<!-- quick-261224-pou35 (B2): the default tier, beside the downloads it decides. On top, so rows
+		     arriving below never move it under a finger. -->
+		<div class="dl-default">
+			<span class="dl-default-label">{t('settings.downloadQuality')}</span>
+			<QualityPicker field="downloadQuality" onpicked={onDownloadQualityPicked} />
+			<span class="dl-default-note">{t('settings.downloadQualityNote')}</span>
+		</div>
 		{#each dlPickList as v (v.uid)}
 			{@const p = dlPickProbes[v.uid]}
 			{@const meta = p ? formatDownloadMeta(p) : null}
@@ -2510,6 +2527,9 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	.lyr-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 2px; font-size: 0.8125rem; color: var(--color-text-muted); }
 	.lyr-cur { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--color-primary); font-size: 0.75rem; white-space: nowrap; }
 	.lyr-body { max-height: 12rem; overflow-y: auto; overscroll-behavior: contain; padding: 4px 12px 8px; font-size: 0.875rem; line-height: 1.5; white-space: pre-line; color: var(--color-text); }
+	.dl-default { display: flex; flex-direction: column; gap: 6px; padding: 4px 12px 12px; }
+	.dl-default-label { font-size: 0.875rem; font-weight: 600; }
+	.dl-default-note { font-size: 0.75rem; line-height: 1.4; color: var(--color-text-muted); }
 	.dl-wait { display: flex; align-items: center; gap: 10px; color: var(--color-text-muted); font-size: 0.8125rem; padding: 10px 12px; margin: 0; }
 	/* quick-260919-vrq: the Download row's TWO-sibling-buttons shape — DELETED by
 	   quick-261006-grd, which moved it to the grid cell's `.gi-split` corner caret (declared with
