@@ -3,7 +3,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { navigating } from '$app/state';
-	import { Search, Settings, RotateCw, ChevronRight, MoreVertical, Car, Users, BookHeadphones, Drama, ScrollText, Mic, MessagesSquare, Baby, Theater } from '@lucide/svelte';
+	import { Search, Settings, RotateCw, ChevronRight, MoreVertical, LayoutGrid, Car, Users, BookHeadphones, Drama, ScrollText, Mic, MessagesSquare, Baby, Theater } from '@lucide/svelte';
 	import Logo from '$lib/components/Logo.svelte';
 	import ShelfChevrons from '$lib/components/ShelfChevrons.svelte';
 	import SponsoredStrip from '$lib/components/SponsoredStrip.svelte';
@@ -1267,6 +1267,9 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 		     one row tall, with no separate strip row below the header. Hiding is
 		     still the supporter's choice via Settings → Supporter. -->
 		<SponsoredStrip />
+		<!-- quick-261224-pou35 (D1-D12): Home's own layout controls, one tap from Home. Opens the ONE
+		     editor; the Settings index row is a pointer to that same page, not a copy. -->
+		<button class="gear" data-pou="home-customize" aria-label={t('home.customize')} title={t('home.customize')} use:tapBounce onclick={() => goto('/settings/home?from=home')}><LayoutGrid size={20} /></button>
 		<button class="gear" aria-label={t('home.settings')} use:tapBounce onclick={() => goto('/settings')}><Settings size={20} /></button>
 	</div>
 </header>
@@ -1987,6 +1990,10 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 	.top-actions { display: flex; align-items: center; gap: 8px; }
 	.brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1.35rem; }
 	.brand-music { color: var(--color-primary); }
+	/* quick-261224-pou35: the row holds two 48px buttons now. On small phones the wordmark gives up
+	   room first (then steps back to the logo alone), so no button is pushed off the right edge. */
+	@media (max-width: 389px) { .top-actions { gap: 0; } .topnav .brand { font-size: 1.15rem; } }
+	@media (max-width: 355px) { .topnav .brand-name { display: none; } }
 	/* openmusic-pilot-fixes #1: the BOX is the 48px floor (a11y node bounds), the visible 38px
 	   hover circle is the padding box inside a 5px transparent border. */
 	.gear { position: relative; background: none; border: 5px solid transparent; background-clip: padding-box; color: var(--color-text); cursor: pointer; width: var(--tap-min); height: var(--tap-min); display: grid; place-items: center; border-radius: 50%; transition: opacity 0.15s ease; }

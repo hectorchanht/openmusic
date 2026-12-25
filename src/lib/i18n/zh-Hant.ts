@@ -24,6 +24,7 @@ const zhHant: Dict = {
 	"common.retry": "重試",
 
 	// --- home ---
+	"home.customize": "自訂首頁",
 	"home.settings": "設定",
 	"home.searchPill": "搜尋歌曲、歌手",
 	"home.topPicks": "精選推薦",
@@ -950,7 +951,6 @@ const zhHant: Dict = {
 	"backup.undoConfirm": "要復原上一次匯入並還原先前的資料嗎？",
 	"backup.undone": "匯入已復原——正在重新載入…",
 	"backup.redownload": "重新下載缺少的歌曲（{n}）",
-	"backup.redownloadDesc": "逐首下載你的下載清單中音訊不在此裝置上的每首歌曲。可放心重複執行；點按「停止」即可暫停。",
 	"backup.stop": "停止重新下載",
 	"backup.sweepDone": "已重新下載 {saved} 首，{failed} 首失敗。",
 

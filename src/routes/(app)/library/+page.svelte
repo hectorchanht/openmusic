@@ -6,7 +6,7 @@
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Heart, ListMusic, Download, Trash2, Play, Clock, Pencil, Check, Users, ListEnd, ListStart, Shuffle, Ellipsis, X, Radio, CircleAlert, Sparkles, BookHeadphones, Wrench } from '@lucide/svelte';
+	import { Heart, ListMusic, Download, Trash2, Play, Clock, Pencil, Check, Users, ListEnd, ListStart, Shuffle, Ellipsis, X, Radio, CircleAlert, CloudDownload, Sparkles, BookHeadphones, Wrench } from '@lucide/svelte';
 	import { library } from '$lib/stores/library.svelte';
 	import { downloads } from '$lib/stores/downloads.svelte'; // openmusic-download-centre: THE one download-state reader
 	import { history } from '$lib/stores/history.svelte';
@@ -23,7 +23,9 @@
 	import { focusTrap } from '$lib/actions/focusTrap';
 	import { overlays } from '$lib/stores/overlays.svelte';
 	import { toast } from '$lib/stores/toast.svelte';
-	import { healDownloads } from '$lib/stores/heal.svelte';
+	import { healDownloads, missingDownloads } from '$lib/stores/heal.svelte';
+	import { findMissing } from '$lib/backup/sweep';
+	import { blobStore } from '$lib/services/blob-store';
 	import { canonMigration } from '$lib/stores/canon-migration.svelte';
 	import { estimateSizeBytes } from '$lib/services/canon-migration';
 	import { formatBytes } from '$lib/services/download-probe';
@@ -340,6 +342,33 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		if (r) toast.show(t('toast.healed', { saved: r.saved, total: r.total }));
 	}
 
+	// quick-261224-pou35 (F2): downloads the library calls saved whose bytes are not on this device.
+	// Failed ones belong to the Heal card and in-flight ones are not missing, so only 'downloaded'
+	// records are probed; only with this tab open, never during a run, and debounced so a bulk
+	// download does not re-probe the whole list per song.
+	const claimedDownloads = $derived(
+		tab === 'downloads' ? library.downloads.filter((tr) => downloads.stateFor(tr) === 'downloaded') : []
+	);
+	let missing = $state<Track[]>([]);
+	$effect(() => {
+		const list = claimedDownloads;
+		if (missingDownloads.job) return;
+		let live = true;
+		const timer = setTimeout(() => {
+			void findMissing(list, (uid) => blobStore.has(uid)).then((m) => {
+				if (live) missing = m;
+			});
+		}, 300);
+		return () => {
+			live = false;
+			clearTimeout(timer);
+		};
+	});
+	async function redownloadMissing() {
+		const r = await missingDownloads.run(missing);
+		if (r) toast.show(t('backup.sweepDone', { saved: r.saved, failed: r.failed }));
+	}
+
 	// quick-261121-canon: the PRE-CANON downloads — songs downloaded before the
 	// canonical system existed, whose records are not flagged downloaded yet.
 	// recordVersion() is read so the list re-derives the moment a download
@@ -629,6 +658,19 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 				actionLabel={t('heal.all')}
 				busy={healDownloads.job !== null}
 				onaction={healAllFailed}
+			/>
+		{/if}
+		{#if missing.length > 0 || missingDownloads.job}
+			<StatusCard
+				icon={CloudDownload}
+				actionIcon={Download}
+				title={t('backup.redownload', { n: formatCount(missingDownloads.job?.total ?? missing.length) })}
+				detail={missingDownloads.job ? `${formatCount(missingDownloads.job.done)} / ${formatCount(missingDownloads.job.total)}` : ''}
+				actionLabel={t('backup.redownload', { n: formatCount(missing.length) })}
+				busy={missingDownloads.job !== null}
+				onaction={redownloadMissing}
+				onstop={missingDownloads.stopping ? undefined : () => missingDownloads.stop()}
+				stopLabel={t('backup.stop')}
 			/>
 		{/if}
 		<!-- quick-261121-canon: Re-download to Canon — pre-Canon downloads re-based

@@ -19,6 +19,7 @@ const vi: Dict = {
 	"common.done": "Xong",
 	"common.loading": "đang tải…",
 	"common.retry": "thử lại",
+	"home.customize": "Tùy chỉnh trang chủ",
 	"home.settings": "Cài đặt",
 	"home.searchPill": "Tìm kiếm bài hát, nghệ sĩ",
 	"home.topPicks": "Lựa chọn hàng đầu",
@@ -918,7 +919,6 @@ const vi: Dict = {
 	"backup.undoConfirm": "Hoàn tác lần nhập gần nhất và khôi phục dữ liệu trước đó?",
 	"backup.undone": "Đã hoàn tác lần nhập — đang tải lại…",
 	"backup.redownload": "Tải lại các bài hát bị thiếu ({n})",
-	"backup.redownloadDesc": "Lần lượt tải từng bài hát trong danh sách tải xuống của bạn mà âm thanh không có trên thiết bị này. Có thể chạy lại an toàn; chạm Dừng để tạm dừng.",
 	"backup.stop": "Dừng tải lại",
 	"backup.sweepDone": "Đã tải lại {saved} bài hát, {failed} thất bại.",
 

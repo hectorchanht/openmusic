@@ -86,8 +86,8 @@ describe('H batch 6 — straggler controls are icon-only', () => {
 		// quick-261201-canoncard: both bars now render through StatusCard — the action
 		// is icon-only there (aria-label + title = actionLabel), so pin the call sites.
 		const card = readFileSync('src/lib/components/StatusCard.svelte', 'utf-8');
-		expect(card).toContain('aria-label={actionLabel}');
-		expect(card).toContain('title={actionLabel}');
+		expect(card).toContain('aria-label={stoppable ? stopLabel : actionLabel}');
+		expect(card).toContain('title={stoppable ? stopLabel : actionLabel}');
 		expect(album).toContain("actionLabel={t('heal.all')}");
 		expect(album).toContain('actionIcon={Wrench}');
 		expect(libraryPage).toContain("actionLabel={t('heal.all')}");

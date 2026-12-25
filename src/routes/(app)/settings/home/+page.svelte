@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import {
 		GripVertical,
 		LayoutGrid,
@@ -53,6 +54,8 @@
 	import ConfirmModal from '$lib/components/ConfirmModal.svelte';
 
 	onMount(() => settings.load());
+	// quick-261224-pou35: opened from Home's own Customize button → Back returns to Home, not Settings.
+	const fromHome = $derived(page.url.searchParams.get('from') === 'home');
 
 	// User call 2026-10-06: the reset button opens an in-app confirm modal (not the
 	// native window.confirm).
@@ -320,7 +323,7 @@
 
 <svelte:head><title>{t('settings.title')}</title></svelte:head>
 
-<PageHeader title={t('settings.groupHome')} backLabel={t('settings.backToSettings')} onback={() => goto('/settings')}>
+<PageHeader title={t('settings.groupHome')} backLabel={fromHome ? t('common.back') : t('settings.backToSettings')} onback={() => goto(fromHome ? '/' : '/settings')}>
 	{#snippet trailing()}
 		<!-- quick-261006-ico: icon-only reset (icon-first UI pass) — resetGroup doubles as aria-label + title. -->
 		<button class="reset" onclick={() => (resetOpen = true)} aria-label={t('settings.resetGroup')} title={t('settings.resetGroup')}><RotateCcw size={16} /></button>

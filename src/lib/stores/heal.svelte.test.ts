@@ -20,7 +20,7 @@ vi.mock('$lib/services/blob-store', () => ({ blobStore: { has: mocks.has } }));
 // openmusic-download-centre: heal-all hands each song to THE Download Conductor.
 vi.mock('$lib/stores/downloads.svelte', () => ({ downloads: { enqueueResult: mocks.downloadWithDonor } }));
 
-import { healDownloads } from './heal.svelte';
+import { healDownloads, missingDownloads } from './heal.svelte';
 
 const mk = (n: number): Track =>
 	({ uid: `qq:${n}`, source: 'qq', songid: String(n), title: `Song${n}`, artist: 'Artist' }) as Track;
@@ -68,5 +68,46 @@ describe('healDownloads.healAll (quick-261105-heal)', () => {
 		expect(await run).toEqual({ saved: 1, total: 1 });
 		expect(await healDownloads.healAll([])).toBeNull();
 		expect(healDownloads.job).toBeNull();
+	});
+});
+
+describe('missingDownloads (quick-261224-pou35, audit F2)', () => {
+	it('re-downloads only what is still absent, with a live counter, and settles', async () => {
+		mocks.has.mockImplementation(async (uid: string) => uid === 'qq:2');
+		const seen: (number | undefined)[] = [];
+		mocks.downloadWithDonor.mockImplementation(async (t: Track) => {
+			seen.push(missingDownloads.job?.done);
+			return t.uid === 'qq:3' ? 'failed' : 'saved';
+		});
+		expect(await missingDownloads.run([mk(1), mk(2), mk(3)])).toEqual({ saved: 1, failed: 1 });
+		expect(mocks.downloadWithDonor.mock.calls.map(([t]) => t.uid)).toEqual(['qq:1', 'qq:3']);
+		expect(mocks.downloadWithDonor.mock.calls[0][1]).toEqual({ priority: 'bulk', replace: true });
+		expect(seen).toEqual([0, 2]);
+		expect(missingDownloads.job).toBeNull();
+	});
+
+	it('stop() ends the run after the song in flight, and a new run can start', async () => {
+		mocks.downloadWithDonor.mockImplementation(async () => {
+			missingDownloads.stop();
+			expect(missingDownloads.stopping).toBe(true); // the card shows it is winding down
+			return 'saved';
+		});
+		expect(await missingDownloads.run([mk(1), mk(2), mk(3)])).toEqual({ saved: 1, failed: 0 });
+		expect(mocks.downloadWithDonor).toHaveBeenCalledTimes(1);
+		expect(missingDownloads.job).toBeNull();
+		expect(missingDownloads.stopping).toBe(false);
+		mocks.downloadWithDonor.mockResolvedValue('saved');
+		expect(await missingDownloads.run([mk(2)])).toEqual({ saved: 1, failed: 0 });
+	});
+
+	it('is claim-once and never starts on an empty list', async () => {
+		let release!: () => void;
+		const gate = new Promise<void>((r) => (release = r));
+		mocks.downloadWithDonor.mockImplementation(async () => (await gate, 'saved'));
+		const run = missingDownloads.run([mk(1)]);
+		expect(await missingDownloads.run([mk(2)])).toBeNull();
+		release();
+		await run;
+		expect(await missingDownloads.run([])).toBeNull();
 	});
 });

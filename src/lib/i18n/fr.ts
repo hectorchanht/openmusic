@@ -19,6 +19,7 @@ const fr: Dict = {
 	"common.done": "Terminé",
 	"common.loading": "chargement…",
 	"common.retry": "réessayer",
+	"home.customize": "Personnaliser l'accueil",
 	"home.settings": "Paramètres",
 	"home.searchPill": "Rechercher des chansons, des artistes",
 	"home.topPicks": "Meilleurs choix",
@@ -918,7 +919,6 @@ const fr: Dict = {
 	"backup.undoConfirm": "Annuler le dernier import et restaurer les données précédentes ?",
 	"backup.undone": "Import annulé — rechargement…",
 	"backup.redownload": "Retélécharger les chansons manquantes ({n})",
-	"backup.redownloadDesc": "Télécharge, une par une, chaque chanson de votre liste de téléchargements dont l'audio n'est pas sur cet appareil. Peut être relancé sans risque ; touchez Arrêter pour mettre en pause.",
 	"backup.stop": "Arrêter le retéléchargement",
 	"backup.sweepDone": "{saved} chansons retéléchargées, {failed} en échec.",
 

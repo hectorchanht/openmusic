@@ -17,6 +17,7 @@
 
 <script lang="ts">
 	import type { Component } from 'svelte';
+	import CircleStop from '@lucide/svelte/icons/circle-stop';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import { tapBounce } from '$lib/actions/tapBounce';
 
@@ -34,8 +35,12 @@
 		busy?: boolean;
 		disabled?: boolean;
 		onaction: () => void;
+		/** A run that can be cancelled: while busy the button stays live and becomes Stop. */
+		onstop?: () => void;
+		stopLabel?: string;
 	}
-	let { icon: Icon, actionIcon: ActionIcon, title, detail = '', actionLabel, busy = false, disabled = false, onaction }: Props = $props();
+	let { icon: Icon, actionIcon: ActionIcon, title, detail = '', actionLabel, busy = false, disabled = false, onaction, onstop, stopLabel }: Props = $props();
+	const stoppable = $derived(busy && !!onstop);
 </script>
 
 <div class="status-card" class:busy data-status-card>
@@ -47,14 +52,14 @@
 	<button
 		class="sc-btn"
 		data-sc-btn
-		disabled={busy || disabled}
+		disabled={(busy && !stoppable) || disabled}
 		aria-busy={busy}
-		aria-label={actionLabel}
-		title={actionLabel}
-		onclick={onaction}
+		aria-label={stoppable ? stopLabel : actionLabel}
+		title={stoppable ? stopLabel : actionLabel}
+		onclick={() => (stoppable ? onstop?.() : onaction())}
 		use:tapBounce
 	>
-		{#if busy}<span class="sc-spin"><LoaderCircle size={18} /></span>{:else}<ActionIcon size={18} />{/if}
+		{#if stoppable}<CircleStop size={18} />{:else if busy}<span class="sc-spin"><LoaderCircle size={18} /></span>{:else}<ActionIcon size={18} />{/if}
 	</button>
 </div>
 

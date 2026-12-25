@@ -19,6 +19,7 @@ const de: Dict = {
 	"common.done": "Fertig",
 	"common.loading": "Laden…",
 	"common.retry": "Versuchen Sie es erneut",
+	"home.customize": "Startseite anpassen",
 	"home.settings": "Einstellungen",
 	"home.searchPill": "Suchen Sie nach Liedern und Künstlern",
 	"home.topPicks": "Top-Picks",
@@ -918,7 +919,6 @@ const de: Dict = {
 	"backup.undoConfirm": "Den letzten Import rückgängig machen und die vorherigen Daten wiederherstellen?",
 	"backup.undone": "Import rückgängig gemacht – wird neu geladen …",
 	"backup.redownload": "Fehlende Songs erneut laden ({n})",
-	"backup.redownloadDesc": "Lädt nacheinander jeden Song aus deiner Download-Liste herunter, dessen Audiodatei nicht auf diesem Gerät ist. Kann jederzeit erneut ausgeführt werden; tippe auf Stoppen, um zu pausieren.",
 	"backup.stop": "Erneutes Laden stoppen",
 	"backup.sweepDone": "{saved} Songs erneut geladen, {failed} fehlgeschlagen.",
 

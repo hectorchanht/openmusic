@@ -19,6 +19,7 @@ const id: Dict = {
 	"common.done": "Selesai",
 	"common.loading": "memuat…",
 	"common.retry": "coba lagi",
+	"home.customize": "Sesuaikan beranda",
 	"home.settings": "Pengaturan",
 	"home.searchPill": "Cari lagu, artis",
 	"home.topPicks": "Pilihan teratas",
@@ -918,7 +919,6 @@ const id: Dict = {
 	"backup.undoConfirm": "Batalkan impor terakhir dan pulihkan data sebelumnya?",
 	"backup.undone": "Impor dibatalkan — memuat ulang…",
 	"backup.redownload": "Unduh ulang lagu yang hilang ({n})",
-	"backup.redownloadDesc": "Mengunduh satu per satu setiap lagu di daftar unduhan Anda yang audionya tidak ada di perangkat ini. Aman dijalankan lagi; ketuk Berhenti untuk menjeda.",
 	"backup.stop": "Hentikan unduh ulang",
 	"backup.sweepDone": "{saved} lagu diunduh ulang, {failed} gagal.",
 

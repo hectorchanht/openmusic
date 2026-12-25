@@ -19,6 +19,7 @@ const tr: Dict = {
 	"common.done": "Tamam",
 	"common.loading": "yükleniyor…",
 	"common.retry": "yeniden dene",
+	"home.customize": "Ana sayfayı özelleştir",
 	"home.settings": "Ayarlar",
 	"home.searchPill": "Şarkıları, sanatçıları arayın",
 	"home.topPicks": "En çok seçilenler",
@@ -918,7 +919,6 @@ const tr: Dict = {
 	"backup.undoConfirm": "Son içe aktarma geri alınıp önceki veriler geri yüklensin mi?",
 	"backup.undone": "İçe aktarma geri alındı — yeniden yükleniyor…",
 	"backup.redownload": "Eksik şarkıları yeniden indir ({n})",
-	"backup.redownloadDesc": "İndirme listenizde sesi bu cihazda bulunmayan her şarkıyı teker teker indirir. Tekrar çalıştırmak güvenlidir; duraklatmak için Durdur'a dokunun.",
 	"backup.stop": "Yeniden indirmeyi durdur",
 	"backup.sweepDone": "{saved} şarkı yeniden indirildi, {failed} başarısız.",
 

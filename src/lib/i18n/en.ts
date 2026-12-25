@@ -23,6 +23,7 @@ const en = {
 	"common.retry": "retry",
 
 	// --- home ---
+	"home.customize": "Customize home",
 	"home.settings": "Settings",
 	"home.searchPill": "Search songs, artists",
 	"home.topPicks": "Top picks",
@@ -978,7 +979,6 @@ const en = {
 	"backup.undoConfirm": "Undo the last import and restore the previous data?",
 	"backup.undone": "Import undone — reloading…",
 	"backup.redownload": "Re-download missing songs ({n})",
-	"backup.redownloadDesc": "Downloads, one at a time, every song in your downloads list whose audio is not on this device. Safe to run again; tap Stop to pause.",
 	"backup.stop": "Stop re-downloading",
 	"backup.sweepDone": "Re-downloaded {saved} songs, {failed} failed.",
 

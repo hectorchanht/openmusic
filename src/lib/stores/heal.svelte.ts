@@ -63,3 +63,45 @@ class HealDownloads {
 }
 
 export const healDownloads = new HealDownloads();
+
+/**
+ * quick-261224-pou35 (audit F2) — "Re-download missing": songs the library calls downloaded whose
+ * bytes are not on THIS device (35-D-07, e.g. after a backup import). Moved here from the Settings
+ * data page: the run now survives navigation like the heal run above, and stays stoppable from the
+ * Library card. NEVER auto-started (35-D-06): only a tap calls run().
+ */
+class MissingDownloads {
+	job = $state<{ done: number; total: number } | null>(null);
+	/** Stop was tapped; the song in flight is still finishing. */
+	stopping = $state(false);
+	private ctl: AbortController | null = null;
+
+	async run(tracks: readonly Track[]): Promise<{ saved: number; failed: number } | null> {
+		if (this.job || !tracks.length) return null;
+		const ctl = new AbortController();
+		this.ctl = ctl;
+		this.job = { done: 0, total: tracks.length };
+		try {
+			const r = await sweepMissing(tracks, {
+				has: (uid) => blobStore.has(uid),
+				download: (tr) => downloads.enqueueResult(tr, { priority: 'bulk', replace: true }),
+				signal: ctl.signal,
+				onProgress: (done, total) => (this.job = { done, total })
+			});
+			return { saved: r.saved, failed: r.failed };
+		} finally {
+			this.job = null;
+			this.stopping = false;
+			this.ctl = null;
+		}
+	}
+
+	/** Stops after the song in flight. */
+	stop() {
+		if (!this.ctl) return;
+		this.stopping = true;
+		this.ctl.abort();
+	}
+}
+
+export const missingDownloads = new MissingDownloads();

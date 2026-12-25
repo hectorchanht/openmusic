@@ -24,6 +24,7 @@ const zhHans: Dict = {
 	"common.retry": "重试",
 
 	// --- home ---
+	"home.customize": "自定义首页",
 	"home.settings": "设定",
 	"home.searchPill": "搜寻歌曲、歌手（跨所有来源）",
 	"home.topPicks": "精选推荐",
@@ -950,7 +951,6 @@ const zhHans: Dict = {
 	"backup.undoConfirm": "要撤销上一次导入并恢复先前的数据吗？",
 	"backup.undone": "导入已撤销——正在重新加载…",
 	"backup.redownload": "重新下载缺失的歌曲（{n}）",
-	"backup.redownloadDesc": "逐首下载你的下载列表中音讯不在本设备上的每首歌曲。可放心重复运行；点按“停止”即可暂停。",
 	"backup.stop": "停止重新下载",
 	"backup.sweepDone": "已重新下载 {saved} 首，{failed} 首失败。",
 

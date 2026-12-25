@@ -19,6 +19,7 @@ const it: Dict = {
 	"common.done": "Fatto",
 	"common.loading": "caricamento…",
 	"common.retry": "riprovare",
+	"home.customize": "Personalizza la home",
 	"home.settings": "Impostazioni",
 	"home.searchPill": "Cerca canzoni, artisti",
 	"home.topPicks": "Le migliori scelte",
@@ -918,7 +919,6 @@ const it: Dict = {
 	"backup.undoConfirm": "Annullare l'ultima importazione e ripristinare i dati precedenti?",
 	"backup.undone": "Importazione annullata — ricaricamento…",
 	"backup.redownload": "Riscarica i brani mancanti ({n})",
-	"backup.redownloadDesc": "Scarica, uno alla volta, ogni brano del tuo elenco download il cui audio non è su questo dispositivo. Puoi rilanciarlo senza problemi; tocca Interrompi per mettere in pausa.",
 	"backup.stop": "Interrompi il riscaricamento",
 	"backup.sweepDone": "{saved} brani riscaricati, {failed} non riusciti.",
 

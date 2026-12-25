@@ -108,4 +108,27 @@ describe('POU-GATE — moved rows have ONE home, at the point of use (quick-2612
 		const fn = trackMenu.slice(trackMenu.indexOf('function onDownloadQualityPicked()'));
 		expect(fn.slice(0, 160)).toMatch(/dlProbe = null;\s*void openDownloadPicker\(\);/);
 	});
+
+	// quick-261224-pou35, batch 5 (D1-D12 + F2).
+	it('POU-GATE D Home customize: Home opens the ONE editor, and Back returns to Home', () => {
+		const home = read('src/routes/(app)/+page.svelte');
+		expect(home).toMatch(/data-pou="home-customize"[^\n]*goto\('\/settings\/home\?from=home'\)/);
+		const editor = read(`${SETTINGS_DIR}/home/+page.svelte`);
+		expect(editor).toContain("goto(fromHome ? '/' : '/settings')");
+		// Option (ii): the index row stays, as a pointer to the same page.
+		expect(read(`${SETTINGS_DIR}/+page.svelte`)).toContain("href: '/settings/home'");
+		// Every other page only links to the editor; none of them writes a home layout field.
+		for (const [p, src] of allSettings) if (!p.includes('/home/')) expect(src, p).not.toMatch(/settings\.home[A-Z]\w*\s*=[^=]/);
+	});
+
+	it('POU-GATE F2 re-download missing: Library → Downloads runs and stops it, no Settings page does', () => {
+		const library = read('src/routes/(app)/library/+page.svelte');
+		expect(library).toContain('missingDownloads.run(missing)');
+		expect(library).toContain('missingDownloads.stop()');
+		for (const [p, src] of allSettings) {
+			expect(src, p).not.toContain('sweepMissing');
+			expect(src, p).not.toContain('missingDownloads');
+			expect(src, p).not.toContain('backup.redownload');
+		}
+	});
 });

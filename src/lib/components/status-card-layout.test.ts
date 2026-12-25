@@ -50,6 +50,7 @@ const CASES = [
 	{ name: 'upgrade busy, long locale (ru)', props: { icon: Sparkles, actionIcon: Download, title: 'Обновление до оригинальных версий', detail: '1 576 из 1 576 песен', actionLabel: 'Перезагрузить оригинальные версии', busy: true, onaction: noop } },
 	{ name: 'upgrade idle, long locale (de)', props: { icon: Sparkles, actionIcon: Download, title: 'Auf Originalversionen upgraden', detail: '1.576 Songs · 6,2 GB', actionLabel: 'Originalversionen erneut laden', busy: false, onaction: noop } },
 	{ name: 'heal idle', props: { icon: CircleAlert, actionIcon: Wrench, title: '27 failed downloads', actionLabel: 'Heal all', busy: false, onaction: noop } },
+	{ name: 'missing busy, stoppable (ru)', props: { icon: CircleAlert, actionIcon: Download, title: 'Повторно загрузить недостающие песни (1 576)', detail: '3 / 1 576', actionLabel: 'x', busy: true, onaction: noop, onstop: noop, stopLabel: 'Stop' } },
 	{ name: 'heal busy', props: { icon: CircleAlert, actionIcon: Wrench, title: 'Healing 3/27', actionLabel: 'Heal all', busy: true, onaction: noop } }
 ];
 const WIDTHS = [320, 360];
@@ -143,7 +144,8 @@ describe.skipIf(skip)('STATUS-CARD-LAYOUT: stacked status cards never overlap at
 				expect(m.card.x + m.card.w, 'card inside the viewport').toBeLessThanOrEqual(m.innerW);
 				expect(m.title.h, 'title clamps at 2 lines').toBeLessThanOrEqual(2 * 0.875 * 16 * 1.3 + 1);
 				if (c.props.busy) {
-					expect(m.btnDisabled, 'busy disables the action').toBe(true);
+					// a cancellable run keeps its button live: it IS the Stop control
+					expect(m.btnDisabled, 'busy disables the action unless it is Stop').toBe(!('onstop' in c.props));
 					expect(m.btnOpacity, 'busy button is opaque, never see-through').toBe(1);
 					expect(m.btnBg).not.toMatch(/rgba\(.*,\s*0(\.\d+)?\)$|transparent/);
 				}
