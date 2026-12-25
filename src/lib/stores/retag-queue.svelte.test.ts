@@ -52,7 +52,8 @@ async function drain(): Promise<void> {
 }
 
 function persistedUids(): string[] {
-	return (JSON.parse(memStore.get('openmusic:retag-queue:v1')!) as RetagEntry[]).map((e) => e.uid);
+	const saved = JSON.parse(memStore.get('openmusic:retag-queue:v1')!) as RetagEntry[] | { entries: RetagEntry[] };
+	return (Array.isArray(saved) ? saved : saved.entries).map((e) => e.uid);
 }
 
 function calledUids(): string[] {
@@ -77,7 +78,7 @@ describe('enqueue', () => {
 		expect(retagQueue.phase).toBe('running');
 		expect(retagQueue.total).toBe(3);
 		// Persisted immediately, so a kill mid-run has something to resume.
-		expect(JSON.parse(memStore.get('openmusic:retag-queue:v1')!).length).toBe(3);
+		expect(persistedUids()).toEqual(['u1', 'u2', 'u3']);
 		await drain();
 		expect(retagOne).toHaveBeenCalledTimes(3);
 		expect(retagQueue.phase).toBe('idle');
@@ -131,6 +132,17 @@ describe('resume', () => {
 		memStore.set('openmusic:retag-queue:v1', JSON.stringify([{ nope: 1 }, null]));
 		retagQueue.resume();
 		expect(retagQueue.phase).toBe('idle');
+	});
+
+	it('counts that cannot be right are dropped; the files left still run', async () => {
+		memStore.set(
+			'openmusic:retag-queue:v1',
+			JSON.stringify({ entries: [entry('u1'), entry('u2')], total: 1, tagged: 7, skipped: { error: 'x' } })
+		);
+		retagQueue.resume();
+		await drain();
+		expect(calledUids()).toEqual(['u1', 'u2']);
+		expect(retagQueue.lastReport).toEqual({ total: 2, tagged: 2, skipped: {} });
 	});
 
 	it('asks batch consent on boot-resume when device entries are pending', async () => {
@@ -188,10 +200,10 @@ describe('pause / resume', () => {
 		expect(retagQueue.phase).toBe('paused');
 		releaseSecond();
 		await tick(30);
-		// u1 counted; u2's in-flight retagOne resolved but the pump bailed on the gen guard
-		// BEFORE dropping it — so u2 is still in the persisted queue, not lost.
-		expect(retagQueue.done).toBe(1);
-		expect(persistedUids()).toEqual(['u2', 'u3']);
+		// conv-663: u2 was in hand at the stop and finished, so it is counted and dropped. (This
+		// used to pin the opposite — u2 kept, then processed a second time on resume.)
+		expect(retagQueue.done).toBe(2);
+		expect(persistedUids()).toEqual(['u3']);
 		const callsAtPause = retagOne.mock.calls.length;
 		await tick(30);
 		// No further progress while paused.
@@ -203,6 +215,8 @@ describe('pause / resume', () => {
 		await drain();
 		expect(retagQueue.phase).toBe('idle');
 		expect(retagQueue.done).toBe(3);
+		expect(calledUids()).toEqual(['u1', 'u2', 'u3']);
+		expect(retagQueue.lastReport).toEqual({ total: 3, tagged: 3, skipped: {} });
 		expect(persistedUids()).toEqual([]);
 	});
 
@@ -217,7 +231,7 @@ describe('pause / resume', () => {
 			releaseSecond = () => r('tagged');
 		});
 		retagOne.mockResolvedValueOnce('tagged').mockImplementationOnce(() => secondGate);
-		retagQueue.enqueue([entry('u1'), entry('u2')]);
+		retagQueue.enqueue([entry('u1'), entry('u2'), entry('u3')]);
 		await tick(10);
 		retagQueue.pause();
 		releaseSecond();

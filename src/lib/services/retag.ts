@@ -114,7 +114,7 @@ export interface RetagReport {
 }
 
 /**
- * quick-261020-rtg: COMPARE BEFORE WRITE. True when the blob's CURRENT tags already equal
+ * quick-261020-rtg: COMPARE BEFORE WRITE. 'same' when the blob's CURRENT tags already equal
  * everything `retagOne` would write for `entry` — "if the song is already fully tagged, no need
  * to touch it" (Hector). A pure compare: no network, no writes, no consent.
  *
@@ -127,24 +127,25 @@ export interface RetagReport {
  *  - lyrics: compared only when `entry.lyrics` is non-empty (omission preserves the file's own,
  *    D-4);
  *  - art: PRESENCE only, never byte-compared — resolving the intended artwork over the network
- *    for all 531 files just to compare would defeat the whole skip.
+ *    for all 531 files just to compare would defeat the whole skip. A file that lacks ONLY the
+ *    art is 'art-missing': worth one art lookup, and a write only if that finds a picture.
  *
  * `readAudioTags` returning null means "could not parse" — never skip an unreadable file; the
  * caller proceeds exactly as today. Sits ABOVE the device/app-download fork, so both branches
  * get it.
  */
-async function isAlreadyTagged(blob: Blob, entry: RetagEntry): Promise<boolean> {
+async function compareTags(blob: Blob, entry: RetagEntry): Promise<'same' | 'art-missing' | 'differs'> {
 	const current = await readAudioTags(new Uint8Array(await blob.arrayBuffer()));
-	if (!current) return false;
-	if (entry.title && current.title !== entry.title) return false;
-	if (entry.artist && current.artist !== entry.artist) return false;
+	if (!current) return 'differs';
+	if (entry.title && current.title !== entry.title) return 'differs';
+	if (entry.artist && current.artist !== entry.artist) return 'differs';
 	const wantAlbum = albumTag(entry.album, entry.title);
-	if (wantAlbum && current.album !== wantAlbum) return false;
+	if (wantAlbum && current.album !== wantAlbum) return 'differs';
 	// quick-261201-lyinterlude: the file holds the PORTABLE form (writeAudioTags converts),
 	// so compare against that — else every pass would see a mismatch and rewrite the file.
-	if (entry.lyrics && current.lyrics !== entry.lyrics && current.lyrics !== toPortableLrc(entry.lyrics)) return false;
-	if (entry.cover && !current.art?.data?.length) return false;
-	return true;
+	if (entry.lyrics && current.lyrics !== entry.lyrics && current.lyrics !== toPortableLrc(entry.lyrics)) return 'differs';
+	if (entry.cover && !current.art?.data?.length) return 'art-missing';
+	return 'same';
 }
 
 /**
@@ -187,9 +188,13 @@ export async function retagOne(entry: RetagEntry): Promise<RetagItemResult> {
 
 		// quick-261020-rtg: BEFORE the artwork resolve (which can hit the network) — a file that
 		// is already fully tagged costs one tag parse and nothing else.
-		if (await isAlreadyTagged(blob, entry)) return 'already-tagged';
+		const compared = await compareTags(blob, entry);
+		if (compared === 'same') return 'already-tagged';
 
 		const art = await resolveArtworkDataUrl({ cover: entry.cover, title: entry.title, artist: entry.artist });
+		// conv-665: only the cover was missing and there is none to be had — rewriting the file with
+		// the tags it already carries would touch the user's bytes for nothing, on every pass.
+		if (compared === 'art-missing' && !art) return 'already-tagged';
 
 		// 36-D-11: NO trackNumber — a download's position in an album is not knowable from here (the
 		// list order is display ordering, not album order). 36-D-12: albumArtist falls back to the
