@@ -58,10 +58,18 @@ export async function hearWord(id: TermId, opts: { exampleOnly?: boolean } = {})
 	if (fromStart) return 'example';
 
 	const uid = player.current?.uid;
+	let target = -1;
+	let lastSeek = 0;
 	for (let waited = 0; waited <= PART_WAIT_MS; waited += 250) {
 		if (mine !== run || player.current?.uid !== uid) return 'gone';
+		// Landed is what the clock says, not that a seek was asked for: a stream with nothing buffered
+		// yet can drop the first seek back to 0, so ask again (at most every 2 s) until it holds.
+		if (target >= 0 && player.currentTime >= target - 1) return 'example';
 		const s = player.duration > 0 ? sectionToHear(currentSections(song), id, 0) : null;
-		if (s && seekTo(s)) return 'example';
+		if (s && (target < 0 || waited - lastSeek >= 2000) && seekTo(s)) {
+			target = s.time + getEffectiveLyricOffset(uid);
+			lastSeek = waited;
+		}
 		await new Promise((r) => setTimeout(r, 250));
 	}
 	return 'start';
