@@ -114,7 +114,9 @@ Every checkout — including each git worktree — installs from **its own** loc
 `@dawn-studio/zh-convert` without its built `dist/`). Never symlink or borrow another checkout's
 `node_modules`: every Vitest run starts with a preflight (`scripts/check-deps.mjs`, wired as the
 Vitest `globalSetup`) that stops with `stale node_modules — run: pnpm install --frozen-lockfile`
-when an installed dep differs from `package.json` or `pnpm-lock.yaml`.
+when an installed dep differs from `package.json` or `pnpm-lock.yaml`. Vitest also runs in a worktree
+nested inside the repo (`.claude/worktrees/<name>`), whatever state the outer checkout is in; for
+`pnpm build`, use a checkout outside the repo folder.
 
 <details>
 <summary><b>More commands</b></summary>

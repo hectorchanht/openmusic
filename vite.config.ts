@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import { sveltekit } from '@sveltejs/kit/vite';
 import type { Plugin } from 'vite';
+import { resolve } from 'node:path';
 
 // quick-261006-i18n: give the lazy locale-dictionary chunks a stable filename prefix
 // (`chunks/locale-<lang>.<hash>.js`) so the service worker can skip precaching them —
@@ -52,8 +53,25 @@ function localeChunkNames(): Plugin {
 	};
 }
 
+// NESTED-WORKTREE-GATE (openmusic-vitest-fails-in-nested-claude-worktree-2026-12-18): rolldown's
+// automatic tsconfig lookup does not honour an `include` inherited through `extends` (ours comes
+// from .svelte-kit/tsconfig.json), so it passes over our tsconfig.json and keeps walking UP. In a
+// worktree at <repo>/.claude/worktrees/<name> it reaches the parent checkout's tsconfig.json, whose
+// .svelte-kit/ may not exist, and vitest dies with "Tsconfig not found" before any test. Two pins:
+// the top-level `tsconfig` below covers source transforms; vite does not pass that option to the dep
+// optimizer, so this plugin sets it per environment (vitest's internal `__vitest__` one included,
+// which ignores the top-level `optimizeDeps`).
+function pinOptimizerTsconfig(): Plugin {
+	const tsconfig = resolve(import.meta.dirname, 'tsconfig.json');
+	return {
+		name: 'openmusic-pin-optimizer-tsconfig',
+		configEnvironment: () => ({ optimizeDeps: { rolldownOptions: { tsconfig } } })
+	};
+}
+
 export default defineConfig({
-	plugins: [sveltekit(), localeChunkNames()],
+	tsconfig: './tsconfig.json', // NESTED-WORKTREE-GATE, see pinOptimizerTsconfig
+	plugins: [sveltekit(), localeChunkNames(), pinOptimizerTsconfig()],
 	test: {
 		expect: { requireAssertions: true },
 		// DEVDEPS-GATE (openmusic-worktree-stale-shared-node-modules-2026-12-17): every vitest run
