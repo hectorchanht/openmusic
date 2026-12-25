@@ -20,6 +20,8 @@ describe('GLOSSARY-GATE: section label → definition → listen', () => {
 	let apps: ReturnType<typeof mount>[] = [];
 	beforeEach(() => {
 		vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
+		// happy-dom rejects a cancelled animation as an unhandled error; the slide is not under test.
+		vi.spyOn(Element.prototype, 'animate').mockImplementation(() => ({ cancel() {}, finished: Promise.resolve() }) as unknown as Animation);
 		const mem = new Map<string, string>();
 		vi.stubGlobal('localStorage', { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, String(v)), removeItem: (k: string) => void mem.delete(k) });
 		setLyricOffset(UID, 0);
