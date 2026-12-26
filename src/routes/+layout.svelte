@@ -14,6 +14,9 @@
 	import { Capacitor } from "@capacitor/core";
 	import { player } from "$lib/stores/player.svelte";
 	import { names } from "$lib/stores/names.svelte";
+	import { settings } from "$lib/stores/settings.svelte";
+	import { ensureLocale } from "$lib/i18n";
+	import { uiLang } from "$lib/services/zh-ui-script";
 	import { deepLinkPath } from "$lib/services/share-arrival";
 	import { isResumeUrl } from "$lib/services/native-resume";
 	import { parseGameLink, stripGameParam } from "$lib/services/game-deep-link";
@@ -91,6 +94,18 @@
 			if (voteUid !== undefined && uid !== voteUid) void flushLyricOffsetVote();
 			voteUid = uid;
 		});
+	});
+
+	// quick-261102-w2q (impeccable audit, WCAG 3.1.1): <html> was frozen at lang="en" with no `dir`,
+	// so the shipped Arabic locale rendered LTR and screen readers voiced every language with an
+	// English engine. Mirror the app language onto the root element. Writes DOM attributes only,
+	// never $state, so it cannot self-invalidate. ROOT layout, so /tv (outside the (app) group) also
+	// loads its labels and declares its language (conv-675 sweep: it stood at lang="en").
+	$effect(() => {
+		const lang = uiLang(settings.appLang, settings.zhScript);
+		void ensureLocale(lang); // conv-675: picking the Traditional script can call for a new dictionary
+		document.documentElement.lang = lang;
+		document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
 	});
 
 	// quick-260723-spk: Spotify / YouTube-Music-style browser-tab title. While a track is current, the

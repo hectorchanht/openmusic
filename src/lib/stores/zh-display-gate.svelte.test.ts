@@ -213,6 +213,11 @@ describe('CJK-DISPLAY-GATE — every template prints source text through the dis
 		expect(unlocked('{#if s.title}<b seed={s.title}>{s.title ? 1 : 2}</b>{/if}')).toEqual([]);
 	});
 
+	it('the page language is declared once, in the root layout, so every route has it (/tv included)', () => {
+		const setters = templates().filter((f) => /documentElement\.lang\s*=[^=]/.test(readFileSync(f, 'utf8')));
+		expect(setters).toEqual([join('src/routes', '+layout.svelte')]);
+	});
+
 	it('no template prints source text raw', () => {
 		const found = templates().flatMap((f) => unlocked(readFileSync(f, 'utf8')).map((e) => `${f} ${e}`));
 		expect([...new Set(found)].filter((x) => !(x in EXEMPT))).toEqual([]);
