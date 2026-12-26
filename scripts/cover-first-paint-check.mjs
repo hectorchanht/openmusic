@@ -36,7 +36,7 @@ const recorder = (seed) => `(() => {
 	localStorage.clear();
 	for (const [k, v] of Object.entries(${JSON.stringify(seed)})) localStorage.setItem(k, v);
 	const log = (window.__covers = []);
-	addEventListener('load', (e) => {
+	document.addEventListener('load', (e) => {
 		const img = e.target;
 		if (!(img instanceof HTMLImageElement) || !img.classList.contains('ca-fit') || !img.naturalWidth) return;
 		const row = img.closest('.np-art') ? 'mini-player' : img.closest('.art')?.parentElement?.querySelector('.hit')?.getAttribute('aria-label');
@@ -65,17 +65,13 @@ try {
 	let songs = saved && existsSync(saved) ? JSON.parse(readFileSync(saved, 'utf8')) : null;
 	if (!songs) {
 		const lists = await Promise.all(ARTISTS.map(async (a) => {
-			for (let tries = 0; tries < 4; tries++) { // the search answers [] now and then
-				const r = await fetch(`https://api.qijieya.cn/meting/?server=netease&type=search&id=${encodeURIComponent(a)}`).catch(() => null);
-				const rows = r?.ok ? (await r.json().catch(() => [])).filter((s) => s.pic && s.name) : [];
-				if (rows.length) return rows.slice(0, PER_ARTIST);
-				await sleep(1000);
-			}
-			return [];
+			const r = await fetch(`https://music.163.com/api/cloudsearch/pc?type=1&limit=${PER_ARTIST}&s=${encodeURIComponent(a)}`, { headers: { 'user-agent': 'Mozilla/5.0' } }).catch(() => null);
+			return (r?.ok ? (await r.json().catch(() => null))?.result?.songs : null)?.filter((s) => s.al?.pic_str ?? s.al?.pic) ?? [];
 		}));
 		songs = lists.flat().map((s, i) => {
-			const songid = new URL(s.url).searchParams.get('id');
-			return { uid: `netease:${songid}`, source: 'netease', songid, title: s.name, artist: s.artist, album: '', cover: s.pic, lrc: null, quality: null, qualityLabel: null, keyword: '', displayIndex: i + 1 };
+			// The same picture url the app's own Netease source gives a song.
+			const cover = `https://api.qijieya.cn/meting/?server=netease&type=pic&id=${s.al.pic_str ?? s.al.pic}`;
+			return { uid: `netease:${s.id}`, source: 'netease', songid: String(s.id), title: s.name, artist: s.ar.map((x) => x.name).join('/'), album: '', cover, lrc: null, quality: null, qualityLabel: null, keyword: '', displayIndex: i + 1 };
 		});
 		if (songs.length < 20) throw new Error(`only ${songs.length} real songs: the Netease search is down, try later`);
 		if (saved) writeFileSync(saved, JSON.stringify(songs));

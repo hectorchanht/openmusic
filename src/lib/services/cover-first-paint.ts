@@ -93,6 +93,7 @@ export function firstPaintCover(id: CoverIdentity, url: string | null | undefine
 	coverVersion(); // re-read when any cover lands or a search settles
 	if (!url) return { url: null, hold: false };
 	const netease = isNeteaseCover(url);
+	if (!netease && !running.size) return { url, hold: false }; // the common case: no key to build
 	const key = keyOf(id);
 	const searching = running.has(key);
 	if (!netease && !searching) return { url, hold: false };

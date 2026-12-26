@@ -32,6 +32,7 @@ const storage = {
 
 import SongRow from './SongRow.svelte';
 import Nowbar from './Nowbar.svelte';
+import { settings } from '$lib/stores/settings.svelte';
 import { player } from '$lib/stores/player.svelte';
 import { clearCoverCache } from '$lib/services/cover-cache';
 import { __resetDeadCoverUrls } from '$lib/services/dead-cover-urls';
@@ -89,6 +90,7 @@ describe('COVER-FIRST-PAINT-GATE: the first painted cover is the healed one', ()
 		vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })));
 		vi.stubGlobal('Image', FakeImage);
 		vi.stubGlobal('IntersectionObserver', FakeIO);
+		settings.reduceMotion = true; // no fades: happy-dom rejects a cancelled animation
 		player.current = null;
 		player.resolvedCover = null;
 		host = document.createElement('div');
@@ -181,7 +183,6 @@ describe('COVER-FIRST-PAINT-GATE: the first painted cover is the healed one', ()
 		app = mount(Nowbar, { target: host });
 		flushSync();
 		await vi.waitFor(async () => { h.release.forEach((r) => r()); await tick(); expect(player.displayCover).toBe(HEALED); }, { timeout: 4000 });
-		await tick();
-		expect(host.querySelector('img.ca-fit')?.getAttribute('src')).toBe(HEALED);
+		await vi.waitFor(() => expect(host.querySelector('img.ca-fit')?.getAttribute('src')).toBe(HEALED), { timeout: 4000 });
 	});
 });
