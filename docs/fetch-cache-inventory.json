@@ -1,9 +1,9 @@
 {
  "note": "Generated: UPDATE_FETCH_INVENTORY=1 pnpm vitest --run src/lib/services/fetch-cache-gate.test.ts. Client code only. Rules: src/lib/services/fetch-cache.ts.",
  "total": 100,
- "memoised": 52,
+ "memoised": 49,
  "writes": 12,
- "optedOut": 36,
+ "optedOut": 39,
  "sites": [
   {
    "file": "src/lib/analytics.ts",
@@ -55,8 +55,9 @@
   },
   {
    "file": "src/lib/services/comments.ts",
-   "call": "apiFetch(`/api/comments?k=${k}`, { signal })",
-   "cache": "memoised"
+   "call": "apiFetch(`/api/comments?k=${k}`, { signal, noCache: 'other listeners post here;…)",
+   "cache": "opt-out",
+   "reason": "other listeners post here; a reopened thread must show the new comments"
   },
   {
    "file": "src/lib/services/comments.ts",
@@ -70,8 +71,9 @@
   },
   {
    "file": "src/lib/services/cover-pick-shared.ts",
-   "call": "apiFetch(`/api/cover-pick?${pickQuery(keys)}`, { signal })",
-   "cache": "memoised"
+   "call": "apiFetch(`/api/cover-pick?${pickQuery(keys)}`, { signal, noCache: 'a live vote …)",
+   "cache": "opt-out",
+   "reason": "a live vote count; the server edge-caches it and drops that on a vote"
   },
   {
    "file": "src/lib/services/cover-pick-shared.ts",
@@ -209,8 +211,9 @@
   },
   {
    "file": "src/lib/services/lyric-offset-shared.ts",
-   "call": "apiFetch(`/api/lyric-offset?k=${k}`, { signal })",
-   "cache": "memoised"
+   "call": "apiFetch(`/api/lyric-offset?k=${k}`, { signal, noCache: 'a live vote count; the…)",
+   "cache": "opt-out",
+   "reason": "a live vote count; the server edge-caches it and drops that on a vote"
   },
   {
    "file": "src/lib/services/lyric-offset-shared.ts",

@@ -46,7 +46,7 @@ export async function coverPickKeys(uid: string, artist: string, title: string):
  */
 export async function fetchCoverPick(keys: CoverPickKeys, signal?: AbortSignal): Promise<CoverPickKeys | null> {
 	try {
-		const res = await apiFetch(`/api/cover-pick?${pickQuery(keys)}`, { signal });
+		const res = await apiFetch(`/api/cover-pick?${pickQuery(keys)}`, { signal, noCache: 'a live vote count; the server edge-caches it and drops that on a vote' });
 		if (!res.ok) return null;
 		const body = (await res.json()) as { u?: unknown; n?: unknown } | null;
 		const screen = (x: unknown) => (typeof x === 'string' ? safeImageUrl(x, COVER_PICK_IMAGE_HOSTS) : null);
