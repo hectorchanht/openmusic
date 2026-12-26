@@ -118,10 +118,11 @@ try {
 		await sleep(70_000);
 		await open('/library', null);
 		await sleep(3000);
-		await scroll(400, 700);
+		await scroll(400, 2500);
 		const t = await rows();
+		out.blankAtEnd = await ev(`[...document.querySelectorAll('.srow')].filter((r) => { const b = r.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight && !r.querySelector('img.ca-fit')?.naturalWidth; }).map((r) => r.querySelector('.hit')?.getAttribute('aria-label'))`);
 		out.afterIdle = { ...sum(t), tiles: t };
-		out.verdict = t.length >= IDLE_SONGS - 2 && healed(out.afterIdle) && !out.afterIdle.flashed ? 'PASS' : 'FAIL';
+		out.verdict = t.length >= IDLE_SONGS - 2 && healed(out.afterIdle) && !out.afterIdle.flashed && !out.blankAtEnd.length ? 'PASS' : 'FAIL';
 	} else {
 		await open('/library', library(songs));
 		await sleep(5000);
