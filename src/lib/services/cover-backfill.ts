@@ -100,7 +100,9 @@
 //   onResolved callback lets the page bump a reactive counter so each cover appears as it lands.
 // NEVER throws: per-item failures degrade to null (like resolveStub / mapWithConcurrency).
 import { recordArtistImage } from '$lib/services/artist-record';
-import { searchAll } from '$lib/services/catalog';
+import { evictSearch, searchAll } from '$lib/services/catalog';
+import { evictCached, peekCached, putCached } from '$lib/services/ttl-cache';
+import { MENU_TTL_MS } from '$lib/services/fetch-cache';
 import { dedupeBest } from '$lib/services/dedupe';
 import { settings } from '$lib/stores/settings.svelte';
 import {
@@ -116,7 +118,7 @@ import {
 import { mapWithConcurrency } from '$lib/services/discovery';
 import { deezerSongCover, deezerArtistCover, deezerSearchTopN, downsizeDeezerCover } from '$lib/services/deezer';
 import { itunesSongCover, itunesArtistCover, DISPLAY_ARTWORK_SIZE } from '$lib/services/itunes-cover';
-import { onlySource, SOURCES, isSourceEnabled } from '$lib/sources/registry';
+import { getEnabledAdapters, onlySource, SOURCES, isSourceEnabled } from '$lib/sources/registry';
 import { createHealthGate } from '$lib/services/source-health';
 import { combinedSignal } from '$lib/services/abort-signal';
 import { foldScriptReady } from '$lib/services/zh-convert';
@@ -128,12 +130,27 @@ import { isCoverUrlDead, markCoverUrlDead } from '$lib/services/dead-cover-urls'
 
 // quick-261021-cache1 (user): in-memory memo for collectCoverCandidates.
 // Cover candidates don't change frequently — repeat picker opens are instant.
-const coverCandidatesMemo = new Map<string, CoverCandidate[]>();
+// conv-671: held in ttl-cache under MENU_TTL_MS, keyed by the enabled sources too.
+const COVER_MEMO = 'menu:covers:';
+const coverMemoKey = (track: Track): string | null =>
+	track.uid ? `${COVER_MEMO}${track.uid}|${getEnabledAdapters({}).map((a) => a.id).join(',')}` : null;
+
+/** The grid a reopen shows on the same tick, or undefined when it has to be fetched. */
+export function peekCoverCandidates(track: Track): CoverCandidate[] | undefined {
+	const key = coverMemoKey(track);
+	return key ? peekCached<CoverCandidate[]>(key) : undefined;
+}
+
+/** "Refresh cover": forget this song's grid and the searches behind it, so the next open asks again. */
+export function evictCoverCandidates(track: Track): void {
+	if (track.uid) evictCached(`${COVER_MEMO}${track.uid}|`);
+	evictSearch(`${track.artist ?? ''} ${track.title ?? ''}`);
+}
 
 /** Test hook (mirrors __resetCoverMissCache): the memo is session-scoped by design, so
  *  suites that re-drive collectCoverCandidates with fixture uids must reset it. */
 export function __clearCoverCandidatesCache(): void {
-	coverCandidatesMemo.clear();
+	evictCached(COVER_MEMO);
 }
 
 /** A cover-needing row — callers pass DiscoveryTrack rows (artist tiles are excluded). */
@@ -666,10 +683,9 @@ export async function collectCoverCandidates(
 ): Promise<CoverCandidate[]> {
 	if (signal?.aborted) return [];
 	// quick-261021-cache1 (user): memoize cover candidates by UID — repeat opens instant.
-	const memoKey = track.uid;
-	if (memoKey && coverCandidatesMemo.has(memoKey)) {
-		return coverCandidatesMemo.get(memoKey)!;
-	}
+	const memoKey = coverMemoKey(track);
+	const memoHit = memoKey ? peekCached<CoverCandidate[]>(memoKey) : undefined;
+	if (memoHit) return memoHit;
 	const artist = track.artist ?? '';
 	const title = track.title ?? '';
 	const term = `${artist} ${title}`.trim();
@@ -759,6 +775,8 @@ export async function collectCoverCandidates(
 		if (out.length >= MAX_CANDIDATES) break;
 	}
 	// quick-261021-cache1: memoize for instant repeat opens.
-	if (memoKey) coverCandidatesMemo.set(memoKey, out);
+	// Not when the sheet was closed mid-walk or nothing came back: a partial or empty grid would then be
+	// what every reopen shows.
+	if (memoKey && out.length && !signal?.aborted) putCached(memoKey, MENU_TTL_MS, out);
 	return out;
 }

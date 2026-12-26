@@ -14,6 +14,7 @@ import type { SourceAdapter, Track } from './types';
 import { makeUid } from './types';
 import { inferQualityFromUrl } from '../services/lrc';
 import { apiUrl, apiFetch } from '../services/api-base';
+import { memoFetch } from '../services/fetch-cache';
 import { fetchDirectStreamUrl } from '../services/stream-url';
 import { fetchJbsouStreamUrl } from '../services/jbsou-fallback';
 import { neteaseHealth } from '../services/netease-health';
@@ -205,7 +206,7 @@ export const netease: SourceAdapter = {
 				// search (it.lrc — an absolute URL) stays RAW: apiFetch would prepend the API base + corrupt it.
 				const lr = track.lrcUrl.includes('/api/netease/lrc')
 					? await apiFetch(`/api/netease/lrc?id=${encodeURIComponent(track.songid)}`, { signal })
-					: await fetch(track.lrcUrl, { signal });
+					: await memoFetch(track.lrcUrl, { signal });
 				const body = await lr.text();
 				track.lrc = extractLrcFromBody(body) ?? track.lrc ?? null;
 			} catch {

@@ -68,7 +68,9 @@
 		if (!browser || !online.isOnline) return;
 		const gen = ++fetchGen;
 		try {
-			const r = await apiFetch(fresh ? `/api/boost/chart?t=${Date.now()}` : '/api/boost/chart');
+			const r = await apiFetch(fresh ? `/api/boost/chart?t=${Date.now()}` : '/api/boost/chart', {
+				noCache: 'live chart: this page polls for the re-rank'
+			});
 			const j = (await r.json()) as { ok?: boolean; rows?: ChartRow[] };
 			if (gen !== fetchGen || !j.ok || !Array.isArray(j.rows)) return;
 			// movement is measured against the ranks this viewer last saw (previous poll or visit)

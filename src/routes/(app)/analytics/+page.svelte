@@ -42,6 +42,7 @@
 		loading = true;
 		error = '';
 		try {
+			// no-cache: key-gated live report
 			const res = await fetch(apiUrl('/api/analytics/report'), {
 				headers: { authorization: `Bearer ${token}` }
 			});

@@ -28,7 +28,8 @@ export async function fetchDirectStreamUrl(
 		// GOVERNED (fetch→apiFetch audit): our own-origin JSON path goes through apiFetch
 		// (dedup + concurrency cap + circuit breaker) like every other /api/* call.
 		const res = await apiFetch(`/api/stream-url?source=${source}&id=${encodeURIComponent(id)}`, {
-			signal
+			signal,
+			noCache: 'signed url; kept with its own expiry in direct-url-cache'
 		});
 		if (!res.ok) return null;
 		const json = (await res.json()) as { url?: unknown };

@@ -132,7 +132,7 @@ export const gdnetease: SourceAdapter = {
 			const urlPath =
 				`/api/gdnetease/url?id=${encodeURIComponent(track.songid)}` + (wantLossless ? '' : '&br=320');
 			try {
-				const res = await apiFetch(urlPath, { signal });
+				const res = await apiFetch(urlPath, { signal, noCache: 'signed audio url, expires' });
 				// The catch-all MIRRORS the upstream status, so a dead GD answers non-ok
 				// here (its 2026-10-20 outage was 400 on every endpoint) — count it inside
 				// the try (gdnetease-health), where the kuwoJson lesson says it belongs.

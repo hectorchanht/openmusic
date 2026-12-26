@@ -32,6 +32,7 @@
 
 import { isCoverOf } from '$lib/services/song-variant';
 import { combinedSignal as combineWithTimeout } from './abort-signal';
+import { memoFetch } from './fetch-cache';
 
 const ITUNES_SEARCH = 'https://itunes.apple.com/search';
 const FETCH_TIMEOUT_MS = 6000;
@@ -124,7 +125,7 @@ async function fetchTopArtwork(
 	try {
 		// RAW fetch (not apiFetch — fetch→apiFetch audit): `url` is an ABSOLUTE cross-origin
 		// itunes.apple.com URL. apiFetch prepends the /api base (apiUrl) → would corrupt it. Not /api.
-		const res = await fetch(url, { signal: combinedSignal(signal) });
+		const res = await memoFetch(url, { signal: combinedSignal(signal) });
 		if (!res.ok) return null;
 		const data = (await res.json()) as ItunesResponse;
 		// quick-261102-tdc: with `accept`, the first result passing the cover identity gate.

@@ -34,13 +34,13 @@
 	import { MENU_ACTIONS, MENU_GRID_SLOTS, menuDropIndex, menuSlotForIndex, type MenuActionId } from '$lib/services/track-menu-order';
 	import { buildSimilarQueue } from '$lib/services/similar';
 	import { requestNpTab } from '$lib/stores/np-tab.svelte';
-	import { ensureTrackDetails, collectLyricCandidates, type LyricCandidate } from '$lib/services/catalog';
+	import { ensureTrackDetails, collectLyricCandidates, peekLyricCandidates, type LyricCandidate } from '$lib/services/catalog';
 	import { prewarmTrack } from '$lib/services/prewarm';
 	// Gap 4 (26-10): the LAZY on-demand cross-source variant fetch (26-08) fed to the Play-from-source
 	// picker — fired ONLY on the row tap, never on menu open (T-26-10-02).
 	// quick-260916-0d9: the SAME fan-out feeds the Download-from picker (Q1 — no second copy of
 	// song-identity matching), with `versionsIncludingOwn` assembling its rows.
-	import { fetchVariants, versionsIncludingOwn } from '$lib/services/variants';
+	import { fetchVariants, peekVariants, versionsIncludingOwn } from '$lib/services/variants';
 	import { mapWithConcurrency } from '$lib/services/discovery';
 	import { SOURCES } from '$lib/sources/registry';
 	import VersionPicker from '$lib/components/VersionPicker.svelte';
@@ -91,7 +91,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	import { coverPickKeys, submitCoverPick } from '$lib/services/cover-pick-shared';
 	// quick-260915-w4f: the ENUMERATE-ALL cover collector. Imported for the picker only — it runs
 	// alongside resolveTrackChain, never inside it, and fires ONLY on the Change-cover tap (Q1).
-	import { collectCoverCandidates, type CoverCandidate } from '$lib/services/cover-backfill';
+	import { collectCoverCandidates, evictCoverCandidates, peekCoverCandidates, type CoverCandidate } from '$lib/services/cover-backfill';
 	// quick-261006-o9u: picker tiles are ~120px — render the 200px variant of each candidate.
 	// The PIN keeps the full candidate URL (c.url); only the <img> src is downsized.
 	import { sizedCover, ROW_COVER_PX } from '$lib/services/cover-size';
@@ -809,8 +809,10 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		const ac = new AbortController();
 		versionAc = ac;
 		// Open immediately with the spinner; the single fetchVariants fan-out runs behind the sheet.
-		versionsList = [];
-		versionsLoading = true;
+		// conv-671: a reopen paints the kept list on this tick, with no spinner and no request.
+		const kept = peekVariants(track);
+		versionsList = kept ?? [];
+		versionsLoading = !kept;
 		versionsOpen = true;
 		const list = await fetchVariants(track, ac.signal);
 		if (gen !== versionGen || ac.signal.aborted) return; // superseded / cancelled
@@ -836,8 +838,9 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		coverAc?.abort();
 		const ac = new AbortController();
 		coverAc = ac;
-		coverCandidates = [];
-		coverLoading = true;
+		const kept = peekCoverCandidates(track);
+		coverCandidates = kept ?? [];
+		coverLoading = !kept;
 		coverOpen = true;
 		const list = await collectCoverCandidates(track, ac.signal);
 		if (gen !== coverGen || ac.signal.aborted) return; // superseded / cancelled
@@ -856,6 +859,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	async function refreshCover() {
 		if (!track?.uid || coverRefreshing) return;
 		coverRefreshing = true;
+		evictCoverCandidates(track); // else the reopen below reads the kept grid back
 		await refreshTrackRecord(track).catch(() => null);
 		coverRefreshing = false;
 		void openCoverPicker();
@@ -884,9 +888,8 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		close();
 	}
 
-	// quick-260919-1we (D-6): opening the sheet IS the reloader. Nothing caches a resolved LRC
-	// client-side (apiFetch's GET dedupe is in-flight only), so every open re-walks the sources live —
-	// which is why there is no always-visible "Reload" button: it would re-run the walk that just ran.
+	// conv-671: the walk is kept for MENU_TTL_MS, so a reopen is instant and asks nothing. Only a complete
+	// walk is kept (collectLyricCandidates), so an open that found nothing still walks again.
 	// Mirrors openCoverPicker exactly: gen bump + abort the prior walk, open the sheet IMMEDIATELY
 	// with a spinner so it never waits on the network, then fill it.
 	async function openLyricsPicker() {
@@ -897,8 +900,9 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		lyricAc?.abort();
 		const ac = new AbortController();
 		lyricAc = ac;
-		lyricCandidates = [];
-		lyricsLoading = true;
+		const kept = peekLyricCandidates(track.artist, track.title);
+		lyricCandidates = kept ?? [];
+		lyricsLoading = !kept;
 		lyricsOpen = true;
 		// combinedSignal is the shared caller-signal + timeout primitive (never hand-roll a second
 		// controller). The 15s ceiling is T-1we-03: a hung upstream must not pin the sheet on a spinner.
@@ -1378,8 +1382,9 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		dlPickExtra = {};
 		// quick-261004-o9t: the YouTube Music row is offered again (own track or donor) — the
 		// quick-260930-uia filter left with the rule it enforced.
-		dlPickList = versionsIncludingOwn(target, []);
-		dlPickLoading = true;
+		const kept = peekVariants(target);
+		dlPickList = versionsIncludingOwn(target, kept ?? []);
+		dlPickLoading = !kept;
 		dlPickOpen = true;
 		const found = await fetchVariants(target, ac.signal);
 		if (gen !== dlPickGen || ac.signal.aborted) return; // superseded / cancelled

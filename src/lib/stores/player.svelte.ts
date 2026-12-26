@@ -4760,6 +4760,7 @@ class Player {
 		this.prebufferedBlobUrl = null;
 		this.prebufferedUid = track.uid;
 		try {
+			// no-cache: audio bytes, held as the prebuffered blob
 			const resp = await fetch(url, { signal: sig, referrerPolicy: 'no-referrer' });
 			if (sig.aborted) return;
 			if (!resp.ok) return; // dead URL — leave the uid claimed so it is NOT re-fetched (play() uses the CDN URL)
@@ -7402,6 +7403,7 @@ class Player {
 		if (!resolved?.audioUrl || sig?.aborted) return 0;
 		let blob: Blob | null = null;
 		try {
+			// no-cache: audio bytes, kept in the blob store
 			const resp = await fetch(resolved.audioUrl, {
 				signal: sig,
 				referrerPolicy: 'no-referrer'

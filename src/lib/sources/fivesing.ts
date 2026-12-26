@@ -158,7 +158,7 @@ export const fivesing: SourceAdapter = {
 		// IS this leg's outage shape; a transport throw counts the same way.
 		let j: FsUrlResponse | null;
 		try {
-			const res = await apiFetch(path, { signal });
+			const res = await apiFetch(path, { signal, noCache: 'signed audio url, expires' });
 			j = (await res.json()) as FsUrlResponse | null;
 		} catch (err) {
 			if (!signal.aborted) fivesingHealth.recordFail();

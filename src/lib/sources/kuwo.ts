@@ -67,9 +67,11 @@ interface KuwoDetailResponse {
  * uncounted. The contract checks + `recordOk()` stay at the call sites: only a WELL-FORMED body
  * proves the upstream is alive.
  */
-async function kuwoJson<T>(path: string, signal: AbortSignal): Promise<T> {
+async function kuwoJson<T>(path: string, signal: AbortSignal, signed = false): Promise<T> {
 	try {
-		const res = await apiFetch(path, { signal });
+		const res = signed
+			? await apiFetch(path, { signal, noCache: 'signed audio url, expires' })
+			: await apiFetch(path, { signal });
 		if (!res.ok) throw new Error(`kuwo: HTTP ${res.status}`);
 		return (await res.json()) as T;
 	} catch (err) {
@@ -174,7 +176,7 @@ export const kuwo: SourceAdapter = {
 		// already chosen, so short-circuiting it would turn a gated window into an unplayable track.
 		// The gate exists to stop SPECULATIVE calls (search / the fallback walk), not to refuse a
 		// direct request. Failures are still recorded (kuwoJson) so the search gate learns from them.
-		const j = await kuwoJson<KuwoDetailResponse | null>(path, signal);
+		const j = await kuwoJson<KuwoDetailResponse | null>(path, signal, true);
 		// Preserve the legacy throw on code!==200 / missing data (legacy:2402) — the one
 		// detail fetcher that already threw, kept verbatim.
 		if (!j || j.code !== 200 || !j.data) {

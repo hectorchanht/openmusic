@@ -236,7 +236,7 @@ export const migu: SourceAdapter = {
 				`&copyrightId=${encodeURIComponent(copyrightId)}` +
 				`&resourceType=${encodeURIComponent(rt)}&tone=${encodeURIComponent(tone)}`;
 			try {
-				const res = await apiFetch(path, { signal });
+				const res = await apiFetch(path, { signal, noCache: 'signed audio url, expires' });
 				if (!res.ok) throw new Error(`migu: HTTP ${res.status}`);
 				const j = (await res.json()) as MgUrlResponse | null;
 				if (j && typeof j === 'object') answered = true;

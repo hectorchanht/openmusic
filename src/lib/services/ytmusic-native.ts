@@ -98,6 +98,7 @@ async function post(
  */
 export async function nativeFetchStreamBlob(url: string): Promise<Blob | null> {
 	try {
+		// no-cache: audio bytes on a signed url, saved to disk once
 		const res = await CapacitorHttp.get({
 			url,
 			headers: { Range: 'bytes=0-' },

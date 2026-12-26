@@ -78,6 +78,7 @@ export default defineConfig({
 		// first checks node_modules against package.json + pnpm-lock.yaml and stops with
 		// "stale node_modules — run: pnpm install --frozen-lockfile" instead of a false RED.
 		globalSetup: ['./scripts/vitest-deps-preflight.mjs'],
+		setupFiles: ['./scripts/vitest-reset-fetch-cache.ts'],
 		projects: [
 			{
 				extends: './vite.config.ts',

@@ -28,6 +28,7 @@
 //    the URL. CORS allow-listing lives server-side in hooks.server.ts + proxy/http.ts.
 
 import { THROTTLE_HEADER } from '../proxy/upstream-throttle';
+import { dropMemoPath, hasMemo, isMemoable, keepMemo, readMemo } from './fetch-cache';
 
 /**
  * Resolve an own-origin `/api/*` path against the configured API base.
@@ -346,6 +347,12 @@ export interface ApiFetchInit extends RequestInit {
 	 * fetch-standard hint — apiFetch strips this flag before delegating to fetch.
 	 */
 	priorityLane?: boolean;
+	/**
+	 * conv-673/674: GETs are memoised by default (fetch-cache.ts). This opts ONE call site out, and the
+	 * value is the reason, e.g. `noCache: 'signed url, expires'`. It joins the filed inventory
+	 * (docs/fetch-cache-inventory.md). Stripped before fetch.
+	 */
+	noCache?: string;
 }
 
 /**
@@ -383,25 +390,46 @@ async function priorityFetch(url: string, init: RequestInit | undefined): Promis
  * added, so callers keep the native `fetch` return/error contract (a superseded caller's promise
  * still rejects with an AbortError when its signal fires).
  *
+ * A plain GET is answered from the default-on memo when it holds a fresh answer: no slot, no network,
+ * and it works while the breaker is open. `{ noCache: 'reason' }` opts out.
+ *
  * Pass `{ priorityLane: true }` for user-initiated critical requests (auth) — see {@link ApiFetchInit}.
  */
 export function apiFetch(path: string, init?: ApiFetchInit): Promise<Response> {
 	const url = apiUrl(path);
 	if (init?.priorityLane) {
-		const { priorityLane: _dropped, ...rest } = init;
+		const { priorityLane: _dropped, noCache: _reason, ...rest } = init;
 		return priorityFetch(url, rest);
 	}
+	if (init && 'noCache' in init) {
+		const { noCache, ...rest } = init;
+		return sharedFetch(url, rest, !noCache);
+	}
+	return sharedFetch(url, init, true);
+}
+
+/** apiFetch past the priority lane: memo (when allowed) → in-flight dedupe → governor. */
+function sharedFetch(url: string, init: RequestInit | undefined, memo: boolean): Promise<Response> {
 	const method = (init?.method ?? 'GET').toUpperCase();
 
 	// Only idempotent, body-less GETs are deduped — a POST/PUT/bodied request is a distinct
 	// side-effecting call and must always reach the server. Non-deduped requests still go through
 	// the concurrency + timeout governor.
 	if (method !== 'GET' || init?.body != null) {
-		return governedFetch(url, init);
+		if (method === 'GET' || method === 'HEAD') return governedFetch(url, init);
+		return governedFetch(url, init).finally(() => dropMemoPath(url));
 	}
 
 	const caller = init?.signal ?? null;
 	if (caller?.aborted) return Promise.reject(abortError());
+
+	const memoable = memo && isMemoable(init);
+	if (memoable && hasMemo(url)) {
+		return readMemo(url).then((hit) => {
+			if (caller?.aborted) throw abortError();
+			return hit ?? sharedFetch(url, init, memo);
+		});
+	}
 
 	// COLLAPSE identical concurrent GETs to ONE upstream fetch. The shared fetch is driven by
 	// governedFetch's OWN timeout signal (the caller's signal is stripped below) so one caller's
@@ -414,6 +442,8 @@ export function apiFetch(path: string, init?: ApiFetchInit): Promise<Response> {
 			delete rest.signal;
 			const p = governedFetch(url, rest);
 			inflight.set(url, p);
+			// Registered before any caller's handler, so the clone is taken while the body is unread.
+			if (memoable) p.then((resp) => keepMemo(url, resp), () => {});
 			// Evict as soon as the head settles so a LATER identical request (whose predecessor's
 			// body may already be consumed) starts its own fresh fetch.
 			const evict = () => {

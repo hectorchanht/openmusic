@@ -130,7 +130,7 @@ export const suyin: SourceAdapter = {
 		// a caller abort is a supersede, not an outage — rethrown uncounted.
 		let json: unknown;
 		try {
-			const res = await apiFetch(url, { signal });
+			const res = await apiFetch(url, { signal, noCache: 'search rows carry the signed audio url' });
 			json = await res.json();
 		} catch (err) {
 			if (!signal.aborted) suyinHealth.recordFail();

@@ -150,7 +150,7 @@ export const bilibili: SourceAdapter = {
 		let json: BiResolveResponse | null;
 		try {
 			const path = `/api/bilibili/resolve?bvid=${encodeURIComponent(track.songid)}`;
-			const res = await apiFetch(path, { signal});
+			const res = await apiFetch(path, { signal, noCache: 'signed audio url, expires' });
 			json = (await res.json()) as BiResolveResponse | null;
 		} catch (err) {
 			if (!signal.aborted) bilibiliHealth.recordFail();
