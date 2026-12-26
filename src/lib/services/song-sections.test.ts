@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseSectionMarker, songSections, sectionToHear, knownSong } from './song-sections';
-import { parseLRC } from './lrc';
+import { parseLRC, reorderPairs } from './lrc';
 
 const ids = (s: { id: string }[]) => s.map((x) => x.id);
 
@@ -50,5 +50,22 @@ describe('GLOSSARY-GATE: songSections labels only what is known', () => {
 		expect(sectionToHear(s, 'chorus', 60)?.time).toBe(120);
 		expect(sectionToHear(s, 'chorus', 130)?.time).toBe(10);
 		expect(sectionToHear(s, 'bridge', 0)).toBeNull();
+	});
+});
+
+describe('GLOSSARY-GATE: example lyrics as the sources really send them (production, 2026-12-26)', () => {
+	const at = (artist: string, title: string, lrc: string, dur: number) =>
+		songSections(reorderPairs(parseLRC(lrc)), dur, { artist, title });
+	it('a line and its Chinese translation at one timestamp: the solo after chorus 2, not the riff after chorus 1', () => {
+		const s = at('Nirvana', 'Smells Like Teen Spirit', '[01:28.00]My libido\n[01:28.00]我的性慾\n[01:32.00]Hey, yay\n[01:32.00]嘿\n[01:48.00]I am worse at what I do best\n[01:48.00]我最擅長的卻做得更差\n[02:46.00]Hey, yay\n[02:46.00]嘿\n[03:34.00]And I forget just why I taste\n[03:34.00]我忘了為何要嘗', 301);
+		const solo = s.filter((x) => x.id === 'solo');
+		expect(solo).toHaveLength(1);
+		expect(solo[0].time).toBeGreaterThan(166);
+		expect(solo[0].time).toBeLessThan(172);
+		expect(solo[0].index).toBe(8);
+	});
+	it('"Hello hello" split in short lines is still the pre-chorus', () => {
+		const s = at('Nirvana', 'Smells Like Teen Spirit', '[00:25.00]Load up on guns\n[00:42.00]Hello hello\n[00:44.00]Hello how low\n[00:58.00]With the lights out', 300);
+		expect(s.filter((x) => x.from === 'known').map((x) => x.id)).toEqual(['verse', 'prechorus', 'chorus']);
 	});
 });

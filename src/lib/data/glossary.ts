@@ -23,6 +23,8 @@ export interface SongPart {
 	at: 'line' | 'after';
 	/** Opening words, any one matches. Chinese needs both scripts (a source may ship either). */
 	words: readonly string[];
+	/** `after` only: seconds without singing that must follow, when a shorter break is another part. */
+	minGap?: number;
 }
 
 export interface KnownSong {
@@ -49,13 +51,18 @@ export const KNOWN_SONGS = {
 		artist: 'Nirvana', title: 'Smells Like Teen Spirit',
 		parts: [
 			{ id: 'verse', at: 'line', words: ['load up on guns', 'im worse at what i do best', 'and i forget just why'] },
-			{ id: 'prechorus', at: 'line', words: ['hello hello hello'] },
-			{ id: 'chorus', at: 'line', words: ['with the lights out'] }
+			{ id: 'prechorus', at: 'line', words: ['hello hello'] },
+			{ id: 'chorus', at: 'line', words: ['with the lights out'] },
+			// The same shout ends chorus 1 too, but only an 11-18 s riff follows it there.
+			{ id: 'solo', at: 'after', words: ['my libido', 'yeah', 'yay', 'yey'], minGap: 25 }
 		]
 	},
 	everyBreath: {
 		artist: 'The Police', title: 'Every Breath You Take',
-		parts: [{ id: 'bridge', at: 'line', words: ['since youve gone'] }]
+		parts: [
+			{ id: 'bridge', at: 'line', words: ['since youve gone'] },
+			{ id: 'refrain', at: 'line', words: ['ill be watching you'] }
+		]
 	},
 	hotelCalifornia: {
 		artist: 'Eagles', title: 'Hotel California',
@@ -72,10 +79,6 @@ export const KNOWN_SONGS = {
 	outOfMyHead: {
 		artist: 'Kylie Minogue', title: "Can't Get You Out of My Head",
 		parts: [{ id: 'hook', at: 'line', words: ['la la la'] }]
-	},
-	blowin: {
-		artist: 'Bob Dylan', title: "Blowin' in the Wind", titles: ['Blowing in the Wind'],
-		parts: [{ id: 'refrain', at: 'line', words: ['the answer my friend'] }]
 	},
 	stayinAlive: { artist: 'Bee Gees', title: "Stayin' Alive", titles: ['Staying Alive'], parts: [] },
 	rockYou: { artist: 'Queen', title: 'We Will Rock You', parts: [] }
@@ -100,16 +103,16 @@ export interface GlossaryTerm {
 }
 
 export const GLOSSARY: readonly GlossaryTerm[] = [
-	{ id: 'intro', kind: 'part', aliases: ['intro', 'introduction', '前奏', 'イントロ', '인트로', '전주'], example: { song: 'hotelCalifornia', from: 'start' } },
+	{ id: 'intro', kind: 'part', aliases: ['intro', 'introduction', '前奏', 'イントロ', '인트로', '전주'], example: { song: 'boundless', from: 'start' } },
 	{ id: 'verse', kind: 'part', aliases: ['verse', 'verses', '主歌', 'aメロ', '벌스', 'estrofa', 'couplet', 'strophe', 'strofa', 'куплет'], example: { song: 'boundless', from: 'part' } },
 	{ id: 'prechorus', kind: 'part', aliases: ['pre-chorus', 'prechorus', 'pre chorus', '導歌', '导歌', 'bメロ', '프리코러스', 'pré-refrain', 'pre-estribillo'], example: { song: 'teenSpirit', from: 'part' } },
 	{ id: 'chorus', kind: 'part', aliases: ['chorus', 'choruses', '副歌', 'サビ', '후렴', '코러스', 'estribillo', 'refrão', 'ritornello', 'припев', 'nakarat'], example: { song: 'boundless', from: 'part' } },
 	{ id: 'bridge', kind: 'part', aliases: ['bridge', '橋段', '桥段', '브릿지', 'puente', 'бридж'], everyday: true, example: { song: 'everyBreath', from: 'part' } },
 	{ id: 'interlude', kind: 'part', aliases: ['interlude', '間奏', '间奏', '간주', 'interludio', 'interlúdio'], markers: ['instrumental', 'instrumental break'], example: { song: 'boundless', from: 'part' } },
-	{ id: 'solo', kind: 'part', aliases: ['guitar solo', 'piano solo', 'sax solo', 'drum solo', '獨奏', '独奏'], markers: ['solo'], everyday: true, example: { song: 'hotelCalifornia', from: 'part' } },
+	{ id: 'solo', kind: 'part', aliases: ['guitar solo', 'piano solo', 'sax solo', 'drum solo', '獨奏', '独奏'], markers: ['solo'], everyday: true, example: { song: 'teenSpirit', from: 'part' } },
 	{ id: 'outro', kind: 'part', aliases: ['outro', 'coda', '尾奏', 'アウトロ', '아웃트로'], everyday: true, example: { song: 'heyJude', from: 'part' } },
 	{ id: 'hook', kind: 'part', aliases: ['hook', 'hooks', '記憶點', '记忆点', '훅'], everyday: true, example: { song: 'outOfMyHead', from: 'part' } },
-	{ id: 'refrain', kind: 'part', aliases: ['refrain', '疊句', '叠句'], example: { song: 'blowin', from: 'part' } },
+	{ id: 'refrain', kind: 'part', aliases: ['refrain', '疊句', '叠句'], example: { song: 'everyBreath', from: 'part' } },
 	{ id: 'bpm', kind: 'sound', aliases: ['bpm', 'beats per minute', '拍速'], example: { song: 'stayinAlive', from: 'start' } },
 	{ id: 'onset', kind: 'sound', aliases: ['onset', 'onsets', '起音'], everyday: true, example: { song: 'rockYou', from: 'start' } }
 ];

@@ -36,8 +36,10 @@ function seekTo(s: SongSection): boolean {
  *  listener moved on, say nothing. */
 export type ListenResult = 'here' | 'example' | 'start' | 'miss' | 'gone';
 
-/** How long the example's lyrics may take after it is seated before the part is given up on. */
+/** Once the example has sound: how long its lyrics may take before the part is given up on. */
 export const PART_WAIT_MS = 15_000;
+/** Until it has sound: the player may walk several sources first. */
+export const SOUND_WAIT_MS = 60_000;
 let run = 0;
 
 export async function hearWord(id: TermId, opts: { exampleOnly?: boolean } = {}): Promise<ListenResult> {
@@ -57,17 +59,27 @@ export async function hearWord(id: TermId, opts: { exampleOnly?: boolean } = {})
 	} else if (fromStart) player.seekFraction(0);
 	if (fromStart) return 'example';
 
+	// The player may swap in another copy of the same song when a source fails: still our example.
 	const uid = player.current?.uid;
+	const ours = () => player.current?.uid === uid || isExample();
+	let copy = uid;
 	let target = -1;
 	let lastSeek = 0;
-	for (let waited = 0; waited <= PART_WAIT_MS; waited += 250) {
-		if (mine !== run || player.current?.uid !== uid) return 'gone';
+	let sound = 0;
+	for (let waited = 0; waited <= SOUND_WAIT_MS && sound <= PART_WAIT_MS; waited += 250) {
+		if (mine !== run || !ours()) return 'gone';
+		if (player.current?.uid !== copy) {
+			copy = player.current?.uid; // a new copy starts at 0 with its own lyrics
+			target = -1;
+			sound = 0;
+		}
+		if (player.duration > 0) sound += 250;
 		// Landed is what the clock says, not that a seek was asked for: a stream with nothing buffered
 		// yet can drop the first seek back to 0, so ask again (at most every 2 s) until it holds.
 		if (target >= 0 && player.currentTime >= target - 1) return 'example';
 		const s = player.duration > 0 ? sectionToHear(currentSections(song), id, 0) : null;
 		if (s && (target < 0 || waited - lastSeek >= 2000) && seekTo(s)) {
-			target = s.time + getEffectiveLyricOffset(uid);
+			target = s.time + getEffectiveLyricOffset(copy);
 			lastSeek = waited;
 		}
 		await new Promise((r) => setTimeout(r, 250));

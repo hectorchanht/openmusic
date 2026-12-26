@@ -104,7 +104,7 @@ export function songSections(
 					const next = sung.slice(k + 1).find((x) => x.l.time > l.time);
 					const end = sungEndAt(sungLines, k, durationSec);
 					// Only where the music really carries on alone; a chorus line may repeat elsewhere.
-					if ((next?.l.time ?? durationSec) - end >= 4 || p.id === 'outro')
+					if ((next?.l.time ?? durationSec) - end >= (p.minGap ?? 4) || p.id === 'outro')
 						out.push({ id: p.id, time: end, index: next?.index ?? lines.length, from: 'known' });
 				}
 			}
