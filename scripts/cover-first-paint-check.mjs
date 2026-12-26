@@ -8,10 +8,8 @@
 // minute (its idle warm-up runs), then the library opens for the first time. Leave two quiet minutes
 // between runs: iTunes refuses an address that asks too often, and that shows up as unhealed covers.
 // Needs Google Chrome (or CHROME=<path>). About 80 seconds. Prints JSON; exit 0 = PASS, 1 = FAIL.
-import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { launchChrome, sleep } from './headless-chrome.mjs';
 
 const origin = process.argv[2];
 const resumes = Number(process.argv[3] ?? 4);
@@ -20,19 +18,7 @@ const idle = process.argv[5] === 'idle';
 const IDLE_SONGS = 16;
 const ARTISTS = ['陳奕迅', '周杰倫', '王菲', 'Taylor Swift', 'Coldplay', 'Adele', '五月天', '宇多田ヒカル', 'Radiohead', '林家謙'];
 const PER_ARTIST = 4;
-const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const prof = mkdtempSync(join(tmpdir(), 'cover-first-'));
-const port = 9300 + Math.floor(Math.random() * 500);
-const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, '--no-first-run', '--mute-audio', '--lang=en', '--window-size=390,844', 'about:blank'], { stdio: 'ignore' });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let ws, id = 0;
-const waits = new Map();
-const send = (method, params = {}) => new Promise((r) => { const i = ++id; waits.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-const ev = async (expression) => {
-	const r = (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result;
-	if (r?.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'page error');
-	return r?.result?.value;
-};
+const { send, ev, connectFirstPage, finish } = launchChrome('cover-first', { flags: ['--mute-audio', '--lang=en'] });
 const kind = (u) => (u.includes('type=pic') ? 'netease' : new URL(u).hostname);
 
 /** Runs in the page before the app: seed storage, then log every cover that is really on screen, frame by frame. */
@@ -90,14 +76,7 @@ try {
 	}
 	out.songs = songs.length;
 
-	for (let i = 0; !ws; i++) {
-		try {
-			const page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page');
-			ws = new WebSocket(page.webSocketDebuggerUrl);
-			await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
-		} catch (e) { ws = undefined; if (i > 50) throw e; await sleep(200); }
-	}
-	ws.onmessage = (m) => { const msg = JSON.parse(m.data); if (msg.id) { waits.get(msg.id)?.(msg); waits.delete(msg.id); } };
+	await connectFirstPage();
 	await send('Page.enable');
 	await send('Runtime.enable');
 
@@ -152,10 +131,5 @@ try {
 	out.error = String(e);
 	out.verdict = 'FAIL';
 } finally {
-	console.log(JSON.stringify(out, null, 1));
-	try { ws?.close(); } catch {}
-	proc.kill();
-	await sleep(500);
-	rmSync(prof, { recursive: true, force: true, maxRetries: 5 });
-	process.exitCode = out.verdict === 'PASS' ? 0 : 1;
+	await finish(out);
 }

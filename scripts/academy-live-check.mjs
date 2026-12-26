@@ -5,24 +5,12 @@
 // word is in the Academy list. Nothing is written to any server account.
 // Usage: node scripts/academy-live-check.mjs <origin> [screenshot dir]. Needs local Google Chrome.
 // Exit 0 = PASS, 1 = FAIL.
-import { spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { launchChrome, sleep } from './headless-chrome.mjs';
 
 const [origin, shots] = process.argv.slice(2);
-const port = 9300 + Math.floor(Math.random() * 500);
-const prof = mkdtempSync(join(tmpdir(), 'academy-'));
-const proc = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, '--no-first-run', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--window-size=390,844', 'about:blank'], { stdio: 'ignore' });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let ws, id = 0;
-const waits = new Map();
-const send = (method, params = {}) => new Promise((r) => { const i = ++id; waits.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-const ev = async (expr) => {
-	const r = (await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })).result;
-	if (r?.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'eval failed');
-	return r?.result?.value;
-};
+const { send, ev, connectFirstPage, finish } = launchChrome('academy', { flags: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
 async function until(expr, what, ms = 20000) {
 	for (let t = 0; t < ms; t += 250) { const v = await ev(expr); if (v) return v; await sleep(250); }
 	throw new Error('timeout: ' + what);
@@ -32,15 +20,7 @@ const CLOCK = `(() => { const a = (window.__media || []).filter(m => !m.paused &
 
 const out = { origin };
 try {
-	for (let i = 0; i < 50 && !ws; i++) {
-		try {
-			const page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page');
-			const s = new WebSocket(page.webSocketDebuggerUrl);
-			await new Promise((r, j) => { s.onopen = r; s.onerror = j; });
-			s.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && waits.has(d.id)) { waits.get(d.id)(d); waits.delete(d.id); } };
-			ws = s;
-		} catch { await sleep(200); }
-	}
+	await connectFirstPage();
 	await send('Page.enable');
 	await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 	await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__media = []; const p = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { if (!window.__media.includes(this)) window.__media.push(this); return p.call(this) }; if (!localStorage.getItem('openmusic:settings:v1')) localStorage.setItem('openmusic:settings:v1', JSON.stringify({ appLang: 'zh-Hant' }));` });
@@ -103,10 +83,5 @@ try {
 	out.verdict = 'FAIL';
 	await shot('error').catch(() => {});
 } finally {
-	console.log(JSON.stringify(out, null, 1));
-	try { ws?.close(); } catch {}
-	proc.kill();
-	process.exitCode = out.verdict === 'PASS' ? 0 : 1;
-	await sleep(300);
-	rmSync(prof, { recursive: true, force: true });
+	await finish(out);
 }
