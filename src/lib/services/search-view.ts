@@ -9,6 +9,8 @@
 // empty state at EMPTY_DEADLINE_MS even while slow sources are still out ("empty-pending": the
 // empty message plus a "still checking" line with a spinner). A late hit still replaces it.
 
+import { foldScript } from '$lib/services/zh-convert';
+
 /** How long a zero-result search may show the skeleton before it says "no results (yet)". */
 export const EMPTY_DEADLINE_MS = 5000;
 
@@ -34,7 +36,8 @@ export function searchView(s: SearchViewInput): SearchView {
 	return s.loading ? 'empty-pending' : 'empty';
 }
 
-const norm = (v: string) => v.toLowerCase().normalize('NFKC').replace(/[\s\p{P}\p{S}]+/gu, '');
+// conv-668: script-folded, so the note never appears just because the rows are in the other script.
+const norm = (v: string) => foldScript(v).toLowerCase().normalize('NFKC').replace(/[\s\p{P}\p{S}]+/gu, '');
 
 /**
  * Did any result actually contain the query? A nonsense query ("xqzzv") comes back as fuzzy

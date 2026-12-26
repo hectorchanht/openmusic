@@ -10,6 +10,7 @@
 	// English literals, like the other sponsored surfaces (SupporterSheet's
 	// verify section, the SponsoredStrip) — this page is not part of the
 	// translated UI chrome.
+	import { names } from '$lib/stores/names.svelte';
 	import { onMount } from 'svelte';
 	import { Heart } from '@lucide/svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
@@ -69,7 +70,7 @@
 			{#each entries as e (e.name + e.month + (e.message ?? ''))}
 				<li class="entry">
 					<div class="who">
-						<span class="name">{e.name}</span>
+						<span class="name">{names.zhLock(e.name)}</span>
 						{#if e.month}<span class="month">{e.month}</span>{/if}
 					</div>
 					{#if e.message}<p class="msg">“{e.message}”</p>{/if}

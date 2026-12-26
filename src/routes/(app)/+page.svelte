@@ -1555,8 +1555,8 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 					<span class="al-cover" style:background-image={fallbackCover(s.name)}>
 						{#if s.cover}<img class="al-cover-img" src={s.cover} loading="lazy" decoding="async" alt="" onerror={hideOnError} />{/if}
 					</span>
-					<span class="al-name" use:marquee><span class="marquee-inner">{s.name}</span></span>
-					{#if s.narrator}<span class="al-sub" use:marquee><span class="marquee-inner">{s.narrator}</span></span>{/if}
+					<span class="al-name" use:marquee><span class="marquee-inner">{names.dnTitle(s.name)}</span></span>
+					{#if s.narrator}<span class="al-sub" use:marquee><span class="marquee-inner">{names.dnArtist(s.narrator)}</span></span>{/if}
 				</button>
 			{/each}
 		</div>

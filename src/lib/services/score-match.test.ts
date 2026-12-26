@@ -488,8 +488,14 @@ describe('fuzzyArtistMatchesQuery — typo-tolerant artist equality (quick-26102
 	});
 
 	it('does NOT fuzzy-match Han names (one different character can be a different artist)', () => {
-		expect(fuzzyArtistMatchesQuery('姜涛', ['姜濤'])).toBe(false);
+		expect(fuzzyArtistMatchesQuery('姜文', ['姜濤'])).toBe(false);
 		expect(fuzzyArtistMatchesQuery('姜濤', ['姜濤'])).toBe(true);
+	});
+
+	it('the two Chinese scripts of one name are the same query (conv-668)', async () => {
+		await warmScript('zh-Hans');
+		expect(fuzzyArtistMatchesQuery('姜涛', ['姜濤'])).toBe(true);
+		expect(fuzzyArtistMatchesQuery('姜濤', ['姜涛'])).toBe(true);
 	});
 
 	it('ignores a trailing feat. credit on the candidate artist', () => {

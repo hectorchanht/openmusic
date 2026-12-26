@@ -40,7 +40,8 @@
 		disabled = false,
 		iconOnly = false
 	}: {
-		options: { v: V; label: string; icon?: Component<{ size?: number }>; preview?: Snippet; locked?: boolean; lockLabel?: string }[];
+		/** `lang`: the option is a language named in itself (简体中文), so it is never script-converted. */
+		options: { v: V; label: string; lang?: string; icon?: Component<{ size?: number }>; preview?: Snippet; locked?: boolean; lockLabel?: string }[];
 		value: V;
 		onpick: (v: V) => void;
 		/** Group accessible name — the setting's own label. */
@@ -84,6 +85,7 @@
 				class:icon-only={iconOnly}
 				aria-pressed={value === o.v}
 				aria-label={o.label}
+				lang={o.lang}
 				{disabled}
 				onclick={() => onpick(o.v)}
 				use:tapBounce

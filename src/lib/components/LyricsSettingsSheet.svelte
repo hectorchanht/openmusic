@@ -97,6 +97,7 @@
 	const langOptions = $derived(
 		langs.map((l) => ({
 			v: l.v,
+			lang: l.v === 'off' || l.v === 'auto' ? undefined : l.v,
 			label: l.v === 'off' ? t('settings.optOff') : l.v === 'auto' ? t('settings.bioAuto') : l.label
 		}))
 	);
@@ -339,7 +340,7 @@
 					<p class="sublabel">{t('settings.skipLanguages')}</p>
 					<div class="chips">
 						{#each sources as s (s.v)}
-							<button class="chip skipchip" class:on={settings.lyricsSkip.includes(s.v)} onclick={() => toggleLyricsSkip(s.v)} use:tapBounce>{s.label}</button>
+							<button class="chip skipchip" lang={s.v} class:on={settings.lyricsSkip.includes(s.v)} onclick={() => toggleLyricsSkip(s.v)} use:tapBounce>{s.label}</button>
 						{/each}
 					</div>
 					<p class="hint">{t('settings.skipLanguagesNote')}</p>

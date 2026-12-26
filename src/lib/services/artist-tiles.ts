@@ -15,7 +15,6 @@
 import { detectLang } from '$lib/i18n/detect';
 import { fuzzyArtistMatchesQuery } from '$lib/services/score-match';
 import { tokenizeQuery } from '$lib/services/score-context';
-import { foldScript } from '$lib/services/zh-convert';
 import type { FameIndex } from '$lib/services/fame';
 import type { Track } from '$lib/sources/types';
 
@@ -168,10 +167,10 @@ export function deriveArtistTiles(rows: Track[], query: string, fame?: FameIndex
 	const tokens = tokenizeQuery(query);
 	let titleSources = 0;
 	if (fame && tokens.length) {
-		const want = tokenizeQuery(foldScript(query));
+		const want = tokenizeQuery(query);
 		for (const s of fame.songs()) {
 			if (s.sources <= titleSources) continue;
-			const have = new Set(tokenizeQuery(foldScript(s.title)));
+			const have = new Set(tokenizeQuery(s.title));
 			if (want.every((tk) => have.has(tk))) titleSources = s.sources;
 		}
 	}

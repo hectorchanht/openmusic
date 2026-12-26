@@ -14,6 +14,7 @@
 // fixed constant (never user-supplied). T-17-13: cache ONLY a successful reshape with a bounded
 // TTL — a hard miss returns the empty shape WITHOUT a long TTL (a transient upstream failure
 // pinned 24h is worse UX). T-17-10: every upstream field is optional + null-safe.
+import { ensureFoldReady } from '$lib/services/zh-convert';
 import type { RequestHandler } from './$types';
 import { fetchWithRetry, corsHeaders, jsonResponse, corsPreflight } from '$lib/proxy/http';
 import { edgeCache } from '$lib/proxy/edge-cache';
@@ -100,6 +101,7 @@ export const GET: RequestHandler = async ({ url, request }) => {
 		// instead of id 892 (18,367,520), which is exactly what the artist page was rendering.
 		const searchUrl = `${DEEZER_ARTIST_SEARCH}?q=${encodeURIComponent(name)}&limit=${DEEZER_ARTIST_SEARCH_LIMIT}`;
 		const searchRes = await fetchWithRetry(searchUrl, { signal: AbortSignal.timeout(8000) }, 2);
+		await ensureFoldReady(); // conv-668: the compare below folds script, never cold
 		const id = pickBestArtistId(((await searchRes.json()) as DzSearchResp)?.data ?? [], name, aliases);
 		// Miss → empty shape, do NOT long-cache (T-17-13: negative TTL is worse UX).
 		if (id === null) return jsonResult(EMPTY, origin);

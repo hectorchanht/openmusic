@@ -2,6 +2,7 @@
 // (search, library reads); the shaping decisions live here so they are node-testable.
 import type { Track } from '$lib/sources/types';
 import type { VoiceIntentKind } from '$lib/services/voice-intent';
+import { foldScript } from '$lib/services/zh-convert';
 
 export type ControlAction = 'pause' | 'resume' | 'next' | 'previous';
 export type ListSource = 'artist' | 'genre' | 'liked' | 'history';
@@ -18,7 +19,7 @@ export const LIST_CAP = 40;
 export const ALTERNATES = 3;
 
 function norm(s: string): string {
-	return s.toLowerCase().replace(/[\s·・.,，、()（）'"-]+/g, '');
+	return foldScript(s).toLowerCase().replace(/[\s·・.,，、()（）'"-]+/g, '');
 }
 
 /**

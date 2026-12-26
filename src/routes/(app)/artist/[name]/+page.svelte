@@ -8,7 +8,7 @@
 	import { goto } from '$app/navigation';
 	import { ChevronDown, ChevronRight, Heart, Play, Share2, Library } from '@lucide/svelte';
 	import { searchAll } from '$lib/services/catalog';
-	import { dedupeBest, rankByArtistExactness } from '$lib/services/dedupe';
+	import { dedupeBest, normField, rankByArtistExactness } from '$lib/services/dedupe';
 	import { settings } from '$lib/stores/settings.svelte';
 	import { entityCardUrl, decodePathSegment } from '$lib/services/share';
 	import { artistLookupCandidates, resolveArtistLookupKey } from '$lib/services/artist-lookup-key';
@@ -224,7 +224,7 @@
 	// favourite is Chinese, lock on or off), so the zhLock detour is redundant and gone.
 	const favArtist = $derived(library.isFavArtist(name));
 	// quick-261213-offnav: your liked/downloaded songs by this artist, offline-ready.
-	const localSongs = $derived(searchLocalLibrary(library.liked, library.downloads, name, 50).filter((t) => (t.artist ?? '').toLowerCase().includes(name.toLowerCase())));
+	const localSongs = $derived(searchLocalLibrary(library.liked, library.downloads, name, 50).filter((t) => normField(t.artist ?? '').includes(normField(name))));
 
 	// WR-06 / D-15: feedback goes through the GLOBAL toast store (rendered once by ToastHost) —
 	// the local toastMsg/toastTimer copy this page shipped was re-consolidated away.

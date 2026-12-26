@@ -24,7 +24,7 @@
 	import { goto } from '$app/navigation';
 	import { resolveStub } from '$lib/services/discovery';
 	import { nameStub } from '$lib/services/similar';
-	import { sameSongKey, sameSongStrings } from '$lib/services/dedupe';
+	import { normField, sameSongKey, sameSongStrings } from '$lib/services/dedupe';
 	import { shuffle } from '$lib/services/shuffle';
 	import { downloadAlbum as downloadAlbumTracks } from '$lib/services/download-album';
 	import { downloadLabel } from '$lib/services/download-label';
@@ -87,7 +87,7 @@
 	const albumKey = $derived(`${name}|${albumArtist}|${albumDzId}|${albumMbid}`);
 
 	// quick-261213-offnav: your liked/downloaded songs from this album, offline-ready.
-	const localSongs = $derived(searchLocalLibrary(library.liked, library.downloads, name, 50).filter((t) => (t.album ?? '').toLowerCase() === name.toLowerCase()));
+	const localSongs = $derived(searchLocalLibrary(library.liked, library.downloads, name, 50).filter((t) => normField(t.album ?? '') === normField(name)));
 	let tracks = $state<AlbumStub[]>([]);
 	let loading = $state(true);
 	let loadedFor = '';
@@ -713,7 +713,7 @@
 			{#if merged.releaseDate}<span class="dzrow"><b>{t('deezer.released')}</b> {merged.releaseDate}</span>{/if}
 			{#if merged.genres.length}<span class="dzrow"><b>{t('deezer.genres')}</b> {merged.genres.join(', ')}</span>{/if}
 			{#if merged.duration != null}<span class="dzrow"><b>{t('deezer.duration')}</b> {fmtDuration(merged.duration)}</span>{/if}
-			{#if merged.label}<span class="dzrow label"><b>{t('deezer.label')}</b> <span class="lbl" use:marquee><span class="marquee-inner">{merged.label}</span></span></span>{/if}
+			{#if merged.label}<span class="dzrow label"><b>{t('deezer.label')}</b> <span class="lbl" use:marquee><span class="marquee-inner">{names.zhLock(merged.label)}</span></span></span>{/if}
 		</div>
 	{/if}
 </div>

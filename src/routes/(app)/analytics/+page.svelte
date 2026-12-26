@@ -7,6 +7,7 @@
 	// total), D1/D7 retention, top songs, the search-miss list, play failures by
 	// source, lyrics-missing demand. No pseudo_id is ever returned by the API.
 	// English literals by design (internal tool, like the About credits).
+	import { names } from '$lib/stores/names.svelte';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import PageHeader from '$lib/components/PageHeader.svelte';
@@ -117,7 +118,7 @@
 			<thead><tr><th>Song</th><th>Listeners</th><th>Plays</th></tr></thead>
 			<tbody>
 				{#each report.topSongs as s (s.song_id)}
-					<tr><td>{s.title || s.song_id}<small>{s.artist}</small></td><td>{s.listeners}</td><td>{s.plays}</td></tr>
+					<tr><td>{names.zhLock(s.title) || s.song_id}<small>{names.zhLock(s.artist)}</small></td><td>{s.listeners}</td><td>{s.plays}</td></tr>
 				{:else}<tr><td colspan="3" class="muted">None yet.</td></tr>{/each}
 			</tbody>
 		</table>
@@ -129,7 +130,7 @@
 			<thead><tr><th>Query</th><th>Users</th><th>Misses</th><th>Last</th></tr></thead>
 			<tbody>
 				{#each report.searchMisses as m (m.query)}
-					<tr><td>{m.query}</td><td>{m.users}</td><td>{m.misses}</td><td>{m.last_day}</td></tr>
+					<tr><td>{names.zhLock(m.query)}</td><td>{m.users}</td><td>{m.misses}</td><td>{m.last_day}</td></tr>
 				{:else}<tr><td colspan="4" class="muted">None yet.</td></tr>{/each}
 			</tbody>
 		</table>
@@ -153,7 +154,7 @@
 			<thead><tr><th>Song</th><th>Plays</th></tr></thead>
 			<tbody>
 				{#each report.lyricsMissing as l (l.song_id)}
-					<tr><td>{l.title || l.song_id}<small>{l.artist}</small></td><td>{l.plays}</td></tr>
+					<tr><td>{names.zhLock(l.title) || l.song_id}<small>{names.zhLock(l.artist)}</small></td><td>{l.plays}</td></tr>
 				{:else}<tr><td colspan="2" class="muted">None yet.</td></tr>{/each}
 			</tbody>
 		</table>

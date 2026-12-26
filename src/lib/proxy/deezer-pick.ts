@@ -15,6 +15,7 @@
 // d41d8cd98f00b204e9800998ecf8427e — the MD5 of the empty string).
 //
 // The fix is to ask for several hits and choose, rather than trusting position 0.
+import { foldScript } from '$lib/services/zh-convert';
 
 /** The subset of a Deezer artist search hit this picker reads. All fields optional/null-safe. */
 export interface DeezerArtistHit {
@@ -26,9 +27,9 @@ export interface DeezerArtistHit {
 /** How many hits to request so the picker has something to choose between. */
 export const DEEZER_ARTIST_SEARCH_LIMIT = 10;
 
-/** Normalize for name comparison: casefold, strip accents/punctuation/whitespace. */
+/** Normalize for name comparison: script fold (conv-668; routes warm it), casefold, strip accents/punctuation/whitespace. */
 function norm(s: string): string {
-	return s
+	return foldScript(s)
 		.normalize('NFKD')
 		.replace(/[̀-ͯ]/g, '')
 		.toLowerCase()

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { names } from '$lib/stores/names.svelte';
 	import { PenLine, Send, X } from '@lucide/svelte';
 	import { settings } from '$lib/stores/settings.svelte';
 	import LoadingState from '$lib/components/LoadingState.svelte';
@@ -213,13 +214,13 @@
 				<!-- Plain interpolation ONLY for name/text — never raw HTML (T-nsz-01). -->
 				<li class="cm">
 					<div class="head">
-						<span class="name">{c.name}</span>
+						<span class="name">{names.zhLock(c.name)}</span>
 						<span class="muted">{relativeTime(c.t, Date.now(), settings.appLang)}</span>
 						<button class="report" class:armed={armed === c.id} onclick={() => report(c.id)} use:tapBounce
 							>{t(armed === c.id ? 'comments.reportConfirm' : 'comments.report')}</button
 						>
 					</div>
-					<p class="text">{c.text}</p>
+					<p class="text">{names.zhLock(c.text)}</p>
 				</li>
 			{/each}
 		</ul>

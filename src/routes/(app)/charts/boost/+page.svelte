@@ -9,6 +9,7 @@
 	// SEED HONESTY (DECISION 03:54): boosted songs rank first with a BOOSTS number; below a labelled
 	// divider come the play-data seed rows with a PLAYS number. The two never share one number.
 	// COMMERCIAL BOUNDARY (§4): no ads, no sponsored rows in v1; nothing on this page weights rank.
+	import { names } from '$lib/stores/names.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { goto } from '$app/navigation';
@@ -194,7 +195,7 @@
 		<SongRow
 			track={stub(r)}
 			actions={[]}
-			subtitle={`${metricOf(r)} · ${r.artist}`}
+			subtitle={`${metricOf(r)} · ${names.dnArtist(r.artist)}`}
 			resolve={() => resolveStub(r.artist, r.title).catch(() => null)}
 			onplay={() => play(r)}
 			onrequestmenu={() => openMenu(r)}

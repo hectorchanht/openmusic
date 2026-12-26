@@ -3,9 +3,11 @@
 // over the on-device library lists: synchronous, no fetch, works offline. Downloaded
 // copy wins dedupe (it is the one that actually plays offline).
 import type { Track } from '$lib/sources/types';
+import { foldScript } from '$lib/services/zh-convert';
 
+// conv-668: script-folded, so a song saved as 搁浅 is found by typing 擱淺 and the reverse.
 const norm = (s: string): string =>
-	s
+	foldScript(s)
 		.toLowerCase()
 		.normalize('NFKD')
 		.replace(/[\u0300-\u036f]/g, '')

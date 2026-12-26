@@ -11,6 +11,7 @@
 	// referents onto them (alignMeanings). Genius never supplies the lyric text. Attribution +
 	// link-back sit at the top whenever annotations show (Genius terms).
 	import { player } from '$lib/stores/player.svelte';
+	import { names } from '$lib/stores/names.svelte';
 	import { t } from '$lib/i18n';
 	import GlossaryText from '$lib/components/GlossaryText.svelte';
 	import GlossaryChip from '$lib/components/GlossaryChip.svelte';
@@ -68,7 +69,7 @@
 				{#if a.verified}
 					<span class="verified"><BadgeCheck size={14} aria-hidden="true" />{t('meanings.verified')}</span>
 				{/if}
-				<p><GlossaryText text={a.body} /></p>
+				<p><GlossaryText text={names.zhLock(a.body)} /></p>
 			</div>
 		{/each}
 		{#if r.url}

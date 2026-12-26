@@ -10,6 +10,7 @@
 //   - Every surface showing annotations credits Genius and links back to the song page.
 //   - Annotations are never part of any paid unlock.
 //   - No token configured / no match → the always-safe fallback: a deep link to Genius search.
+import { foldScript } from '$lib/services/zh-convert';
 
 export const GENIUS_WEB = 'https://genius.com';
 
@@ -63,7 +64,8 @@ export function geniusSearchUrl(artist: string, title: string): string {
  * Keeps CJK and other letters (\p{L}\p{N}) so non-Latin lyrics still compare.
  */
 export function normText(s: string): string {
-	return s
+	// conv-668: script-folded. The lyric lines arrive in the user's display script, Genius in its own.
+	return foldScript(s)
 		.normalize('NFKD')
 		.replace(/[̀-ͯ]/g, '')
 		.toLowerCase()

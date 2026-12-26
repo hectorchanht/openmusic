@@ -609,7 +609,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 			{@const plList = playlistLists.get(pl.id) ?? []}
 			<section class="pl">
 				<div class="pl-head">
-					<h2>{pl.name} <span class="count">{plList.length}</span></h2>
+					<h2>{names.zhLock(pl.name)} <span class="count">{plList.length}</span></h2>
 					{#if editMode}
 						<button class="del" aria-label={t('library.deletePlaylist')} onclick={() => (deletePlaylistId = pl.id)} use:tapBounce><Trash2 size={16} /></button>
 					{:else if plList.length}
@@ -788,7 +788,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 <ConfirmModal
 	open={clearListOpen}
 	title={t('library.clearList')}
-	body={t('library.clearListConfirm', { name: detailPlaylist?.name ?? tabLabel })}
+	body={t('library.clearListConfirm', { name: detailPlaylist ? names.zhLock(detailPlaylist.name) : tabLabel })}
 	confirmLabel={t('library.clearList')}
 	confirmIcon={Trash2}
 	onconfirm={confirmClearList}

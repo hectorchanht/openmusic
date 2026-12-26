@@ -13,6 +13,7 @@
 //
 // Cache posture (Genius terms): the song MAPPING (artist+title → Genius song) is cached long
 // (MAP_TTL); annotation BODIES short-TTL only (REF_TTL). Both keyed on own-origin URLs.
+import { ensureFoldReady } from '$lib/services/zh-convert';
 import type { RequestHandler } from './$types';
 import { fetchWithRetry, corsHeaders, corsPreflight } from '$lib/proxy/http';
 import { edgeCache } from '$lib/proxy/edge-cache';
@@ -82,6 +83,7 @@ export const GET: RequestHandler = async ({ url, platform, request }) => {
 				const q = encodeURIComponent(`${artist} ${title}`.trim());
 				const res = await fetchWithRetry(`${API}/search?q=${q}`, { ...auth, signal: AbortSignal.timeout(8000) }, 1);
 				if (!res.ok) { upstream = res.status; return undefined; } // not cached — next request retries
+				await ensureFoldReady(); // conv-668: the compare below folds script, never cold
 				return { song: pickGeniusHit((await res.json()) as GeniusSearchResponse, artist, title) };
 			}
 		);

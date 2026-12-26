@@ -24,6 +24,7 @@
 // holds at most ONE pin per song; pinning a version moves their vote off any other. Ties go to the
 // NEWER version (a fresh correction of an equally-trusted lyric wins).
 
+import { foldScript } from '$lib/services/zh-convert';
 import { sha256hexN } from '$lib/auth/auth-core';
 import { HIDE_REPORTS, TOKEN_MAX, isThreadKey, isCommentId } from '$lib/proxy/comments';
 
@@ -97,9 +98,10 @@ function stampSec(m: RegExpMatchArray): number {
 	return (parseInt(m[1], 10) || 0) * 60 + (parseInt(m[2], 10) || 0) + (m[3] ? parseInt(m[3].padEnd(3, '0'), 10) / 1000 : 0);
 }
 
-/** Loose identity fold for the metadata-tag contradiction check: case, width, spacing, punctuation. */
+/** Loose identity fold for the metadata-tag contradiction check: case, width, spacing, punctuation, Chinese script
+ *  (conv-668: an [ar:周杰伦] tag does not contradict 周杰倫). Callers warm the fold first. */
 export function foldIdentity(s: string): string {
-	return (s ?? '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+	return foldScript(s ?? '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 }
 
 function contradicts(tag: string, confirmed: string): boolean {

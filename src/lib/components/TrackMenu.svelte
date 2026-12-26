@@ -1665,7 +1665,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	     downward-ish finger move on a cell, which the sheet would otherwise read as a close
 	     drag (DRAG_START is 8px, same as the reorder SLOP scale). The action's update() swaps
 	     `enabled` reactively, so no remount is needed. -->
-	<div class="menu" role="dialog" aria-modal="true" aria-label={track?.title ?? t('menu.options')} transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: close, enabled: !editing }} use:focusTrap>
+	<div class="menu" role="dialog" aria-modal="true" aria-label={track?.title ? names.dnTitle(track.title, track.artist) : t('menu.options')} transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: close, enabled: !editing }} use:focusTrap>
 		<!-- D-08/D-09/D-10: two-row marquee header (song/artist, display-only) + a compact
 		     top-right icon cluster (Like / Download / Close, left to right). Replaces the old
 		     single ellipsised `{title} · {artist}` line, and (user call 2026-10-06) the
@@ -2051,7 +2051,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	<div class="menu" role="dialog" aria-modal="true" aria-label={t('menu.addToPlaylist')} transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: () => (pickerOpen = false) }} use:focusTrap>
 		<div class="menu-head">{t('menu.addToPlaylist')}</div>
 		{#each library.playlists as pl (pl.id)}
-			<MenuActionButton icon={ListPlus} onclick={() => addToPlaylist(pl.id)}>{pl.name} <span class="count">{pl.tracks.length}</span></MenuActionButton>
+			<MenuActionButton icon={ListPlus} onclick={() => addToPlaylist(pl.id)}>{names.zhLock(pl.name)} <span class="count">{pl.tracks.length}</span></MenuActionButton>
 		{/each}
 		<button class="mi accent" aria-label={t('menu.newPlaylist')} title={t('menu.newPlaylist')} onclick={newPlaylist} use:tapBounce><Plus size={18} /></button>
 	</div>
@@ -2114,7 +2114,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 				<dt>{t('menu.detailTags')}</dt><dd>{detailTrack.tags.join(', ')}</dd>
 			{/if}
 			{#if detailTrack.keyword}
-				<dt>{t('menu.detailKeyword')}</dt><dd class="mono break">{detailTrack.keyword}</dd>
+				<dt>{t('menu.detailKeyword')}</dt><dd class="mono break">{names.zhLock(detailTrack.keyword)}</dd>
 			{/if}
 			{#if detailTrack.resolvedAt}
 				<dt>{t('menu.detailResolvedAt')}</dt><dd class="mono">{new Date(detailTrack.resolvedAt).toLocaleString()}</dd>

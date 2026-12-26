@@ -15,6 +15,7 @@
 // `api.deezer.com/search/artist` endpoint to resolve a NUMERIC artist id; that numeric id (a
 // validated integer, not raw input) is then interpolated into the fixed
 // `api.deezer.com/artist/{id}/albums` path. The host is always the literal api.deezer.com.
+import { ensureFoldReady } from '$lib/services/zh-convert';
 import type { RequestHandler } from './$types';
 import { fetchWithRetry, corsHeaders, jsonResponse, corsPreflight } from '$lib/proxy/http';
 import { edgeCache } from '$lib/proxy/edge-cache';
@@ -168,6 +169,7 @@ export const GET: RequestHandler = async ({ url, request }) => {
 		if (!searchRes.ok) return jsonResult(EMPTY, origin);
 		const searchData = (await searchRes.json()) as DzArtistSearchResponse & { error?: unknown };
 		if (searchData.error) return jsonResult(EMPTY, origin);
+		await ensureFoldReady(); // conv-668: the compare below folds script, never cold
 		const rawId = pickBestArtistId(searchData?.data ?? [], q);
 		// Validate the id as a positive integer BEFORE it enters the albums URL path (T-23-16).
 		const artistId = Math.floor(Number(rawId));

@@ -45,11 +45,9 @@ export interface SetContext {
 	lyricConsensus: string | null;
 	/**
 	 * quick-261024-cig: the query's word tokens (trimmed, lowercased, punctuation-split,
-	 * NOT script-folded) — scoreMatch's artist-intent term compares a candidate's ARTIST
-	 * against the WHOLE query token by token. Raw (unfolded) on purpose: the fuzzy
-	 * comparison must see the original script, because a Han name that differs by one
-	 * character can be a DIFFERENT artist (姜涛 ≠ 姜濤) — folding would erase exactly the
-	 * distinction the term's Han-exact rule relies on.
+	 * script-folded) — scoreMatch's artist-intent term compares a candidate's ARTIST
+	 * against the WHOLE query token by token. conv-668: folded to Simplified, so the same
+	 * query typed in either script ranks identically.
 	 */
 	queryTokens: string[];
 	/**
@@ -178,10 +176,10 @@ export function electLyricOriginal(rows: readonly Track[], consensus: string | n
 /**
  * quick-261024-cig: the query tokenization SetContext.queryTokens uses, exported so other
  * query-intent consumers (the search page's artist tiles) split the query IDENTICALLY
- * instead of growing a second tokenizer.
+ * instead of growing a second tokenizer. conv-668: script-folded here, once, for all of them.
  */
 export function tokenizeQuery(query: string): string[] {
-	return (query || '')
+	return foldScript(query || '')
 		.trim()
 		.toLowerCase()
 		.split(/[^\p{L}\p{N}]+/u)
@@ -231,10 +229,10 @@ export function computeSetContext(
 	const fame = pool ? buildFameIndex(pool) : undefined;
 	let queryTitleSources = 0;
 	if (fame && queryTokens.length) {
-		const want = tokenizeQuery(foldScript(trimmed));
+		const want = tokenizeQuery(trimmed);
 		for (const s of fame.songs()) {
 			if (s.sources <= queryTitleSources) continue;
-			const have = new Set(tokenizeQuery(foldScript(s.title)));
+			const have = new Set(tokenizeQuery(s.title));
 			if (want.every((tk) => have.has(tk))) queryTitleSources = s.sources;
 		}
 	}

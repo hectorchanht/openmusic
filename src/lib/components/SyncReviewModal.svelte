@@ -52,7 +52,7 @@
 		}
 		const pls = p.library.playlists;
 		if (pls.incoming.length + pls.outgoing.length + pls.willDelete.length > 0) {
-			const fmt = (x: { name: string; trackCount: number }): string => `${x.name} (${x.trackCount})`;
+			const fmt = (x: { name: string; trackCount: number }): string => `${names.zhLock(x.name)} (${x.trackCount})`;
 			out.push({
 				key: 'playlists',
 				title: t('sync.review.playlists'),
@@ -69,9 +69,9 @@
 				key: 'artists',
 				title: t('sync.review.artists'),
 				groups: [
-					{ label: t('sync.review.fromCloud'), kind: 'in', rows: arts.incoming },
-					{ label: t('sync.review.fromDevice'), kind: 'out', rows: arts.outgoing },
-					{ label: t('sync.review.willRemove'), kind: 'del', rows: arts.willDelete }
+					{ label: t('sync.review.fromCloud'), kind: 'in', rows: arts.incoming.map((n) => names.zhLock(n)) },
+					{ label: t('sync.review.fromDevice'), kind: 'out', rows: arts.outgoing.map((n) => names.zhLock(n)) },
+					{ label: t('sync.review.willRemove'), kind: 'del', rows: arts.willDelete.map((n) => names.zhLock(n)) }
 				]
 			});
 		}
