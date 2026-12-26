@@ -261,6 +261,16 @@ describe('COVER-FIRST-PAINT-GATE: rules', () => {
 		expect(firstPaintCover(s, NE)).toEqual({ url: GOOD, hold: false });
 	});
 
+	it('a YouTube video still never replaces the cover a song has', async () => {
+		const s = song();
+		itunes.mockResolvedValue(null);
+		chain.mockResolvedValue('https://i.ytimg.com/vi/o1sUaVJUeB0/hqdefault.jpg');
+		expect(await healBeforePaint(s, NE)).toBeNull();
+		expect(firstPaintCover(s, NE)).toEqual({ url: NE, hold: false });
+		const bare = song();
+		expect(await healBeforePaint(bare, null)).toContain('ytimg'); // nothing to lose
+	});
+
 	it('at most six songs are searched at once', async () => {
 		let open = 0, most = 0;
 		itunes.mockImplementation(async () => {

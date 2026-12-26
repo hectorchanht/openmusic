@@ -121,6 +121,9 @@ export function firstPaintCover(id: CoverIdentity, url: string | null | undefine
 let active = 0;
 const waiting: Array<{ go: () => void; s: Search }> = [];
 
+/** A YouTube video frame: fine for a song with no picture at all, worse than any cover it has. */
+const isVideoStill = (u: string) => /^https:\/\/i\d*\.ytimg\.com\//.test(u);
+
 /** How long after a miss iTunes is asked once more. */
 export const ITUNES_AGAIN_MS = 900;
 
@@ -137,7 +140,7 @@ async function search(id: CoverIdentity, own: string | null, signal: AbortSignal
 	const uid = id.uid ?? '';
 	const before = getCachedCover(id.artist, id.title);
 	const usable = (u: string | null | undefined): u is string =>
-		hasHttpsScheme(u) && !isNeteaseCover(u) && u !== own && !isCoverUrlDead(u);
+		hasHttpsScheme(u) && !isNeteaseCover(u) && !(own && isVideoStill(u)) && u !== own && !isCoverUrlDead(u);
 	// Verify before commit (the 2026-10-20 healCover lesson). No Image() = nothing to verify with.
 	const loads = async (u: string) => {
 		if (typeof Image === 'undefined' || (await probeCoverImage(u, SEARCH_MS))) return !signal.aborted;
