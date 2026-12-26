@@ -38,6 +38,7 @@ import { ensureTrackDetails } from '$lib/services/catalog';
 import { hasFreshAudioUrl } from '$lib/services/track-ready';
 import { RESOLVE_URL_TTL_S } from '$lib/proxy/resolve-cache';
 import { combinedSignal } from '$lib/services/abort-signal';
+import { peekCached, putCached } from '$lib/services/ttl-cache';
 import { AUDIO_EXTENSIONS } from '$lib/services/download-filename';
 import { currentQualityMeets } from '$lib/services/download-track';
 import { settings } from '$lib/stores/settings.svelte';
@@ -326,6 +327,23 @@ export async function probeDownload(
 		memo.set(key, { probe: result, until: Math.min(Date.now() + URL_TRUST_MS, r.urlExpiresAt ?? Infinity) });
 	}
 	return result;
+}
+
+/** How long the "Download from…" sheet remembers that a source had nothing to give. */
+export const PROBE_MISS_TTL_MS = 2 * 60_000;
+
+/**
+ * probeDownload for the picker's rows: a source that just came back empty is not asked again on every
+ * reopen (live 2026-12-26: 6 requests a time to the same dead sources). Only here. A real download
+ * walks its sources through probeDownload itself, so a remembered miss never makes it skip one.
+ */
+export async function probeForPicker(track: Track, signal: AbortSignal, want?: DefaultQuality): Promise<DownloadProbe> {
+	const key = `menu:probe-miss:${track.uid}|${want ?? settings.downloadQuality}`;
+	const missed = peekCached<DownloadProbe>(key);
+	if (missed) return missed;
+	const p = await probeDownload(track, signal, want);
+	if (!p.track?.audioUrl && !signal.aborted) putCached(key, PROBE_MISS_TTL_MS, p);
+	return p;
 }
 
 /** TEST-ONLY: drop the memo between cases (mirrors prewarm.ts's `__resetPrewarm`). */

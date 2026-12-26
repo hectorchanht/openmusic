@@ -16,15 +16,20 @@ const LRC = '[00:01.00]first line\n[00:05.00]second line\n[00:09.00]third line\n
 
 const KUWO_PIC = 'https://img.example/kuwo.jpg';
 let kuwoPic = KUWO_PIC;
+/** Every lyric answer is gone: the walk ends dry. */
+let dryLyrics = false;
 
 function answer(url: string): Response {
 	if (url.includes('/api/kuwo/search'))
-		return json({ code: 200, data: [{ rid: '11', name: 'Hello', artist: 'Adele', album: '25', pic: kuwoPic, lrc: LRC }] });
+		return json({ code: 200, data: [{ rid: '11', name: 'Hello', artist: 'Adele', album: '25', pic: kuwoPic, lrc: dryLyrics ? '' : LRC }] });
 	if (url.includes('/api/kuwo/detail'))
-		return json({ code: 200, data: { name: 'Hello', artist: 'Adele', url: 'https://cdn.example/kuwo.mp3', lyric: LRC } });
+		return json({ code: 200, data: { name: 'Hello', artist: 'Adele', url: 'https://cdn.example/kuwo.mp3', lyric: dryLyrics ? '' : LRC } });
+	// Kugou lists the song but has no playable file: the usual dead row of "Download from…".
+	if (url.includes('/api/kugou/search'))
+		return json({ status: 1, data: { lists: [{ FileHash: 'ABC', SongName: 'Hello', SingerName: 'Adele', AlbumName: '25' }] } });
 	if (url.includes('server=netease'))
 		return json([{ name: 'Hello', artist: 'Adele', url: 'https://x.example/?id=22', pic: 'https://img.example/netease.jpg', lrc: 'https://x.example/?id=22' }]);
-	if (url.includes('/api/netease/lrc')) return new Response(LRC, { headers: { 'content-type': 'text/plain' } });
+	if (url.includes('/api/netease/lrc')) return new Response(dryLyrics ? '' : LRC, { headers: { 'content-type': 'text/plain' } });
 	if (url.includes('/api/deezer/search'))
 		return json({ results: [{ title: 'Hello', artist: 'Adele', cover: 'https://img.example/dz/1000x1000.jpg' }] });
 	if (url.includes('/api/')) return json({});
@@ -79,6 +84,7 @@ describe('MENU-REOPEN-GATE a menu action reopens from cache', { timeout: 6_000 }
 		calls = [];
 		pending = 0;
 		kuwoPic = KUWO_PIC;
+		dryLyrics = false;
 		fastTimers();
 		__resetGovernor();
 		clearFetchMemo();
@@ -179,6 +185,36 @@ describe('MENU-REOPEN-GATE a menu action reopens from cache', { timeout: 6_000 }
 		refresh!.click();
 		await idle();
 		expect(covers().some((u) => u.includes('corrected.jpg'))).toBe(true);
+	});
+
+	it('Fix lyrics: a dry answer is kept too, and Retry asks again', async () => {
+		dryLyrics = true;
+		tap(t('menu.fixLyrics'));
+		await idle();
+		const retry = () => [...host.querySelectorAll<HTMLElement>('button')].find((b) => (b.textContent + (b.getAttribute('aria-label') ?? '')).includes(t('menu.lyricsRetry')));
+		expect(retry()).toBeTruthy();
+		await dismiss();
+		calls = [];
+		tap(t('menu.fixLyrics'));
+		expect(retry()).toBeTruthy(); // the tap's own turn, no spinner
+		await idle();
+		expect(calls).toEqual([]);
+		dryLyrics = false;
+		retry()!.click();
+		await idle();
+		expect(rowCount('.lyr-card')).toBeGreaterThan(0);
+	});
+
+	it('Download from…: a source with nothing to give is not asked again on reopen', async () => {
+		tap(t('menu.downloadFromSource'));
+		await idle();
+		expect(calls.some((u) => u.includes('/api/kugou/url'))).toBe(true);
+		await dismiss();
+		calls = [];
+		tap(t('menu.downloadFromSource'));
+		await idle();
+		expect(rowCount('.dl-src')).toBeGreaterThan(1);
+		expect(calls).toEqual([]);
 	});
 
 	it('asks again once the kept list is too old', async () => {

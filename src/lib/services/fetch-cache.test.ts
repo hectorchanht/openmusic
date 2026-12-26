@@ -112,3 +112,19 @@ describe('FETCH-CACHE-GATE default-on GET memo', () => {
 		expect(net).toHaveBeenCalledTimes(1);
 	});
 });
+
+describe('FETCH-CACHE-GATE a lyric walk stopped by its time ceiling is still an answer', () => {
+	it('is kept, while one the user closed is not', async () => {
+		const { collectLyricCandidates, peekLyricCandidates } = await import('./catalog');
+		const hang = (_u: string, init?: RequestInit) =>
+			new Promise<Response>((_r, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason)));
+		vi.stubGlobal('fetch', vi.fn(hang));
+		await collectLyricCandidates('A', 'Timed out', AbortSignal.timeout(20));
+		expect(peekLyricCandidates('A', 'Timed out')).toEqual([]);
+		const ac = new AbortController();
+		const p = collectLyricCandidates('A', 'Closed', ac.signal);
+		ac.abort();
+		await p;
+		expect(peekLyricCandidates('A', 'Closed')).toBeUndefined();
+	});
+});

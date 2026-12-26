@@ -34,7 +34,7 @@
 	import { MENU_ACTIONS, MENU_GRID_SLOTS, menuDropIndex, menuSlotForIndex, type MenuActionId } from '$lib/services/track-menu-order';
 	import { buildSimilarQueue } from '$lib/services/similar';
 	import { requestNpTab } from '$lib/stores/np-tab.svelte';
-	import { ensureTrackDetails, collectLyricCandidates, peekLyricCandidates, type LyricCandidate } from '$lib/services/catalog';
+	import { ensureTrackDetails, collectLyricCandidates, evictLyricCandidates, peekLyricCandidates, type LyricCandidate } from '$lib/services/catalog';
 	import { prewarmTrack } from '$lib/services/prewarm';
 	// Gap 4 (26-10): the LAZY on-demand cross-source variant fetch (26-08) fed to the Play-from-source
 	// picker — fired ONLY on the row tap, never on menu open (T-26-10-02).
@@ -70,7 +70,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	// quick-260919-3j1 (F2): `localFileMeta` is the SIBLING of probeDownload — same module, same
 	// formatter, opposite question. probeDownload asks the CDN "what WOULD I get"; localFileMeta
 	// reads the bytes on the device and answers "what DO I have", with no network at all.
-	import { probeDownload, localFileMeta, formatDownloadMeta, isLosslessContainer, type DownloadProbe } from '$lib/services/download-probe';
+	import { probeDownload, probeForPicker, localFileMeta, formatDownloadMeta, isLosslessContainer, type DownloadProbe } from '$lib/services/download-probe';
 	// quick-260913-jq4: the Check state is backed by the offline copy, not the downloads list.
 	import { blobStore } from '$lib/services/blob-store';
 	// quick-260919-3j1: the app-wide SERIALIZER in front of retagOne — the ONE tag-write path
@@ -888,8 +888,8 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		close();
 	}
 
-	// conv-671: the walk is kept for MENU_TTL_MS, so a reopen is instant and asks nothing. Only a complete
-	// walk is kept (collectLyricCandidates), so an open that found nothing still walks again.
+	// conv-671: the walk is kept for MENU_TTL_MS, so a reopen is instant and asks nothing. A dry
+	// answer is kept for less, and Retry drops it (retryLyrics).
 	// Mirrors openCoverPicker exactly: gen bump + abort the prior walk, open the sheet IMMEDIATELY
 	// with a spinner so it never waits on the network, then fill it.
 	async function openLyricsPicker() {
@@ -910,6 +910,10 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		if (gen !== lyricGen || ac.signal.aborted) return; // superseded by a re-tap / cancelled
 		lyricCandidates = list;
 		lyricsLoading = false;
+	}
+	function retryLyrics() {
+		if (track) evictLyricCandidates(track.artist, track.title); // else it reads the kept dry answer back
+		void openLyricsPicker();
 	}
 	function closeLyricsPicker() {
 		lyricsOpen = false;
@@ -1402,7 +1406,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 				// api-fetch-flood-freeze rule demands still holds.
 				let p = dlPickProbes[v.uid];
 				if (!p) {
-					p = await untrack(() => probeDownload(v, ac.signal));
+					p = await untrack(() => probeForPicker(v, ac.signal));
 					if (gen !== dlPickGen || ac.signal.aborted) return;
 					dlPickProbes = { ...dlPickProbes, [v.uid]: p };
 				}
@@ -1412,7 +1416,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 				// 320k file: a ladder that falls through to its own FLAC at the 320 tier must not
 				// produce a duplicate row.
 				if (p?.track?.audioUrl && isLosslessContainer(p.container) && !(v.uid in dlPickExtra)) {
-					const p320 = await untrack(() => probeDownload(v, ac.signal, '320'));
+					const p320 = await untrack(() => probeForPicker(v, ac.signal, '320'));
 					if (gen !== dlPickGen || ac.signal.aborted) return;
 					if (p320?.track?.audioUrl && !isLosslessContainer(p320.container)) {
 						dlPickExtra = { ...dlPickExtra, [v.uid]: p320 };
@@ -2179,7 +2183,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 			<p class="cover-none">{t('menu.lyricsPickerNone')}</p>
 			<!-- D-6: Retry is shown ONLY on a dry walk — the one affordance that is not redundant with
 			     re-opening the sheet, because the sheet is already open. -->
-			<MenuActionButton icon={Mic2} label={t('menu.lyricsRetry')} onclick={openLyricsPicker} />
+			<MenuActionButton icon={Mic2} label={t('menu.lyricsRetry')} onclick={retryLyrics} />
 		{:else}
 			{#each lyricCandidates as c (c.source)}
 				<!-- quick-260919-2jo: the preview is script-locked, the CANDIDATE is not. `pickLyrics(c.lrc)`

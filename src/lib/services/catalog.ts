@@ -9,7 +9,7 @@ import { makeUid, type ResolveOpts, type SourceId, type Track, type SettledSourc
 import type { DefaultQuality } from '$lib/stores/settings.svelte';
 import { sleep } from '$lib/proxy/http';
 import { cached, evictCached, peekCached, putCached, __clearSearchCache } from './ttl-cache';
-import { clearFetchMemo, MENU_TTL_MS } from './fetch-cache';
+import { clearFetchMemo, DEFAULT_TTL_MS, MENU_TTL_MS } from './fetch-cache';
 import { matchKey, cjkSearchQuery } from './dedupe';
 import { scoreMatch } from './score-match';
 import { lyricsOvhLrc } from './lyrics-ovh';
@@ -851,6 +851,22 @@ const lyricSources = (): SourceId[] =>
 		.map((a) => a.id)
 		.filter((id) => !LYRICLESS_SOURCES.has(id));
 
+/** Keep a finished walk. Live measurement 2026-12-26: a dead source holds the walk to its 15 s ceiling,
+ *  so that answer has to count too, or every reopen waits 15 s again. A walk the USER cut short (sheet
+ *  closed) is not an answer. A dry or cut-off list is kept for less time; the sheet's Retry evicts it. */
+function keepLyricWalk(key: string, list: LyricCandidate[], signal: AbortSignal): void {
+	const timedOut = signal.aborted && (signal.reason as { name?: string } | undefined)?.name === 'TimeoutError';
+	if (signal.aborted && !timedOut) return;
+	putCached(key, list.length && !timedOut ? MENU_TTL_MS : DEFAULT_TTL_MS, list);
+}
+
+/** "Retry" on a dry sheet: forget the walk and the answers under it. */
+export function evictLyricCandidates(artist: string, title: string): void {
+	evictCached(`${LYRIC_MEMO}${artist}|${title}|`.toLowerCase());
+	evictSearch(`${artist} ${title}`);
+	evictSearch(title);
+}
+
 /** The list a reopen shows on the same tick, or undefined when it has to be fetched. */
 export function peekLyricCandidates(artist: string, title: string, durationSec = 0): LyricCandidate[] | undefined {
 	return peekCached<LyricCandidate[]>(lyricMemoKey(artist, title, durationSec, lyricSources()));
@@ -902,8 +918,7 @@ export async function collectLyricCandidates(
 
 		const withArtist = await runPass(artist, false);
 		if (withArtist.length > 0) {
-			// A walk cut short (sheet closed, 15 s ceiling) holds only the sources that had answered.
-			if (!signal.aborted) putCached(memoKey, MENU_TTL_MS, withArtist);
+			keepLyricWalk(memoKey, withArtist, signal);
 			return withArtist;
 		}
 		// quick-261014-lyrnotitle: fan covers carry the FAN's name as artist, so no lyric source
@@ -911,9 +926,12 @@ export async function collectLyricCandidates(
 		// the original recording's lyrics are what the user wants to pick from. Strictly AFTER an
 		// empty first pass (a title-only match is looser and must never outrank an exact
 		// artist+title hit), and only when there is a title to search with.
-		if (!artist.trim() || !title.trim() || signal.aborted) return [];
+		if (!artist.trim() || !title.trim() || signal.aborted) {
+			keepLyricWalk(memoKey, [], signal);
+			return [];
+		}
 		const titleOnly = await runPass('', true);
-		if (titleOnly.length > 0 && !signal.aborted) putCached(memoKey, MENU_TTL_MS, titleOnly);
+		keepLyricWalk(memoKey, titleOnly, signal);
 		return titleOnly;
 	} catch {
 		return [];
