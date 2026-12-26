@@ -122,7 +122,8 @@ import { getEnabledAdapters, onlySource, SOURCES, isSourceEnabled } from '$lib/s
 import { createHealthGate } from '$lib/services/source-health';
 import { combinedSignal } from '$lib/services/abort-signal';
 import { foldScriptReady } from '$lib/services/zh-convert';
-import { COVER_ORDER, COVER_SKIP, COVER_RACE_TIERS, PRIORITY_WINDOW_MS } from '$lib/sources/source-order';
+import { COVER_ORDER, COVER_SKIP, COVER_RACE_TIERS, PRIORITY_WINDOW_MS, type CoverRaceTier } from '$lib/sources/source-order';
+import { priorityRace } from '$lib/services/priority-race';
 import { isCoverOf } from '$lib/services/song-variant';
 import type { Track } from '$lib/sources/types';
 import { hasHttpsScheme } from './url-safety';
@@ -387,79 +388,42 @@ async function resolveTrackChain(
 		// quick-261021-cov3 (user): PARALLEL + PRIORITISED race, not sequential tiers.
 		// All cover sources launch at once; the highest-priority valid cover wins.
 		// Priority (user 2026-10-21): iTunes / JOOX / Migu 》 rest.
-		// A 300ms priority window lets a slower accurate source beat a faster inaccurate one.
-		const results = new Map<string, string>();
-
-		const tasks: Array<{ key: string; fn: () => Promise<string | null> }> = [
-			{ key: 'itunes', fn: () => tier(() => itunesSongCover(qArtist, qTitle, signal, DISPLAY_ARTWORK_SIZE)) },
-			{
-				key: 'cn',
-				fn: async () => {
-					// CN tier, walked in the registry COVER_ORDER (user: JOOX/Migu most accurate).
-					const r = await searchAll(`${qArtist} ${qTitle}`, 3, { qq: false, ytmusic: false }, signal);
-					if (signal?.aborted) return null;
-					// quick-261021-cov5 (user): COVER_SKIP sources seldom have good covers —
-					// excluded from auto-resolve too, not just the picker.
-					// quick-261102-tdc (DECISIONS.md §6): plus THE cover identity gate — `find(joox && cover)`
-					// used to lend ANY joox row's art (a different artist's same-title song included).
-					const song = { artist: qArtist, title: qTitle };
-					const tracks = r.interleaved.filter((t) => !COVER_SKIP.includes(t.source) && isCoverOf(song, t));
-					// quick-261102-sqn: COVER_ORDER, then dedupeBest's pick (no local joox/migu literal).
-					for (const src of COVER_ORDER) {
-						const hit = tracks.find((t) => t.source === src && t.cover);
-						if (hit?.cover) return hit.cover;
-					}
-					return dedupeBest(tracks, settings.preferredSource)[0]?.cover ?? null;
+		// A 300ms priority window lets a slower accurate source beat a faster inaccurate one; it ends
+		// early once nothing in flight could beat the held cover (priority-race.ts, conv-669).
+		const tasks: Record<CoverRaceTier, () => Promise<string | null>> = {
+			itunes: () => tier(() => itunesSongCover(qArtist, qTitle, signal, DISPLAY_ARTWORK_SIZE)),
+			cn: async () => {
+				// CN tier, walked in the registry COVER_ORDER (user: JOOX/Migu most accurate).
+				const r = await searchAll(`${qArtist} ${qTitle}`, 3, { qq: false, ytmusic: false }, signal);
+				if (signal?.aborted) return null;
+				// quick-261021-cov5 (user): COVER_SKIP sources seldom have good covers —
+				// excluded from auto-resolve too, not just the picker.
+				// quick-261102-tdc (DECISIONS.md §6): plus THE cover identity gate — `find(joox && cover)`
+				// used to lend ANY joox row's art (a different artist's same-title song included).
+				const song = { artist: qArtist, title: qTitle };
+				const tracks = r.interleaved.filter((t) => !COVER_SKIP.includes(t.source) && isCoverOf(song, t));
+				// quick-261102-sqn: COVER_ORDER, then dedupeBest's pick (no local joox/migu literal).
+				for (const src of COVER_ORDER) {
+					const hit = tracks.find((t) => t.source === src && t.cover);
+					if (hit?.cover) return hit.cover;
 				}
+				return dedupeBest(tracks, settings.preferredSource)[0]?.cover ?? null;
 			},
-			{ key: 'qq', fn: () => tier(() => qqSongCover(qArtist, qTitle, signal)) },
-			{ key: 'deezer', fn: () => tier(() => deezerSongCover(qArtist, qTitle, signal, 'big')) },
-			{ key: 'ytmusic', fn: () => tier(() => ytmusicSongCover(qArtist, qTitle, signal)) },
-		];
+			qq: () => tier(() => qqSongCover(qArtist, qTitle, signal)),
+			deezer: () => tier(() => deezerSongCover(qArtist, qTitle, signal, 'big')),
+			ytmusic: () => tier(() => ytmusicSongCover(qArtist, qTitle, signal)),
+		};
 
-		await new Promise<void>((resolve) => {
-			let remaining = tasks.length;
-			let done = false;
-			let windowTimer: ReturnType<typeof setTimeout> | null = null;
-			const finish = () => {
-				if (done) return;
-				done = true;
-				if (windowTimer) clearTimeout(windowTimer);
-				resolve();
-			};
-			// quick-261024-sets: attach the abort listener BEFORE launching the tasks and
-			// honour an already-aborted signal explicitly — addEventListener never fires for
-			// a signal that aborted before the listener attached (e.g. during
-			// coverSearchTerms or a task's synchronous launch), and without this the race
-			// promise could only ever settle when every task settled on its own timeouts.
-			if (signal?.aborted) finish();
-			else signal?.addEventListener('abort', () => finish(), { once: true });
-			for (const task of tasks) {
-				task.fn()
-					.then((cover) => {
-						if (done || signal?.aborted) return;
-						if (cover && hasHttpsScheme(cover)) {
-							results.set(task.key, cover);
-							// First valid cover: start priority window for higher-priority sources.
-							if (windowTimer === null) {
-								windowTimer = setTimeout(finish, PRIORITY_WINDOW_MS);
-							}
-						}
-						if (--remaining === 0) finish();
-					})
-					.catch(() => {
-						if (--remaining === 0 && !done) finish();
-					});
-			}
+		const { winner } = await priorityRace<CoverRaceTier, string>({
+			order: COVER_RACE_TIERS, // quick-261102-sqn: the registry race table
+			run: async (key) => {
+				const cover = await tasks[key]();
+				return cover && hasHttpsScheme(cover) ? { value: cover } : null;
+			},
+			windowMs: PRIORITY_WINDOW_MS,
+			signal
 		});
-
-		if (signal?.aborted) return null;
-		// Pick highest-priority valid cover.
-		for (const key of COVER_RACE_TIERS) { // quick-261102-sqn: the registry race table
-			const cover = results.get(key);
-			if (cover && hasHttpsScheme(cover)) return cover;
-		}
-		return null;
+		return winner?.value ?? null;
 	} catch {
 		// Backstop — a miss leaves the gradient (never a broken image / never blocks).
 		return null;
