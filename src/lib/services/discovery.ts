@@ -13,7 +13,9 @@
 import { searchAll, resolveNameStub, type SearchResult } from '$lib/services/catalog';
 import { dedupeBest, normField, preferenceOrder, cjkTitleOf, trackQualityRank } from '$lib/services/dedupe';
 import { rankPool, partitionOfficial, isAutoAcceptable, isAutoAcceptableArtist } from '$lib/services/song-variant';
-import { tier1Only, SOURCES } from '$lib/sources/registry';
+import { tier1Only, SOURCES, getEnabledAdapters, PRIORITY_WINDOW_MS } from '$lib/sources/registry';
+import { priorityRace, type RaceHit } from '$lib/services/priority-race';
+import { DEGRADED_PRIORITY_WINDOW_MS } from '$lib/services/fallback';
 import { scoreMatch } from '$lib/services/score-match';
 import { foldScript, isChineseLine, ensureFoldReady, foldScriptReady } from '$lib/services/zh-convert';
 import { detectLang } from '$lib/i18n/detect';
@@ -65,6 +67,56 @@ async function withErroredRetried(r: SearchResult, keyword: string, signal?: Abo
 	};
 }
 
+/**
+ * conv-669: the by-name search settles by priority instead of waiting for every source (one source
+ * answering 500 after 8.5 s used to hold up every tap). A source counts as answered when its rows
+ * land in searchAll's partials: a strong official row is a clean hit, any other acceptable row a
+ * degraded one (a live take, a search-only source). The caller still ranks the whole pool that has
+ * landed. searchAll itself runs on, so the full pool is cached for the next tap.
+ * `clean` = a strong official row landed, so no errored source is worth asking again.
+ */
+async function searchByPriority(
+	query: ZhName,
+	prefs: Partial<Record<SourceId, boolean>>,
+	accept?: (t: Track) => boolean,
+	signal?: AbortSignal,
+	boundMs?: number
+): Promise<{ result: SearchResult; clean: boolean }> {
+	const enabled = getEnabledAdapters(prefs).map((a) => a.id);
+	const isPreferred = (id: SourceId) => id === settings.preferredSource;
+	const order = [...enabled.filter(isPreferred), ...enabled.filter((id) => !isPreferred(id))];
+
+	let landed: SearchResult = { perSource: [], interleaved: [] };
+	const wake = new Map<SourceId, () => void>();
+	const answered = new Map(order.map((id) => [id, new Promise<void>((r) => wake.set(id, r))]));
+	const full = searchAll(`${query.artist} ${query.title}`, 1, prefs, signal, (p) => {
+		landed = { perSource: p.perSource, interleaved: p.interleaved };
+		for (const s of p.perSource) wake.get(s.source)?.();
+	});
+	let clean = false;
+	const byPriority = priorityRace<SourceId, true>({
+		order,
+		run: async (id): Promise<RaceHit<true> | null> => {
+			await answered.get(id);
+			const rows = (landed.perSource.find((s) => s.source === id)?.tracks ?? []).filter(
+				(t) => isAutoAcceptable(query, t) && (!accept || accept(t))
+			);
+			if (rows.length === 0) return null;
+			const strong =
+				isAutoResolveEligible(id) &&
+				partitionOfficial(rows, query.title).official.some((t) => isStrongMatch(query, t));
+			if (strong) clean = true;
+			return { value: true, degraded: !strong };
+		},
+		windowMs: PRIORITY_WINDOW_MS,
+		degradedWindowMs: DEGRADED_PRIORITY_WINDOW_MS,
+		boundMs,
+		signal
+	}).then((o) => (o.complete ? full : landed));
+	// Two views of ONE search, not two sources: `full` alone answers a cache hit.
+	return { result: await Promise.race([full, byPriority]), clean };
+}
+
 async function attempt(
 	artist: string,
 	title: string,
@@ -80,8 +132,12 @@ async function attempt(
 	// first, or a cold dict keys 周傑倫 ≠ 周杰伦 and rejects the official row (the brief's
 	// "cold dictionary got official versions rejected" incident).
 	await foldScriptReady(`${artist} ${title}`);
-	const keyword = `${artist} ${title}`;
-	const tier1 = await withErroredRetried(await searchAll(keyword, 1, tier1Only(), signal), keyword, signal);
+	const search = async (prefs: Partial<Record<SourceId, boolean>>, boundMs?: number) => {
+		const { result, clean } = await searchByPriority(query, prefs, accept, signal, boundMs);
+		return clean ? result : withErroredRetried(result, `${artist} ${title}`, signal);
+	};
+	// conv-669: a tier-1 source that stalls with nothing found yet does not hold back the full set.
+	const tier1 = await search(tier1Only(), DEGRADED_PRIORITY_WINDOW_MS);
 	// quick-261102-sy0: only ACCEPTABLE rows can satisfy tier-1 — a plain-titled cover by another
 	// artist used to count as "official", suppress the full fan-out, then get filtered out of the
 	// pick, so kugou/migu were never searched and the song came back null.
@@ -90,7 +146,7 @@ async function attempt(
 		title
 	);
 	const useFull = official.length === 0;
-	const r = useFull ? await withErroredRetried(await searchAll(keyword, 1, {}, signal), keyword, signal) : tier1;
+	const r = useFull ? await search({}) : tier1;
 	const pick = (rows: Track[]): Track | null => {
 		// quick-261102-sy0 (DECISIONS.md §3): THE auto-play acceptance predicate gates the pool
 		// BEFORE ranking — same song (identity or duet credit), same kind of recording, same

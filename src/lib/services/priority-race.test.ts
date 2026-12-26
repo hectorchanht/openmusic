@@ -4,10 +4,11 @@
 //   - a lower-priority or degraded result that lands first never beats a better source still in
 //     flight inside the bounded wait;
 //   - a result nothing in flight could beat settles AT ONCE (no fixed 300 ms tax).
-// The cases go through the three real seams (tryFallback, resolveNameStub's authentic hunt,
+// The cases go through the real seams (tryFallback, resolveNameStub, resolveStub,
 // resolveCoverForTrack) with stub sources on a virtual clock, so latency is asserted exactly.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { resolveNameStub, __clearSearchCache } from './catalog';
+import { ensureTrackDetails, resolveNameStub, __clearSearchCache } from './catalog';
+import { resolveStub } from './discovery';
 import { tryFallback, DEGRADED_PRIORITY_WINDOW_MS } from './fallback';
 import { resolveCoverForTrack, __resetCoverMissCache, __resetQqCoverGate } from './cover-backfill';
 import * as itunes from './itunes-cover';
@@ -53,7 +54,8 @@ async function timed<T>(fn: () => Promise<T>): Promise<{ out: T; ms: number }> {
 		return v;
 	});
 	await vi.advanceTimersByTimeAsync(10_000);
-	return { out: await p, ms };
+	// Still waiting after 10 virtual seconds: report that instead of hanging the test.
+	return ms < 0 ? { out: undefined as T, ms: Infinity } : { out: await p, ms };
 }
 
 beforeEach(() => {
@@ -147,6 +149,68 @@ describe('PRIORITY-RACE-GATE conv-669: authentic hunt', () => {
 		const { out, ms } = await timed(() => resolveNameStub('Jay', 'Blue'));
 		expect(out?.uid).toBe('suyin:x');
 		expect(ms).toBeLessThan(FAST + PRIORITY_WINDOW_MS + 50);
+	});
+});
+
+// Live finding 2026-12-26: qq answered every search with a 500 after 8.5 s, and both by-name paths
+// sat behind it although other sources had the song.
+describe('PRIORITY-RACE-GATE conv-669: a stalled source never holds up the others', () => {
+	it('name walk: a stalled source costs one head start, not its whole timeout', async () => {
+		serve('joox', HANG, 'Blue');
+		serve('kuwo', FAST, 'Blue');
+		const { out, ms } = await timed(() => resolveNameStub('Jay', 'Blue'));
+		expect(out?.uid).toBe('kuwo:x');
+		expect(ms).toBeLessThan(2000);
+	});
+
+	it('name walk: a healthy first source is still the only one asked', async () => {
+		serve('joox', 800, 'Blue');
+		const { out } = await timed(() => resolveNameStub('Jay', 'Blue'));
+		expect(out?.uid).toBe('joox:x');
+		expect(SOURCES.kuwo.search).not.toHaveBeenCalled();
+	});
+
+	it('lyrics: a stalled source does not hold up the song that is waiting for its lyric', async () => {
+		serve('joox', HANG, 'Blue');
+		serve('qq', FAST, 'Blue');
+		vi.spyOn(SOURCES.kuwo, 'resolve').mockImplementation(async (t: Track) => ({
+			...t, detailsLoaded: true, audioUrl: 'https://cdn/kuwo.mp3', lrc: null
+		}));
+		const { out, ms } = await timed(() => ensureTrackDetails(mk('kuwo')));
+		expect(out?.lrc).toBe('[00:01]x');
+		expect(ms).toBeLessThan(2000);
+	});
+
+	it('by-name search: the top source has the right song, so the tap does not wait for a stalled one', async () => {
+		serve('joox', 300, 'Blue');
+		serve('qq', HANG, 'Blue');
+		const { out, ms } = await timed(() => resolveStub('Jay', 'Blue'));
+		expect(out?.uid).toBe('joox:x');
+		expect(ms).toBeLessThan(300 + 50);
+	});
+
+	it('by-name search: a fast lower-priority row waits for the better source, then loses to it', async () => {
+		serve('kuwo', 0, 'Blue'); // starts 200 ms after joox (search stagger)
+		serve('joox', 400, 'Blue');
+		serve('qq', HANG, 'Blue');
+		const { out, ms } = await timed(() => resolveStub('Jay', 'Blue'));
+		expect(out?.uid).toBe('joox:x');
+		expect(ms).toBeLessThan(400 + 50);
+	});
+
+	it('by-name search: only a Live take so far → the slower studio cut still wins', async () => {
+		serve('joox', FAST, 'Blue (Live)');
+		serve('qq', 900, 'Blue');
+		const { out } = await timed(() => resolveStub('Jay', 'Blue'));
+		expect(out?.uid).toBe('qq:x');
+	});
+
+	it('by-name search: the song is outside the first tier and a first-tier source stalls', async () => {
+		serve('qq', HANG, 'Blue');
+		serve('migu', FAST, 'Blue');
+		const { out, ms } = await timed(() => resolveStub('Jay', 'Blue'));
+		expect(out?.uid).toBe('migu:x');
+		expect(ms).toBeLessThan(6000);
 	});
 });
 
