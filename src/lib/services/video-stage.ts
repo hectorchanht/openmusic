@@ -228,6 +228,7 @@ export class VideoFeeder {
 	}
 
 	private fetchRange(start: number, end: number): Promise<Response> {
+		// no-cache: byte ranges of a video stream
 		return fetch(`/api/ytmusic/video/${encodeURIComponent(this.videoId)}?q=${this.cap}`, {
 			headers: { Range: `bytes=${start}-${end}` },
 			signal: this.ctrl?.signal

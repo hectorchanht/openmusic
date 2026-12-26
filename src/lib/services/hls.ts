@@ -84,6 +84,7 @@ export async function stitchHls(
 	const { signal, onProgress } = opts;
 	const get = async (u: string): Promise<Response> => {
 		signal?.throwIfAborted();
+		// no-cache: audio segments on signed urls, stitched once
 		const resp = await fetch(u, { signal });
 		if (!resp.ok) throw new Error(`hls: ${resp.status} for ${u}`);
 		return resp;

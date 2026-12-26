@@ -98,6 +98,7 @@ export function bytesToBase64(bytes: Uint8Array): string {
 /** Fetch one URL and encode it as a `data:` URL, or null on ANY failure. Never throws. */
 async function fetchAsDataUrl(url: string): Promise<string | null> {
 	try {
+		// no-cache: image bytes, the browser cache holds them
 		const res = await fetch(url, { signal: AbortSignal.timeout(ART_FETCH_TIMEOUT_MS) });
 		if (!res.ok) return null;
 		// quick-260914-to2: /api/og NEVER 404s a cover miss — it serves 200 + image/jpeg + the branded

@@ -109,7 +109,7 @@ async function readOrThrow(
 	signal?: AbortSignal
 ): Promise<ResolveEntry | null> {
 	const path = `${RESOLVE_PATH}?a=${encodeURIComponent(a)}&t=${encodeURIComponent(t)}`;
-	const res = await apiFetch(path, { signal: combinedSignal(signal) }); // governed; abort/timeout REJECT
+	const res = await apiFetch(path, { signal: combinedSignal(signal), noCache: 'entry carries a short-lived play url' }); // governed; abort/timeout REJECT
 	if (!res.ok) throw new Error(String(res.status));
 	const body = (await res.json()) as { hit?: boolean; entry?: ResolveEntry | null } | null;
 	// 32-D-10: nothing is registered here any more — the entry carries a song_mid, not a url. The
