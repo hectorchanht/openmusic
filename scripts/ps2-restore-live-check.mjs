@@ -7,38 +7,11 @@
 // The old reshape() defaulted to 'netease' and fails both. Every /api/* call is failed locally so the
 // probe never reaches the server. Usage: node scripts/ps2-restore-live-check.mjs <origin>
 // (e.g. https://openmusic.lol). Needs local Google Chrome. Exit 0 = PASS, 1 = FAIL.
-import { spawn } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { launchChrome, sleep } from './headless-chrome.mjs';
 
 const origin = process.argv[2];
-const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const port = 9300 + Math.floor(Math.random() * 500);
-const prof = mkdtempSync(join(tmpdir(), 'ps2-'));
-const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, '--no-first-run', '--window-size=390,844', 'about:blank'], { stdio: 'ignore' });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let ws, id = 0;
-const waits = new Map(), listeners = [];
-async function connect() {
-	for (let i = 0; i < 50; i++) {
-		try {
-			const tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
-			const page = tabs.find((t) => t.type === 'page');
-			ws = new WebSocket(page.webSocketDebuggerUrl);
-			await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
-			ws.onmessage = (m) => {
-				const msg = JSON.parse(m.data);
-				if (msg.id && waits.has(msg.id)) { waits.get(msg.id)(msg); waits.delete(msg.id); }
-				else listeners.forEach((f) => f(msg));
-			};
-			return;
-		} catch { await sleep(200); }
-	}
-	throw new Error('no CDP');
-}
-const send = (method, params = {}) => new Promise((r) => { const i = ++id; waits.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-const ev = async (expr) => (await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })).result?.result?.value;
+const listeners = [];
+const { send, ev, connectFirstPage, finish } = launchChrome('ps2', { onEvent: (msg) => listeners.forEach((f) => f(msg)) });
 
 const KEY = 'openmusic:player:v1';
 const track = (uid, title) => ({ uid, songid: '', title, artist: 'PS2 probe', album: '', cover: null, quality: null, qualityLabel: null, keyword: '', displayIndex: 1 });
@@ -60,7 +33,7 @@ async function roundTrip(blob, tag) {
 
 const out = { origin };
 try {
-	await connect();
+	await connectFirstPage();
 	await send('Page.enable');
 	listeners.push((m) => { if (m.method === 'Fetch.requestPaused') send('Fetch.failRequest', { requestId: m.params.requestId, errorReason: 'BlockedByClient' }); });
 	await send('Fetch.enable', { patterns: [{ urlPattern: '*/api/*', requestStage: 'Request' }] });
@@ -83,8 +56,5 @@ try {
 	out.verdict = 'FAIL';
 } finally {
 	try { await ev(`localStorage.removeItem(${JSON.stringify(KEY)}); true`); } catch {}
-	console.log(JSON.stringify(out, null, 1));
-	try { ws?.close(); } catch {}
-	proc.kill();
-	process.exitCode = out.verdict === 'PASS' ? 0 : 1;
+	await finish(out);
 }

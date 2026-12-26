@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 import type { Track } from '$lib/sources/types';
+import { memStorage } from '$lib/testing/mem-storage';
 
 // COVER-FIRST-PAINT-GATE (conv-670, failing-if-broken): the cover self-heal runs BEFORE the first
 // cover render of a track. A list row and the mini-player are cold-rendered with a healable cover,
@@ -20,15 +21,7 @@ vi.mock('$lib/services/itunes-cover', async (orig) => ({
 	})
 }));
 
-const mem = new Map<string, string>();
-const storage = {
-	get length() { return mem.size; },
-	clear: () => mem.clear(),
-	getItem: (k: string) => mem.get(k) ?? null,
-	key: (i: number) => [...mem.keys()][i] ?? null,
-	removeItem: (k: string) => void mem.delete(k),
-	setItem: (k: string, v: string) => void mem.set(k, String(v))
-} satisfies Storage;
+const { mem, storage } = memStorage();
 
 import SongRow from './SongRow.svelte';
 import Nowbar from './Nowbar.svelte';
