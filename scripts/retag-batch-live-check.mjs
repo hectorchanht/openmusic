@@ -6,30 +6,21 @@
 // Writes are counted at IndexedDB itself. Nothing is sent to the origin beyond normal page loads.
 // Usage: node scripts/retag-batch-live-check.mjs <origin> [songs=12]
 // Needs Google Chrome (or CHROME=<path>). Prints JSON; exit 0 = PASS, 1 = FAIL.
-import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { launchChrome, sleep } from './headless-chrome.mjs';
 
 const origin = process.argv[2];
 const count = Number(process.argv[3] ?? 12);
-const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const ITEM = 'freemusiccharts.songs2011';
 const QUEUE = 'openmusic:retag-queue:v1';
 const PAGE = `${origin}/settings/downloads`;
-const port = 9300 + Math.floor(Math.random() * 500);
-const prof = mkdtempSync(join(tmpdir(), 'retag-live-'));
-const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, '--no-first-run', '--lang=en', '--window-size=390,844', 'about:blank'], { stdio: 'ignore' });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const puts = [];
-let ws, id = 0;
-const waits = new Map();
-const send = (method, params = {}) => new Promise((r) => { const i = ++id; waits.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-const ev = async (expression) => {
-	const r = (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result;
-	if (r?.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'page error');
-	return r?.result?.value;
-};
+const { send, ev, http, connect, connectFirstPage, disconnect, finish } = launchChrome('retag-live', {
+	flags: ['--lang=en'],
+	onEvent: (msg) => {
+		if (msg.method === 'Page.javascriptDialogOpening') send('Page.handleJavaScriptDialog', { accept: true });
+		else if (msg.method === 'Runtime.bindingCalled') puts.push(msg.params.payload);
+	}
+});
 async function until(what, fn, ms = 60_000) {
 	for (const end = Date.now() + ms; Date.now() < end; await sleep(15)) {
 		const v = await fn();
@@ -37,16 +28,8 @@ async function until(what, fn, ms = 60_000) {
 	}
 	throw new Error(`timed out: ${what}`);
 }
-/** Attach to a page target; every page records its audio writes through a CDP binding. */
-async function attach(target) {
-	ws = new WebSocket(target.webSocketDebuggerUrl);
-	await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
-	ws.onmessage = (m) => {
-		const msg = JSON.parse(m.data);
-		if (msg.id) { waits.get(msg.id)?.(msg); waits.delete(msg.id); }
-		else if (msg.method === 'Page.javascriptDialogOpening') send('Page.handleJavaScriptDialog', { accept: true });
-		else if (msg.method === 'Runtime.bindingCalled') puts.push(msg.params.payload);
-	};
+/** Set up the page just connected to; every page records its audio writes through a CDP binding. */
+async function setUpPage() {
 	await send('Page.enable');
 	await send('Runtime.enable');
 	await send('Runtime.addBinding', { name: 'probePut' });
@@ -55,7 +38,6 @@ async function attach(target) {
 		IDBObjectStore.prototype.put = function (v, k) { if (this.name === 'tracks' && !window.__seeding) probePut(String(k)); return put.apply(this, arguments); };` });
 	await send('Emulation.setCPUThrottlingRate', { rate: 6 }); // a phone, and a run long enough to stop
 }
-const http = async (path, method = 'GET') => (await fetch(`http://127.0.0.1:${port}${path}`, { method })).json();
 const record = () => ev(`(() => { const r = JSON.parse(localStorage.getItem('${QUEUE}') ?? '[]'); return Array.isArray(r) ? { left: r.length } : { left: r.entries.length, total: r.total, tagged: r.tagged, skipped: r.skipped, paused: r.paused }; })()`);
 const click = (label) => until(`button ${label}`, () => ev(`(() => { const b = [...document.querySelectorAll('button')].find((x) => (x.getAttribute('aria-label') ?? '').startsWith('${label}')); if (!b || b.disabled) return false; b.click(); return true; })()`));
 const text = (re) => ev(`document.body.innerText.match(${re})?.[0] ?? null`);
@@ -72,10 +54,8 @@ try {
 	songs = files.map((f, i) => ({ uid: `archive:retagprobe${i}`, source: 'archive', songid: `retagprobe${i}`, title: `${f.title} · retag`, artist: f.artist, album: 'Free Music Charts 2011', cover: null, lrc: null, quality: null, qualityLabel: null, keyword: '', displayIndex: i + 1, url: `https://archive.org/download/${ITEM}/${encodeURIComponent(f.name)}` }));
 	out.songs = songs.length;
 
-	for (let i = 0; !ws; i++) {
-		try { await attach((await http('/json')).find((t) => t.type === 'page')); }
-		catch (e) { if (i > 50) throw e; await sleep(200); }
-	}
+	await connectFirstPage();
+	await setUpPage();
 	await open(`${origin}/settings`);
 	for (const s of songs) {
 		const res = await fetch(s.url);
@@ -103,12 +83,12 @@ try {
 
 	await click('Resume');
 	await until('3 more songs', async () => stopped.left - (await record()).left >= 3);
-	const dead = ws;
 	send('Page.crash'); // the renderer dies mid-run; its storage stays
 	await sleep(1500);
 	out.crash = { putsBefore: puts.length };
-	dead.close();
-	await attach(await http('/json/new?about:blank', 'PUT'));
+	disconnect();
+	await connect(await http('/json/new?about:blank', 'PUT'));
+	await setUpPage();
 	await open(PAGE);
 	const first = await until('run 1 report', () => text('/Tagged \\d+ of \\d+\\. Skipped \\d+\\./'));
 	out.run1 = { report: first, writes: puts.length };
@@ -132,10 +112,5 @@ try {
 	out.error = String(e);
 	out.verdict = 'FAIL';
 } finally {
-	console.log(JSON.stringify(out, null, 1));
-	try { ws?.close(); } catch {}
-	proc.kill();
-	await sleep(500);
-	rmSync(prof, { recursive: true, force: true, maxRetries: 5 });
-	process.exitCode = out.verdict === 'PASS' ? 0 : 1;
+	await finish(out);
 }

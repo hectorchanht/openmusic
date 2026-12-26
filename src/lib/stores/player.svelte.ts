@@ -92,14 +92,7 @@ import { coverPickKeys, fetchCoverPick } from '$lib/services/cover-pick-shared';
 import { resolveCoverForTrack, collectCoverCandidates } from '$lib/services/cover-backfill';
 import { probeCoverImage } from '$lib/services/cover-probe';
 import { markCoverUrlDead, unmarkCoverUrlDead, isCoverUrlDead } from '$lib/services/dead-cover-urls';
-import { itunesSongCover, DISPLAY_ARTWORK_SIZE } from '$lib/services/itunes-cover';
-
-// quick-261020-itn1: Netease covers via the meting pic proxy (see lazyCover.ts). Shared predicate
-// so the player and lazyCover agree on what "a Netease cover" means.
-const NETEASE_PIC_RE = /api\.qijieya\.cn\/meting\/\?server=netease&type=pic/;
-function isNeteaseCover(url: string | null | undefined): boolean {
-	return !!url && NETEASE_PIC_RE.test(url);
-}
+import { coverSearch, healBeforePaint, isNeteaseCover, settledCover } from '$lib/services/cover-first-paint';
 // quick-260615-hep: feed every displayed now-playing cover into the shared cache (both layers) +
 // bump the global reactive signal so other surfaces (homepage tiles) reuse the art and repaint live.
 // quick-260704-20e: removeCoverBoth evicts a DEAD current cover before healCover re-resolves it.
@@ -921,9 +914,16 @@ class Player {
 		// cover the user chose, not the source thumbnail on target.cover.
 		// Phase 40 D-14 / Open Q5: a crowd pick ALREADY in the local cache is read here too (no fetch —
 		// the lookup runs on play only, D-16).
+		const chosenSeed =
+			getPinnedCover(target.uid) ?? getCrowdCover(target.uid, target.artist, target.title);
+		const inlineSeed = isRenderableCover(target.cover) && !hasHttpsScheme(target.cover);
+		// conv-670: a song already healed comes back with that cover (or a newer cached one), never
+		// with the source thumbnail the heal replaced.
+		const healed = inlineSeed ? null : settledCover(target);
+		const cachedSeed = healed ? getCachedCover(target.artist, target.title) : null;
 		this.resolvedCover =
-			getPinnedCover(target.uid) ??
-			getCrowdCover(target.uid, target.artist, target.title) ??
+			chosenSeed ??
+			(cachedSeed && cachedSeed !== target.cover ? cachedSeed : healed) ??
 			target.cover ??
 			getCachedCover(target.artist, target.title) ??
 			(target.uid ? getCachedCoverByUid(target.uid) : null) ??
@@ -933,33 +933,21 @@ class Player {
 		// other surface — paints the hero's art on a reopen instead of "?" (Hector 2026-11-21 06:42).
 		this.tunnelSeedCover(target);
 		this.syncMetadata();
-		// quick-261021-cov4 (user): proactive cover self-heal BEFORE first render.
-		// The fallback's winning source (e.g. Migu) may carry a wrong cover; the parallel
-		// cover chain (iTunes/JOOX/Migu priority) finds the right one. Run in background
-		// right at play() time — not waiting for Now Playing to open. Updates resolvedCover
-		// reactively when a better cover lands; superseded if the track changes.
-		if (target.uid) {
-			const healUid = target.uid;
+		// quick-261021-cov4 (user): proactive cover self-heal BEFORE first render. The fallback's
+		// winning source (e.g. Migu) may carry a wrong cover; the parallel cover chain finds the right
+		// one. conv-670: it is now the shared healBeforePaint, so the mini-player holds its gradient
+		// until the answer is in, instead of painting the seed and swapping it. Skipped for a chosen
+		// cover and for a file's own embedded art, which no search may replace.
+		if (target.uid && !chosenSeed && !inlineSeed) {
 			const healGen = this.playGen;
-			void (async () => {
-				try {
-					const better = await resolveCoverForTrack(target);
-					// Still the same track and generation? Then adopt the better cover.
-					if (this.playGen !== healGen || !this.current || this.current.uid !== healUid) return;
-					if (better && hasHttpsScheme(better) && better !== this.resolvedCover) {
-						this.resolvedCover = better;
-						// quick-261130-heal TUNNEL: resolveCoverForTrack wrote both cache layers but
-						// never bumps — without this the hero repainted (its own $state changed) while
-						// every row for the song kept its stale read until some unrelated bump.
-						bumpCoverVersion();
-						// quick-261114-fsync: a committed auto-layer cover change syncs into the
-						// downloaded file's tags too (bounded — see syncCoverToDownloadedFile).
-						this.syncCoverToDownloadedFile(healUid, better);
-					}
-				} catch {
-					// Never-throw: a failed heal leaves the existing cover in place.
-				}
-			})();
+			void healBeforePaint(target, this.resolvedCover).then((better) => {
+				if (!better || this.playGen !== healGen || this.current?.uid !== target.uid) return;
+				this.resolvedCover = better;
+				this.syncMetadata();
+				// quick-261114-fsync: a committed auto-layer cover change syncs into the
+				// downloaded file's tags too (bounded — see syncCoverToDownloadedFile).
+				this.syncCoverToDownloadedFile(target.uid, better);
+			});
 		}
 		this.loading = true;
 		// debug-share-card-play-dead-replay: the supersedence guard armTrack already carries. A user
@@ -5951,33 +5939,13 @@ class Player {
 	 * Generation-guarded like resolveCoverAsync; never throws.
 	 */
 	private async preferItunesOverNetease(resolved: Track, myGen: number) {
-		let url: string | null = null;
-		try {
-			url = await itunesSongCover(
-				resolved.artist ?? '',
-				resolved.title ?? '',
-				undefined,
-				DISPLAY_ARTWORK_SIZE
-			);
-		} catch {
-			url = null;
-		}
-		// iTunes miss → run the full chain before falling back to the Netease art.
-		if (!url || !hasHttpsScheme(url)) {
-			try {
-				url = await resolveCoverForTrack(resolved);
-			} catch {
-				url = null;
-			}
-		}
+		// conv-670: the shared search every CoverArt surface holds its first paint for. It verifies
+		// the winner and writes both cache layers itself.
+		const url = await healBeforePaint(resolved, this.resolvedCover);
 		if (myGen !== this.playGen) return;
 		if (this.adoptedCoverUid === resolved.uid) return;
 		if (!url || !hasHttpsScheme(url)) return; // total miss — keep the seeded Netease art
 		this.resolvedCover = url;
-		// quick-261102-tdc (DECISIONS.md §6): write through the ONE writer. The iTunes hit used to set
-		// resolvedCover only, so displayCover (cache-first) kept showing the cached Netease seed on
-		// the hero/Nowbar while the lock screen showed iTunes. writeCoverBoth bumps the version.
-		writeCoverBoth(resolved.uid, resolved.artist, resolved.title, url);
 		// quick-261114-fsync: the committed preference lands in the downloaded file's tags too.
 		this.syncCoverToDownloadedFile(resolved.uid, url);
 		const ms = this.ms;
@@ -6179,6 +6147,13 @@ class Player {
 		try {
 			// (1) The effect passes the uid it observed; a mismatch means the track already changed — bail.
 			if (!this.current || this.current.uid !== uid) return;
+			// conv-670: a search for a better cover is running; judge what it settles on, so the two
+			// never run the chain twice for one song.
+			const searching = coverSearch(this.current);
+			if (searching) {
+				await searching;
+				if (this.current?.uid !== uid) return;
+			}
 			// (2) quick-261020-hcvr: probe the PAINTED cover — displayCover (pin → name cache → uid
 			//     cache → resolvedCover) is what the hero actually shows. The pre-hcvr code probed
 			//     resolvedCover alone, so a dead PIN over a live resolvedCover never healed. A
