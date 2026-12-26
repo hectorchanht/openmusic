@@ -66,6 +66,7 @@ describe('FETCH-CACHE-GATE default-on GET memo', () => {
 		['no-store', () => json({ n: 1 }, { 'cache-control': 'no-store' })],
 		['an error status', () => new Response('{"n":1}', { status: 502, headers: { 'content-type': 'application/json' } })],
 		['an empty answer the server did not vouch for', () => json({ artists: [], ok: false })],
+		['an empty list beside a status code', () => json({ status: 1, data: { lists: [] } })],
 		['media', () => new Response('x', { headers: { 'content-type': 'audio/mpeg' } })]
 	])('never keeps %s', async (_name, make) => {
 		net.mockImplementation(async () => make());

@@ -51,12 +51,18 @@ function serverTtl(header: string | null): number | null | undefined {
 	return Number(m[1]) > 0 ? Math.min(Number(m[1]) * 1000, MAX_TTL_MS) : null;
 }
 
-/** No usable content: blank text, null, or JSON whose every value is empty. */
+/** No usable content: every value empty, or an envelope whose lists are all empty. A status code or
+ *  message beside an empty list ({ status: 1, data: { lists: [] } }) does not make it an answer; replayed,
+ *  it would also count again toward a source's health gate. */
 function isEmptyValue(v: unknown): boolean {
 	if (v == null || v === false || v === '') return true;
 	if (Array.isArray(v)) return v.length === 0;
-	if (typeof v === 'object') return Object.values(v).every(isEmptyValue);
+	if (typeof v === 'object') return Object.values(v).every(isEmptyValue) || isDryList(listsOf(v));
 	return false;
+}
+const isDryList = (lists: unknown[][]): boolean => lists.length > 0 && lists.every((l) => l.length === 0);
+function listsOf(v: object): unknown[][] {
+	return Object.values(v).flatMap((x) => (Array.isArray(x) ? [x] : x && typeof x === 'object' ? listsOf(x) : []));
 }
 function isEmptyBody(body: string): boolean {
 	if (!body.trim()) return true;
