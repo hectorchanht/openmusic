@@ -32,6 +32,9 @@
 	// is then reported to the ONE verified heal pass, and a gradient tile is watched for a retry
 	// after the negative-miss TTL. Both mirror to every surface through the shared cache.
 	import { reportCoverFailure, watchCoverMiss, type CoverIdentity } from '$lib/services/cover-heal';
+	// conv-670: the heal runs before the first paint. While a better cover is being looked for, the
+	// tile holds its gradient, so the first cover painted is already the healed one.
+	import { firstPaintCover, healBeforePaint } from '$lib/services/cover-first-paint';
 
 	interface Props {
 		src?: string | null;
@@ -43,6 +46,9 @@
 		onerror?: (e: Event) => void;
 		/** The song this tile shows — opts the tile into the shared heal + retry (cover-heal.ts). */
 		heal?: CoverIdentity | null;
+		/** The song, for a host that repairs a DEAD cover itself (the current song: player.healCover).
+		 *  Holds the first paint like `heal` does, but reports no failure. */
+		song?: CoverIdentity | null;
 	}
 
 	let {
@@ -52,7 +58,8 @@
 		loading = 'lazy',
 		referrerpolicy = undefined,
 		onerror = undefined,
-		heal = null
+		heal = null,
+		song = null
 	}: Props = $props();
 
 	// Primitive identity parts, so a host re-creating the identity object each render does not
@@ -62,14 +69,40 @@
 	const hTitle = $derived(heal?.title ?? '');
 	const hasHeal = $derived(!!heal && !!(hArtist || hTitle));
 
+	const gate = $derived(heal ?? song);
+	const paint = $derived(gate ? firstPaintCover(gate, src) : { url: src, hold: false });
+	const shown = $derived(paint.url);
+
+	// Held → start the search once the tile is near the screen (at once for an eager tile).
+	let box: HTMLElement;
+	$effect(() => {
+		if (!paint.hold || !gate) return;
+		const id = { uid: gate.uid, artist: gate.artist, title: gate.title };
+		const own = src;
+		if (loading === 'eager' || typeof IntersectionObserver === 'undefined') {
+			void healBeforePaint(id, own);
+			return;
+		}
+		const io = new IntersectionObserver(
+			(entries) => {
+				if (!entries.some((e) => e.isIntersecting)) return;
+				io.disconnect();
+				void healBeforePaint(id, own);
+			},
+			{ rootMargin: '200px 0px' }
+		);
+		io.observe(box);
+		return () => io.disconnect();
+	});
+
 	// The src whose load failed; both layers unrender so the fallback shows. Keyed by
 	// src value, so a NEW src on the same instance starts un-failed (row reuse).
 	let failedFor = $state<string | null>(null);
 
 	function fail(e: Event) {
-		if (!src || failedFor === src) return;
-		failedFor = src;
-		if (hasHeal) reportCoverFailure({ uid: hUid, artist: hArtist, title: hTitle }, src);
+		if (!shown || failedFor === shown) return;
+		failedFor = shown;
+		if (hasHeal) reportCoverFailure({ uid: hUid, artist: hArtist, title: hTitle }, shown);
 		onerror?.(e);
 	}
 
@@ -77,16 +110,16 @@
 	// once the shared negative-miss memo lapses. Unwatched on unmount / when real art arrives.
 	$effect(() => {
 		if (!hasHeal) return;
-		if (src && failedFor !== src) return;
+		if (paint.hold || (shown && failedFor !== shown)) return;
 		return watchCoverMiss({ uid: hUid, artist: hArtist, title: hTitle });
 	});
 </script>
 
-<span class="coverart" style:background={fallback}>
-	{#if src && failedFor !== src}
+<span class="coverart" bind:this={box} style:background={fallback}>
+	{#if shown && failedFor !== shown}
 		<img
 			class="ca-ambient"
-			src={src}
+			src={shown}
 			alt=""
 			aria-hidden="true"
 			{loading}
@@ -94,7 +127,7 @@
 			{referrerpolicy}
 			onerror={fail}
 		/>
-		<img class="ca-fit" src={src} {alt} {loading} decoding="async" {referrerpolicy} onerror={fail} use:coverStall={{ src, onstall: () => fail(new Event('error')) }} />
+		<img class="ca-fit" src={shown} {alt} {loading} decoding="async" {referrerpolicy} onerror={fail} use:coverStall={{ src: shown, onstall: () => fail(new Event('error')) }} />
 	{/if}
 </span>
 

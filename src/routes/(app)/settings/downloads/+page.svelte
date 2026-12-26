@@ -524,7 +524,7 @@
 			<ul class="retag-list">
 				{#each eligible as e (e.uid)}
 					<li>
-						{#if e.cover}<span class="retag-art"><CoverArt src={e.cover} /></span>{/if}
+						{#if e.cover}<span class="retag-art"><CoverArt src={e.cover} heal={e} /></span>{/if}
 						<span class="t">
 							<!-- quick-261102-tlo (DECISIONS.md §8): display names via the names layer (were raw catalog text) -->
 							<strong>{names.dnTitle(e.title, e.artist)}</strong>

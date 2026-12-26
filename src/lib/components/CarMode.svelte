@@ -40,6 +40,11 @@
 	const np = $derived(player.current ?? player.pendingTrack);
 	const resolving = $derived(!player.current && !!player.pendingTrack);
 	const cover = $derived(player.displayCover ?? np?.cover);
+	// conv-670: the Nowbar is unmounted in car mode, so the current cover is repaired from here.
+	$effect(() => {
+		const uid = player.current?.uid;
+		if (uid && cover) void player.healCover(uid);
+	});
 	const dot = $derived(
 		reliabilityDot({ hasTrack: !!np, isLocal: player.currentLocal })
 	);
@@ -95,7 +100,7 @@
 				}}
 				style:background-image={fallbackCover()}
 			>
-				<CoverArt src={cover} />
+				<CoverArt src={cover} song={np} />
 			</span>
 			<span class="cm-meta">
 				<span class="cm-title" use:marquee>

@@ -1,0 +1,127 @@
+// Which cover does each surface really paint FIRST on a deployed origin? (conv-670)
+// Real songs with their real Netease pictures go into a throwaway Chrome profile as a liked library
+// and as the song to resume. Now Playing is never opened. Every cover that finishes loading on
+// screen is recorded per tile; a tile that shows a second, different cover = a wrong-cover flash.
+// Usage: node scripts/cover-first-paint-check.mjs <origin> [resumed songs=6] [songs.json]
+// With songs.json the first run saves its songs there and later runs reuse them (before / after).
+// Needs Google Chrome (or CHROME=<path>). About a minute. Prints JSON; exit 0 = PASS, 1 = FAIL.
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const origin = process.argv[2];
+const resumes = Number(process.argv[3] ?? 6);
+const saved = process.argv[4];
+const ARTISTS = ['陳奕迅', '周杰倫', '王菲', 'Taylor Swift', 'Coldplay', 'Adele', '五月天', '宇多田ヒカル', 'Radiohead', '林家謙'];
+const PER_ARTIST = 4;
+const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const prof = mkdtempSync(join(tmpdir(), 'cover-first-'));
+const port = 9300 + Math.floor(Math.random() * 500);
+const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, '--no-first-run', '--mute-audio', '--lang=en', '--window-size=390,844', 'about:blank'], { stdio: 'ignore' });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let ws, id = 0;
+const waits = new Map();
+const send = (method, params = {}) => new Promise((r) => { const i = ++id; waits.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+const ev = async (expression) => {
+	const r = (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result;
+	if (r?.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'page error');
+	return r?.result?.value;
+};
+const kind = (u) => (u.includes('type=pic') ? 'netease' : new URL(u).hostname);
+
+/** Runs in the page before the app: seed storage, then log every cover that finishes loading. */
+const recorder = (seed) => `(() => {
+	if (location.origin !== ${JSON.stringify(origin)}) return;
+	localStorage.clear();
+	for (const [k, v] of Object.entries(${JSON.stringify(seed)})) localStorage.setItem(k, v);
+	const log = (window.__covers = []);
+	addEventListener('load', (e) => {
+		const img = e.target;
+		if (!(img instanceof HTMLImageElement) || !img.classList.contains('ca-fit') || !img.naturalWidth) return;
+		const row = img.closest('.np-art') ? 'mini-player' : img.closest('.art')?.parentElement?.querySelector('.hit')?.getAttribute('aria-label');
+		if (row) log.push({ row, url: img.currentSrc, at: Math.round(performance.now()) });
+	}, true);
+})()`;
+let script = null;
+async function open(path, seed) {
+	if (script) await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: script });
+	script = (await send('Page.addScriptToEvaluateOnNewDocument', { source: recorder(seed) })).result.identifier;
+	await send('Page.navigate', { url: origin + path });
+}
+/** Per tile: the first cover, the last cover, and whether it changed. */
+function judge(log) {
+	const tiles = new Map();
+	for (const c of log) tiles.set(c.row, [...(tiles.get(c.row) ?? []), c]);
+	return [...tiles].map(([row, cs]) => ({ row, first: kind(cs[0].url), last: kind(cs.at(-1).url), firstAtMs: cs[0].at, flashed: cs.some((c) => c.url !== cs[0].url) }));
+}
+const sum = (ts) => {
+	const at = ts.map((t) => t.firstAtMs).sort((a, b) => a - b);
+	return { painted: ts.length, flashed: ts.filter((t) => t.flashed).length, firstPaintNetease: ts.filter((t) => t.first === 'netease').length, medianFirstPaintMs: at[at.length >> 1] ?? null, maxFirstPaintMs: at.at(-1) ?? null };
+};
+
+const out = { origin, at: new Date().toISOString() };
+try {
+	let songs = saved && existsSync(saved) ? JSON.parse(readFileSync(saved, 'utf8')) : null;
+	if (!songs) {
+		const lists = await Promise.all(ARTISTS.map(async (a) => {
+			for (let tries = 0; tries < 4; tries++) { // the search answers [] now and then
+				const r = await fetch(`https://api.qijieya.cn/meting/?server=netease&type=search&id=${encodeURIComponent(a)}`).catch(() => null);
+				const rows = r?.ok ? (await r.json().catch(() => [])).filter((s) => s.pic && s.name) : [];
+				if (rows.length) return rows.slice(0, PER_ARTIST);
+				await sleep(1000);
+			}
+			return [];
+		}));
+		songs = lists.flat().map((s, i) => {
+			const songid = new URL(s.url).searchParams.get('id');
+			return { uid: `netease:${songid}`, source: 'netease', songid, title: s.name, artist: s.artist, album: '', cover: s.pic, lrc: null, quality: null, qualityLabel: null, keyword: '', displayIndex: i + 1 };
+		});
+		if (songs.length < 20) throw new Error(`only ${songs.length} real songs: the Netease search is down, try later`);
+		if (saved) writeFileSync(saved, JSON.stringify(songs));
+	}
+	out.songs = songs.length;
+
+	for (let i = 0; !ws; i++) {
+		try {
+			const page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page');
+			ws = new WebSocket(page.webSocketDebuggerUrl);
+			await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+		} catch (e) { ws = undefined; if (i > 50) throw e; await sleep(200); }
+	}
+	ws.onmessage = (m) => { const msg = JSON.parse(m.data); if (msg.id) { waits.get(msg.id)?.(msg); waits.delete(msg.id); } };
+	await send('Page.enable');
+	await send('Runtime.enable');
+
+	// 1. the library list, cold, scrolled top to bottom
+	await open('/library', { 'openmusic:library:v1': JSON.stringify({ liked: songs, playlists: [], downloads: [] }) });
+	await sleep(4000);
+	for (let i = 0; i < 9; i++) {
+		await ev(`(() => { const els = [document.scrollingElement, ...document.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 200 && (e === document.scrollingElement || /auto|scroll/.test(getComputedStyle(e).overflowY))); els.forEach((e) => (e.scrollTop += 400)); })()`);
+		await sleep(1200);
+	}
+	await sleep(8000); // past the hold limit, so a late swap would be caught
+	const list = judge(await ev('window.__covers')).filter((t) => t.row !== 'mini-player');
+	out.list = { ...sum(list), tiles: list };
+
+	// 2. the mini-player, one cold reopen per song
+	const mini = [];
+	for (const s of songs.filter((_, i) => i % PER_ARTIST === 0).slice(0, resumes)) {
+		await open('/library', { 'openmusic:player:v1': JSON.stringify({ v: 1, current: s, queue: [s], currentTime: 0, shuffle: false, repeatMode: 'off' }) });
+		await sleep(5000);
+		const t = judge(await ev('window.__covers')).find((x) => x.row === 'mini-player');
+		mini.push({ ...(t ?? { first: null, flashed: false }), row: `${s.artist} / ${s.title}` });
+	}
+	out.miniPlayer = { asked: mini.length, ...sum(mini.filter((t) => t.first)), tiles: mini };
+	out.verdict = out.list.painted >= 20 && !out.list.flashed && out.miniPlayer.painted >= mini.length - 1 && !out.miniPlayer.flashed ? 'PASS' : 'FAIL';
+} catch (e) {
+	out.error = String(e);
+	out.verdict = 'FAIL';
+} finally {
+	console.log(JSON.stringify(out, null, 1));
+	try { ws?.close(); } catch {}
+	proc.kill();
+	await sleep(500);
+	rmSync(prof, { recursive: true, force: true, maxRetries: 5 });
+	process.exitCode = out.verdict === 'PASS' ? 0 : 1;
+}
