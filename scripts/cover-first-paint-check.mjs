@@ -1,7 +1,7 @@
 // Which cover does each surface really paint FIRST on a deployed origin? (conv-670)
 // Real songs with their real Netease pictures go into a throwaway Chrome profile as a liked library
-// and as the song to resume. Now Playing is never opened. Every cover that finishes loading on
-// screen is recorded per tile; a tile that shows a second, different cover = a wrong-cover flash.
+// and as the song to resume. Now Playing is never opened. Every cover seen on screen is
+// recorded per tile, frame by frame; a tile that shows a second, different cover = a wrong-cover flash.
 // Usage: node scripts/cover-first-paint-check.mjs <origin> [resumed songs=4] [songs.json]
 // With songs.json the first run saves its songs there and later runs reuse them (before / after).
 // Needs Google Chrome (or CHROME=<path>). About 80 seconds. Prints JSON; exit 0 = PASS, 1 = FAIL.
@@ -30,18 +30,25 @@ const ev = async (expression) => {
 };
 const kind = (u) => (u.includes('type=pic') ? 'netease' : new URL(u).hostname);
 
-/** Runs in the page before the app: seed storage, then log every cover that finishes loading. */
+/** Runs in the page before the app: seed storage, then log every cover that is really on screen, frame by frame. */
 const recorder = (seed) => `(() => { // seed null = a plain reopen, storage kept
 	if (location.origin !== ${JSON.stringify(origin)}) return;
 	const seed = ${JSON.stringify(seed)};
 	if (seed) { localStorage.clear(); for (const [k, v] of Object.entries(seed)) localStorage.setItem(k, v); }
 	const log = (window.__covers = []);
-	document.addEventListener('load', (e) => {
-		const img = e.target;
-		if (!(img instanceof HTMLImageElement) || !img.classList.contains('ca-fit') || !img.naturalWidth) return;
-		const row = img.closest('.np-art') ? 'mini-player' : img.closest('.art')?.parentElement?.querySelector('.hit')?.getAttribute('aria-label');
-		if (row) log.push({ row, url: img.currentSrc, at: Math.round(performance.now()) });
-	}, true);
+	const last = new WeakMap();
+	const look = () => {
+		for (const img of document.querySelectorAll('img.ca-fit')) {
+			if (!img.complete || !img.naturalWidth || last.get(img) === img.currentSrc) continue;
+			const box = img.getBoundingClientRect();
+			if (box.bottom < 0 || box.top > innerHeight) continue;
+			last.set(img, img.currentSrc);
+			const row = img.closest('.np-art') ? 'mini-player' : img.closest('.art')?.parentElement?.querySelector('.hit')?.getAttribute('aria-label');
+			if (row) log.push({ row, url: img.currentSrc, at: Math.round(performance.now()) });
+		}
+		requestAnimationFrame(look);
+	};
+	requestAnimationFrame(look);
 })()`;
 let script = null;
 async function open(path, seed) {
