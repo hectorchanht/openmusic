@@ -13,6 +13,7 @@ import { cjkSearchQuery } from '$lib/services/dedupe';
 import { rankAutoCandidates, candidateTier, isNotableVersionMismatch } from '$lib/services/song-variant';
 import { SOURCES, getEnabledAdapters, onlySource, isAutoResolveEligible, poolPage } from '$lib/sources/registry';
 import { PRIORITY_WINDOW_MS } from '$lib/sources/source-order';
+import { priorityRace } from '$lib/services/priority-race';
 import { isDeviceUid } from '$lib/services/device-track';
 import type { SourceId, Track } from '$lib/sources/types';
 
@@ -199,6 +200,7 @@ interface RaceOutcome {
 /**
  * Race N sources in parallel; resolve with the best valid (playable) result.
  * Losers are left to settle (their AbortSignal fires when the winner is picked).
+ * The settle rule itself lives in priority-race.ts, shared with the hunt and the cover race.
  * Resolves null when every source fails or the outer signal aborts.
  *
  * quick-261021-race2 (user): "parallel and race with prioritise".
@@ -207,8 +209,8 @@ interface RaceOutcome {
  * arrives, wait up to PRIORITY_WINDOW_MS for higher-priority sources (earlier in
  * the `sources` order, which fallbackOrder sorts by pass rate) to also return,
  * then pick the highest-priority valid result. If none arrive in the window,
- * the first result wins. Adds at most 300ms in the contested case, zero in the
- * common case (only one source returns).
+ * the best result so far wins. conv-669: the wait ends the moment nothing in flight could
+ * beat the held result, so a top-priority answer adds zero.
  *
  * quick-261101-ring1: race2's window only arbitrated SOURCE priority — it could not
  * see candidate QUALITY. suyin answers in ONE direct fetch with the URL already
@@ -223,86 +225,32 @@ interface RaceOutcome {
  * FALLBACK_BUDGET_MS watchdog caps the total either way.
  */
 export const DEGRADED_PRIORITY_WINDOW_MS = 2500;
-function raceSources(
+async function raceSources(
 	sources: SourceId[],
 	tryFn: (src: SourceId, signal: AbortSignal) => Promise<SourceAttempt>,
 	signal?: AbortSignal
 ): Promise<RaceOutcome> {
-	// Already aborted — do not launch anything.
-	if (signal?.aborted) return Promise.resolve({ hit: null, verdicts: new Map() });
-	return new Promise((resolve) => {
-		const ac = new AbortController();
-		let remaining = sources.length;
-		let done = false;
-		// Collect valid results keyed by source; pick best (tier, then priority) at the end.
-		const results = new Map<SourceId, FallbackHit>();
-		// quick-261102-exh1: every source that SETTLES before the race finishes records its
-		// verdict, so the caller can tell a genuine rejection from a source the race simply
-		// ran out of patience with (still in flight at finish = absent from this map).
-		const verdicts = new Map<SourceId, SourceVerdict>();
-		const finish = () => {
-			if (done) return;
-			done = true;
-			ac.abort();
-			// Best tier first; within a tier, the highest-priority source (earliest in order).
-			for (const tier of [0, 1] as const) {
-				for (const src of sources) {
-					const r = results.get(src);
-					if (r && r.tier === tier && r.track.audioUrl) {
-						resolve({ hit: r, verdicts });
-						return;
-					}
-				}
-			}
-			resolve({ hit: null, verdicts });
-		};
-		const onAbort = () => {
-			if (!done) {
-				done = true;
-				ac.abort();
-				resolve({ hit: null, verdicts });
-			}
-		};
-		signal?.addEventListener('abort', onAbort, { once: true });
-		let windowTimer: ReturnType<typeof setTimeout> | null = null;
-		let windowTier = Infinity;
-		// Arm (or shorten) the pick window for an arriving result's tier. A longer
-		// window already armed for a worse tier is replaced; an equal/better armed
-		// window is left alone.
-		const armWindow = (tier: 0 | 1) => {
-			if (tier >= windowTier) return;
-			if (windowTimer) clearTimeout(windowTimer);
-			windowTier = tier;
-			windowTimer = setTimeout(
-				finish,
-				tier === 0 ? PRIORITY_WINDOW_MS : DEGRADED_PRIORITY_WINDOW_MS
-			);
-		};
-		for (const src of sources) {
-			tryFn(src, ac.signal)
-				.then((attempt) => {
-					if (done) return;
-					verdicts.set(src, attempt.verdict);
-					if (attempt.hit && attempt.hit.track.audioUrl) {
-						results.set(src, attempt.hit);
-						armWindow(attempt.hit.tier);
-					}
-					if (--remaining === 0) {
-						if (windowTimer) clearTimeout(windowTimer);
-						finish();
-					}
-				})
-				.catch(() => {
-					// tryOneSource never throws by contract; a rejection here is a bug in an
-					// attempt, which is by definition inconclusive — record it as such.
-					if (!done) verdicts.set(src, 'inconclusive');
-					if (--remaining === 0 && !done) {
-						if (windowTimer) clearTimeout(windowTimer);
-						finish();
-					}
-				});
-		}
+	// quick-261102-exh1: every source that SETTLES before the race finishes records its verdict, so
+	// the caller can tell a genuine rejection from a source the race simply ran out of patience with
+	// (still in flight, or its attempt threw = absent from this map = inconclusive).
+	const verdicts = new Map<SourceId, SourceVerdict>();
+	const { winner } = await priorityRace<SourceId, FallbackHit>({
+		order: sources,
+		run: async (src, sig) => {
+			const attempt = await tryFn(src, sig);
+			if (!sig.aborted) verdicts.set(src, attempt.verdict);
+			return playable(attempt.hit);
+		},
+		windowMs: PRIORITY_WINDOW_MS,
+		degradedWindowMs: DEGRADED_PRIORITY_WINDOW_MS,
+		signal
 	});
+	return { hit: winner?.value ?? null, verdicts };
+}
+
+/** An attempt's hit as the race sees it: only a url counts, and tier 1 is a degraded hit. */
+function playable(hit: FallbackHit | null) {
+	return hit?.track.audioUrl ? { value: hit, degraded: hit.tier === 1 } : null;
 }
 
 /** How many of a source's acceptable candidates get a resolve attempt before the source
@@ -439,8 +387,10 @@ export async function walkSource(
  * NOT asked yet get one bounded chance to serve the authentic (tier-0) cut.
  *
  * Shape: every source in `sources` runs walkSource IN PARALLEL (the same per-source walker, gates
- * and searchAll TTL cache every other auto path uses — no second fetch path). The FIRST tier-0 hit
- * wins and aborts the rest. The hunt ends with no winner when every source settled without a tier-0
+ * and searchAll TTL cache every other auto path uses — no second fetch path). conv-669: the best
+ * tier-0 hit by PRIORITY wins, not the first to arrive: a lower-priority hit waits at most
+ * PRIORITY_WINDOW_MS (inside `boundMs`) for an earlier source still in flight, a hit nothing in
+ * flight could beat settles at once. The hunt ends with no winner when every source settled without a tier-0
  * hit, the outer signal aborts, or `boundMs` elapses — whichever comes first. Never throws.
  *
  * `conclusive` is true only when every source genuinely settled (none still in flight at the bound,
@@ -454,40 +404,23 @@ export async function huntAuthentic(
 	boundMs: number,
 	signal?: AbortSignal
 ): Promise<{ hit: FallbackHit | null; conclusive: boolean }> {
-	if (sources.length === 0) return { hit: null, conclusive: true };
-	if (signal?.aborted || boundMs <= 0) return { hit: null, conclusive: false };
-	return new Promise((resolve) => {
-		const ac = new AbortController();
-		let remaining = sources.length;
-		let conclusive = true;
-		let done = false;
-		const finish = (hit: FallbackHit | null, ok: boolean) => {
-			if (done) return;
-			done = true;
-			clearTimeout(timer);
-			signal?.removeEventListener('abort', onAbort);
-			ac.abort();
-			resolve({ hit, conclusive: ok });
-		};
-		const onAbort = () => finish(null, false);
-		const timer = setTimeout(() => finish(null, false), boundMs);
-		signal?.addEventListener('abort', onAbort, { once: true });
-		for (const src of sources) {
-			walkSource(src, query, want, ac.signal)
-				.then((attempt) => {
-					if (done) return;
-					if (attempt.verdict === 'inconclusive') conclusive = false;
-					if (attempt.hit && attempt.hit.tier === 0 && attempt.hit.track.audioUrl) {
-						finish(attempt.hit, true);
-						return;
-					}
-					if (--remaining === 0) finish(null, conclusive);
-				})
-				.catch(() => {
-					// walkSource never throws by contract; a rejection is a bug → inconclusive.
-					conclusive = false;
-					if (!done && --remaining === 0) finish(null, false);
-				});
-		}
+	if (boundMs <= 0 && sources.length > 0) return { hit: null, conclusive: false };
+	let inconclusive = false;
+	const { winner, complete } = await priorityRace<SourceId, FallbackHit>({
+		order: sources,
+		run: async (src, sig) => {
+			try {
+				const attempt = await walkSource(src, query, want, sig);
+				if (attempt.verdict === 'inconclusive') inconclusive = true;
+				return attempt.hit?.tier === 0 ? playable(attempt.hit) : null;
+			} catch (err) {
+				inconclusive = true; // walkSource never throws by contract; a rejection is a bug
+				throw err;
+			}
+		},
+		windowMs: PRIORITY_WINDOW_MS,
+		boundMs,
+		signal
 	});
+	return { hit: winner?.value ?? null, conclusive: winner !== null || (complete && !inconclusive) };
 }

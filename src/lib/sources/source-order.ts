@@ -42,7 +42,8 @@ export const COVER_RACE_TIERS = ['itunes', 'cn', 'qq', 'deezer', 'ytmusic'] as c
 export type CoverRaceTier = (typeof COVER_RACE_TIERS)[number];
 
 /**
- * The priority window shared by every first-past-the-post race (cover race, fallback race): once
- * the first result lands, wait this long for a higher-priority one before taking the best so far.
+ * The priority window shared by every multi-source race (cover race, fallback race, authentic hunt;
+ * services/priority-race.ts): a result waits at most this long for a higher-priority source still
+ * in flight. Nothing better in flight = no wait.
  */
 export const PRIORITY_WINDOW_MS = 300;
