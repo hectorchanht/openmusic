@@ -18,7 +18,7 @@ describe('NESTED-WORKTREE-GATE', () => {
 		cpSync(join(ROOT, 'tsconfig.json'), join(parent, 'tsconfig.json')); // extends a missing file
 		const wt = join(parent, '.claude/worktrees/w');
 		mkdirSync(join(wt, 'src'), { recursive: true });
-		for (const f of ['package.json', 'pnpm-lock.yaml', 'tsconfig.json', 'svelte.config.js', 'vite.config.ts', 'scripts', 'src/app.html'])
+		for (const f of ['package.json', 'pnpm-lock.yaml', 'tsconfig.json', 'svelte.config.js', 'vite.config.ts', 'scripts', 'src/app.html', 'src/lib/services/fetch-cache.ts'])
 			cpSync(join(ROOT, f), join(wt, f), { recursive: true });
 		symlinkSync(join(ROOT, 'node_modules'), join(wt, 'node_modules'), 'dir');
 		writeFileSync(
