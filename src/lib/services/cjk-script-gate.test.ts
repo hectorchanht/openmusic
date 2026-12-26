@@ -12,7 +12,7 @@ import { __clearSearchCache, resolveNameStub, searchAll } from './catalog';
 import { deriveArtistTiles } from './artist-tiles';
 import { searchLocalLibrary } from './local-search';
 import { rankSearchResults } from './search-rank';
-import { VARIANT_KEYWORDS } from './score-match';
+import { fuzzyArtistMatchesQuery, scoreMatch, VARIANT_KEYWORDS } from './score-match';
 import { hasExactMatch } from './search-view';
 import { ensureFoldReady, foldScript } from './zh-convert';
 import { alignMeanings, pickGeniusHit } from './genius';
@@ -144,6 +144,21 @@ describe('CJK-MATCH-GATE — a Traditional and a Simplified query are one query'
 
 	it('every variant marker is recognised in Simplified, so a folded title cannot slip past', () => {
 		for (const kw of VARIANT_KEYWORDS) expect(VARIANT_KEYWORDS).toContain(foldScript(kw));
+	});
+
+	it('a version typed in one script asks for the rows labelled in the other, both ways', () => {
+		const row = (title: string) => ({ artist: '周杰伦', title, source: 'qq' as const, duration: 215 });
+		for (const [asked, labelled] of [['告白氣球 現場版', '告白气球 现场版'], ['告白气球 现场版', '告白氣球 現場版']]) {
+			const score = (q: string, c: string) => scoreMatch({ artist: '周杰伦', title: q }, row(c));
+			expect(score(asked, labelled)).toBe(score(asked, asked));
+			expect(score(asked, labelled)).toBe(score(labelled, labelled));
+		}
+	});
+
+	it('an artist row matches a query typed in the other script, both ways', () => {
+		expect(fuzzyArtistMatchesQuery('周杰倫', ['周杰伦'])).toBe(true);
+		expect(fuzzyArtistMatchesQuery('周杰伦', ['周杰倫'])).toBe(true);
+		expect(fuzzyArtistMatchesQuery('周杰倫', ['周华健'])).toBe(false);
 	});
 
 	it('the upstream fan-out sends every source the Simplified query and returns the same rows', async () => {
