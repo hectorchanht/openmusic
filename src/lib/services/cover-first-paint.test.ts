@@ -214,6 +214,26 @@ describe('COVER-FIRST-PAINT-GATE: rules', () => {
 		expect(itunes).toHaveBeenCalledTimes(1);
 	});
 
+	it('a search that ran out of time costs no second wait: the warm-up retries it for the next open', async () => {
+		vi.useFakeTimers();
+		const s = song();
+		itunes.mockReturnValue(new Promise(() => {}));
+		void healBeforePaint(s, NE);
+		await vi.advanceTimersByTimeAsync(SEARCH_MS);
+		const reopen = async () => {
+			vi.resetModules();
+			return import('./cover-first-paint');
+		};
+		const second = await reopen();
+		expect(second.firstPaintCover(s, NE)).toEqual({ url: NE, hold: false });
+		itunes.mockResolvedValue(GOOD);
+		void second.warmCovers([{ ...s, cover: NE }]);
+		await vi.advanceTimersByTimeAsync(10);
+		expect(second.firstPaintCover(s, NE).url).toBe(NE); // on screen already: no swap
+		const third = await reopen();
+		expect(third.firstPaintCover(s, NE)).toEqual({ url: GOOD, hold: false });
+	});
+
 	it('at most six songs are searched at once', async () => {
 		let open = 0, most = 0;
 		itunes.mockImplementation(async () => {

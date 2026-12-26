@@ -42,12 +42,13 @@ export function isNeteaseCover(url: string | null | undefined): boolean {
 /** Longest a tile holds its gradient. Measured on 40 real songs (2026-12-26): an iTunes answer takes
  *  about 0.6 s and the whole chain 1 to 2 s; what takes longer is a stalled source. */
 export const HOLD_MS = 3000;
-/** A search still running after this is given up; the song is searched again next session. */
+/** A search still running after this is given up. */
 export const SEARCH_MS = 8000;
 const CAP = 6;
 
 // ── what the search settled on, per song ────────────────────────────────────────────────────────
-// Saved, so a reopen paints the settled cover at once. `better: null` = searched, nothing better.
+// Saved, so a reopen paints the settled cover at once. `better: null` = searched, nothing better;
+// with `stopped`, the search ran out of time: tiles do not wait for it again, warmCovers retries it.
 const MEMO_KEY = 'openmusic:cover-settled:v1';
 const MEMO_MAX = 500;
 const HIT_TTL_MS = 14 * 24 * 60 * 60 * 1000; // the cover cache's own lifetime
@@ -55,6 +56,7 @@ const MISS_TTL_MS = 24 * 60 * 60 * 1000;
 interface Settled {
 	better: string | null;
 	at: number;
+	stopped?: boolean;
 }
 let memo: Map<string, Settled> | null = null;
 
@@ -72,10 +74,10 @@ function settledFor(key: string): Settled | null {
 	if (!s || !(Date.now() - s.at < (s.better ? HIT_TTL_MS : MISS_TTL_MS))) return null;
 	return s.better && isCoverUrlDead(s.better) ? null : s;
 }
-function settle(key: string, better: string | null): void {
+function settle(key: string, better: string | null, stopped = false): void {
 	const m = settledMap();
 	m.delete(key); // re-insert = newest
-	m.set(key, { better, at: Date.now() });
+	m.set(key, stopped ? { better, at: Date.now(), stopped } : { better, at: Date.now() });
 	while (m.size > MEMO_MAX) m.delete(m.keys().next().value as string);
 	try {
 		localStorage.setItem(MEMO_KEY, JSON.stringify(Object.fromEntries(m)));
@@ -178,8 +180,8 @@ async function slot(s: Search): Promise<void> {
 	};
 }
 
-function startSearch(id: CoverIdentity, key: string, own: string | null): Search {
-	const s: Search = { released: false, answer: Promise.resolve(null), free: () => {} };
+function startSearch(id: CoverIdentity, key: string, own: string | null, released = false): Search {
+	const s: Search = { released, answer: Promise.resolve(null), free: () => {} };
 	s.answer = (async () => {
 		await slot(s);
 		const ac = new AbortController();
@@ -188,8 +190,8 @@ function startSearch(id: CoverIdentity, key: string, own: string | null): Search
 			// Raced with the stop, so a source that ignores the abort cannot keep its slot.
 			const stopped = new Promise<null>((r) => ac.signal.addEventListener('abort', () => r(null)));
 			const better = await Promise.race([search(id, own, ac.signal, () => s.released), stopped]);
-			if (!ac.signal.aborted || better) settle(key, better);
-			else keepsOwn.add(key);
+			if (ac.signal.aborted && !better) keepsOwn.add(key);
+			settle(key, better, ac.signal.aborted && !better);
 			return better;
 		} catch {
 			keepsOwn.add(key); // never leave a tile on its gradient
@@ -262,9 +264,13 @@ export async function warmCovers(songs: ReadonlyArray<CoverIdentity & { cover?: 
 		const key = keyOf(s);
 		while (active > 0 && mine === warmRun) await new Promise((r) => setTimeout(r, 250));
 		if (mine !== warmRun) return;
-		if (searches.has(key) || skip(s, key)) continue;
+		if (searches.has(key) || keepsOwn.has(key)) continue;
+		// Its own cover may be on screen already, so a retry's answer is for the next open.
+		const retry = !!settledFor(key)?.stopped && !offline();
+		if (retry) keepsOwn.add(key);
+		else if (skip(s, key)) continue;
 		const next = new Promise((r) => setTimeout(r, WARM_EVERY_MS));
-		await startSearch(s, key, s.cover ?? null).answer;
+		await startSearch(s, key, s.cover ?? null, retry).answer;
 		bumpCoverVersion();
 		await next;
 	}
