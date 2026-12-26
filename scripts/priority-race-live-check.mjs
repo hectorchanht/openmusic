@@ -5,6 +5,8 @@
 //          priority) answers it 200 ms later → the page must load kugou's audio
 //   cover  Deezer art at once, iTunes art (top priority) 100 ms later → iTunes art is used as soon
 //          as it lands, not after the 300 ms window
+//   stall  another song: kuwo has it, qq hangs for 6 s → the page loads kuwo's audio without
+//          waiting for qq
 // Usage: node scripts/priority-race-live-check.mjs <origin>   Prints JSON; exit 0 = PASS, 1 = FAIL.
 // Needs Google Chrome (or CHROME=<path>). No source request leaves the machine.
 import { spawn } from 'node:child_process';
@@ -20,8 +22,9 @@ const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`,
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ARTIST = 'Race Probe';
 const TITLE = 'Slow Truth';
+const STALL_TITLE = 'Stuck Neighbour';
 const ART = { itunes: 'https://is1-ssl.mzstatic.com/image/thumb/raceprobe/100x100bb.jpg', deezer: 'https://cdn-images.dzcdn.net/images/cover/raceprobe/500x500-000000-80-0-0.jpg' };
-let ws, id = 0, walking = false;
+let ws, id = 0, walking = false, stall = false;
 const waits = new Map();
 const marks = [];
 const t0 = Date.now();
@@ -32,6 +35,13 @@ const ev = async (expression) => (await send('Runtime.evaluate', { expression, r
 /** The stub sources: [delay ms, JSON body] for a request, null = refuse it. */
 function answer(u) {
 	const p = u.pathname;
+	if (stall) {
+		const row = { name: STALL_TITLE, artist: ARTIST };
+		if (p === '/api/kuwo/search') return [0, { code: 200, data: [{ rid: 2, ...row }] }];
+		if (p === '/api/kuwo/detail') return [0, { code: 200, data: { ...row, url: 'https://probe.invalid/kuwo-studio.mp3' } }];
+		if (/^\/api\/qq\//.test(p)) return [6000, { code: 500 }];
+		return null;
+	}
 	const row = { name: TITLE, artist: ARTIST };
 	if (u.hostname === 'itunes.apple.com') return [100, { resultCount: 1, results: [{ wrapperType: 'track', kind: 'song', trackName: TITLE, artistName: ARTIST, collectionName: 'Probe', artworkUrl100: ART.itunes }] }];
 	if (p === '/api/deezer/search') return [0, { data: [{ id: 1, title: TITLE, artist: { name: ARTIST }, album: { title: 'Probe', cover_big: ART.deezer, cover_xl: ART.deezer, cover_medium: ART.deezer } }] }];
@@ -95,7 +105,15 @@ try {
 	out.hunt = { loaded: audio?.[1] ?? null };
 	out.cover = { used: cover?.[1] ?? null, msAfterItunesAnswered: cover && itunes ? cover[0] - itunes[0] : null };
 	out.page = (await ev(`document.body.innerText`))?.replace(/\s+/g, ' ').slice(0, 200);
+	stall = true;
+	marks.length = 0;
+	await send('Page.navigate', { url: `${origin}/song/${encodeURIComponent(ARTIST)}/${encodeURIComponent(STALL_TITLE)}` });
+	for (const end = Date.now() + 25_000; Date.now() < end && !first('audio https://probe.invalid/kuwo-studio'); ) await sleep(50);
+	// The first song may be restored and loaded again, so match this case's own audio.
+	const played = first('audio https://probe.invalid/kuwo-studio'), found = first('answer /api/kuwo/search');
+	out.stall = { loaded: played?.[1] ?? null, msAfterKuwoAnswered: played && found ? played[0] - found[0] : null };
 	out.checks = {
+		'stall: the song loads without waiting for the stalled source': !!played && out.stall.msAfterKuwoAnswered < 2500,
 		'hunt: the higher-priority studio cut is loaded, not the faster one': !!audio?.[1].includes('kugou.mp3'),
 		'cover: the top-priority art is used': !!cover?.[1].includes('mzstatic'),
 		'cover: it is used as soon as it lands': out.cover.msAfterItunesAnswered !== null && out.cover.msAfterItunesAnswered < 120
