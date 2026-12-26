@@ -7,7 +7,10 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u;
 
 /** Longest alias first, so "pre-chorus" wins over "chorus". Spaced scripts need word edges. */
+let last: { key: string; words: Map<string, TermId>; re: RegExp } | null = null;
 function build(names: Partial<Record<TermId, string>>) {
+	const key = JSON.stringify(names); // changes only with the app language
+	if (last?.key === key) return last;
 	const words = new Map<string, TermId>();
 	for (const g of GLOSSARY) for (const a of g.aliases) words.set(a, g.id);
 	// The name on screen wins over another language's alias: in French and German "refrain" IS the chorus.
@@ -15,10 +18,12 @@ function build(names: Partial<Record<TermId, string>>) {
 		const name = (names[g.id] ?? '').trim().toLowerCase();
 		if (name && (!g.everyday || CJK.test(name))) words.set(name, g.id);
 	}
-	const alt = [...words.keys()]
-		.sort((a, b) => b.length - a.length)
-		.map((w) => (CJK.test(w) ? esc(w) : `(?<![\\p{L}\\p{M}\\p{N}])${esc(w)}(?![\\p{L}\\p{M}\\p{N}])`));
-	return { words, re: new RegExp(alt.join('|'), 'giu') };
+	const longest = [...words.keys()].sort((a, b) => b.length - a.length).map((w) => [w, esc(w)] as const);
+	const pick = (cjk: boolean) => longest.filter(([w]) => CJK.test(w) === cjk).map(([, e]) => e).join('|');
+	// One word-edge test around the whole list, not one per word: this runs on phones, on every note.
+	const re = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${pick(false)})(?![\\p{L}\\p{M}\\p{N}])|${pick(true)}`, 'giu');
+	last = { key, words, re };
+	return last;
 }
 
 /**
