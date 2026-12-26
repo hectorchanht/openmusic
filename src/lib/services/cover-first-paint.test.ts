@@ -17,7 +17,7 @@ vi.stubGlobal('localStorage', {
 	setItem: (k: string, v: string) => void mem.set(k, String(v))
 } satisfies Storage);
 
-import { firstPaintCover, healBeforePaint, settledCover, HOLD_MS, SEARCH_MS, __resetCoverFirstPaint } from './cover-first-paint';
+import { firstPaintCover, healBeforePaint, settledCover, warmCovers, HOLD_MS, SEARCH_MS, WARM_EVERY_MS, __resetCoverFirstPaint } from './cover-first-paint';
 import { clearCoverCache, getCachedCover } from './cover-cache';
 import { pinCover, unpinCover, writeCoverBoth } from '$lib/stores/cover-version.svelte';
 import { markCoverUrlDead, __resetDeadCoverUrls } from './dead-cover-urls';
@@ -181,6 +181,35 @@ describe('COVER-FIRST-PAINT-GATE: rules', () => {
 		});
 		await Promise.all(all.map((s) => healBeforePaint(s, NE)));
 		expect(itunes.mock.calls.slice(6).map((c) => c[1])).toEqual([all[7].title, all[6].title]);
+	});
+
+	it('idle warm-up: owned songs are healed one at a time before their list opens', async () => {
+		vi.useFakeTimers();
+		itunes.mockResolvedValue(GOOD);
+		const own = [song(), song()].map((s) => ({ ...s, cover: NE }));
+		const plain = { ...song(), cover: OWN };
+		void warmCovers([own[0], plain, own[1]]);
+		await vi.advanceTimersByTimeAsync(10);
+		expect(firstPaintCover(own[0], NE)).toEqual({ url: GOOD, hold: false }); // no hold at all
+		expect(itunes).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(WARM_EVERY_MS);
+		expect(firstPaintCover(own[1], NE)).toEqual({ url: GOOD, hold: false });
+		expect(itunes).toHaveBeenCalledTimes(2); // the ordinary cover was never searched
+	});
+
+	it('a tile that appears during its song’s warm-up joins that search, with its own time limit', async () => {
+		vi.useFakeTimers();
+		const s = song();
+		let answer!: (u: string) => void;
+		itunes.mockReturnValue(new Promise((r) => (answer = r)));
+		void warmCovers([{ ...s, cover: NE }]);
+		await vi.advanceTimersByTimeAsync(HOLD_MS - 500);
+		const p = healBeforePaint(s, NE);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(firstPaintCover(s, NE).hold).toBe(true);
+		answer(GOOD);
+		expect(await p).toBe(GOOD);
+		expect(itunes).toHaveBeenCalledTimes(1);
 	});
 
 	it('at most six songs are searched at once', async () => {

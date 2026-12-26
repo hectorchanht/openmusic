@@ -12,6 +12,7 @@
 //                             most, queueing included, then paints its own cover and keeps it for
 //                             the session. A later answer is only saved for the next open, so it
 //                             never swaps a cover already on screen.
+//   warmCovers(songs)         the same search, run while idle for the user's own songs.
 //
 // CoverArt calls both for every surface; lazyCover and the player call healBeforePaint and share the
 // same run. A cover the user or the crowd chose is never held or searched for.
@@ -164,16 +165,23 @@ async function slot(): Promise<() => void> {
 	};
 }
 
-async function run(id: CoverIdentity, key: string, own: string | null): Promise<string | null> {
-	let released = false;
-	const answer = (async () => {
+interface Search {
+	answer: Promise<string | null>;
+	/** A tile already gave up waiting and painted its own cover. */
+	released: boolean;
+}
+const searches = new Map<string, Search>();
+
+function startSearch(id: CoverIdentity, key: string, own: string | null): Search {
+	const s: Search = { released: false, answer: Promise.resolve(null) };
+	s.answer = (async () => {
 		const free = await slot();
 		const ac = new AbortController();
 		const stop = setTimeout(() => ac.abort(), SEARCH_MS);
 		try {
 			// Raced with the stop, so a source that ignores the abort cannot keep its slot.
 			const stopped = new Promise<null>((r) => ac.signal.addEventListener('abort', () => r(null)));
-			const better = await Promise.race([search(id, own, ac.signal, () => released), stopped]);
+			const better = await Promise.race([search(id, own, ac.signal, () => s.released), stopped]);
 			if (!ac.signal.aborted || better) settle(key, better);
 			else keepsOwn.add(key);
 			return better;
@@ -182,23 +190,34 @@ async function run(id: CoverIdentity, key: string, own: string | null): Promise<
 			return null;
 		} finally {
 			clearTimeout(stop);
+			searches.delete(key);
 			free();
 		}
 	})();
+	searches.set(key, s);
+	return s;
+}
+
+/** A tile's wait for the song's search: the answer, or null once HOLD_MS is up. */
+async function wait(key: string, s: Search): Promise<string | null> {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const limit = new Promise<null>((r) => {
 		timer = setTimeout(() => {
-			released = true;
+			s.released = true;
 			keepsOwn.add(key);
 			r(null);
 		}, HOLD_MS);
 	});
-	const better = await Promise.race([answer, limit]);
+	const better = await Promise.race([s.answer, limit]);
 	clearTimeout(timer);
 	running.delete(key);
 	bumpCoverVersion();
 	return better;
 }
+
+/** True when there is nothing to search for: settled, given up, offline, or a chosen cover. */
+const skip = (id: CoverIdentity, key: string) =>
+	keepsOwn.has(key) || !!settledFor(key) || offline() || !!readChosenCover(id.uid ?? '', id.artist, id.title);
 
 /**
  * Find a better cover than `own` for this song. Resolves to it (verified, already in the shared
@@ -209,14 +228,39 @@ export function healBeforePaint(id: CoverIdentity, own: string | null | undefine
 	const key = keyOf(id);
 	const inFlight = running.get(key);
 	if (inFlight) return inFlight;
-	if (keepsOwn.has(key)) return Promise.resolve(null);
-	const done = settledFor(key);
-	if (done) return Promise.resolve(done.better === own ? null : done.better);
-	if (offline() || readChosenCover(id.uid ?? '', id.artist, id.title)) return Promise.resolve(null);
-	const p = run(id, key, own ?? null);
+	if (skip(id, key)) {
+		const better = keepsOwn.has(key) ? null : settledCover(id);
+		return Promise.resolve(better === own ? null : better);
+	}
+	const p = wait(key, searches.get(key) ?? startSearch(id, key, own ?? null));
 	running.set(key, p);
 	bumpCoverVersion(); // surfaces already showing this song hold too
 	return p;
+}
+
+// ── ahead of time ───────────────────────────────────────────────────────────────────────────────
+/** One background search per this long: iTunes allows about 20 a minute from one address. */
+export const WARM_EVERY_MS = 3500;
+let warmRun = 0;
+
+/**
+ * Search for the songs the user already owns while the app idles, so a list that opens later paints
+ * healed covers at once. One song at a time, never while a tile on screen is waiting. Answers are
+ * saved, so each open goes on where the last one stopped. A new call replaces the previous list.
+ */
+export async function warmCovers(songs: ReadonlyArray<CoverIdentity & { cover?: string | null }>): Promise<void> {
+	const mine = ++warmRun;
+	for (const s of songs.slice(0, MEMO_MAX)) {
+		if (!isNeteaseCover(s.cover) || (!s.artist && !s.title)) continue;
+		const key = keyOf(s);
+		while (active > 0 && mine === warmRun) await new Promise((r) => setTimeout(r, 250));
+		if (mine !== warmRun) return;
+		if (searches.has(key) || skip(s, key)) continue;
+		const next = new Promise((r) => setTimeout(r, WARM_EVERY_MS));
+		await startSearch(s, key, s.cover ?? null).answer;
+		bumpCoverVersion();
+		await next;
+	}
 }
 
 /** The search running for this song right now, if any. */
@@ -233,5 +277,7 @@ export function settledCover(id: CoverIdentity): string | null {
 export function __resetCoverFirstPaint(): void {
 	memo = new Map();
 	running.clear();
+	searches.clear();
+	warmRun++;
 	keepsOwn.clear();
 }

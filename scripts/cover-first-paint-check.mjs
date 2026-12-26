@@ -104,6 +104,8 @@ try {
 	out.list = { ...sum(list), tiles: list };
 	await open('/library', null);
 	await sleep(2500);
+	await ev(`document.querySelectorAll('*').forEach((e) => { if (e.scrollTop) e.scrollTop = 0; })`);
+	await sleep(1000);
 	await scroll(400, 1000);
 	const again = await rows();
 	out.reopen = { ...sum(again), tiles: again };
