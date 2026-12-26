@@ -164,10 +164,11 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 				<!-- quick-260625-pzs-02: reveal layers sit BEHIND the row; the row translateX
 				     (use:swipeAction) slides to expose them. Right-drag → like (quick-261104-swipe), left-drag → play
 				     next. aria-hidden (the same actions stay reachable via the long-press menu). -->
-				<li class="swipe-wrap related-swipe">
+				<!-- visible-twin: src/lib/components/TrackMenu.svelte "{t('menu.micro.playNext')}" — the swipes (like / play next / queue) are all cells of the ⋮ menu -->
+				<li class="rel-line"><div class="swipe-wrap related-swipe">
 					<SwipeReveal />
 					<button class="row rel-row" use:tapBounce use:longpress onlongpress={(e) => { (e.currentTarget as HTMLElement)?.blur(); onMenu(track); }} oncontextmenu={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement)?.blur(); onMenu(track); }} onclick={() => relatedTapPlay(track)} use:swipeAction={rowSwipe(settings.swipeRow, () => track, track.uid)}><span class="q-art" style:background-image={coverGradient(track.uid)}><CoverArt src={rArt} heal={track} /></span><span class="r-meta"><span class="r-title">{names.dnTitle(track.title, track.artist)}</span><span class="r-artist">{names.dnArtist(track.artist)}</span></span><RowBadges uid={track.uid} {track} /></button>
-				</li>
+				</div>{#if settings.showRowMenu}<button class="row-menu" aria-label={t('menu.options')} aria-haspopup="dialog" onclick={() => onMenu(track)}><svg class="lucide-icon lucide lucide-ellipsis-vertical" width="18" height="18" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button>{/if}</li>
 			{/each}
 		</ul>
 	{:else if relatedLoading}
@@ -199,6 +200,11 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	   the rule only had `z-index: 1`, which orders layers but does not occlude, so the reveal icons
 	   showed through the transparent row at rest. `background: var(--color-bg)` matches `.np`, so the
 	   now-opaque row looks unchanged over the sheet. */
+	.rel-line { display: flex; align-items: center; gap: 2px; }
+	.related-swipe { flex: 1; min-width: 0; }
+	/* conv-677: the row menu is not long-press only — the same ⋮ SongRow draws, and it follows the
+	   same Settings → Appearance switch (settings.showRowMenu). */
+	.row-menu { flex: 0 0 auto; width: 36px; min-height: 44px; padding: 0; display: grid; place-items: center; background: none; border: none; border-radius: 8px; color: var(--color-text-muted); cursor: pointer; }
 	.related-swipe { position: relative; overflow: hidden; border-radius: 10px; }
 	.related-swipe .row { background: var(--color-bg); position: relative; z-index: 1; }
 	/* MENU-03 / D-12: hover-capable devices only — touch otherwise latches this :hover

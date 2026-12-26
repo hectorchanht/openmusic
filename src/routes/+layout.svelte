@@ -1,5 +1,6 @@
 <script lang="ts">
 	import "../app.css";
+	import "$lib/buttons.css";
 	// Fleet step 7 (Astryx adoption): the Dawn Astryx theme tokens, consumed via
 	// @dawn-studio/astryx-svelte (the fleet's Svelte port). Tokens land under
 	// [data-astryx-theme] scopes only — see `.om-ax` in app.css; nothing in the

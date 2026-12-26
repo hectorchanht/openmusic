@@ -263,7 +263,7 @@
 	     NOT disabled during 'resolving' — a tap mid-flight ADOPTS the in-flight resolve (the spinner
 	     line still shows), and after a 'notfound' it re-runs it. Available client-side only (retry is
 	     bound in onMount). -->
-	<button class="play-cta" onclick={() => retry?.()} disabled={retry === null}>
+	<button class="play-cta btn-primary" onclick={() => retry?.()} disabled={retry === null}>
 		Play on OpenMusic
 	</button>
 </section>
@@ -336,11 +336,8 @@
 		border-radius: 999px;
 		/* quick-261103-pga: `--accent` is defined nowhere, so this was always a purple #6c5ce7 with
 		   white text — a second accent that ignored the user's accent pick. */
-		background: var(--color-primary);
-		color: var(--color-on-primary);
 		font-weight: 600;
 		text-decoration: none;
-		border: none;
 		cursor: pointer;
 	}
 	.play-cta:focus-visible {

@@ -747,7 +747,7 @@
 	<div class="offline-state">
 		<p class="offline-title">{t('offline.title')}</p>
 		<p class="offline-body">{t('offline.body')}</p>
-		<button type="button" class="offline-cta" aria-label={t('offline.goToLibrary')} title={t('offline.goToLibrary')} onclick={() => goto('/library')} use:tapBounce><Library size={18} /></button>
+		<button type="button" class="offline-cta btn-primary" aria-label={t('offline.goToLibrary')} title={t('offline.goToLibrary')} onclick={() => goto('/library')} use:tapBounce><Library size={18} /></button>
 	</div>
 {:else if tracks.length}
 	<!-- Album-level actions. ii6: PER-BUTTON disable (busyAction === id) so only the
@@ -762,18 +762,18 @@
 		<!-- quick-261102-w2q: the album download is a supporter perk again (quick-261023-bulklock), so
 		     non-supporters see the accent dot that marks it as one — before, it looked like a plain
 		     download and only revealed the lock after the tap. -->
-		<button class="act" aria-label={t('support.downloadAlbum')} title={t('support.downloadAlbum')} aria-busy={albumDownloading} aria-disabled={albumDownloading} onclick={onDownloadTap} use:tapBounce>
+		<button class="act btn-tonal" aria-label={t('support.downloadAlbum')} title={t('support.downloadAlbum')} aria-busy={albumDownloading} aria-disabled={albumDownloading} onclick={onDownloadTap} use:tapBounce>
 			{#if albumDownloading}<DownloadRing><Download size={20} /></DownloadRing>{:else}<Download size={20} />{/if}
 			{#if !supporter}<span class="sup-dot" aria-hidden="true"></span>{/if}
 		</button>
-		<button class="act" aria-label={t('nowplaying.shuffle')} title={t('nowplaying.shuffle')} disabled={busyAction === 'shuffle'} onclick={shuffleAlbum} use:tapBounce><Shuffle size={20} /></button>
+		<button class="act btn-tonal" aria-label={t('nowplaying.shuffle')} title={t('nowplaying.shuffle')} disabled={busyAction === 'shuffle'} onclick={shuffleAlbum} use:tapBounce><Shuffle size={20} /></button>
 		<!-- quick-261102-w2q: named for what it does (play the album), not the transport toggle. -->
-		<button class="act play" aria-label={t('album.playAlbum')} title={t('album.playAlbum')} disabled={busyAction === 'play'} onclick={playAlbum} use:tapBounce><Play size={20} fill="currentColor" /></button>
+		<button class="act play btn-primary" aria-label={t('album.playAlbum')} title={t('album.playAlbum')} disabled={busyAction === 'play'} onclick={playAlbum} use:tapBounce><Play size={20} fill="currentColor" /></button>
 		<!-- quick-260930-uy0: the row balances 2 | PLAY | 2. -->
 		<!-- quick-260919-alb: append the whole album to the end of the queue. ListEnd is the same icon
 		     the row swipe-right (add-to-queue) reveal uses, so the two surfaces read as one action. -->
-		<button class="act" aria-label={t('menu.addToQueue')} title={t('menu.addToQueue')} onclick={queueAlbum} use:tapBounce><ListEnd size={20} /></button>
-		<button class="act" aria-label={t('menu.share')} title={t('menu.share')} disabled={busyAction === 'share'} onclick={shareAlbum} use:tapBounce><Share2 size={20} /></button>
+		<button class="act btn-tonal" aria-label={t('menu.addToQueue')} title={t('menu.addToQueue')} onclick={queueAlbum} use:tapBounce><ListEnd size={20} /></button>
+		<button class="act btn-tonal" aria-label={t('menu.share')} title={t('menu.share')} disabled={busyAction === 'share'} onclick={shareAlbum} use:tapBounce><Share2 size={20} /></button>
 	</div>
 	<!-- quick-261105-heal: the failed songs are listed right below as the red-glyph rows; when
 	     any exist, this bar offers the one-click repair for all of them at once. Busy follows
@@ -873,8 +873,7 @@
 	.offline-state { text-align: center; padding: 32px 16px; color: var(--color-text-muted); }
 	.offline-title { font-size: 0.9375rem; font-weight: 600; color: var(--color-text); margin: 0 0 6px; }
 	.offline-body { font-size: 0.8125rem; margin: 0 0 16px; }
-	.offline-cta {
-		background: var(--color-primary); border: none; color: var(--color-on-primary); /* quick-261102-rrb */ border-radius: 999px;
+	.offline-cta { border-radius: 999px;
 		padding: 9px 18px; font-size: 0.8125rem; font-weight: 600; cursor: pointer; position: relative;
 	}
 	/* quick-261103-2xk: the pill is ~34px tall; the invisible ring takes the hit area to 44px. */
@@ -911,15 +910,15 @@
 	/* quick-261105-heal: the failed-downloads repair card between the actions and the tracklist
 	   (StatusCard — shared stacked layout; this wrapper only keeps the album spacing). */
 	.album-status { margin: -6px 0 2px; }
-	.act { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--color-surface-2); border: 1px solid transparent; color: var(--color-text); cursor: pointer; transition: background 0.15s, transform 0.1s; }
+	.act { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; transition: background 0.15s, transform 0.1s; }
 	/* quick-261102-w2q: the 34px circle stays the visual; the hit area grows to the 44px floor. */
 	.act::before { content: ''; position: absolute; inset: -5px; border-radius: 50%; }
-	@media (hover: hover) { .act:hover { background: var(--color-surface); } }
+	@media (hover: hover) { .act:not(.play):hover { background: var(--color-surface); } }
 	/* MENU-03 / D-12: hover-capable devices only — avoids the held-finger latch on touch
 	   (use:tapBounce supplies the one-shot touch press feedback). */
 	@media (hover: hover) { .act:active { transform: scale(0.92); } }
 	.act:disabled, .act[aria-disabled='true'] { opacity: 0.4; cursor: default; }
-	.act.play { width: 56px; height: 56px; background: var(--color-primary); border-color: transparent; color: var(--color-on-primary); /* quick-261102-rrb */ }
+	.act.play { width: 56px; height: 56px; }
 	/* donor-wall-ui 2026-10-14, restored quick-261102-w2q: accent dot, top corner = supporter perk. */
 	.sup-dot { position: absolute; top: 2px; inset-inline-end: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--color-primary); }
 </style>

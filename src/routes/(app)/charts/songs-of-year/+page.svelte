@@ -71,7 +71,7 @@
 	<ul class="packs">
 		{#each packs as p (p.meta.id)}
 			<li>
-				<button type="button" class="pack" onclick={() => goto(p.href)} use:tapBounce>
+				<button type="button" class="pack btn-surface" onclick={() => goto(p.href)} use:tapBounce>
 					<span class="meta">
 						<span class="title">{t(p.titleKey)}</span>
 						<span class="count">{p.meta.titleEn} · {p.count} {t('pack.songs')}</span>
@@ -88,7 +88,7 @@
 				<li>
 					<button
 						type="button"
-						class="pack"
+						class="pack btn-surface"
 						onclick={() => openCountryPack(country)}
 						use:tapBounce
 					>
@@ -113,8 +113,7 @@
 	.packs { list-style: none; margin: 16px 0 0; padding: 0 16px 32px; display: grid; gap: 12px; }
 	.pack {
 		display: flex; align-items: center; justify-content: space-between; width: 100%;
-		padding: 16px; border-radius: 12px; border: 1px solid var(--color-border);
-		background: var(--color-surface); cursor: pointer; text-align: start;
+		padding: 16px; border-radius: 12px; cursor: pointer; text-align: start;
 	}
 	.pack.soon { opacity: 0.45; cursor: default; }
 	.meta { display: flex; flex-direction: column; gap: 4px; }

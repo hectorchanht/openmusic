@@ -139,23 +139,24 @@
 		transition:fly={{ y: 320, duration: 220 }}
 		use:focusTrap
 	>
-		<button class="x" aria-label={t('voice.close')} onclick={() => voice.close()} use:tapBounce><X size={26} /></button>
+		<button class="x btn-soft" aria-label={t('voice.close')} onclick={() => voice.close()} use:tapBounce><X size={26} /></button>
 
 		{#if voice.phase === 'listening'}
 			<p class="prompt" aria-live="polite">{t('voice.listening')}</p>
-			<button class="mic live" aria-label={t('voice.done')} onclick={() => voice.finishListening()} use:tapBounce>
+			<button class="mic live btn-primary" aria-label={t('voice.done')} onclick={() => voice.finishListening()} use:tapBounce>
 				<span class="ring"></span>
 				<Mic size={56} strokeWidth={2} />
 			</button>
 			<p class="heard" aria-live="polite">{voice.transcript || t('voice.hint')}</p>
-			<button class="done" aria-label={t('voice.done')} title={t('voice.done')} onclick={() => voice.finishListening()} use:tapBounce><Check size={20} /></button>
+			<button class="done btn-surface btn-strong" aria-label={t('voice.done')} title={t('voice.done')} onclick={() => voice.finishListening()} use:tapBounce><Check size={20} /></button>
 			<div class="langs" role="radiogroup" aria-label={t('settings.voiceLang')}>
 				{#each VOICE_LANGS as l (l)}
 					<button
 						role="radio"
 						aria-checked={voice.lang === l}
-						class="lang"
+						class="lang btn-ghost btn-muted"
 						class:on={voice.lang === l}
+						class:btn-chosen={voice.lang === l}
 						onclick={() => pickLang(l)}
 					>{LANG_LABEL[l]}</button>
 				{/each}
@@ -187,14 +188,14 @@
 
 			{#if actionable}
 				<div class="actions">
-					<button class="ok" aria-label={t('voice.ok')} title={t('voice.ok')} onclick={() => voice.confirm()} use:tapBounce><Check size={34} strokeWidth={3} /></button>
-					<button class="no" aria-label={t('voice.no')} title={t('voice.no')} onclick={() => voice.listen()} use:tapBounce><RotateCcw size={26} /></button>
+					<button class="ok btn-primary" aria-label={t('voice.ok')} title={t('voice.ok')} onclick={() => voice.confirm()} use:tapBounce><Check size={34} strokeWidth={3} /></button>
+					<button class="no btn-ghost btn-strong" aria-label={t('voice.no')} title={t('voice.no')} onclick={() => voice.listen()} use:tapBounce><RotateCcw size={26} /></button>
 				</div>
 				{#if p.kind === 'play-song' && p.alternates.length}
 					<p class="alt-head">{t('voice.orOneOf')}</p>
 					<div class="alts">
 						{#each p.alternates as alt (alt.uid)}
-							<button class="alt" onclick={() => voice.pickAlternate(alt.uid)} use:tapBounce>
+							<button class="alt btn-surface" onclick={() => voice.pickAlternate(alt.uid)} use:tapBounce>
 								<span class="alt-art"><CoverArt src={alt.cover} fallback={coverGradient(alt.uid)} /></span>
 								<span class="alt-text"><b>{names.dnTitle(alt.title, alt.artist)}</b><small>{names.dnArtist(alt.artist)}</small></span>
 							</button>
@@ -203,18 +204,18 @@
 				{/if}
 			{:else}
 				<div class="actions">
-					<button class="ok" aria-label={t('voice.askAgain')} title={t('voice.askAgain')} onclick={() => voice.listen()} use:tapBounce><Mic size={30} /></button>
-					<button class="no" aria-label={t('voice.close')} title={t('voice.close')} onclick={() => voice.close()} use:tapBounce><X size={26} /></button>
+					<button class="ok btn-primary" aria-label={t('voice.askAgain')} title={t('voice.askAgain')} onclick={() => voice.listen()} use:tapBounce><Mic size={30} /></button>
+					<button class="no btn-ghost btn-strong" aria-label={t('voice.close')} title={t('voice.close')} onclick={() => voice.close()} use:tapBounce><X size={26} /></button>
 				</div>
 			{/if}
 		{:else if voice.phase === 'error'}
 			<p class="prompt err" aria-live="assertive">{t(ERROR_KEY[voice.error ?? 'no-speech'])}</p>
 			{#if voice.error !== 'unsupported' && voice.error !== 'denied'}
-				<button class="mic" aria-label={t('voice.askAgain')} onclick={() => voice.listen()} use:tapBounce><Mic size={56} /></button>
+				<button class="mic btn-primary" aria-label={t('voice.askAgain')} onclick={() => voice.listen()} use:tapBounce><Mic size={56} /></button>
 			{/if}
 			<form class="type" onsubmit={submitTyped}>
 				<input bind:value={typed} placeholder={t('voice.typePlaceholder')} aria-label={t('voice.typePlaceholder')} enterkeyhint="go" />
-				<button type="submit" aria-label={t('voice.ok')} disabled={!typed.trim()}><SendHorizontal size={22} /></button>
+				<button type="submit" class="btn-primary" aria-label={t('voice.ok')} disabled={!typed.trim()}><SendHorizontal size={22} /></button>
 			</form>
 		{/if}
 	</div>
@@ -233,21 +234,20 @@
 		box-shadow: 0 -12px 48px rgba(0, 0, 0, 0.55);
 		text-align: center;
 	}
-	.x { position: absolute; top: 10px; inset-inline-end: 10px; width: 48px; height: 48px; border-radius: 50%; border: none; background: var(--color-surface); color: var(--color-text); display: grid; place-items: center; cursor: pointer; }
+	.x { position: absolute; top: 10px; inset-inline-end: 10px; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
 	.prompt { font-size: 1.5rem; font-weight: 700; line-height: 1.3; margin: 12px 40px 0; color: var(--color-text); }
 	.prompt.err { color: var(--color-text); font-size: 1.3rem; }
 	.mic {
 		position: relative; width: 132px; height: 132px; border-radius: 50%;
-		border: none; background: var(--color-primary); color: var(--color-on-primary);
 		display: grid; place-items: center; cursor: pointer;
 	}
 	.mic .ring { position: absolute; inset: -10px; border-radius: 50%; border: 4px solid var(--color-primary); opacity: 0.6; animation: voice-pulse 1.4s ease-out infinite; }
 	@keyframes voice-pulse { from { transform: scale(0.92); opacity: 0.7; } to { transform: scale(1.25); opacity: 0; } }
 	.heard { font-size: 1.6rem; font-weight: 600; min-height: 2.2em; margin: 0; color: var(--color-text); word-break: break-word; }
-	.done { min-height: 56px; padding: 0 32px; border-radius: 28px; border: 2px solid var(--color-border); background: var(--color-surface); color: var(--color-text); font-size: 1.2rem; font-weight: 700; cursor: pointer; }
+	.done { min-height: 56px; padding: 0 32px; border-radius: 28px; font-size: 1.2rem; font-weight: 700; cursor: pointer; }
 	.langs { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-	.lang { min-height: 44px; padding: 0 18px; border-radius: 22px; border: 1px solid var(--color-border); background: transparent; color: var(--color-text-muted); font-size: 1.05rem; cursor: pointer; }
-	.lang.on { background: var(--color-surface); color: var(--color-primary); border-color: var(--color-primary); font-weight: 700; }
+	.lang { min-height: 44px; padding: 0 18px; border-radius: 22px; font-size: 1.05rem; cursor: pointer; }
+	.lang.on { font-weight: 700; }
 	.said { margin: 12px 40px 0; font-size: 1.15rem; color: var(--color-text-muted); }
 	.said span { display: block; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; }
 	.spinner { display: flex; flex-direction: column; align-items: center; gap: 12px; font-size: 1.4rem; font-weight: 600; color: var(--color-text); padding: 24px 0; }
@@ -263,11 +263,10 @@
 	.card.muted .sentence { font-weight: 600; font-size: 1.4rem; }
 	.actions { width: 100%; display: flex; flex-direction: column; gap: 12px; }
 	.ok, .no { width: 100%; min-height: 72px; border-radius: 20px; display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 1.6rem; font-weight: 800; cursor: pointer; }
-	.ok { border: none; background: var(--color-primary); color: var(--color-on-primary); }
-	.no { min-height: 60px; font-size: 1.25rem; border: 2px solid var(--color-border); background: transparent; color: var(--color-text); }
+	.no { min-height: 60px; font-size: 1.25rem; }
 	.alt-head { margin: 4px 0 0; color: var(--color-text-muted); font-size: 1rem; align-self: flex-start; }
 	.alts { width: 100%; display: flex; flex-direction: column; gap: 8px; }
-	.alt { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px; border-radius: 14px; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); text-align: start; cursor: pointer; }
+	.alt { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px; border-radius: 14px; text-align: start; cursor: pointer; }
 	.alt-art { width: 48px; height: 48px; border-radius: 8px; overflow: hidden; flex: none; position: relative; }
 	.alt-art :global(img) { width: 100%; height: 100%; object-fit: cover; }
 	.alt-text { display: flex; flex-direction: column; min-width: 0; }
@@ -275,6 +274,6 @@
 	.alt-text small { font-size: 0.95rem; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.type { width: 100%; display: flex; gap: 8px; }
 	.type input { flex: 1; min-width: 0; min-height: 56px; border-radius: 16px; border: 2px solid var(--color-border); background: var(--color-surface); color: var(--color-text); font-size: 1.2rem; padding: 0 16px; }
-	.type button { width: 56px; min-height: 56px; border-radius: 16px; border: none; background: var(--color-primary); color: var(--color-on-primary); display: grid; place-items: center; cursor: pointer; }
+	.type button { width: 56px; min-height: 56px; border-radius: 16px; display: grid; place-items: center; cursor: pointer; }
 	.type button:disabled { opacity: 0.4; }
 </style>

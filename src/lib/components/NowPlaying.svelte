@@ -221,6 +221,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	// shared context menu for current track + long-pressed queue/related rows
 	let menuTrack = $state<Track | null>(null);
 	let menuOpen = $state(false);
+	let menuRemove = $state<(() => void) | undefined>(); // set for an Up Next row that can leave the queue
 	// quick-261120-lsheet: the lyrics settings sheet (lyrics tab's sliders button).
 	let lyricsSheetOpen = $state(false);
 	// quick-261224-pou35: the Up Next settings sheet (the Up Next corner's sliders button).
@@ -230,8 +231,9 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	// quick-261213-geniustab (Hector 2026-12-13): Genius is a REAL tab beside Lyrics, not a
 	// toggle hiding inside the lyrics header ("kinda confusing as toggle"). Same tab contract
 	// as every other pane: data-tab, aria-selected, TAB_ORDER, selectTab.
-	function openMenu(t: Track | null) {
+	function openMenu(t: Track | null, onremove?: () => void) {
 		menuTrack = t;
+		menuRemove = onremove;
 		menuOpen = !!t;
 	}
 
@@ -1252,7 +1254,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	<header class="bar">
 		<button class="icon" aria-label={t('nowplaying.collapse')} onclick={() => player.collapse()} use:tapBounce><ChevronDown /></button>
 		<!-- <span class="ctx">{t('nowplaying.nowPlaying')}</span> -->
-		<button class="icon" aria-label={t('nowplaying.options')} onclick={() => openMenu(player.current)} use:tapBounce><MoreVertical /></button>
+		<button class="icon np-options" aria-label={t('nowplaying.options')} onclick={() => openMenu(player.current)} use:tapBounce><MoreVertical /></button>
 	</header>
 
 	<!-- Wrapping container so the whole top half of NP (cover + meta + prog + transport)
@@ -1345,6 +1347,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 			<!-- svelte-ignore a11y_no_static_element_interactions — the cell is a gesture layer inside .cover (role="button"; the keyboard path is tapCoverKey there). The hold / right-click menu is a pointer bonus, never the only path to the TrackMenu (the kebab button opens it too). -->
 			<div
 				class="cover-cell cur"
+				data-visible-twin=".np-options"
 				use:doubleTap={{ onsingletap: tapCoverCollapse, ondoubletap: coverRandom }}
 				use:longpress
 				onlongpress={openCoverMenu}
@@ -1457,7 +1460,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 						<div class="quality-tag source-tag">{sourceTag}</div>
 					{/if}
 					<button
-						class="quality-tag quality-btn"
+						class="quality-tag quality-btn btn-ghost btn-muted"
 						aria-haspopup="dialog"
 						aria-label={settings.showQualityTag && qualityTag ? `${qualityTag} · ${t('settings.defaultQuality')}` : t('settings.defaultQuality')}
 						title={t('settings.defaultQuality')}
@@ -1506,7 +1509,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 		     label). Tappable → opens the SAME global sheet as the nowbar/track-menu (D-08). The .t /
 		     class:on idiom reads as active. -->
 		<div class="st-row">
-			<button class="t st-readout on" aria-label={t('menu.sleepTimer')} onclick={() => (sleepTimer.sheetOpen = true)} use:tapBounce>
+			<button class="st-readout btn-soft btn-ink-accent" aria-label={t('menu.sleepTimer')} onclick={() => (sleepTimer.sheetOpen = true)} use:tapBounce>
 				<Moon size={16} />
 				{#if sleepTimer.mode === 'minutes'}{fmtTime(sleepTimer.remaining / 1000)}{:else}{t('timer.endOfTrack')}{/if}
 			</button>
@@ -1520,7 +1523,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 		     `@media (hover: hover)` — nothing changes on touch. -->
 		<button class="t" class:on={currentLiked} aria-pressed={currentLiked} aria-label={currentLiked ? t('menu.liked') : t('menu.like')} onclick={toggleCurrentLike} use:tapBounce><Heart size={20} fill={currentLiked ? 'currentColor' : 'none'} /></button>
 		<button class="t tip-host" aria-label={t('nowplaying.previous')} onclick={() => player.prev()} use:tapBounce><SkipBack size={26} /><KeyTip label={t('nowplaying.previous')} keys={['←']} /></button>
-		<button class="play tip-host" aria-label={t('nowplaying.playPause')} onclick={() => player.toggle()} use:tapBounce>
+		<button class="play tip-host btn-media" aria-label={t('nowplaying.playPause')} onclick={() => player.toggle()} use:tapBounce>
 			<KeyTip label={t('nowplaying.playPause')} keys={['Space']} />
 			<span class="play-glyph" class:is-playing={player.playing} aria-hidden="true">
 				<span class="pg pg-play"><Play size={26} /></span>
@@ -1587,7 +1590,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 		     overlay pill on the Comments icon. `data-tab` is unchanged, and `.closest()` resolves
 		     through the SVG child, so tap/drag tab switching is untouched. -->
 		{#if wide}
-			<div class="subnav heads" class:game-focus={gameFocus} role="group"
+			<div class="subnav heads btn-group-tabs" class:game-focus={gameFocus} role="group"
 				onpointerdown={gripDown} onpointermove={gripMove} onpointerup={gripUp} onpointercancel={gripUp}>
 				{#if !gameFocus}<span class="head-cell"><button aria-hidden="true" tabindex="-1" title={t('nowplaying.upNext')}><ListMusic size={20} /></button><button class="lyr-set upn-set" aria-label={t('upnextSettings.title')} title={t('upnextSettings.title')} onclick={() => (upNextSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button></span>{/if}
 				<span class="head-cell"><button data-tab="lyrics" aria-label={t('nowplaying.lyrics')} title={t('nowplaying.lyrics')} class:active={tab !== 'genius'} aria-pressed={tab !== 'genius'} onclick={() => selectTab('lyrics')} use:tapBounce><MicVocal size={20} /></button><button data-tab="genius" aria-label={t('nowplaying.genius')} title={t('nowplaying.genius')} class:active={tab === 'genius'} aria-pressed={tab === 'genius'} onclick={() => selectTab('genius')} use:tapBounce><BookOpenText size={20} /></button><button class="lyr-set" aria-label={t('lyricsSettings.title')} title={t('lyricsSettings.title')} onclick={() => (lyricsSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button></span>
@@ -1605,7 +1608,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 			<!-- quick-261115-inj: two-up heads — inert Up Next heading over the left column, the
 			     remaining tabs over the right one. `queue` is not a choice here (it is on screen), so
 			     a carried-over `queue` tab reads as Lyrics. -->
-			<div class="subnav heads two" class:game-focus={gameFocus} role="group"
+			<div class="subnav heads two btn-group-tabs" class:game-focus={gameFocus} role="group"
 				onpointerdown={gripDown} onpointermove={gripMove} onpointerup={gripUp} onpointercancel={gripUp}>
 				{#if !gameFocus}<span class="head-cell"><button aria-hidden="true" tabindex="-1" title={t('nowplaying.upNext')}><ListMusic size={20} /></button><button class="lyr-set upn-set" aria-label={t('upnextSettings.title')} title={t('upnextSettings.title')} onclick={() => (upNextSheetOpen = true)} use:tapBounce><SlidersHorizontal size={20} /></button></span>{/if}
 				<span class="pair">
@@ -1625,7 +1628,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 		{:else}
 			<!-- quick-261102-s5t: tablist/tab + aria-selected — the selected tab used to be conveyed by
 			     the `.active` class alone, so a screen reader heard five identical icon buttons. -->
-			<div class="subnav" role="tablist" tabindex="-1" onkeydown={tabKey}
+			<div class="subnav btn-group-tabs" role="tablist" tabindex="-1" onkeydown={tabKey}
 				onpointerdown={gripDown} onpointermove={gripMove} onpointerup={gripUp} onpointercancel={gripUp}>
 				<button role="tab" id="np-tab-queue" aria-selected={tab === 'queue'} tabindex={tab === 'queue' ? 0 : -1} data-tab="queue" aria-label={t('nowplaying.upNext')} title={t('nowplaying.upNext')} class:active={tab === 'queue'} onclick={() => selectTab('queue')} use:tapBounce><ListMusic size={20} /></button>
 				<button role="tab" id="np-tab-lyrics" aria-selected={tab === 'lyrics'} tabindex={tab === 'lyrics' ? 0 : -1} data-tab="lyrics" aria-label={t('nowplaying.lyrics')} title={t('nowplaying.lyrics')} class:active={tab === 'lyrics'} onclick={() => selectTab('lyrics')} use:tapBounce><MicVocal size={20} /></button>
@@ -1725,7 +1728,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 		{/if}
 	</div>
 
-	<TrackMenu track={menuTrack} open={menuOpen} onclose={() => (menuOpen = false)} />
+	<TrackMenu track={menuTrack} open={menuOpen} onclose={() => (menuOpen = false)} onremove={menuRemove} />
 	<StreamQualitySheet open={qualitySheetOpen} onclose={() => (qualitySheetOpen = false)} />
 	<UpNextSettingsSheet open={upNextSheetOpen} onclose={() => (upNextSheetOpen = false)} />
 	<LyricsSettingsSheet track={player.current} open={lyricsSheetOpen} onclose={() => (lyricsSheetOpen = false)} />
@@ -1813,7 +1816,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	   fire). touch-action: pan-x leaves horizontal scrolling intact (none here, but
 	   defensive) while letting our pointer handlers own vertical motion. */
 	.np-top { touch-action: pan-x; }
-	.cover { position: relative; z-index: 1; width: min(72vw, 320px); height: auto; aspect-ratio: 1/1; margin: 4px auto; border-radius: 16px; overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,0.5); cursor: grab; transition: width 0.32s cubic-bezier(.22,1,.36,1), height 0.32s cubic-bezier(.22,1,.36,1), margin 0.32s cubic-bezier(.22,1,.36,1), border-radius 0.32s cubic-bezier(.22,1,.36,1); }
+	.cover { /* design-lint: skip T36 — the album art, not a button look */ position: relative; z-index: 1; width: min(72vw, 320px); height: auto; aspect-ratio: 1/1; margin: 4px auto; border-radius: 16px; overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,0.5); cursor: grab; transition: width 0.32s cubic-bezier(.22,1,.36,1), height 0.32s cubic-bezier(.22,1,.36,1), margin 0.32s cubic-bezier(.22,1,.36,1), border-radius 0.32s cubic-bezier(.22,1,.36,1); }
 	.cover:active { cursor: grabbing; }
 	/* quick-261024-vid1: the video stage takes the cover box (black letterbox inside);
 	   the toggle pill sits centred under the meta block. */
@@ -1942,11 +1945,12 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	.artist-sep { color: var(--color-text-muted); text-decoration: none; cursor: default; padding-inline: 0.35em; }
 	/* quick-260831-k5y: small muted pill under the artist row. Sized off the NP artist scale so
 	   it tracks the appearance settings, and always smaller than the artist line it sits below. */
-	.quality-tag { display: inline-block; margin-top: 4px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--color-border); color: var(--color-text-muted); font-size: calc(0.7rem * var(--fs-np-artist, 1)); font-weight: 600; letter-spacing: 0.02em; line-height: 1.5; white-space: nowrap; }
+	.quality-tag { display: inline-block; margin-top: 4px; padding: 1px 7px; border-radius: 999px; font-size: calc(0.7rem * var(--fs-np-artist, 1)); font-weight: 600; letter-spacing: 0.02em; line-height: 1.5; white-space: nowrap; }
 	/* quick-261102-srcpill: the source+quality pill cluster at the artist row's end. The
 	   wrapper is the flex child the lone quality tag used to be (the row's space-between
 	   parks it right); inside, the source pill leads and the quality pill follows. */
-	.quality-btn { position: relative; display: inline-flex; align-items: center; gap: 3px; min-height: 22px; background: none; font-family: inherit; cursor: pointer; }
+	.source-tag { border: 1px solid var(--color-border); color: var(--color-text-muted); }
+	.quality-btn { position: relative; display: inline-flex; align-items: center; gap: 3px; min-height: 22px; font-family: inherit; cursor: pointer; }
 	.quality-btn::after { content: ''; position: absolute; inset: -11px -10px; }
 	.quality-btn:hover { color: var(--color-text); }
 	.np-tags { display: flex; align-items: flex-start; gap: 6px; flex-shrink: 0; }
@@ -1994,11 +1998,10 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	.t-dl :global(.dc.downloaded) { opacity: 0.4; }
 	.t-dl :global(.dc.unavailable) { color: var(--color-danger-text); opacity: 1; }
 	.st-row { display: flex; justify-content: center; margin: 2px 4px 0; }
-	.st-readout { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: 0.8125rem; font-variant-numeric: tabular-nums; background: var(--color-surface); }
-	.play { width: 62px; height: 62px; border-radius: 50%; border: none; background: #fff; color: #000; cursor: pointer; display: grid; place-items: center; }
+	.st-readout { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+	.play { width: 62px; height: 62px; border-radius: 50%; cursor: pointer; display: grid; place-items: center; }
 	/* quick-261102-s5t: a white disc on the #f7f7fa light floor has ~1.07:1 edge contrast. The
 	   hero's job is "brightest-contrast thing on screen", so on light it inverts to a dark disc. */
-	:global(:root[data-theme='light']) .play { background: var(--color-text); color: var(--color-bg); }
 	.sheet { display: flex; flex-direction: column; flex: 1; min-height: 0; user-select: none; -webkit-user-select: none; }
 	.sheet.full {
     /* position: absolute; */
@@ -2044,7 +2047,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	.subnav .head-cell { display: flex; align-items: center; justify-content: center; gap: 2px; }
 	.subnav button.lyr-set { color: var(--color-text-muted); }
 	.subnav button.lyr-set.on { color: var(--color-primary); }
-	.subnav button { position: relative; display: inline-flex; align-items: center; justify-content: center; background: none; border: none; color: var(--color-text-muted); font-size: 0.8125rem; min-height: 44px; padding: 8px 12px; /* quick-261102-t5k: 40 -> 44 */ cursor: pointer; border-bottom: 2px solid transparent; }
+	.subnav button { position: relative; display: inline-flex; align-items: center; justify-content: center; font-size: 0.8125rem; min-height: 44px; padding: 8px 12px; /* quick-261102-t5k: 40 -> 44 */ cursor: pointer; }
 	/* quick-261224-pou35: seven or eight 44px buttons are wider than a small phone, which pushed the
 	   corner settings button off the right edge. Share the row instead: nothing leaves the screen. */
 	.subnav:not(.heads) button { flex: 0 1 44px; min-width: 0; padding-inline: 0; }

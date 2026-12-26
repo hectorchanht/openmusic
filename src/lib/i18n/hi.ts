@@ -720,6 +720,7 @@ const hi: Dict = {
 	"settings.sourcesAdvancedNote": "खोज से छिपाने के लिए स्रोत को निष्क्रिय करें।",
 	"menu.shuffleQueue": "कतार शफल करें",
 	"menu.clearQueue": "कतार साफ़ करें",
+	"menu.removeFromQueue": "कतार से हटाएँ",
 	"toast.addedToPlaylist": "प्लेलिस्ट में जोड़ा गया",
 	"toast.playlistCreated": "प्लेलिस्ट बनाई गई",
 	"toast.importDone": "आयात पूरा हुआ · {count} गाने जोड़े गए",

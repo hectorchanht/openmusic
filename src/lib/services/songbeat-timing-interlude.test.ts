@@ -250,7 +250,12 @@ describe('SBTIME-GATE · 3 · the hit-box border: ONE definition, inside → bor
 			const src = read(`src/lib/components/${skin}.svelte`);
 			expect(src).toContain(`<span class="${shape}" style:inset={HIT_SHAPE_INSET}`);
 			const boxRule = src.slice(src.indexOf(box), src.indexOf('}', src.indexOf(box)));
-			expect(boxRule).toMatch(/--hit-border: \dpx; border: var\(--hit-border\) solid/);
+			// The pads are buttons, so their border itself is in the one button source (buttons.css).
+			if (box === '.pad {') {
+				expect(boxRule).toMatch(/--hit-border: \dpx;/);
+				expect(src).toMatch(/<button[^>]*class="pad[^"]* btn-game-pad"/);
+				expect(read('src/lib/buttons.css')).toMatch(/\.btn-game-pad \{[^}]*border: var\(--hit-border\) solid/);
+			} else expect(boxRule).toMatch(/--hit-border: \dpx; border: var\(--hit-border\) solid/);
 			const shapeRule = src.slice(src.indexOf(`.${shape} {`), src.indexOf('}', src.indexOf(`.${shape} {`)));
 			expect(shapeRule).not.toMatch(/\binset:/); // no private, skin-local box edge
 		});

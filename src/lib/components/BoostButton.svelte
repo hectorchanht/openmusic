@@ -48,7 +48,7 @@
 
 <button
 	type="button"
-	class="boost"
+	class="boost btn-boost"
 	class:on={mine}
 	class:compact
 	class:pulse
@@ -76,9 +76,6 @@
 		min-width: 44px;
 		padding: 0 10px 0 6px;
 		border-radius: 999px;
-		border: 1px solid color-mix(in srgb, var(--color-text) 22%, transparent);
-		background: transparent;
-		color: var(--color-text);
 		font: inherit;
 		font-size: 0.8125rem;
 		font-weight: 600;
@@ -87,11 +84,6 @@
 		transition: background 0.2s, color 0.2s, border-color 0.2s;
 	}
 	.boost.compact { height: 28px; min-width: 40px; padding: 0 8px 0 4px; font-size: 0.75rem; }
-	.boost.on {
-		background: var(--color-primary);
-		border-color: var(--color-primary);
-		color: var(--color-on-primary);
-	}
 	.n { font-variant-numeric: tabular-nums; min-width: 1ch; text-align: end; }
 	/* T28: busy keeps full colour — the spinner, not a fade, says "working". */
 	.boost[aria-busy='true'] { cursor: progress; }

@@ -12,7 +12,7 @@
 
 <button
 	type="button"
-	class="voice-fab"
+	class="voice-fab btn-fab"
 	aria-label={t('voice.button')}
 	title={t('voice.button')}
 	use:tapBounce
@@ -32,13 +32,9 @@
 		height: var(--tap-min);
 		margin-inline: 4px;
 		border-radius: 50%;
-		border: 2px solid color-mix(in srgb, var(--color-on-primary) 25%, transparent);
-		background: var(--color-primary);
-		color: var(--color-on-primary);
 		display: grid;
 		place-items: center;
 		cursor: pointer;
-		box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 60%, transparent);
 		animation: voice-fab-breathe 3.2s ease-in-out infinite;
 	}
 	.voice-fab:focus-visible {

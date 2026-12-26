@@ -220,7 +220,7 @@
 		<h1>{country} · {page.params.year}</h1>
 		<p class="sub">{t('lastfm.comingSoon')}</p>
 		<div class="actions">
-			<button type="button" class="act back" onclick={() => goto('/charts/songs-of-year')} use:tapBounce>
+			<button type="button" class="act back btn-surface" onclick={() => goto('/charts/songs-of-year')} use:tapBounce>
 				{t('common.back')}
 			</button>
 		</div>
@@ -232,7 +232,7 @@
 		<div class="actions">
 			<button
 				type="button"
-				class="act download"
+				class="act download btn-surface btn-accent"
 				aria-label="Download all"
 				title="Download all"
 				onclick={downloadAll}
@@ -243,7 +243,7 @@
 			</button>
 			<button
 				type="button"
-				class="act play"
+				class="act play btn-primary"
 				aria-label={t('pack.play')}
 				title={t('pack.play')}
 				onclick={playAll}
@@ -253,7 +253,7 @@
 			</button>
 			<button
 				type="button"
-				class="act"
+				class="act btn-surface"
 				aria-label={t('pack.shuffle')}
 				title={t('pack.shuffle')}
 				onclick={shufflePlay}
@@ -318,21 +318,11 @@
 		width: 44px;
 		height: 44px;
 		border-radius: 50%;
-		border: 1px solid var(--color-border);
-		background: var(--color-surface);
-		color: var(--color-text);
 		cursor: pointer;
 	}
 	.act.play {
 		width: 56px;
 		height: 56px;
-		background: var(--color-primary);
-		border-color: var(--color-primary);
-		color: var(--color-on-primary); /* quick-261102-rrb */
-	}
-	.act.download {
-		border-color: var(--color-primary);
-		color: var(--color-primary);
 	}
 	.act.download:disabled {
 		opacity: 0.5;

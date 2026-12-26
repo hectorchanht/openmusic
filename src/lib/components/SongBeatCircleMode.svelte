@@ -121,7 +121,7 @@
 		{@const o = v.obj}
 		{@const fl = flash[o.index]}
 		{#if o.kind === 'spinner'}
-			<button type="button" class="spinner" class:held={v.holding} aria-label={groupLabel}
+			<button type="button" class="spin-pad btn-game-spin" class:held={v.holding} aria-label={groupLabel}
 				onpointerdown={(e) => down(o.index, e, true)}
 				onpointermove={(e) => move(o.index, e, 'spinner')}
 				onpointerup={() => up(o.index)}
@@ -132,7 +132,7 @@
 			</button>
 		{:else}
 			{@const ball = v.holding ? sliderPoint(o, v.holdProgress) : { x: o.x, y: o.y }}
-			<button type="button" class="circle" class:held={v.holding}
+			<button type="button" class="circle btn-game-note" class:held={v.holding}
 				class:flash-ghost={fl?.j === 'ghost'} class:flash-perfect={fl?.j === 'perfect'} class:flash-great={fl?.j === 'great'} class:flash-good={fl?.j === 'good'} class:flash-miss={fl?.j === 'miss'} class:perfect-now={isPerfectNow(v.signedDt)} use:tapBounce
 				style:left={`${ball.x * 100}%`} style:top={`${ball.y * 100}%`}
 				aria-label={`${o.comboNumber}`}
@@ -164,14 +164,11 @@
 	.track { fill: none; stroke: var(--color-accent, #00c2b8); stroke-linecap: round; opacity: 0.35; }
 	.track.held { opacity: 0.55; }
 	.track-core { fill: none; stroke: var(--color-surface-2); stroke-linecap: round; opacity: 0.7; }
-	.circle { position: absolute; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); border-radius: 50%; border: 3px solid var(--color-text); background: color-mix(in srgb, var(--color-accent, #00c2b8) 55%, transparent); color: var(--color-text); display: grid; place-items: center; padding: 0; cursor: pointer; touch-action: none; }
-	.circle.held { background: var(--color-accent, #00c2b8); }
-	.circle.flash-ghost { border-color: var(--color-text-muted); }
+	.circle { --note-fill: 55%; position: absolute; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); border-radius: 50%; display: grid; place-items: center; padding: 0; cursor: pointer; touch-action: none; }
 	.num { font-size: 20px; font-weight: 900; pointer-events: none; }
 	.approach { position: absolute; inset: -3px; border-radius: 50%; border: 3px solid var(--color-accent, #00c2b8); pointer-events: none; }
 	.follow { position: absolute; inset: calc(var(--d) * -0.7); border-radius: 50%; border: 2px solid var(--color-accent, #00c2b8); opacity: 0.6; pointer-events: none; }
-	.spinner { position: absolute; left: 50%; top: 50%; width: 70%; aspect-ratio: 1; max-height: 90%; transform: translate(-50%, -50%); border-radius: 50%; border: 2px dashed var(--color-text-muted); background: transparent; padding: 0; cursor: grab; touch-action: none; }
-	.spinner.held { border-color: var(--color-accent, #00c2b8); }
+	.spin-pad { position: absolute; left: 50%; top: 50%; width: 70%; aspect-ratio: 1; max-height: 90%; transform: translate(-50%, -50%); border-radius: 50%; padding: 0; cursor: grab; touch-action: none; }
 	.spin-ring { position: absolute; inset: 10%; border-radius: 50%; border: 4px solid transparent; border-top-color: var(--color-accent, #00c2b8); pointer-events: none; }
 	.spin-fill { position: absolute; inset: 0; border-radius: 50%; background: var(--color-accent, #00c2b8); opacity: 0.18; pointer-events: none; transition: transform 0.1s linear; }
 	/* quick-261223-feel: PERFECT moment indicator — target glows inside the window. */

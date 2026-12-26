@@ -279,9 +279,9 @@
 			{#if err.detail}<p class="v-detail">{err.detail}</p>{/if}
 			<div class="v-err-btns">
 				{#if err.kind !== 'none' && err.kind !== 'unsupported'}
-					<button aria-label={t('video.retry')} title={t('video.retry')} onclick={manualRetry}><RotateCcw size={14} /></button>
+					<button class="btn-video" aria-label={t('video.retry')} title={t('video.retry')} onclick={manualRetry}><RotateCcw size={14} /></button>
 				{/if}
-				<button aria-label={t('nowplaying.closeVideo')} title={t('nowplaying.closeVideo')} onclick={onclose}><X size={14} /></button>
+				<button class="btn-video" aria-label={t('nowplaying.closeVideo')} title={t('nowplaying.closeVideo')} onclick={onclose}><X size={14} /></button>
 			</div>
 		</div>
 	{:else if height === 0}
@@ -348,7 +348,7 @@
 	.v-err p { margin: 0; max-width: 34ch; }
 	.v-err .v-detail { font-family: ui-monospace, monospace; font-size: 11px; opacity: 0.75; max-width: 90%; overflow-wrap: anywhere; }
 	.v-err-btns { display: flex; gap: 8px; }
-	.v-err-btns button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.35); background: transparent; color: inherit; font-size: 12.5px; cursor: pointer; }
+	.v-err-btns button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 999px; font-size: 12.5px; cursor: pointer; }
 	.v-bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(180deg, transparent, rgba(0,0,0,0.72) 38%); color: #fff; }
 	.v-btn { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 32px; height: 32px; padding: 0 6px; border: none; border-radius: 8px; background: transparent; color: #fff; cursor: pointer; font-size: 12.5px; }
 	.v-btn:hover { background: rgba(255,255,255,0.14); }

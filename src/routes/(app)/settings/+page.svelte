@@ -167,7 +167,7 @@
 	<div class="general-head">
 		<h2 id="general-h">{t('settings.groupGeneral')}</h2>
 		<!-- quick-261006-ico: icon-only reset — resetGroup doubles as aria-label + title. -->
-		<button class="reset" onclick={() => (resetOpen = true)} use:tapBounce aria-label={t('settings.resetGroup')} title={t('settings.resetGroup')}><RotateCcw size={16} /></button>
+		<button class="reset btn-ghost btn-muted" onclick={() => (resetOpen = true)} use:tapBounce aria-label={t('settings.resetGroup')} title={t('settings.resetGroup')}><RotateCcw size={16} /></button>
 	</div>
 
 	<div class="block">
@@ -308,7 +308,7 @@
 	.theme-pick :global(.card) { flex: 1 1 calc(50% - 5px); }
 	@media (min-width: 640px) { .theme-pick :global(.card) { flex-basis: 0; } }
 	/* quick-261006-ico: icon-only reset — 40px ghost circle. */
-	.reset { background: none; border: 1px solid var(--color-border); color: var(--color-text-muted); width: 40px; height: 40px; padding: 0; border-radius: 50%; cursor: pointer; display: inline-grid; place-items: center; flex: none; }
+	.reset { width: 40px; height: 40px; padding: 0; border-radius: 50%; cursor: pointer; display: inline-grid; place-items: center; flex: none; }
 	.reset:hover { color: var(--color-text); }
 	/* quick-261007-hscroll: chip strips scroll horizontally (never wrap, never clip) —
 	   same pattern as the realufo.org chip rows: overflow-x + hidden scrollbar. */

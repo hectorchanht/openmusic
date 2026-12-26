@@ -326,7 +326,7 @@
 <PageHeader title={t('settings.groupHome')} backLabel={fromHome ? t('common.back') : t('settings.backToSettings')} onback={() => goto(fromHome ? '/' : '/settings')}>
 	{#snippet trailing()}
 		<!-- quick-261006-ico: icon-only reset (icon-first UI pass) — resetGroup doubles as aria-label + title. -->
-		<button class="reset" onclick={() => (resetOpen = true)} aria-label={t('settings.resetGroup')} title={t('settings.resetGroup')}><RotateCcw size={16} /></button>
+		<button class="reset btn-ghost btn-muted" onclick={() => (resetOpen = true)} aria-label={t('settings.resetGroup')} title={t('settings.resetGroup')}><RotateCcw size={16} /></button>
 	{/snippet}
 </PageHeader>
 
@@ -444,7 +444,7 @@
 				<span class="rtext"><span class="rlabel">{t(sectionLabel[id])}</span><span class="rsub">{sourceLine(id)}</span></span>
 				{@render densitySeg(id)}
 				<!-- UI-16: role=switch + aria-checked so the visibility state is announced. -->
-				<button class="sw" class:on={!settings.homeHidden.includes(id)} role="switch" aria-checked={!settings.homeHidden.includes(id)} aria-label={t(sectionLabel[id])} onclick={() => toggleHidden(id)}></button>
+				<button class="home-sw btn-switch" class:on={!settings.homeHidden.includes(id)} role="switch" aria-checked={!settings.homeHidden.includes(id)} aria-label={t(sectionLabel[id])} onclick={() => toggleHidden(id)}></button>
 			</li>
 		{/each}
 	</ul>
@@ -525,7 +525,7 @@
 			<li class="rrow">
 				<span class="rtext"><span class="rlabel">{t(sectionLabel[id])}</span><span class="rsub">{sourceLine(id)}</span></span>
 				{@render densitySeg(id)}
-				<button class="sw" class:on={!settings.homeHidden.includes(id)} role="switch" aria-checked={!settings.homeHidden.includes(id)} aria-label={t(sectionLabel[id])} onclick={() => toggleHidden(id)}></button>
+				<button class="home-sw btn-switch" class:on={!settings.homeHidden.includes(id)} role="switch" aria-checked={!settings.homeHidden.includes(id)} aria-label={t(sectionLabel[id])} onclick={() => toggleHidden(id)}></button>
 			</li>
 		{/each}
 	</ul>
@@ -638,7 +638,7 @@
 
 <style>
 	/* quick-261006-ico: icon-only reset — 40px ghost circle. */
-	.reset { background: none; border: 1px solid var(--color-border); color: var(--color-text-muted); width: 40px; height: 40px; padding: 0; border-radius: 50%; cursor: pointer; display: inline-grid; place-items: center; flex: none; }
+	.reset { width: 40px; height: 40px; padding: 0; border-radius: 50%; cursor: pointer; display: inline-grid; place-items: center; flex: none; }
 	.reset:hover { color: var(--color-text); }
 	section { margin: 18px 0; }
 	/* quick-260919-ebi: `position: relative` on every title that carries an inline (i) — it anchors
@@ -729,8 +729,7 @@
 	   section-visibility switch inside the 44px drag-reorder rows, which is not a settings row and
 	   has no label of its own — SettingToggle does not fit there. */
 	.sub { display: flex; align-items: center; gap: 6px; font-size: 0.8125rem; font-weight: 600; margin: 16px 0 8px; position: relative; }
-	.sw { width: 40px; height: 22px; border-radius: 999px; background: var(--color-border); position: relative; transition: background 0.15s ease; flex: none; border: none; cursor: pointer; padding: 0; }
-	.sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.15s ease; }
-	.sw.on { background: var(--color-primary); }
-	.sw.on::after { transform: translateX(18px); }
+	.home-sw { width: 40px; height: 22px; border-radius: 999px; position: relative; transition: background 0.15s ease; flex: none; cursor: pointer; padding: 0; }
+	.home-sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.15s ease; }
+	.home-sw.on::after { transform: translateX(18px); }
 </style>

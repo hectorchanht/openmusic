@@ -610,7 +610,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	{#if swUpdate.updateReady}
 		<div class="update-bar" role="status" aria-live="polite">
 			<span class="update-msg">{t('update.available')}</span>
-			<button type="button" class="update-btn" aria-label={t('update.reload')} title={t('update.reload')} onclick={() => swUpdate.applyUpdate()} use:tapBounce>
+			<button type="button" class="update-btn btn-primary" aria-label={t('update.reload')} title={t('update.reload')} onclick={() => swUpdate.applyUpdate()} use:tapBounce>
 				<RefreshCw size={16} />
 			</button>
 		</div>
@@ -638,7 +638,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		>
 			<span class="msg">{host.text}</span>
 			{#if host.kind === 'stopped' && host.action}
-				<button type="button" class="retry" aria-label={t('toast.retry')} title={t('toast.retry')} onclick={onRetry} use:tapBounce><RefreshCw size={14} /></button>
+				<button type="button" class="retry btn-primary" aria-label={t('toast.retry')} title={t('toast.retry')} onclick={onRetry} use:tapBounce><RefreshCw size={14} /></button>
 			{/if}
 		</div>
 	{/if}
@@ -886,9 +886,6 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	.update-msg { min-width: 0; }
 	.update-btn {
 		flex: none;
-		background: var(--color-primary);
-		color: var(--color-on-primary); /* quick-261102-rrb */
-		border: none;
 		border-radius: 999px;
 		padding: 4px 14px;
 		font-size: 0.75rem;
@@ -932,9 +929,6 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	}
 	.notice-toast .retry {
 		flex: none;
-		background: var(--color-primary);
-		color: var(--color-on-primary); /* quick-261102-rrb */
-		border: none;
 		border-radius: 999px;
 		padding: 5px 14px;
 		font-size: 0.8125rem;

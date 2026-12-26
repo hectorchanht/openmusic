@@ -544,30 +544,30 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
      fit in a single row at any reasonable viewport width. aria-label preserves the
      accessible name for screen readers + tooltips. -->
 <nav class="tabs">
-	<button class:active={tab === 'liked'} aria-pressed={tab === 'liked'} aria-current={tab === 'liked' ? 'page' : undefined} aria-label={t('library.liked')} title={t('library.liked')} onclick={() => setTab('liked')} use:tapBounce><Heart size={16} /></button>
-	<button class:active={tab === 'playlists'} aria-pressed={tab === 'playlists'} aria-current={tab === 'playlists' ? 'page' : undefined} aria-label={t('library.playlists')} title={t('library.playlists')} onclick={() => setTab('playlists')} use:tapBounce><ListMusic size={16} /></button>
-	<button class:active={tab === 'downloads'} aria-pressed={tab === 'downloads'} aria-current={tab === 'downloads' ? 'page' : undefined} aria-label={t('library.downloads')} title={t('library.downloads')} onclick={() => setTab('downloads')} use:tapBounce><Download size={16} /></button>
-	<button class:active={tab === 'fav-artists'} aria-pressed={tab === 'fav-artists'} aria-current={tab === 'fav-artists' ? 'page' : undefined} aria-label={t('library.favArtists')} title={t('library.favArtists')} onclick={() => setTab('fav-artists')} use:tapBounce><Users size={16} /></button>
-	<button class:active={tab === 'history'} aria-pressed={tab === 'history'} aria-current={tab === 'history' ? 'page' : undefined} aria-label={t('history.heading')} title={t('history.heading')} onclick={() => setTab('history')} use:tapBounce><Clock size={16} /></button>
-	<button class:active={tab === 'radio'} aria-pressed={tab === 'radio'} aria-current={tab === 'radio' ? 'page' : undefined} aria-label={t('settings.homeSectionRadio')} title={t('settings.homeSectionRadio')} onclick={() => setTab('radio')} use:tapBounce><Radio size={16} /></button>
+	<button class="btn-default btn-muted" class:active={tab === 'liked'} aria-pressed={tab === 'liked'} aria-current={tab === 'liked' ? 'page' : undefined} aria-label={t('library.liked')} title={t('library.liked')} onclick={() => setTab('liked')} use:tapBounce><Heart size={16} /></button>
+	<button class="btn-default btn-muted" class:active={tab === 'playlists'} aria-pressed={tab === 'playlists'} aria-current={tab === 'playlists' ? 'page' : undefined} aria-label={t('library.playlists')} title={t('library.playlists')} onclick={() => setTab('playlists')} use:tapBounce><ListMusic size={16} /></button>
+	<button class="btn-default btn-muted" class:active={tab === 'downloads'} aria-pressed={tab === 'downloads'} aria-current={tab === 'downloads' ? 'page' : undefined} aria-label={t('library.downloads')} title={t('library.downloads')} onclick={() => setTab('downloads')} use:tapBounce><Download size={16} /></button>
+	<button class="btn-default btn-muted" class:active={tab === 'fav-artists'} aria-pressed={tab === 'fav-artists'} aria-current={tab === 'fav-artists' ? 'page' : undefined} aria-label={t('library.favArtists')} title={t('library.favArtists')} onclick={() => setTab('fav-artists')} use:tapBounce><Users size={16} /></button>
+	<button class="btn-default btn-muted" class:active={tab === 'history'} aria-pressed={tab === 'history'} aria-current={tab === 'history' ? 'page' : undefined} aria-label={t('history.heading')} title={t('history.heading')} onclick={() => setTab('history')} use:tapBounce><Clock size={16} /></button>
+	<button class="btn-default btn-muted" class:active={tab === 'radio'} aria-pressed={tab === 'radio'} aria-current={tab === 'radio' ? 'page' : undefined} aria-label={t('settings.homeSectionRadio')} title={t('settings.homeSectionRadio')} onclick={() => setTab('radio')} use:tapBounce><Radio size={16} /></button>
 	<!-- quick-261122-books: the seventh pill — Books (廣播劇 / 有聲書 / 說書), last after radio. -->
-	<button class:active={tab === 'books'} aria-pressed={tab === 'books'} aria-current={tab === 'books' ? 'page' : undefined} aria-label={t('library.books')} title={t('library.books')} onclick={() => setTab('books')} use:tapBounce><BookHeadphones size={16} /></button>
+	<button class="btn-default btn-muted" class:active={tab === 'books'} aria-pressed={tab === 'books'} aria-current={tab === 'books' ? 'page' : undefined} aria-label={t('library.books')} title={t('library.books')} onclick={() => setTab('books')} use:tapBounce><BookHeadphones size={16} /></button>
 </nav>
 
 <!-- quick-260915-vb9: per-tab action row. Every button is conditional — a tab with nothing to
      play shows no Play/Shuffle at all rather than dead greyed-out controls. -->
 <div class="actions">
 	{#if tabList.length}
-		<button class="edit-btn" aria-label={t('library.playAll')} title={t('library.playAll')} onclick={playAll} use:tapBounce><Play size={18} /></button>
-		<button class="edit-btn" aria-label={t('nowplaying.shuffle')} title={t('nowplaying.shuffle')} onclick={shuffleAll} use:tapBounce><Shuffle size={18} /></button>
+		<button class="edit-btn btn-tonal" aria-label={t('library.playAll')} title={t('library.playAll')} onclick={playAll} use:tapBounce><Play size={18} /></button>
+		<button class="edit-btn btn-tonal" aria-label={t('nowplaying.shuffle')} title={t('nowplaying.shuffle')} onclick={shuffleAll} use:tapBounce><Shuffle size={18} /></button>
 	{/if}
 	{#if editableTabHasContent}
-		<button class="edit-btn" aria-pressed={editMode} aria-label={editMode ? t('common.done') : t('library.edit')} title={editMode ? t('common.done') : t('library.edit')} onclick={() => (editMode = !editMode)} use:tapBounce>
+		<button class="edit-btn btn-tonal" aria-pressed={editMode} aria-label={editMode ? t('common.done') : t('library.edit')} title={editMode ? t('common.done') : t('library.edit')} onclick={() => (editMode = !editMode)} use:tapBounce>
 			{#if editMode}<Check size={18} />{:else}<Pencil size={18} />{/if}
 		</button>
 	{/if}
 	{#if listMenuHasItems}
-		<button class="edit-btn" aria-label={t('menu.options')} title={t('menu.options')} onclick={() => (listMenuOpen = true)} use:tapBounce><Ellipsis size={18} /></button>
+		<button class="edit-btn btn-tonal" aria-label={t('menu.options')} title={t('menu.options')} onclick={() => (listMenuOpen = true)} use:tapBounce><Ellipsis size={18} /></button>
 	{/if}
 </div>
 
@@ -812,7 +812,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	   (`flex: 1` on `.actions .edit-btn`), so whether 2 or 4 buttons render they always span the
 	   row. Pills, not circles: a circle cannot stretch. 44px touch height, icon grid-centred,
 	   labelled via aria-label + title. `.edit-btn` lives only in `.actions`. */
-	.edit-btn { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0; border-radius: 12px; background: var(--color-surface-2); border: 1px solid transparent; color: var(--color-text); cursor: pointer; transition: background 0.15s, transform 0.1s; }
+	.edit-btn { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0; border-radius: 12px; cursor: pointer; transition: background 0.15s, transform 0.1s; }
 	@media (hover: hover) { .edit-btn:active { transform: scale(0.92); } }
 	.edit-btn[aria-pressed='true'] { background: var(--color-primary); color: var(--color-on-primary); /* quick-261102-rrb */ border-color: transparent; }
 	.actions { display: flex; gap: 8px; margin-bottom: 14px; }
@@ -821,7 +821,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	.edit-row { color: var(--color-danger-text); }
 	.edit-row:hover { background: color-mix(in srgb, var(--color-danger-text) 8%, transparent); }
 	.tabs { display: flex; gap: 8px; margin-bottom: 14px; }
-	.tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; background: var(--color-surface-2); border: 1px solid var(--color-border); color: var(--color-text-muted); padding: 14px 0; border-radius: 999px; cursor: pointer; min-width: 0; }
+	.tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; padding: 14px 0; border-radius: 999px; cursor: pointer; min-width: 0; }
 	/* User 2026-10-06 (audit): 10px -> 14px padding for 44px minimum touch target. */
 	.tabs button.active { background: var(--color-primary); color: var(--color-on-primary); /* quick-261102-rrb */ border-color: transparent; }
 	.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }

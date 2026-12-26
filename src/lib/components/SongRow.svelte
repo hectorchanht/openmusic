@@ -458,12 +458,15 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	class:is-active={isActive}
 	class:is-danger={danger}
 	use:tapBounce={{ only: '.hit' }}
-	use:swipeAction={swipeOpts}
+	use:swipeAction={swipeOpts /* visible-twin: src/lib/components/TrackMenu.svelte "{t('menu.micro.playNext')}" — like / play next / queue are cells of the ⋮ menu */}
 >
 	<!-- D-6: the stretched transparent hit target. It carries play + long-press and nothing else;
-	     its aria-label is the row's whole readable content, since the visuals below are inert. -->
+	     its aria-label is the row's whole readable content, since the visuals below are inert.
+	     design-lint skip: T36 reads this empty overlay as a blank button; what a person sees is the
+	     row on top of it (cover, title, artist), and its long-press menu is also the row's ⋮. -->
 	<button
 		class="hit"
+		data-design-lint="skip"
 		aria-label={`${names.dnTitle(track.title, track.artist)} — ${artistLine}${albumText ? ` · ${albumText}` : ''}`}
 		use:longpress
 		onlongpress={openRowMenu}
@@ -492,7 +495,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 			{#if settings.showRowMenu}
 				{@const showDlRing = !acts.includes('download') && track?.uid && downloads.isBusy(track)}
 				{@const dlFrac = track?.uid ? downloads.progressFor(track) : undefined}
-				<button class="ract menu" aria-label={t('menu.options')} aria-busy={!!showDlRing} onclick={onrequestmenu}>
+				<button class="ract row-menu" aria-label={t('menu.options')} aria-busy={!!showDlRing} onclick={onrequestmenu}>
 					{#if showDlRing}
 						<DownloadRing value={dlFrac}><MoreVertical size={18} /></DownloadRing>
 					{:else}
@@ -758,12 +761,12 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	   is anchored to the button's BOTTOM, so the extra reach goes UP into line 1's empty
 	   right end and never down into line 3's controls; z-index 2 wins the one contested
 	   strip against line 3 (see D-8). */
-	.ract.menu {
+	.ract.row-menu {
 		width: 36px;
 		height: 20px;
 		z-index: 2;
 	}
-	.ract.menu::after {
+	.ract.row-menu::after {
 		top: auto;
 		bottom: 0;
 		transform: translateX(-50%);

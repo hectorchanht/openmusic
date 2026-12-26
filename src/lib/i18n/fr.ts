@@ -720,6 +720,7 @@ const fr: Dict = {
 	"settings.sourcesAdvancedNote": "Désactivez une source pour la masquer des recherches.",
 	"menu.shuffleQueue": "Mélanger la file",
 	"menu.clearQueue": "Vider la file",
+	"menu.removeFromQueue": "Retirer de la file d'attente",
 	"toast.addedToPlaylist": "Ajouté à la playlist",
 	"toast.playlistCreated": "Liste de lecture créée",
 	"toast.importDone": "Import terminé · {count} morceaux ajoutés",

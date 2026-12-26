@@ -117,7 +117,7 @@
 		<div class="none">
 			<BookOpenText size={28} aria-hidden="true" />
 			<p>{result.status === 'ok' ? t('meanings.none') : t('meanings.explore')}</p>
-			<a class="go" href={deepLink} target="_blank" rel="noopener noreferrer">{t('meanings.openGenius')}<ExternalLink size={14} aria-hidden="true" /></a>
+			<a class="go btn-ghost" href={deepLink} target="_blank" rel="noopener noreferrer">{t('meanings.openGenius')}<ExternalLink size={14} aria-hidden="true" /></a>
 		</div>
 	{/if}
 </section>
@@ -125,7 +125,7 @@
 <style>
 	.meanings { padding: 4px 16px 32px; }
 	.credit { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0 8px; font-size: 0.6875rem; color: var(--color-text-muted); background: var(--color-bg); }
-	.credit a, .more, .go { display: inline-flex; align-items: center; gap: 4px; color: var(--color-primary); text-decoration: none; text-underline-offset: 3px; }
+	.credit a, .more { display: inline-flex; align-items: center; gap: 4px; color: var(--color-primary); text-decoration: none; text-underline-offset: 3px; }
 	.credit a:hover, .more:hover { text-decoration: underline; }
 	.read { display: flex; flex-direction: column; gap: 10px; max-width: 65ch; margin: 0 auto; }
 	.ln { margin: 0; font-size: calc(1rem * var(--fs-lyrics, 1)); line-height: 1.45; color: var(--color-text-muted); overflow-wrap: anywhere; }
@@ -141,6 +141,6 @@
 	.extra { margin: 18px 0 0; font-size: 0.75rem; font-weight: 600; color: var(--color-text-muted); }
 	.none { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 32px 16px; color: var(--color-text-muted); text-align: center; font-size: 0.875rem; }
 	.none p { margin: 0; max-width: 32ch; }
-	.go { min-height: 40px; padding: 8px 18px; border-radius: 999px; border: 1px solid var(--color-border); color: var(--color-text); }
+	.go { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; min-height: 40px; padding: 8px 18px; border-radius: 999px; }
 	@media (prefers-reduced-motion: reduce) { .marked .frag { transition: none; } }
 </style>

@@ -13,7 +13,7 @@
 	import { tapBounce } from '$lib/actions/tapBounce';
 </script>
 
-{#if toast.msg}<div class="toast toast-accent" role="status" aria-live="polite" transition:fly={{ y: -20, duration: 180 }}><span class="msg">{toast.msg}</span>{#if toast.action}<button type="button" class="act" onclick={() => toast.act()} use:tapBounce>{toast.action.label}</button>{/if}</div>{/if}
+{#if toast.msg}<div class="toast toast-accent" role="status" aria-live="polite" transition:fly={{ y: -20, duration: 180 }}><span class="msg">{toast.msg}</span>{#if toast.action}<button type="button" class="act btn-primary" onclick={() => toast.act()} use:tapBounce>{toast.action.label}</button>{/if}</div>{/if}
 
 <style>
 	/* fast 2026-10-04: left/right + auto margins, not left:50%+translateX — that capped the width at 50vw (see +layout .notice-toast). */
@@ -22,5 +22,5 @@
 	   instead of a wrapping pill (the pill's max-width bounds it on a 375px phone). */
 	.toast .msg { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	/* Copied from +layout.svelte's .notice-toast .retry (the never-stop pill's button). */
-	.toast .act { flex: none; background: var(--color-primary, #0abab5); color: var(--color-on-primary); /* quick-261102-rrb */ border: none; border-radius: 999px; padding: 8px 14px; font-size: 0.8125rem; font-weight: 600; cursor: pointer; min-height: 32px; }
+	.toast .act { flex: none; border-radius: 999px; padding: 8px 14px; font-size: 0.8125rem; font-weight: 600; cursor: pointer; min-height: 32px; }
 </style>

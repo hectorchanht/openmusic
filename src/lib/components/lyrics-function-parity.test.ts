@@ -95,7 +95,7 @@ describe('lyrics toolbar toggle — real hide/reveal wiring (quick-261130-lytbar
 		const at = pane.indexOf('{#if lyricSyncOpen()}');
 		expect(at).toBeGreaterThan(-1);
 		const block = pane.slice(at, pane.indexOf('</div>\n\t{/if}', at));
-		expect(block).toContain('<div class="sync">');
+		expect(block).toContain('<div class="sync btn-group-line">');
 		expect(block).toContain('onclick={() => setLyricSyncOpen(false)}');
 		// the lyrics list itself sits OUTSIDE the gate — hiding the toolbar never hides lyrics
 		expect(block).not.toContain('<div class="lyrics"');

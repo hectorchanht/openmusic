@@ -316,7 +316,7 @@
 	<div class="actions">
 		<button
 			type="button"
-			class="act download"
+			class="act download btn-surface btn-accent"
 			aria-label={t('pack.downloadAll')}
 			title={t('pack.downloadAll')}
 			aria-busy={dlRunning}
@@ -326,16 +326,16 @@
 		>
 			<Download size={20} />
 		</button>
-		<button type="button" class="act" aria-label={t('pack.shuffle')} title={t('pack.shuffle')} onclick={() => playAll(true)} disabled={playing || dlRunning} use:tapBounce>
+		<button type="button" class="act btn-surface" aria-label={t('pack.shuffle')} title={t('pack.shuffle')} onclick={() => playAll(true)} disabled={playing || dlRunning} use:tapBounce>
 			<Shuffle size={20} />
 		</button>
-		<button type="button" class="act play" aria-label={t('pack.play')} title={t('pack.play')} onclick={() => playAll(false)} disabled={playing || dlRunning} use:tapBounce>
+		<button type="button" class="act play btn-primary" aria-label={t('pack.play')} title={t('pack.play')} onclick={() => playAll(false)} disabled={playing || dlRunning} use:tapBounce>
 			<Play size={22} fill="currentColor" />
 		</button>
-		<button type="button" class="act" aria-label={t('menu.addToQueue')} title={t('menu.addToQueue')} onclick={appendAll} disabled={playing || dlRunning} use:tapBounce>
+		<button type="button" class="act btn-surface" aria-label={t('menu.addToQueue')} title={t('menu.addToQueue')} onclick={appendAll} disabled={playing || dlRunning} use:tapBounce>
 			<ListEnd size={20} />
 		</button>
-		<button type="button" class="act" aria-label={t('menu.share')} title={t('menu.share')} onclick={shareDiscography} use:tapBounce>
+		<button type="button" class="act btn-surface" aria-label={t('menu.share')} title={t('menu.share')} onclick={shareDiscography} use:tapBounce>
 			<Share2 size={20} />
 		</button>
 	</div>
@@ -404,12 +404,9 @@
 	.actions { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 12px; }
 	.act {
 		display: flex; align-items: center; justify-content: center;
-		width: 44px; height: 44px; border-radius: 50%;
-		border: 1px solid var(--color-border); background: var(--color-surface);
-		color: var(--color-text); cursor: pointer;
+		width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
 	}
-	.act.play { width: 56px; height: 56px; background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); /* quick-261102-rrb */ }
-	.act.download { border-color: var(--color-primary); color: var(--color-primary); }
+	.act.play { width: 56px; height: 56px; }
 	.act:disabled { opacity: 0.45; cursor: default; }
 	.dl-status { color: var(--color-primary); font-size: 0.78rem; font-weight: 600; margin: 8px 0 0; }
 

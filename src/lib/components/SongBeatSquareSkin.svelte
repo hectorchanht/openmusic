@@ -36,7 +36,7 @@
 		{@const fl = flash[lane]}
 		<button
 			type="button"
-			class="pad"
+			class="pad btn-game-pad"
 			class:flash-perfect={fl?.j === 'perfect'}
 			class:flash-great={fl?.j === 'great'}
 			class:flash-good={fl?.j === 'good'}
@@ -63,7 +63,7 @@
 
 <style>
 	.deck { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-	.pad { position: relative; height: 104px; display: grid; place-items: center; border-radius: 14px; --hit-border: 1px; border: var(--hit-border) solid var(--color-border, rgba(255,255,255,0.14)); background: var(--color-surface-2); color: var(--color-text); overflow: visible; touch-action: none; cursor: pointer; }
+	.pad { position: relative; height: 104px; display: grid; place-items: center; border-radius: 14px; --hit-border: 1px; overflow: visible; touch-action: none; cursor: pointer; }
 	.pad:active { background: var(--color-surface-3, var(--color-surface-2)); }
 	.note-shape { position: absolute; border: 2px solid var(--color-accent, #00c2b8); border-radius: 15px; pointer-events: none; z-index: 1; }
 	/* quick-261130-audiogen: music dimensions — border weight = hit strength, warm = low band (drums/bass). */

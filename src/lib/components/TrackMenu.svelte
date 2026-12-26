@@ -3,7 +3,7 @@
 	import ModalScrim from '$lib/components/ModalScrim.svelte';
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
 	import { goto } from '$app/navigation';
-	import { ListStart, ListEnd, Download, Check, Heart, ListPlus, User, Share2, Info, X, Plus, Shuffle, Repeat, Repeat1, Trash2, Moon, Sparkles, Layers, Image as ImageIcon, ChevronDown, Tags, Mic2, EyeOff, Pencil, Disc3, Radio, MessageCircle, ListMusic, ArrowDownToLine, RotateCcw } from '@lucide/svelte';
+	import { ListStart, ListEnd, ListX, Download, Check, Heart, ListPlus, User, Share2, Info, X, Plus, Shuffle, Repeat, Repeat1, Trash2, Moon, Sparkles, Layers, Image as ImageIcon, ChevronDown, Tags, Mic2, EyeOff, Pencil, Disc3, Radio, MessageCircle, ListMusic, ArrowDownToLine, RotateCcw } from '@lucide/svelte';
 	import { player } from '$lib/stores/player.svelte';
 	import { sleepTimer } from '$lib/stores/sleepTimer.svelte';
 	import { library } from '$lib/stores/library.svelte';
@@ -109,7 +109,9 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	// `loading` = the menu opened on a discovery STUB and is still resolving the real Track
 	// (home long-press). It pops INSTANTLY with a skeleton; the action buttons render once the
 	// track resolves — so the menu never waits on the network before appearing.
-	let { track, open, loading = false, onclose }: { track: Track | null; open: boolean; loading?: boolean; onclose: () => void } = $props();
+	// `onremove` = the menu belongs to an Up Next row that can leave the queue: the swipe-left action as a
+	// visible button (conv-677 — it used to be reachable by gesture only).
+	let { track, open, loading = false, onclose, onremove }: { track: Track | null; open: boolean; loading?: boolean; onclose: () => void; onremove?: () => void } = $props();
 
 	let pickerOpen = $state(false);
 	// quick-260919-vrq — the Remove-download CONFIRM, and why it is a SHEET rather than window.confirm.
@@ -1031,6 +1033,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	// GLN-5: clear-queue relocated here from the NowPlaying subnav. Clearing a queue that is just
 	// [current] is a no-op, so the item is gated to queue.length > 1 in the template.
 	function clearQueue() { player.clearQueue(); close(); }
+	function removeFromUpNext() { onremove?.(); close(); }
 	// quick-260926-qat: show / hide the lyrics pane's timing row, then close (Repeat-row shape).
 	// quick-261021-menu7: toggleLyricsTiming REMOVED — the standalone menu item is gone.
 	// Use the shared LyricsTimingToggle component instead.
@@ -1719,7 +1722,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 				     It ONLY flips state via close() → the $effect cleanup is the SOLE
 				     overlays.dismiss caller, so scrim/X/drag/back all converge on one dismiss
 				     path (overlay invariant; D-09). Last in the row = the corner slot. -->
-				<button class="hd-btn" aria-label={t('menu.closeMenu')} onclick={close} use:tapBounce><X size={20} /></button>
+				<button class="hd-btn btn-plain" aria-label={t('menu.closeMenu')} onclick={close} use:tapBounce><X size={20} /></button>
 			</div>
 		</div>
 		{#if loading && !track.title}
@@ -1992,8 +1995,8 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 			     quick-261021-menu4 (user): explicit Reset + Done buttons in a fixed header —
 			     users need to SEE where to exit and reset, not guess X/scrim. -->
 			<div class="menu-head row edit-head">
-				<button class="hd-btn" aria-label={t('menu.resetMenu')} title={t('menu.resetMenu')} onclick={resetMenuOrder} use:tapBounce><RotateCcw size={18} /></button>
-				<button class="hd-btn done" aria-label={t('menu.done')} title={t('menu.done')} onclick={exitEdit} use:tapBounce><Check size={18} /></button>
+				<button class="hd-btn btn-plain" aria-label={t('menu.resetMenu')} title={t('menu.resetMenu')} onclick={resetMenuOrder} use:tapBounce><RotateCcw size={18} /></button>
+				<button class="hd-btn done btn-plain" aria-label={t('menu.done')} title={t('menu.done')} onclick={exitEdit} use:tapBounce><Check size={18} /></button>
 			</div>
 			<div class="acts edit" bind:this={editGridEl}>
 				{#each editIds as id, i (id)}
@@ -2036,6 +2039,9 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 				{/if}
 			</div>
 		{:else}
+			{#if onremove}
+				<div class="queue-act"><MenuActionButton icon={ListX} onclick={removeFromUpNext}>{t('menu.removeFromQueue')}</MenuActionButton></div>
+			{/if}
 			<div class="acts">
 				{#each visibleIds as id (id)}
 					{@const cellSnippets = { remix: cellRemix, playNext: cellPlayNext, download: cellDownload, like: cellLike, addQueue: cellAddQueue, startRadio: cellStartRadio, versions: cellVersions, changeCover: cellChangeCover, changeLyrics: cellChangeLyrics, viewComments: cellViewComments, viewRelated: cellViewRelated, editTags: cellEditTags, addToPlaylist: cellAddToPlaylist, customize: cellCustomize, repeat: cellRepeat, shuffleQueue: cellShuffleQueue, clearQueue: cellClearQueue, sleepTimer: cellSleepTimer, goToArtist: cellGoToArtist, goToAlbum: cellGoToAlbum, share: cellShare, detail: cellDetail, downloadSource: cellDownloadSource }}
@@ -2143,7 +2149,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		{:else}
 			<div class="cover-grid">
 				{#each coverCandidates as c (c.url)}
-					<button class="cand" class:on={c.url === activeCover} aria-pressed={c.url === activeCover} onclick={() => pickCover(c.url)} use:tapBounce>
+					<button class="cand btn-cover" class:btn-edge-accent={c.url === activeCover} aria-pressed={c.url === activeCover} onclick={() => pickCover(c.url)} use:tapBounce>
 						<CoverArt src={sizedCover(c.url, ROW_COVER_PX)} referrerpolicy="no-referrer" />
 						<span class="src">{c.source === 'deezer' ? 'Deezer' : c.source === 'itunes' ? 'iTunes' : c.source}</span>
 						{#if c.url === activeCover}<span class="tick"><Check size={14} /></span>{/if}
@@ -2338,8 +2344,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	   always visible so users know where to exit and reset.
 	   quick-261021-menu5: Done is subtle (not sharp green) — matches the dark theme. */
 	.edit-head { justify-content: space-between; padding: 12px 16px; }
-	.hd-btn { display: inline-flex; align-items: center; gap: 6px; background: none; border: 1px solid var(--color-border, #444); border-radius: 8px; color: var(--color-text); padding: 8px 16px; font-size: 0.875rem; cursor: pointer; }
-	.hd-btn.done { border-color: var(--color-text-muted, #888); color: var(--color-text); }
+	.hd-btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; padding: 8px 16px; font-size: 0.875rem; cursor: pointer; }
 	.hd-btn.done:active { background: rgba(255,255,255,0.08); }
 	/* quick-261021-menu5: divider between the 20 visible slots and the hidden pool. */
 	.edit-divider { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 12px 4px 4px; color: var(--color-text-muted); font-size: 0.75rem; }
@@ -2388,8 +2393,9 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	   Close left to right — Close owns the corner slot). One 44px row, never a vertical
 	   strip (a 3×44px stack pushed the menu to full-screen). flex:none so it never
 	   squeezes the marquee text. */
+	.queue-act { padding: 0 8px 10px; }
 	.head-actions { display: flex; flex-direction: row; align-items: center; gap: 2px; flex: none; }
-	.hd-btn { min-width: 44px; min-height: 44px; display: grid; place-items: center; background: none; border: none; border-radius: 10px; color: var(--color-text); cursor: pointer; }
+	.hd-btn { min-width: 44px; min-height: 44px; display: grid; place-items: center; border-radius: 10px; cursor: pointer; }
 	.hd-btn:hover { background: var(--color-surface); }
 	.hd-btn:disabled { opacity: 0.4; cursor: default; }
 	/* quick-260919-et3: the header Heart is back (before Download), so the liked tint needs a rule
@@ -2565,9 +2571,8 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	/* quick-260915-w4f — cover picker grid. 3 columns fits a 375px viewport with the sheet's insets
 	   (~105px tiles), four rows deep for the 12-candidate cap. */
 	.cover-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 4px 8px 12px; }
-	.cand { position: relative; padding: 0; border: 2px solid transparent; border-radius: 10px; overflow: hidden; background: var(--color-surface); cursor: pointer; aspect-ratio: 1; }
+	.cand { position: relative; padding: 0; border-radius: 10px; overflow: hidden; cursor: pointer; aspect-ratio: 1; }
 	/* CoverArt fills the .cand box (position:relative + overflow:hidden above). */
-	.cand.on { border-color: var(--color-primary); }
 	.cand .src { position: absolute; left: 0; right: 0; bottom: 0; font-size: 0.6875rem; padding: 2px 4px; background: rgba(0, 0, 0, 0.55); color: #fff; text-transform: capitalize; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.cand .tick { position: absolute; top: 4px; inset-inline-end: 4px; display: grid; place-items: center; color: #fff; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.8)); }
 	.cover-wait { display: grid; place-items: center; padding: 28px 12px; }

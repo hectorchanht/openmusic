@@ -720,6 +720,7 @@ const vi: Dict = {
 	"settings.sourcesAdvancedNote": "Tắt một nguồn để ẩn nó khỏi tìm kiếm.",
 	"menu.shuffleQueue": "Trộn hàng đợi",
 	"menu.clearQueue": "Xóa hàng đợi",
+	"menu.removeFromQueue": "Xóa khỏi hàng đợi",
 	"toast.addedToPlaylist": "Đã thêm vào danh sách phát",
 	"toast.playlistCreated": "Đã tạo danh sách phát",
 	"toast.importDone": "Đã nhập xong · thêm {count} bài hát",

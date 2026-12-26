@@ -106,7 +106,8 @@ describe('shared settings rows (quick-260919-ebi F2)', () => {
 		expect(picker.match(/aria-label=\{o\.label\}/g) ?? []).toHaveLength(1);
 		expect(picker).toMatch(/aria-label=\{o\.locked && o\.lockLabel/);
 		// The seg variant is the EXISTING pill row, not a second implementation of it.
-		expect(picker).toMatch(/\.seg button\.on \{[\s\S]*?background: var\(--color-primary\)/);
+		expect(picker).toMatch(/class="btn-seg"\s+class:on=/);
+		expect(read('src/lib/buttons.css')).toMatch(/\.btn-seg\.on \{[^}]*background: var\(--color-primary\)/);
 		// Mocks never announce themselves; the button's aria-label is the accessible name.
 		expect(picker).toMatch(/class="mock" aria-hidden="true"/);
 	});

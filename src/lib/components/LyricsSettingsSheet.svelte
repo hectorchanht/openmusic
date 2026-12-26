@@ -268,12 +268,12 @@
 	>
 		<div class="sheet-head">
 			{#if level === 'source'}
-				<button class="back" aria-label={t('lyricsEditor.back')} onclick={() => (level = 'main')} use:tapBounce><ChevronLeft size={18} /></button>
+				<button class="back btn-soft" aria-label={t('lyricsEditor.back')} onclick={() => (level = 'main')} use:tapBounce><ChevronLeft size={18} /></button>
 				<span>{t('menu.fixLyrics')}</span>
 			{:else}
 				<span>{t('lyricsSettings.title')}</span>
 			{/if}
-			<button class="x" aria-label={t('menu.close')} onclick={onclose} use:tapBounce><X size={18} /></button>
+			<button class="x btn-soft" aria-label={t('menu.close')} onclick={onclose} use:tapBounce><X size={18} /></button>
 		</div>
 
 		{#if level === 'source'}
@@ -414,11 +414,11 @@
 
 			<h3 class="grp">{t('lyricsSettings.sync')}</h3>
 			<div class="offset-row">
-				<button type="button" onclick={() => nudge(-0.1)} aria-label={t('lyrics.offsetEarlier')} use:tapBounce>−0.1s</button>
-				<button type="button" class="readout" onclick={resetOffset} aria-label={t('lyrics.offsetReset', { value: formatLyricOffset(offset) })} use:tapBounce>{formatLyricOffset(offset)}</button>
-				<button type="button" onclick={() => nudge(0.1)} aria-label={t('lyrics.offsetLater')} use:tapBounce>+0.1s</button>
+				<button type="button" class="btn-surface" onclick={() => nudge(-0.1)} aria-label={t('lyrics.offsetEarlier')} use:tapBounce>−0.1s</button>
+				<button type="button" class="readout btn-surface" onclick={resetOffset} aria-label={t('lyrics.offsetReset', { value: formatLyricOffset(offset) })} use:tapBounce>{formatLyricOffset(offset)}</button>
+				<button type="button" class="btn-surface" onclick={() => nudge(0.1)} aria-label={t('lyrics.offsetLater')} use:tapBounce>+0.1s</button>
 				<!-- quick-261213-offsettitle: explicit one-click reset here too — readout tap alone is undiscoverable. -->
-				<button type="button" class="offset-reset" onclick={resetOffset} aria-label={t('lyrics.offsetResetButton')} use:tapBounce><RotateCcw size={12} aria-hidden="true" />{t('lyrics.offsetResetButton')}</button>
+				<button type="button" class="offset-reset btn-surface" onclick={resetOffset} aria-label={t('lyrics.offsetResetButton')} use:tapBounce><RotateCcw size={12} aria-hidden="true" />{t('lyrics.offsetResetButton')}</button>
 			</div>
 			<p class="hint">{t('lyricsSettings.perLineHint')}</p>
 		{/if}
@@ -446,7 +446,7 @@
 	@media (min-width: 640px) { .sheet { left: 50%; right: auto; width: min(560px, calc(100vw - 32px)); transform: translateX(-50%); border-radius: var(--radius-sheet); bottom: 16px; } }
 	.sheet-head { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 0.95rem; min-height: 32px; }
 	.sheet-head .x { margin-left: auto; }
-	.sheet-head .x, .sheet-head .back { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: none; border-radius: 50%; background: var(--color-surface); color: var(--color-text); cursor: pointer; flex: none; }
+	.sheet-head .x, .sheet-head .back { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; flex: none; }
 	.grp { margin: 10px 0 0; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-text-muted); }
 	.row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); color: var(--color-text); cursor: pointer; text-align: start; }
 	.row-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -469,7 +469,7 @@
 	.skipchip.on { background: var(--color-surface); color: var(--color-primary); border-color: var(--color-primary); }
 	.skip .hint { margin-top: 8px; }
 	.offset-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
-	.offset-row button { min-height: 44px; padding: 6px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-surface); color: var(--color-text); cursor: pointer; font-variant-numeric: tabular-nums; }
+	.offset-row button { min-height: 44px; padding: 6px 14px; border-radius: var(--radius-full); cursor: pointer; font-variant-numeric: tabular-nums; }
 	.offset-row .readout { min-width: 84px; font-weight: 600; }
 	.hint { color: var(--color-text-muted); font-size: 0.75rem; line-height: 1.4; margin: 0; }
 	/* quick-261201-pou: the Display group's two sliders (the Appearance page's .lab/.val idiom). */

@@ -1058,7 +1058,7 @@
 		{#if calib}
 			<div class="calib">
 				<p class="diag">{calib.done ?? t('songbeat.calibrateHint')}</p>
-				<button type="button" class="calib-pad" onpointerdown={calibTap} use:tapBounce>{t('songbeat.calibrateTap')}</button>
+				<button type="button" class="calib-pad btn-game-tap" onpointerdown={calibTap} use:tapBounce>{t('songbeat.calibrateTap')}</button>
 			</div>
 		{/if}
 		<label class="slider" aria-label={t('songbeat.volume')}>
@@ -1145,12 +1145,12 @@
 				<div class="r-line best">{t('songbeat.best')} {best.score.toLocaleString()}{#if newBest && endState === 'complete'} · {t('songbeat.newRecord')}{#if prevBestScore !== null} +{(stats.score - prevBestScore).toLocaleString()}{/if}{:else if prevBestScore !== null && endState === 'complete'} · −{(prevBestScore - stats.score).toLocaleString()}{/if}</div>
 			{/if}
 			<div class="r-actions">
-				<button type="button" class="r-btn primary" aria-label={t('songbeat.playAgain')} title={t('songbeat.playAgain')} onclick={playAgain} use:tapBounce><RotateCcw size={18} /></button>
-				<button type="button" class="r-btn" aria-label={t('nowplaying.next')} title={t('nowplaying.next')} onclick={() => player.next()} use:tapBounce><SkipForward size={18} /></button>
+				<button type="button" class="r-btn primary btn-game" aria-label={t('songbeat.playAgain')} title={t('songbeat.playAgain')} onclick={playAgain} use:tapBounce><RotateCcw size={18} /></button>
+				<button type="button" class="r-btn btn-ghost" aria-label={t('nowplaying.next')} title={t('nowplaying.next')} onclick={() => player.next()} use:tapBounce><SkipForward size={18} /></button>
 				{#if endState === 'failed'}
-					<button type="button" class="r-btn" aria-label={t('songbeat.keepListening')} title={t('songbeat.keepListening')} onclick={keepListening} use:tapBounce><Headphones size={18} /></button>
+					<button type="button" class="r-btn btn-ghost" aria-label={t('songbeat.keepListening')} title={t('songbeat.keepListening')} onclick={keepListening} use:tapBounce><Headphones size={18} /></button>
 				{:else}
-					<button type="button" class="r-btn" aria-label={t('songbeat.backToLyrics')} title={t('songbeat.backToLyrics')} onclick={() => onExit?.()} use:tapBounce><MicVocal size={18} /></button>
+					<button type="button" class="r-btn btn-ghost" aria-label={t('songbeat.backToLyrics')} title={t('songbeat.backToLyrics')} onclick={() => onExit?.()} use:tapBounce><MicVocal size={18} /></button>
 				{/if}
 			</div>
 		</div>
@@ -1212,8 +1212,8 @@
 	.r-counts .perfect { color: var(--color-accent, #00c2b8); }
 	.r-counts .miss { color: #e5484d; }
 	.r-actions { display: flex; gap: 8px; margin-top: 6px; }
-	.r-btn { padding: 9px 16px; border-radius: 999px; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); background: transparent; color: var(--color-text); font-size: 13px; cursor: pointer; }
-	.r-btn.primary { background: var(--color-accent, #00c2b8); border-color: var(--color-accent, #00c2b8); color: #04211f; font-weight: 700; }
+	.r-btn { padding: 9px 16px; border-radius: 999px; font-size: 13px; cursor: pointer; }
+	.r-btn.primary { font-weight: 700; }
 	.selectors-toggle { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); background: var(--color-surface-2); color: var(--color-text-muted); cursor: pointer; }
 	.selectors-toggle.on { background: var(--color-accent, #00c2b8); color: #04211f; }
 	.upnext-toggle { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); background: var(--color-surface-2); color: var(--color-text-muted); cursor: pointer; }
@@ -1255,7 +1255,7 @@
 	/* quick-261223-goat: resume countdown + calibration pad + results reveal. */
 	.resume-count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 96px; font-weight: 900; color: var(--color-accent, #00c2b8); z-index: 5; pointer-events: none; text-shadow: 0 4px 32px rgba(0,0,0,0.6); }
 	.calib { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
-	.calib-pad { min-height: 72px; border-radius: 14px; border: 2px dashed var(--color-accent, #00c2b8); background: transparent; color: var(--color-text); font-size: 18px; font-weight: 800; cursor: pointer; touch-action: none; }
+	.calib-pad { min-height: 72px; border-radius: 14px; font-size: 18px; font-weight: 800; cursor: pointer; touch-action: none; }
 	.results { animation: sb-results-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
 	.r-grade { animation: sb-grade-in 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
 	.r-song { font-size: 12px; color: var(--color-text-muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

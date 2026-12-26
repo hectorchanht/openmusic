@@ -8,6 +8,7 @@
     //     in the fullshrink layout so the cover/title/artist/play row stays visible above the
     //     open subnav sheet.
     import {
+        MoreVertical,
         Play,
         Pause,
         Loader,
@@ -394,13 +395,13 @@
 {#snippet playControl()}
     {#if resolving}
         <span
-            class="np-btn np-spin motion-always"
+            class="np-btn np-spin motion-always btn-primary"
             aria-label={t("common.loading")}
             aria-busy="true"><Loader size={18} /></span
         >
     {:else}
         <button
-            class="np-btn tip-host"
+            class="np-btn tip-host btn-primary"
             aria-label={t("nowbar.playPause")}
             onclick={() => player.toggle()}
             use:tapBounce
@@ -564,13 +565,23 @@
                 <span class="np-dl"><DownloadControl track={player.current} size={18} /></span>
             </div>
         {/if}
+        {#if variant === "docked" && player.current}
+            <!-- conv-677: the bar's menu was long-press / right-click only. -->
+            <button
+                class="np-more"
+                aria-label={t("menu.options")}
+                aria-haspopup="dialog"
+                onclick={openBarMenu}
+                use:tapBounce><MoreVertical size={18} /></button
+            >
+        {/if}
         {#if sleepTimer.active}
             <!-- Active sleep-timer indicator: tappable, opens the global sheet (D-08). On the
 			     nowbar D-07 allows icon-only; the mm:ss countdown is shown for minutes mode when
 			     present. The . st-label container is min-0 so the short countdown never breaks the
 			     row layout (memory rule). End-of-track mode shows the moon alone. -->
             <button
-                class="st-badge"
+                class="st-badge btn-glass"
                 aria-label={t("menu.sleepTimer")}
                 onclick={() => (sleepTimer.sheetOpen = true)}
                 use:tapBounce
@@ -863,9 +874,6 @@
         color: var(--color-danger-text);
     }
     .np-btn {
-        background: var(--color-primary);
-        border: none;
-        color: var(--color-on-primary); /* quick-261102-rrb */
         width: 40px;
         height: 40px;
         border-radius: 50%;
@@ -884,7 +892,21 @@
     }
     /* Sleep-timer badge: a small subtle variant of .np-btn (NOT the primary play button) — pill,
 	   transparent, sits to the LEFT of the play button. min-0 label so the mm:ss never overflows. */
+    .np-more {
+        flex: none;
+        width: 36px;
+        height: 44px;
+        padding: 0;
+        display: grid;
+        place-items: center;
+        background: none;
+        border: none;
+        border-radius: 50%;
+        color: var(--color-text-muted);
+        cursor: pointer;
+    }
     .st-badge {
+        --glass: 0.08;
         display: flex;
         align-items: center;
         gap: 4px;
@@ -893,10 +915,7 @@
         max-width: 88px;
         height: 32px;
         padding: 0 10px;
-        border: 1px solid rgba(255, 255, 255, 0.16);
         border-radius: 999px;
-        background: rgba(255, 255, 255, 0.08);
-        color: var(--color-text);
         font-size: 0.75rem;
         font-variant-numeric: tabular-nums;
         cursor: pointer;

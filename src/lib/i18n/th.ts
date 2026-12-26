@@ -720,6 +720,7 @@ const th: Dict = {
 	"settings.sourcesAdvancedNote": "ปิดใช้แหล่งหนึ่งเพื่อซ่อนจากการค้นหา",
 	"menu.shuffleQueue": "สุ่มคิว",
 	"menu.clearQueue": "ล้างคิว",
+	"menu.removeFromQueue": "ลบออกจากคิว",
 	"toast.addedToPlaylist": "เพิ่มลงในเพลย์ลิสต์แล้ว",
 	"toast.playlistCreated": "สร้างเพลย์ลิสต์แล้ว",
 	"toast.importDone": "นำเข้าเสร็จแล้ว · เพิ่ม {count} เพลง",

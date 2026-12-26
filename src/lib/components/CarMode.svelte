@@ -110,7 +110,7 @@
 			</span>
 			<button
 				type="button"
-				class="cm-exit"
+				class="cm-exit btn-surface"
 				aria-label={t('menu.close')}
 				title={t('menu.close')}
 				onclick={() => carMode.exit()}
@@ -123,7 +123,7 @@
 		<div class="cm-controls">
 			<button
 				type="button"
-				class="cm-btn"
+				class="cm-btn btn-surface"
 				aria-label={t('nowplaying.previous')}
 				onclick={() => player.prev()}
 				disabled={!np}
@@ -133,7 +133,7 @@
 			</button>
 			<button
 				type="button"
-				class="cm-btn cm-play"
+				class="cm-btn cm-play btn-media"
 				aria-label={t('nowplaying.playPause')}
 				onclick={() => player.toggle()}
 				disabled={!np}
@@ -149,7 +149,7 @@
 			</button>
 			<button
 				type="button"
-				class="cm-btn cm-next"
+				class="cm-btn cm-next btn-surface"
 				aria-label={t('nowplaying.next')}
 				onclick={() => player.next()}
 				disabled={!np}
@@ -159,7 +159,7 @@
 			</button>
 			<button
 				type="button"
-				class="cm-btn"
+				class="cm-btn btn-surface"
 				class:on={liked}
 				aria-label={liked ? t('menu.liked') : t('menu.like')}
 				aria-pressed={liked}
@@ -173,7 +173,7 @@
 			     ring-with-real-progress / downloaded tick / unavailable) — the
 			     wrapper only stretches its 40px box to the panel's 56px+ target
 			     via the :global rule below. probe stays OFF (house rule). -->
-			<span class="cm-btn cm-dl">
+			<span class="cm-btn cm-dl btn-surface">
 				<DownloadControl track={player.current} size={26} />
 			</span>
 		</div>
@@ -293,10 +293,7 @@
 		height: 56px;
 		display: grid;
 		place-items: center;
-		background: var(--color-surface);
-		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
-		color: var(--color-text);
 		cursor: pointer;
 	}
 	.cm-controls {
@@ -309,10 +306,7 @@
 		min-width: 0;
 		display: grid;
 		place-items: center;
-		background: var(--color-surface);
-		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
-		color: var(--color-text);
 		cursor: pointer;
 	}
 	.cm-btn:disabled {
@@ -326,15 +320,6 @@
 	   black glyph (the brightest-contrast object on screen, sunlight-readable),
 	   inverting on the light theme exactly as .np .play does. NOT the accent
 	   colour: white-on-teal measures ~2.6:1, which fails a moving car. */
-	.cm-play {
-		background: #fff;
-		border-color: transparent;
-		color: #000;
-	}
-	:global(:root[data-theme='light']) .cm-play {
-		background: var(--color-text);
-		color: var(--color-bg);
-	}
 	/* DownloadControl's own box is a fixed 40px (list-row footprint); inside the
 	   car panel it must fill the 56px+ grid cell so the whole cell is the target. */
 	.cm-dl {

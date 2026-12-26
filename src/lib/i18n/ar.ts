@@ -720,6 +720,7 @@ const ar: Dict = {
 	"settings.sourcesAdvancedNote": "عطّل مصدراً لإخفائه من البحث.",
 	"menu.shuffleQueue": "خلط قائمة الانتظار",
 	"menu.clearQueue": "مسح قائمة الانتظار",
+	"menu.removeFromQueue": "إزالة من قائمة الانتظار",
 	"toast.addedToPlaylist": "تمت إضافتها إلى قائمة التشغيل",
 	"toast.playlistCreated": "تم إنشاء قائمة التشغيل",
 	"toast.importDone": "انتهى الاستيراد · تمت إضافة {count} أغنية",

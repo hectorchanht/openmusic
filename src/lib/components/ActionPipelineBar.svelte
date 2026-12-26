@@ -95,7 +95,7 @@
 		{#if actionPipeline.jobs.length === 0 && downloads.jobs.length === 0}
 			<p class="pipe-empty">{t('pipeline.empty')}</p>
 		{/if}
-		<button type="button" class="pipe-clear" onclick={() => { actionPipeline.clearFinished(); downloads.clearFinished(); }} use:tapBounce>
+		<button type="button" class="pipe-clear btn-ghost btn-muted" onclick={() => { actionPipeline.clearFinished(); downloads.clearFinished(); }} use:tapBounce>
 			{t('pipeline.clearFinished')}
 		</button>
 	</div>
@@ -152,5 +152,5 @@
 	.pipe-name, .pipe-artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.pipe-artist { font-size: 0.78rem; color: var(--color-text-muted); }
 	.pipe-empty { color: var(--color-text-muted); text-align: center; padding: 18px 0; }
-	.pipe-clear { width: 100%; margin-top: 10px; padding: 10px; border-radius: 10px; border: 1px solid var(--color-border); background: none; color: var(--color-text-muted); cursor: pointer; }
+	.pipe-clear { width: 100%; margin-top: 10px; padding: 10px; border-radius: 10px; cursor: pointer; }
 </style>

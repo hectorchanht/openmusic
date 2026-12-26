@@ -1049,7 +1049,7 @@
 		<span class="sync-title-value">{formatLyricOffset(lyricOffset)}</span>
 	</button>
 	{#if lyricSyncOpen()}
-	<div class="sync">
+	<div class="sync btn-group-line">
 		<button type="button" onclick={() => nudgeOffset(-0.5)} aria-label={t('lyrics.offsetEarlier')}>−0.5s</button>
 		<button type="button" class="readout" onclick={resetOffset} aria-label={t('lyrics.offsetReset', { value: formatLyricOffset(lyricOffset) })}>{formatLyricOffset(lyricOffset)}</button>
 		<button type="button" onclick={() => nudgeOffset(0.5)} aria-label={t('lyrics.offsetLater')}>+0.5s</button>
@@ -1176,7 +1176,7 @@
 			<div class="interlude-slot"><InterludeRing progress={0} remaining={0} preview /></div>
 		{/if}
 	</div>
-{:else if lyricsPending}<LoadingState label={t('common.loading')} lines={6} />{:else}<div class="empty-wrap"><p class="empty">{t('nowplaying.noLyrics')}</p>{#if player.current?.uid}<button type="button" class="add-lyrics" aria-label={t('nowplaying.addLyrics')} title={t('nowplaying.addLyrics')} onclick={() => (editorOpen = true)} use:tapBounce><PenLine size={16} /></button>{/if}</div>{/if}
+{:else if lyricsPending}<LoadingState label={t('common.loading')} lines={6} />{:else}<div class="empty-wrap"><p class="empty">{t('nowplaying.noLyrics')}</p>{#if player.current?.uid}<button type="button" class="add-lyrics btn-primary" aria-label={t('nowplaying.addLyrics')} title={t('nowplaying.addLyrics')} onclick={() => (editorOpen = true)} use:tapBounce><PenLine size={16} /></button>{/if}</div>{/if}
 
 <!-- quick-261120-furi: the reading-variant chooser (Addendum 6 — WHY NOT ALL:
      every plausible reading is listed; the tap pins it for this song). Sheet
@@ -1188,10 +1188,10 @@
 			<span class="furi-word">{furiPick.span.surface}</span>
 			<span class="furi-title">{t('lyrics.furiganaChoose')}</span>
 			{#if furiPick.span.estimated}<span class="furi-est">{t('lyrics.furiganaEstimated')}</span>{/if}
-			<button type="button" class="furi-x" aria-label={t('menu.close')} onclick={() => (furiPick = null)} use:tapBounce><X size={16} /></button>
+			<button type="button" class="furi-x btn-soft" aria-label={t('menu.close')} onclick={() => (furiPick = null)} use:tapBounce><X size={16} /></button>
 		</div>
 		{#each furiPick.span.variants as v (v)}
-			<button type="button" class="furi-opt" class:on={v === furiPick.span.chosen} onclick={() => chooseReading(v)} use:tapBounce>
+			<button type="button" class="furi-opt btn-surface" class:btn-edge-accent={v === furiPick.span.chosen} onclick={() => chooseReading(v)} use:tapBounce>
 				<span>{v}</span>
 				{#if v === furiPick.span.chosen}<Check size={16} />{/if}
 			</button>
@@ -1292,7 +1292,7 @@
 	   a centred primary pill, the pane's one action. */
 	.empty-wrap { display: flex; flex-direction: column; align-items: center; }
 	.empty-wrap .empty { padding-bottom: 8px; }
-	.add-lyrics { background: var(--color-primary); color: var(--color-on-primary); border: none; border-radius: 999px; padding: 8px 18px; font-size: 0.875rem; min-height: 40px; cursor: pointer; margin-bottom: 24px; }
+	.add-lyrics { border-radius: 999px; padding: 8px 18px; font-size: 0.875rem; min-height: 40px; cursor: pointer; margin-bottom: 24px; }
 	/* quick-261029-xor1: the fetching state is the shared LoadingState — skeleton ONLY
 	   for lyrics (long text; spinner + skeleton together are banned, standing rule) —
 	   the old scoped .row-spinner (quick-261019-lyrspin) retired with load1. */
@@ -1302,7 +1302,7 @@
 	.sync-title { display: flex; align-items: center; gap: 6px; margin: 2px auto 0; background: none; border: none; color: var(--color-text-muted); font: inherit; font-size: 0.6875rem; padding: 4px 10px; min-height: 28px; cursor: pointer; }
 	.sync-title-value { font-variant-numeric: tabular-nums; border: 1px dashed var(--color-text-muted); border-radius: 999px; padding: 0 7px; }
 	.sync { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 4px 0 6px; font-size: 0.6875rem; color: var(--color-text-muted); background: var(--color-bg); }
-	.sync button { background: none; border: 1px solid var(--color-text-muted); border-radius: 999px; color: inherit; font: inherit; padding: 2px 8px; min-width: 44px; min-height: 24px; cursor: pointer; }
+	.sync button { border-radius: 999px; font: inherit; padding: 2px 8px; min-width: 44px; min-height: 24px; cursor: pointer; }
 	.sync .readout { font-variant-numeric: tabular-nums; border-style: dashed; }
 	.sync .reset { display: inline-flex; align-items: center; gap: 4px; }
 	/* quick-260926-vur: own full-width line (flex-basis 100%, like the old hint). `touch-action: none`
@@ -1329,9 +1329,8 @@
 	.furi-word { font-size: 1.05rem; font-weight: 600; }
 	.furi-title { color: var(--color-text-muted); font-size: 0.85rem; }
 	.furi-est { color: var(--color-text-muted); font-size: 0.7rem; border: 1px solid var(--color-border); border-radius: 999px; padding: 1px 7px; }
-	.furi-x { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: none; border-radius: 50%; background: var(--color-surface); color: var(--color-text); cursor: pointer; flex: none; }
-	.furi-opt { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); color: var(--color-text); font-size: 1rem; cursor: pointer; text-align: start; }
-	.furi-opt.on { border-color: var(--color-primary); }
+	.furi-x { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; flex: none; }
+	.furi-opt { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 12px; font-size: 1rem; cursor: pointer; text-align: start; }
 	.furi-opt :global(svg) { color: var(--color-primary); flex: none; }
 	.furi-hint { color: var(--color-text-muted); font-size: 0.75rem; line-height: 1.4; margin: 0; }
 </style>

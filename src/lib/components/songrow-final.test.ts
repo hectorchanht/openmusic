@@ -106,11 +106,11 @@ describe('FINAL hit targets — ≥44px everywhere (the pre-FINAL 36px / 28px bo
 
 	it('the ⋮ is no longer slimmed: no 28px box remains anywhere in the row', () => {
 		expect(src).not.toContain('width: 28px');
-		expect(src).toMatch(/\.ract\.menu\s*\{[^}]*width: 36px;[^}]*height: 20px;[^}]*z-index: 2;/);
+		expect(src).toMatch(/\.ract\.row-menu\s*\{[^}]*width: 36px;[^}]*height: 20px;[^}]*z-index: 2;/);
 	});
 
 	it('the ⋮ expansion is bottom-anchored (reaches up into line 1, never down into line 3)', () => {
-		expect(src).toMatch(/\.ract\.menu::after\s*\{[^}]*bottom: 0;[^}]*transform: translateX\(-50%\);/);
+		expect(src).toMatch(/\.ract\.row-menu::after\s*\{[^}]*bottom: 0;[^}]*transform: translateX\(-50%\);/);
 	});
 
 	it('controls inside .meta re-arm their pointer events (the meta visuals are inert)', () => {
@@ -149,7 +149,7 @@ describe('FINAL title-uncontested — line 1 holds the title and NO action eleme
 	it('the ⋮ lives on line 2, with the artist', () => {
 		const l2 = segment('class="line l2"', 'class="line l3"');
 		expect(l2).toContain('{artistLine}');
-		expect(l2).toContain('class="ract menu"');
+		expect(l2).toContain('class="ract row-menu"');
 	});
 });
 
