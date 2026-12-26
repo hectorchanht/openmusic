@@ -240,7 +240,7 @@
 		<!-- Decorative: the title + artist are rendered as text immediately below. no-referrer matches
 		     the app's <audio> posture for third-party CDN media. -->
 		<div class="cover">
-			<CoverArt src={heroSrc} referrerpolicy="no-referrer" onerror={() => (failedFor = heroSrc)} />
+			<CoverArt src={heroSrc} song={seated} referrerpolicy="no-referrer" onerror={() => (failedFor = heroSrc)} />
 		</div>
 	{:else}
 		<div class="cover cover--placeholder" aria-hidden="true"></div>

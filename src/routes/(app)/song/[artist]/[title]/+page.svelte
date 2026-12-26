@@ -246,7 +246,7 @@
 	{:else}
 		<!-- Decorative: the title + artist are rendered as text immediately below. -->
 		<div class="cover">
-			<CoverArt src={heroSrc} onerror={() => (failedFor = heroSrc)} />
+			<CoverArt src={heroSrc} song={seated} onerror={() => (failedFor = heroSrc)} />
 		</div>
 	{/if}
 	<h1 class="title">{shownTitle}</h1>

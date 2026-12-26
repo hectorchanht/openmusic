@@ -1367,7 +1367,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 					     placeholder. Hector 2026-11-20: the art itself is CoverArt's Apple
 					     treatment — whole image, natural aspect, ambient backdrop, no crop. -->
 					<div class="cover-img" in:fade={{ duration: xfadeMs }} out:fade={{ duration: xfadeMs }}>
-						<CoverArt src={effectiveCover} fallback={fallbackCover(player.current)} loading="eager" />
+						<CoverArt src={effectiveCover} fallback={fallbackCover(player.current)} loading="eager" song={player.current} />
 					</div>
 				{/key}
 			</div>

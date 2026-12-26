@@ -268,3 +268,37 @@ describe('artwork size param (quick-261006-o9t, cover-bandwidth)', () => {
 		);
 	});
 });
+
+// conv-670: answers shaped like the live stores' (2026-12-26): the default store names the artist in
+// English, the TW / JP stores in the artist's own script.
+describe('COVER-FIRST-PAINT-GATE: the store that knows the artist by this name', () => {
+	const stores: Record<string, { artistName: string; trackName: string }> = {
+		default: { artistName: 'Faye Wong', trackName: '紅豆' },
+		TW: { artistName: '王菲', trackName: '紅豆' },
+		JP: { artistName: '宇多田ヒカル', trackName: 'First Love' }
+	};
+	const asked: Array<string | null> = [];
+	beforeEach(() => {
+		asked.length = 0;
+		vi.stubGlobal('fetch', async (input: string) => {
+			const country = new URL(input).searchParams.get('country');
+			asked.push(country);
+			return jsonResponse({ results: [{ ...stores[country ?? 'default'], artworkUrl100: 'https://cdn.example/100x100bb.jpg' }] });
+		});
+	});
+
+	it('finds a Chinese song asked for in Simplified', async () => {
+		expect(await itunesSongCover('王菲', '红豆')).toBe('https://cdn.example/1200x1200bb.jpg');
+		expect(asked).toEqual(['TW']);
+	});
+
+	it('finds a Japanese artist’s song', async () => {
+		expect(await itunesSongCover('宇多田ヒカル', 'First Love')).toBe('https://cdn.example/1200x1200bb.jpg');
+		expect(asked).toEqual(['JP']);
+	});
+
+	it('leaves every other song on the default store', async () => {
+		await itunesSongCover('Adele', 'Hello');
+		expect(asked).toEqual([null]);
+	});
+});

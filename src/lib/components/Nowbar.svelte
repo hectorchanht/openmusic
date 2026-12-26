@@ -326,6 +326,12 @@
     // quick-260920-nyq: computed ONCE — the truthiness test and the url() previously restated the
     // same expression twice (the same defect quick-260915-w4f fixed in NowPlaying's cellBg).
     const npCover = $derived(player.displayCover ?? np?.cover);
+    // conv-670: a dead cover of the current song is repaired from here too. It used to wait until
+    // Now Playing was opened. healCover is one-shot per song + url, so both surfaces may call it.
+    $effect(() => {
+        const uid = player.current?.uid;
+        if (uid && npCover) void player.healCover(uid);
+    });
     // openmusic-pilot-fixes-2026-11-30 #5: a tap while the first track is still resolving is
     // KEPT (deferred), not dropped by a disabled button — it opens Now Playing the moment the
     // track becomes current, and is forgotten if the resolve fails (open-intent.ts).
@@ -495,7 +501,7 @@
                     }}
                     style:background-image={fallbackCover()}
                 >
-                    <CoverArt src={npCover} />
+                    <CoverArt src={npCover} song={np} />
                 </span>
                 <span
                     class="np-meta"

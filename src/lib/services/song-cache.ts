@@ -8,6 +8,7 @@ import { loadMeanings } from '$lib/services/genius-client';
 import { fetchComments, commentThreadKey } from '$lib/services/comments';
 import { fetchCommunityLyrics } from '$lib/services/community-lyrics';
 import { getSimilarArtists } from '$lib/services/similar';
+import { warmCovers } from '$lib/services/cover-first-paint';
 import type { Track } from '$lib/sources/types';
 
 const done = new Set<string>();
@@ -46,6 +47,8 @@ export function cacheSongBundle(track: Track | null | undefined): void {
 export function cacheLibraryBundles(tracks: readonly Track[], cap = 60): void {
 	if (typeof window === 'undefined') return;
 	const queue = tracks.slice(0, cap);
+	// conv-670: heal the owned songs' covers now, so the library paints healed covers when it opens.
+	const warm = () => void warmCovers(tracks);
 	let i = 0;
 	const step = () => {
 		if (i >= queue.length) return;
@@ -55,8 +58,13 @@ export function cacheLibraryBundles(tracks: readonly Track[], cap = 60): void {
 		else setTimeout(step, 1500);
 	};
 	const ric = (window as { requestIdleCallback?: (cb: () => void, o?: object) => void }).requestIdleCallback;
-	if (ric) ric(step, { timeout: 4000 });
-	else setTimeout(step, 3000);
+	if (ric) {
+		ric(step, { timeout: 4000 });
+		ric(warm, { timeout: 4000 });
+	} else {
+		setTimeout(step, 3000);
+		setTimeout(warm, 3000);
+	}
 }
 
 export function __resetSongCache(): void {

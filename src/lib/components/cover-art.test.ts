@@ -30,7 +30,7 @@ describe('CoverArt — the shared no-crop cover renderer', () => {
 	});
 
 	it('both layers load the same src (one fetch, cache hit for the second)', () => {
-		expect(src.match(/src=\{src\}/g)?.length).toBe(2);
+		expect(src.match(/src=\{shown\}/g)?.length).toBe(2);
 	});
 });
 

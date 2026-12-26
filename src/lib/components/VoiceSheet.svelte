@@ -169,7 +169,7 @@
 			{#if voice.transcript}<p class="said"><span>{t('voice.heard')}</span> “{voice.transcript}”</p>{/if}
 			<div class="card" class:muted={!actionable}>
 				{#if p.kind === 'play-song'}
-					<div class="art"><CoverArt src={p.track.cover} fallback={coverGradient(p.track.uid)} /></div>
+					<div class="art"><CoverArt src={p.track.cover} fallback={coverGradient(p.track.uid)} heal={p.track} /></div>
 				{:else if p.kind === 'play-list'}
 					<div class="art">
 						{#if p.source === 'liked'}<span class="glyph"><Heart size={56} fill="currentColor" /></span>
@@ -196,7 +196,7 @@
 					<div class="alts">
 						{#each p.alternates as alt (alt.uid)}
 							<button class="alt btn-surface" onclick={() => voice.pickAlternate(alt.uid)} use:tapBounce>
-								<span class="alt-art"><CoverArt src={alt.cover} fallback={coverGradient(alt.uid)} /></span>
+								<span class="alt-art"><CoverArt src={alt.cover} fallback={coverGradient(alt.uid)} heal={alt} /></span>
 								<span class="alt-text"><b>{names.dnTitle(alt.title, alt.artist)}</b><small>{names.dnArtist(alt.artist)}</small></span>
 							</button>
 						{/each}
