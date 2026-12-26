@@ -200,7 +200,7 @@ interface RaceOutcome {
 /**
  * Race N sources in parallel; resolve with the best valid (playable) result.
  * Losers are left to settle (their AbortSignal fires when the winner is picked).
- * The settle rule itself lives in priority-race.ts, shared with the hunt and the cover race.
+ * The settle rule itself lives in priority-race.ts, shared with the name walk, the by-name search and the cover race.
  * Resolves null when every source fails or the outer signal aborts.
  *
  * quick-261021-race2 (user): "parallel and race with prioritise".
@@ -248,8 +248,8 @@ async function raceSources(
 	return { hit: winner?.value ?? null, verdicts };
 }
 
-/** An attempt's hit as the race sees it: only a url counts, and tier 1 is a degraded hit. */
-function playable(hit: FallbackHit | null) {
+/** An attempt's hit as a race sees it: only a url counts, and tier 1 is a degraded hit. */
+export function playable(hit: FallbackHit | null) {
 	return hit?.track.audioUrl ? { value: hit, degraded: hit.tier === 1 } : null;
 }
 
@@ -378,49 +378,4 @@ export async function walkSource(
 	}
 	// Every walked candidate was genuinely resolved and refused — a real rejection.
 	return { hit: null, verdict: 'rejected' };
-}
-
-/**
- * conv-452 (Hector 2026-10-21, Dawn-App-Playbook §F "Live/DJ top hit ≠ no audio") — THE
- * AUTHENTIC HUNT. A name-stub walk whose first playable hit is a Live/DJ/short variant (tier 1)
- * must not settle for it — and must never call the song unplayable — before the sources it has
- * NOT asked yet get one bounded chance to serve the authentic (tier-0) cut.
- *
- * Shape: every source in `sources` runs walkSource IN PARALLEL (the same per-source walker, gates
- * and searchAll TTL cache every other auto path uses — no second fetch path). conv-669: the best
- * tier-0 hit by PRIORITY wins, not the first to arrive: a lower-priority hit waits at most
- * PRIORITY_WINDOW_MS (inside `boundMs`) for an earlier source still in flight, a hit nothing in
- * flight could beat settles at once. The hunt ends with no winner when every source settled without a tier-0
- * hit, the outer signal aborts, or `boundMs` elapses — whichever comes first. Never throws.
- *
- * `conclusive` is true only when every source genuinely settled (none still in flight at the bound,
- * none inconclusive): only a conclusive "no authentic anywhere" may be memoised, so a slow source
- * that the bound cut off still gets its chance on the next resolve.
- */
-export async function huntAuthentic(
-	sources: SourceId[],
-	query: string,
-	want: Track,
-	boundMs: number,
-	signal?: AbortSignal
-): Promise<{ hit: FallbackHit | null; conclusive: boolean }> {
-	if (boundMs <= 0 && sources.length > 0) return { hit: null, conclusive: false };
-	let inconclusive = false;
-	const { winner, complete } = await priorityRace<SourceId, FallbackHit>({
-		order: sources,
-		run: async (src, sig) => {
-			try {
-				const attempt = await walkSource(src, query, want, sig);
-				if (attempt.verdict === 'inconclusive') inconclusive = true;
-				return attempt.hit?.tier === 0 ? playable(attempt.hit) : null;
-			} catch (err) {
-				inconclusive = true; // walkSource never throws by contract; a rejection is a bug
-				throw err;
-			}
-		},
-		windowMs: PRIORITY_WINDOW_MS,
-		boundMs,
-		signal
-	});
-	return { hit: winner?.value ?? null, conclusive: winner !== null || (complete && !inconclusive) };
 }
