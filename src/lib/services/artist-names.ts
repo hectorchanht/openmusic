@@ -31,7 +31,6 @@
 
 import { splitArtists } from '$lib/util/artist-split';
 import { apiUrl } from '$lib/services/api-base';
-import { memoFetch } from '$lib/services/fetch-cache';
 import { canonicalKey } from '$lib/proxy/musicbrainz-shared';
 import { recordTrackIsrc } from '$lib/services/track-record';
 
@@ -86,7 +85,7 @@ export function __clearArtistNamesMemo(): void {
 /** Layer 2: is the FULL string a legal artist/group name? */
 async function identityWhole(raw: string): Promise<string[] | null> {
 	try {
-		const res = await memoFetch(apiUrl(`/api/musicbrainz/artist?name=${encodeURIComponent(raw.trim())}`));
+		const res = await fetch(apiUrl(`/api/musicbrainz/artist?name=${encodeURIComponent(raw.trim())}`));
 		if (res.ok && isFullNameMatch((await res.json()) as MbArtistIdentity, raw)) {
 			return [raw.trim()];
 		}
@@ -99,7 +98,7 @@ async function identityWhole(raw: string): Promise<string[] | null> {
 /** Layer 3: who performed this recording? Returns the credit names, or null. */
 async function recordingCredits(raw: string, title: string): Promise<string[] | null> {
 	try {
-		const res = await memoFetch(
+		const res = await fetch(
 			apiUrl(
 				`/api/musicbrainz/recording-artists?title=${encodeURIComponent(title.trim())}` +
 					`&artist=${encodeURIComponent(raw.trim())}`

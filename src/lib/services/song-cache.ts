@@ -29,7 +29,6 @@ export function cacheSongBundle(track: Track | null | undefined): void {
 		try {
 			void loadMeanings(artist, title).catch(() => {});
 			if (artist) void getSimilarArtists(artist).catch(() => {});
-			// no-cache: image warm-up INTO the browser cache
 			if (track.cover) void fetch(track.cover).catch(() => {});
 			const k = await commentThreadKey(artist, title);
 			if (k) {

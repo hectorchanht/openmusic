@@ -616,7 +616,6 @@ async function nativePut(uid: string, blob: Blob, filename?: string, opts?: { di
 async function readContentUri(uri: string): Promise<Blob | null> {
 	try {
 		// RAW fetch (not apiFetch — fetch→apiFetch audit): a LOCAL Capacitor URI, never /api.
-		// no-cache: local file on the device, no network
 		const res = await fetch(Capacitor.convertFileSrc(uri));
 		if (!res.ok) return null;
 		// 31-D-13: same size floor as the IDB path — a truncated/empty/unreadable copy must read as a
@@ -637,7 +636,6 @@ async function readContentUri(uri: string): Promise<Blob | null> {
  */
 async function probeContentUri(uri: string): Promise<boolean> {
 	try {
-		// no-cache: local file on the device, no network
 		const res = await fetch(Capacitor.convertFileSrc(uri));
 		if (!res.ok) return false;
 		try {
@@ -673,7 +671,6 @@ async function nativeStat(uid: string): Promise<{ bytes: number; head: Uint8Arra
 	const uri = await nativeUri(uid);
 	if (!uri) return null;
 	try {
-		// no-cache: local file on the device, no network
 		const res = await fetch(Capacitor.convertFileSrc(uri));
 		if (!res.ok) return null;
 		const bytes = Number(res.headers?.get?.('content-length') ?? NaN);
