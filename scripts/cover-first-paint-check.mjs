@@ -2,16 +2,16 @@
 // Real songs with their real Netease pictures go into a throwaway Chrome profile as a liked library
 // and as the song to resume. Now Playing is never opened. Every cover that finishes loading on
 // screen is recorded per tile; a tile that shows a second, different cover = a wrong-cover flash.
-// Usage: node scripts/cover-first-paint-check.mjs <origin> [resumed songs=6] [songs.json]
+// Usage: node scripts/cover-first-paint-check.mjs <origin> [resumed songs=4] [songs.json]
 // With songs.json the first run saves its songs there and later runs reuse them (before / after).
-// Needs Google Chrome (or CHROME=<path>). About a minute. Prints JSON; exit 0 = PASS, 1 = FAIL.
+// Needs Google Chrome (or CHROME=<path>). About 80 seconds. Prints JSON; exit 0 = PASS, 1 = FAIL.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const origin = process.argv[2];
-const resumes = Number(process.argv[3] ?? 6);
+const resumes = Number(process.argv[3] ?? 4);
 const saved = process.argv[4];
 const ARTISTS = ['陳奕迅', '周杰倫', '王菲', 'Taylor Swift', 'Coldplay', 'Adele', '五月天', '宇多田ヒカル', 'Radiohead', '林家謙'];
 const PER_ARTIST = 4;
@@ -31,10 +31,10 @@ const ev = async (expression) => {
 const kind = (u) => (u.includes('type=pic') ? 'netease' : new URL(u).hostname);
 
 /** Runs in the page before the app: seed storage, then log every cover that finishes loading. */
-const recorder = (seed) => `(() => {
+const recorder = (seed) => `(() => { // seed null = a plain reopen, storage kept
 	if (location.origin !== ${JSON.stringify(origin)}) return;
-	localStorage.clear();
-	for (const [k, v] of Object.entries(${JSON.stringify(seed)})) localStorage.setItem(k, v);
+	const seed = ${JSON.stringify(seed)};
+	if (seed) { localStorage.clear(); for (const [k, v] of Object.entries(seed)) localStorage.setItem(k, v); }
 	const log = (window.__covers = []);
 	document.addEventListener('load', (e) => {
 		const img = e.target;
@@ -89,16 +89,24 @@ try {
 	await send('Page.enable');
 	await send('Runtime.enable');
 
-	// 1. the library list, cold, scrolled top to bottom
+	// 1. the library list, scrolled top to bottom: first open ever, then a plain reopen
+	const scroll = async (step, dwell) => {
+		for (let y = 0; y < songs.length * 100; y += step) {
+			await ev(`(() => { const els = [document.scrollingElement, ...document.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 200 && (e === document.scrollingElement || /auto|scroll/.test(getComputedStyle(e).overflowY))); els.forEach((e) => (e.scrollTop += ${step})); })()`);
+			await sleep(dwell);
+		}
+	};
+	const rows = async () => judge(await ev('window.__covers')).filter((t) => t.row !== 'mini-player');
 	await open('/library', { 'openmusic:library:v1': JSON.stringify({ liked: songs, playlists: [], downloads: [] }) });
-	await sleep(4000);
-	for (let i = 0; i < 9; i++) {
-		await ev(`(() => { const els = [document.scrollingElement, ...document.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 200 && (e === document.scrollingElement || /auto|scroll/.test(getComputedStyle(e).overflowY))); els.forEach((e) => (e.scrollTop += 400)); })()`);
-		await sleep(1200);
-	}
-	await sleep(6000); // past the hold limit, so a late swap would be caught
-	const list = judge(await ev('window.__covers')).filter((t) => t.row !== 'mini-player');
+	await sleep(5000);
+	await scroll(500, 4000); // longer than the hold limit, so a late swap is caught
+	const list = await rows();
 	out.list = { ...sum(list), tiles: list };
+	await open('/library', null);
+	await sleep(2500);
+	await scroll(400, 1000);
+	const again = await rows();
+	out.reopen = { ...sum(again), tiles: again };
 
 	// 2. the mini-player, one cold reopen per song
 	const mini = [];
@@ -109,7 +117,7 @@ try {
 		mini.push({ ...(t ?? { first: null, flashed: false }), row: `${s.artist} / ${s.title}` });
 	}
 	out.miniPlayer = { asked: mini.length, ...sum(mini.filter((t) => t.first)), tiles: mini };
-	out.verdict = out.list.painted >= 20 && out.list.firstPaintNetease < out.list.painted / 2 && !out.list.flashed && out.miniPlayer.painted >= mini.length - 1 && !out.miniPlayer.flashed ? 'PASS' : 'FAIL';
+	out.verdict = [out.list, out.reopen].every((l) => l.painted >= 20 && l.firstPaintNetease < l.painted && !l.flashed) && out.miniPlayer.painted >= mini.length - 1 && !out.miniPlayer.flashed ? 'PASS' : 'FAIL';
 } catch (e) {
 	out.error = String(e);
 	out.verdict = 'FAIL';

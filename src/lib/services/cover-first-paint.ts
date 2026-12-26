@@ -142,14 +142,15 @@ async function search(id: CoverIdentity, own: string | null, signal: AbortSignal
 		}
 	}
 	const found = await resolveCoverForTrack({ uid, artist: id.artist, title: id.title } as Track, signal);
-	const good = usable(found) && (await loads(found));
-	if (good && !late()) return found; // the chain wrote both cache layers
-	// The chain caches its answer before anyone checked it: put back what was there.
+	// The chain caches its answer unchecked. Put back what was there in the same turn, so no surface
+	// can paint an answer that turns out dead or comes too late.
 	if (found && found !== own && getCachedCover(id.artist, id.title) === found) {
 		removeCoverBoth(uid, id.artist, id.title);
-		if (before && !isCoverUrlDead(before)) writeCoverBoth(uid, id.artist, id.title, before);
+		if (before && before !== found && !isCoverUrlDead(before)) writeCoverBoth(uid, id.artist, id.title, before);
 	}
-	return good ? found : null;
+	if (!usable(found) || !(await loads(found))) return null;
+	if (!late()) writeCoverBoth(uid, id.artist, id.title, found);
+	return found;
 }
 
 /** Resolves when a slot is free; the newest waiter goes first. */

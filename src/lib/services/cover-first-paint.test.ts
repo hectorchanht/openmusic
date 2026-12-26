@@ -144,6 +144,23 @@ describe('COVER-FIRST-PAINT-GATE: rules', () => {
 		expect(firstPaintCover(s, NE).hold).toBe(true);
 	});
 
+	it('an answer still being checked is in no cache, so nothing can paint it early', async () => {
+		let load!: () => void;
+		vi.stubGlobal('Image', class { onload?: () => void; set src(_: string) { load = () => this.onload?.(); } });
+		const s = song();
+		chain.mockImplementation(async (t: { uid: string; artist: string; title: string }) => {
+			writeCoverBoth(t.uid, t.artist, t.title, GOOD);
+			return GOOD;
+		});
+		const p = healBeforePaint(s, OWN);
+		await vi.waitFor(() => expect(load).toBeTypeOf('function'));
+		expect(getCachedCover(s.artist, s.title)).toBeNull();
+		load();
+		expect(await p).toBe(GOOD);
+		expect(getCachedCover(s.artist, s.title)).toBe(GOOD);
+		vi.stubGlobal('Image', undefined);
+	});
+
 	it('a dead answer is not kept: the cover that was cached before stays', async () => {
 		const s = song();
 		writeCoverBoth(s.uid, s.artist, s.title, OWN);
