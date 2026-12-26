@@ -350,7 +350,7 @@ export interface ApiFetchInit extends RequestInit {
 	/**
 	 * conv-673/674: GETs are memoised by default (fetch-cache.ts). This opts ONE call site out, and the
 	 * value is the reason, e.g. `noCache: 'signed url, expires'`. It joins the filed inventory
-	 * (docs/fetch-cache-inventory.md). Stripped before fetch.
+	 * (docs/fetch-cache-inventory.json). Stripped before fetch.
 	 */
 	noCache?: string;
 }

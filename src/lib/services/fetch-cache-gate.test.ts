@@ -7,10 +7,10 @@ import { join } from 'node:path';
 //  - a raw `fetch(` has no `// no-cache: <reason>` on the line(s) right above it;
 //  - an apiFetch GET turns the memo off by accident (credentials / headers / cache) without `noCache`;
 //  - `noCache` has no real reason;
-//  - docs/fetch-cache-inventory.md is out of date (UPDATE_FETCH_INVENTORY=1 rewrites it).
+//  - docs/fetch-cache-inventory.json is out of date (UPDATE_FETCH_INVENTORY=1 rewrites it).
 // Server code (routes/api, proxy, auth core, hooks) has its own edge cache and is not covered.
 const ROOT = 'src';
-const INVENTORY = 'docs/fetch-cache-inventory.md';
+const INVENTORY = 'docs/fetch-cache-inventory.json';
 const SKIP = [/\.test\.ts$/, /^src\/routes\/api\//, /^src\/lib\/proxy\//, /^src\/lib\/auth\//, /^src\/hooks\./, /^src\/service-worker\.ts$/, /^src\/app\.html$/];
 // The two modules that ARE the seam.
 const SEAM = ['src/lib/services/api-base.ts', 'src/lib/services/fetch-cache.ts'];
@@ -80,20 +80,18 @@ const sites = files(ROOT)
 
 function render(all: Site[]): string {
 	const count = (k: Site['kind']) => all.filter((s) => s.kind === k).length;
-	const cell = (s: string) => s.replace(/\|/g, '\\|');
-	return [
-		'# Fetch cache inventory',
-		'',
-		'Generated: `UPDATE_FETCH_INVENTORY=1 pnpm vitest --run src/lib/services/fetch-cache-gate.test.ts`. Do not edit by hand.',
-		'Client code only; the server routes have their own edge cache. Rules: `src/lib/services/fetch-cache.ts`.',
-		'',
-		`${all.length} call sites: ${count('memoised')} memoised, ${count('write')} writes, ${count('opt-out')} opted out with a reason.`,
-		'',
-		'| File | Call | Cache | Reason |',
-		'|---|---|---|---|',
-		...all.map((s) => `| ${s.file} | \`${cell(s.what)}\` | ${s.kind} | ${cell(s.why)} |`),
-		''
-	].join('\n');
+	return `${JSON.stringify(
+		{
+			note: 'Generated: UPDATE_FETCH_INVENTORY=1 pnpm vitest --run src/lib/services/fetch-cache-gate.test.ts. Client code only. Rules: src/lib/services/fetch-cache.ts.',
+			total: all.length,
+			memoised: count('memoised'),
+			writes: count('write'),
+			optedOut: count('opt-out'),
+			sites: all.map((s) => ({ file: s.file, call: s.what, cache: s.kind, ...(s.why ? { reason: s.why } : {}) }))
+		},
+		null,
+		1
+	)}\n`;
 }
 
 describe('FETCH-CACHE-GATE every client fetch is memoised or says why not', () => {

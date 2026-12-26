@@ -1,0 +1,545 @@
+{
+ "note": "Generated: UPDATE_FETCH_INVENTORY=1 pnpm vitest --run src/lib/services/fetch-cache-gate.test.ts. Client code only. Rules: src/lib/services/fetch-cache.ts.",
+ "total": 100,
+ "memoised": 52,
+ "writes": 12,
+ "optedOut": 36,
+ "sites": [
+  {
+   "file": "src/lib/analytics.ts",
+   "call": "fetch(apiUrl(path), { method: 'POST', headers: { 'content-type': 'applicatio…)",
+   "cache": "write"
+  },
+  {
+   "file": "src/lib/components/SupporterSheet.svelte",
+   "call": "apiFetch('/api/sponsored/verify', { method: 'POST', headers: { 'content-type': …)",
+   "cache": "write"
+  },
+  {
+   "file": "src/lib/services/artist-names.ts",
+   "call": "memoFetch(apiUrl(`/api/musicbrainz/artist?name=${encodeURIComponent(raw.trim())}…)",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/artist-names.ts",
+   "call": "memoFetch(apiUrl( `/api/musicbrainz/recording-artists?title=${encodeURIComponent…)",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/blob-store.ts",
+   "call": "fetch(Capacitor.convertFileSrc(uri))",
+   "cache": "opt-out",
+   "reason": "local file on the device, no network"
+  },
+  {
+   "file": "src/lib/services/blob-store.ts",
+   "call": "fetch(Capacitor.convertFileSrc(uri))",
+   "cache": "opt-out",
+   "reason": "local file on the device, no network"
+  },
+  {
+   "file": "src/lib/services/blob-store.ts",
+   "call": "fetch(Capacitor.convertFileSrc(uri))",
+   "cache": "opt-out",
+   "reason": "local file on the device, no network"
+  },
+  {
+   "file": "src/lib/services/charts.ts",
+   "call": "apiFetch(url, { signal: combinedSignal(signal) })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/charts.ts",
+   "call": "apiFetch(`https://itunes.apple.com/${cc}/rss/topsongs/limit=100/genre=${genreId…)",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/comments.ts",
+   "call": "apiFetch(`/api/comments?k=${k}`, { signal })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/comments.ts",
+   "call": "apiFetch('/api/comments', { method: 'POST', headers: { 'content-type': 'applica…)",
+   "cache": "write"
+  },
+  {
+   "file": "src/lib/services/comments.ts",
+   "call": "apiFetch('/api/comments', { method: 'POST', headers: { 'content-type': 'applica…)",
+   "cache": "write"
+  },
+  {
+   "file": "src/lib/services/cover-pick-shared.ts",
+   "call": "apiFetch(`/api/cover-pick?${pickQuery(keys)}`, { signal })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/cover-pick-shared.ts",
+   "call": "apiFetch('/api/cover-pick', { method: 'POST', headers: { 'content-type': 'appli…)",
+   "cache": "write"
+  },
+  {
+   "file": "src/lib/services/deezer.ts",
+   "call": "apiFetch(url, { signal: combinedSignal(signal) })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/deezer.ts",
+   "call": "apiFetch(url, { signal: combinedSignal(signal) })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/deezer.ts",
+   "call": "apiFetch(buildDeezerSearchUrl(term, limit), { signal: combinedSignal(signal) })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/deezer.ts",
+   "call": "apiFetch(url, { signal: combinedSignal(signal) })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/deezer.ts",
+   "call": "apiFetch(url, { signal: combinedSignal(signal) })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/deezer.ts",
+   "call": "apiFetch(url, { signal: combinedSignal(signal) })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/deezer.ts",
+   "call": "apiFetch(url, { signal: combinedSignal(signal) })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/deezer.ts",
+   "call": "apiFetch(url, { signal: combinedSignal(signal) })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/deezer.ts",
+   "call": "apiFetch(url, { signal: combinedSignal(signal) })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/deezer.ts",
+   "call": "apiFetch(url, { signal: combinedSignal(signal) })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/description.ts",
+   "call": "apiFetch('/api/ytmusic/description/' + encodeURIComponent(videoId), { signal: s…)",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/download-probe.ts",
+   "call": "fetch(url, { method: 'HEAD', referrerPolicy: 'no-referrer', signal: combined…)",
+   "cache": "opt-out",
+   "reason": "measures a signed media url; the probe result is memoised"
+  },
+  {
+   "file": "src/lib/services/download-probe.ts",
+   "call": "fetch(url, { headers: { Range: 'bytes=0-0' }, referrerPolicy: 'no-referrer',…)",
+   "cache": "opt-out",
+   "reason": "measures a signed media url; the probe result is memoised"
+  },
+  {
+   "file": "src/lib/services/download-track.ts",
+   "call": "fetch(url, { signal })",
+   "cache": "opt-out",
+   "reason": "audio bytes, saved to disk once"
+  },
+  {
+   "file": "src/lib/services/download-track.ts",
+   "call": "fetch(url)",
+   "cache": "opt-out",
+   "reason": "audio bytes, saved to disk once"
+  },
+  {
+   "file": "src/lib/services/download-track.ts",
+   "call": "fetch(directUrl, { signal: opts.signal })",
+   "cache": "opt-out",
+   "reason": "audio bytes, saved to disk once"
+  },
+  {
+   "file": "src/lib/services/download-track.ts",
+   "call": "fetch(directUrl)",
+   "cache": "opt-out",
+   "reason": "audio bytes, saved to disk once"
+  },
+  {
+   "file": "src/lib/services/embed-cover.ts",
+   "call": "fetch(dataUrl)",
+   "cache": "opt-out",
+   "reason": "decodes an in-memory data: url, no network"
+  },
+  {
+   "file": "src/lib/services/genius-client.ts",
+   "call": "apiFetch(p)",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/hls.ts",
+   "call": "fetch(u, { signal })",
+   "cache": "opt-out",
+   "reason": "audio segments on signed urls, stitched once"
+  },
+  {
+   "file": "src/lib/services/itunes-cover.ts",
+   "call": "memoFetch(url, { signal: combinedSignal(signal) })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/jbsou-fallback.ts",
+   "call": "apiFetch(path, { signal, noCache: 'signed audio url, expires' })",
+   "cache": "opt-out",
+   "reason": "signed audio url, expires"
+  },
+  {
+   "file": "src/lib/services/lastfm.ts",
+   "call": "apiFetch(`/api/lastfm/info?${qs}`)",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/lastfm.ts",
+   "call": "apiFetch(`/api/lastfm/discovery?${qs}`)",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/lyric-offset-shared.ts",
+   "call": "apiFetch(`/api/lyric-offset?k=${k}`, { signal })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/lyric-offset-shared.ts",
+   "call": "apiFetch('/api/lyric-offset', { method: 'POST', headers: { 'content-type': 'app…)",
+   "cache": "write"
+  },
+  {
+   "file": "src/lib/services/lyric-original.ts",
+   "call": "apiFetch(`/api/musicbrainz/original?${qs}`)",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/lyrics-ovh.ts",
+   "call": "apiFetch(`${PATH}?${qs}`, { signal: combinedSignal(FETCH_TIMEOUT_MS, signal) })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/media-artwork.ts",
+   "call": "fetch(url, { signal: AbortSignal.timeout(ART_FETCH_TIMEOUT_MS) })",
+   "cache": "opt-out",
+   "reason": "image bytes, the browser cache holds them"
+  },
+  {
+   "file": "src/lib/services/musicbrainz.ts",
+   "call": "apiFetch(url, { signal: combinedSignal(signal) })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/musicbrainz.ts",
+   "call": "apiFetch(url, { signal: combinedSignal(signal) })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/musicbrainz.ts",
+   "call": "apiFetch(`${TRACKS_PATH}?${qs.toString()}`, { signal: combinedSignal(signal) })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/name-rescue.ts",
+   "call": "apiFetch(path, { signal: combinedSignal(LOOKUP_TIMEOUT_MS) })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/resolve-cache-client.ts",
+   "call": "apiFetch(path, { signal: combinedSignal(signal), noCache: 'entry carries a shor…)",
+   "cache": "opt-out",
+   "reason": "entry carries a short-lived play url"
+  },
+  {
+   "file": "src/lib/services/resolve-cache-client.ts",
+   "call": "apiFetch(RESOLVE_PATH, { method: 'POST', headers: { 'content-type': 'applicatio…)",
+   "cache": "write"
+  },
+  {
+   "file": "src/lib/services/similar.ts",
+   "call": "apiFetch(`/api/similar?artist=${encodeURIComponent(clean)}&limit=${SIMILAR_ARTI…)",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/similar.ts",
+   "call": "apiFetch(`/api/lastfm/similar-tracks?artist=${encodeURIComponent(a)}&track=${en…)",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/song-cache.ts",
+   "call": "fetch(track.cover)",
+   "cache": "opt-out",
+   "reason": "image warm-up INTO the browser cache"
+  },
+  {
+   "file": "src/lib/services/songbeat-audio-source.ts",
+   "call": "fetch(u, { signal })",
+   "cache": "opt-out",
+   "reason": "audio bytes on a signed url"
+  },
+  {
+   "file": "src/lib/services/stream-url.ts",
+   "call": "apiFetch(`/api/stream-url?source=${source}&id=${encodeURIComponent(id)}`, { sig…)",
+   "cache": "opt-out",
+   "reason": "signed url; kept with its own expiry in direct-url-cache"
+  },
+  {
+   "file": "src/lib/services/translate.ts",
+   "call": "apiFetch('/api/translate', { method: 'POST', headers: { 'content-type': 'applic…)",
+   "cache": "write"
+  },
+  {
+   "file": "src/lib/services/video-stage.ts",
+   "call": "fetch(`/api/ytmusic/video/${encodeURIComponent(this.videoId)}?q=${this.cap}`…)",
+   "cache": "opt-out",
+   "reason": "byte ranges of a video stream"
+  },
+  {
+   "file": "src/lib/services/voice-capture.ts",
+   "call": "apiFetch(`/api/voice/transcribe?lang=${lang}`, { method: 'POST', headers: { 'co…)",
+   "cache": "write"
+  },
+  {
+   "file": "src/lib/services/ytmusic-native.ts",
+   "call": "CapacitorHttp.post({ url, method: 'POST', headers, data, connectTimeout: HOP_TIMEOUT_MS, …)",
+   "cache": "write"
+  },
+  {
+   "file": "src/lib/services/ytmusic-native.ts",
+   "call": "CapacitorHttp.get({ url, headers: { Range: 'bytes=0-' }, responseType: 'blob', connectTi…)",
+   "cache": "opt-out",
+   "reason": "audio bytes on a signed url, saved to disk once"
+  },
+  {
+   "file": "src/lib/sources/archive.ts",
+   "call": "apiFetch(path, { signal })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/sources/audius.ts",
+   "call": "apiFetch(path, { signal })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/sources/bandcamp.ts",
+   "call": "apiFetch(`/api/bandcamp/search?q=${encodeURIComponent(keyword)}`, { signal })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/sources/bandcamp.ts",
+   "call": "apiFetch(`/api/bandcamp/resolve?id=${id}`, { signal, noCache: 'signed audio url…)",
+   "cache": "opt-out",
+   "reason": "signed audio url, expires"
+  },
+  {
+   "file": "src/lib/sources/bilibili.ts",
+   "call": "apiFetch(path, { signal})",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/sources/bilibili.ts",
+   "call": "apiFetch(path, { signal, noCache: 'signed audio url, expires' })",
+   "cache": "opt-out",
+   "reason": "signed audio url, expires"
+  },
+  {
+   "file": "src/lib/sources/ccmixter.ts",
+   "call": "apiFetch(path, { signal })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/sources/fivesing.ts",
+   "call": "apiFetch(path, { signal })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/sources/fivesing.ts",
+   "call": "apiFetch(path, { signal, noCache: 'signed audio url, expires' })",
+   "cache": "opt-out",
+   "reason": "signed audio url, expires"
+  },
+  {
+   "file": "src/lib/sources/gdnetease.ts",
+   "call": "apiFetch(path, { signal })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/sources/gdnetease.ts",
+   "call": "apiFetch(urlPath, { signal, noCache: 'signed audio url, expires' })",
+   "cache": "opt-out",
+   "reason": "signed audio url, expires"
+  },
+  {
+   "file": "src/lib/sources/gdnetease.ts",
+   "call": "apiFetch(track.lrcUrl, { signal })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/sources/jamendo.ts",
+   "call": "apiFetch(path, { signal })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/sources/joox.ts",
+   "call": "fetch(u, { method, cache: 'no-store', redirect: 'follow', signal, ...extra })",
+   "cache": "opt-out",
+   "reason": "asks whether this signed url answers right now"
+  },
+  {
+   "file": "src/lib/sources/joox.ts",
+   "call": "apiFetch(path, { signal, noCache: 'self-heal needs the live row order' })",
+   "cache": "opt-out",
+   "reason": "self-heal needs the live row order"
+  },
+  {
+   "file": "src/lib/sources/joox.ts",
+   "call": "apiFetch(path, { signal, noCache: 'signed audio url, expires' })",
+   "cache": "opt-out",
+   "reason": "signed audio url, expires"
+  },
+  {
+   "file": "src/lib/sources/joox.ts",
+   "call": "apiFetch(path, { signal })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/sources/kugou.ts",
+   "call": "apiFetch(path, { signal })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/sources/kugou.ts",
+   "call": "apiFetch(path, { signal, noCache: 'signed audio url, expires' })",
+   "cache": "opt-out",
+   "reason": "signed audio url, expires"
+  },
+  {
+   "file": "src/lib/sources/kugou.ts",
+   "call": "apiFetch(lp, { signal })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/sources/kuwo.ts",
+   "call": "apiFetch(path, { signal, noCache: 'signed audio url, expires' })",
+   "cache": "opt-out",
+   "reason": "signed audio url, expires"
+  },
+  {
+   "file": "src/lib/sources/kuwo.ts",
+   "call": "apiFetch(path, { signal })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/sources/migu.ts",
+   "call": "apiFetch(path, { signal })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/sources/migu.ts",
+   "call": "apiFetch(path, { signal, noCache: 'signed audio url, expires' })",
+   "cache": "opt-out",
+   "reason": "signed audio url, expires"
+  },
+  {
+   "file": "src/lib/sources/migu.ts",
+   "call": "apiFetch(lp, { signal })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/sources/netease.ts",
+   "call": "apiFetch(url, { signal })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/sources/netease.ts",
+   "call": "apiFetch(`/api/netease/lrc?id=${encodeURIComponent(track.songid)}`, { signal })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/sources/netease.ts",
+   "call": "memoFetch(track.lrcUrl, { signal })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/sources/qq.ts",
+   "call": "apiFetch(url, { signal, noCache: 'signed audio url, expires' })",
+   "cache": "opt-out",
+   "reason": "signed audio url, expires"
+  },
+  {
+   "file": "src/lib/sources/qq.ts",
+   "call": "apiFetch(path, { signal })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/sources/suyin.ts",
+   "call": "apiFetch(url, { signal, noCache: 'search rows carry the signed audio url' })",
+   "cache": "opt-out",
+   "reason": "search rows carry the signed audio url"
+  },
+  {
+   "file": "src/lib/sources/ytmusic.ts",
+   "call": "apiFetch(path, { signal })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/sources/ytmusic.ts",
+   "call": "apiFetch('/api/ytmusic/lyrics?videoId=' + encodeURIComponent(track.songid), { s…)",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/stores/auth.svelte.ts",
+   "call": "apiFetch(path, { noCache: 'per-user session data', ...init, credentials: 'inclu…)",
+   "cache": "opt-out",
+   "reason": "per-user session data"
+  },
+  {
+   "file": "src/lib/stores/player.svelte.ts",
+   "call": "fetch(url, { signal: sig, referrerPolicy: 'no-referrer' })",
+   "cache": "opt-out",
+   "reason": "audio bytes, held as the prebuffered blob"
+  },
+  {
+   "file": "src/lib/stores/player.svelte.ts",
+   "call": "fetch(resolved.audioUrl, { signal: sig, referrerPolicy: 'no-referrer' })",
+   "cache": "opt-out",
+   "reason": "audio bytes, kept in the blob store"
+  },
+  {
+   "file": "src/lib/stores/voice.svelte.ts",
+   "call": "apiFetch('/api/voice/intent', { method: 'POST', headers: { 'content-type': 'app…)",
+   "cache": "write"
+  },
+  {
+   "file": "src/routes/(app)/analytics/+page.svelte",
+   "call": "fetch(apiUrl('/api/analytics/report'), { headers: { authorization: `Bearer $…)",
+   "cache": "opt-out",
+   "reason": "key-gated live report"
+  },
+  {
+   "file": "src/routes/(app)/charts/boost/+page.svelte",
+   "call": "apiFetch(fresh ? `/api/boost/chart?t=${Date.now()}` : '/api/boost/chart', { noC…)",
+   "cache": "opt-out",
+   "reason": "live chart: this page polls for the re-rank"
+  },
+  {
+   "file": "src/routes/(app)/settings/activity/+page.svelte",
+   "call": "apiFetch('/api/diag', { method: 'POST', headers: { Authorization: `Bearer ${tok…)",
+   "cache": "write"
+  },
+  {
+   "file": "src/routes/(app)/supporters/+page.svelte",
+   "call": "apiFetch('/api/sponsored/supporters')",
+   "cache": "memoised"
+  }
+ ]
+}
