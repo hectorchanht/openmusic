@@ -38,7 +38,7 @@ function answer(u) {
 	if (stall) {
 		const row = { name: STALL_TITLE, artist: ARTIST };
 		if (p === '/api/kuwo/search') return [0, { code: 200, data: [{ rid: 2, ...row }] }];
-		if (p === '/api/kuwo/detail') return [0, { code: 200, data: { ...row, url: 'https://probe.invalid/kuwo-studio.mp3' } }];
+		if (p === '/api/kuwo/detail') return [0, { code: 200, data: { ...row, lyric: '[00:01.00]probe', url: 'https://probe.invalid/kuwo-studio.mp3' } }];
 		if (/^\/api\/qq\//.test(p)) return [6000, { code: 500 }];
 		return null;
 	}

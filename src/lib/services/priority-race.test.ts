@@ -7,7 +7,7 @@
 // The cases go through the real seams (tryFallback, resolveNameStub, resolveStub,
 // resolveCoverForTrack) with stub sources on a virtual clock, so latency is asserted exactly.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { resolveNameStub, __clearSearchCache } from './catalog';
+import { ensureTrackDetails, resolveNameStub, __clearSearchCache } from './catalog';
 import { resolveStub } from './discovery';
 import { tryFallback, DEGRADED_PRIORITY_WINDOW_MS } from './fallback';
 import { resolveCoverForTrack, __resetCoverMissCache, __resetQqCoverGate } from './cover-backfill';
@@ -168,6 +168,17 @@ describe('PRIORITY-RACE-GATE conv-669: a stalled source never holds up the other
 		const { out } = await timed(() => resolveNameStub('Jay', 'Blue'));
 		expect(out?.uid).toBe('joox:x');
 		expect(SOURCES.kuwo.search).not.toHaveBeenCalled();
+	});
+
+	it('lyrics: a stalled source does not hold up the song that is waiting for its lyric', async () => {
+		serve('joox', HANG, 'Blue');
+		serve('qq', FAST, 'Blue');
+		vi.spyOn(SOURCES.kuwo, 'resolve').mockImplementation(async (t: Track) => ({
+			...t, detailsLoaded: true, audioUrl: 'https://cdn/kuwo.mp3', lrc: null
+		}));
+		const { out, ms } = await timed(() => ensureTrackDetails(mk('kuwo')));
+		expect(out?.lrc).toBe('[00:01]x');
+		expect(ms).toBeLessThan(2000);
 	});
 
 	it('by-name search: the top source has the right song, so the tap does not wait for a stalled one', async () => {

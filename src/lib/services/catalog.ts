@@ -259,7 +259,7 @@ export const AUTHENTIC_HUNT_MS = DEGRADED_PRIORITY_WINDOW_MS;
 export const NAME_STUB_HUNT_CEILING_MS = 4500;
 
 /**
- * conv-669: how long each source of the name walk is asked alone before the next one starts too. A
+ * conv-669: how long each source of the name walk (and the lyric walk) is asked alone before the next one starts too. A
  * healthy source answers inside it (joox search + detail, 0.6 to 1.9 s live on 2026-12-26), so most
  * plays still cost about one source; a stalled one (qq that day: a 500 after 8.5 s) no longer blocks the rest.
  */
@@ -717,18 +717,21 @@ async function lyricWalk(
 		const wantKey = matchKey(artist, title);
 		const q = { artist, title };
 		// PLAYBACK_ORDER inherited from the registry (quick-261102-sqn) — one lyric-capable source per step.
-		const order = getEnabledAdapters({}).map((a) => a.id);
-		for (const src of order) {
-			if (signal.aborted) return null;
-			if (src === skipSource || LYRICLESS_SOURCES.has(src)) continue;
-			const lrc = await lyricFromSource(src, query, wantKey, q, signal, false, durationSec);
-			if (lrc) return lrc;
-			// dry / lyric-less — advance to the next lyric-capable source (bounded walk).
-		}
-		// quick-261206-lovh (top-picks API #1): LAST rung — Lyrics.ovh, METADATA ONLY (a bare
-		// string, never an audioUrl). Reached only after every CN/JOOX source came back dry, so the
-		// main lyric path is untouched; it returns unsynced text shaped into an estimated LRC.
-		// Never throws, honours `signal`, and play() reaches it only via the deferred backfill.
+		// conv-669: the same head-start race as the name walk, so a stalled source cannot hold up a
+		// song that is waiting for its lyric. A healthy first source is still the only one asked.
+		const { winner } = await priorityRace<SourceId, string>({
+			order: getEnabledAdapters({})
+				.map((a) => a.id)
+				.filter((src) => src !== skipSource && !LYRICLESS_SOURCES.has(src)),
+			run: async (src, sig) => {
+				const lrc = await lyricFromSource(src, query, wantKey, q, sig, false, durationSec);
+				return lrc ? { value: lrc } : null;
+			},
+			staggerMs: WALK_HEAD_START_MS,
+			windowMs: PRIORITY_WINDOW_MS,
+			signal
+		});
+		if (winner) return winner.value;
 		if (signal.aborted) return null;
 		return await lyricsOvhLrc(artist, title, durationSec, signal);
 	} catch {
