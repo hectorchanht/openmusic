@@ -234,6 +234,23 @@ describe('COVER-FIRST-PAINT-GATE: rules', () => {
 		expect(third.firstPaintCover(s, NE)).toEqual({ url: GOOD, hold: false });
 	});
 
+	it('iTunes refusing once does not cost the healed first paint: it is asked again, and the slow chain is stopped', async () => {
+		vi.useFakeTimers();
+		const s = song();
+		itunes.mockResolvedValueOnce(null).mockResolvedValue(GOOD);
+		let stop!: AbortSignal;
+		chain.mockImplementation((_t: unknown, signal: AbortSignal) => {
+			stop = signal;
+			return new Promise((r) => signal.addEventListener('abort', () => r(null)));
+		});
+		const p = healBeforePaint(s, NE);
+		await vi.advanceTimersByTimeAsync(HOLD_MS - 1);
+		expect(await p).toBe(GOOD);
+		expect(firstPaintCover(s, NE)).toEqual({ url: GOOD, hold: false });
+		expect(stop.aborted).toBe(true);
+		expect(itunes).toHaveBeenCalledTimes(2);
+	});
+
 	it('at most six songs are searched at once', async () => {
 		let open = 0, most = 0;
 		itunes.mockImplementation(async () => {

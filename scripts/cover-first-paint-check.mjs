@@ -126,7 +126,9 @@ try {
 		mini.push({ ...(t ?? { first: null, flashed: false }), row: `${s.artist} / ${s.title}` });
 	}
 	out.miniPlayer = { asked: mini.length, ...sum(mini.filter((t) => t.first)), tiles: mini };
-	out.verdict = [out.list, out.reopen].every((l) => l.painted >= 20 && l.firstPaintNetease < l.painted && !l.flashed) && out.miniPlayer.painted >= mini.length - 1 && !out.miniPlayer.flashed ? 'PASS' : 'FAIL';
+	// iTunes turns away part of a burst, so a first-ever open of 40 unknown songs may keep a few own covers.
+	const healed = (l) => l.firstPaintNetease <= l.painted * 0.25;
+	out.verdict = [out.list, out.reopen].every((l) => l.painted >= 20 && healed(l) && !l.flashed) && out.miniPlayer.painted >= mini.length - 1 && healed(out.miniPlayer) && !out.miniPlayer.flashed ? 'PASS' : 'FAIL';
 } catch (e) {
 	out.error = String(e);
 	out.verdict = 'FAIL';

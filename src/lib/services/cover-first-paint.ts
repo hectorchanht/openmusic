@@ -121,6 +121,18 @@ export function firstPaintCover(id: CoverIdentity, url: string | null | undefine
 let active = 0;
 const waiting: Array<{ go: () => void; s: Search }> = [];
 
+/** How long after a miss iTunes is asked once more. */
+export const ITUNES_AGAIN_MS = 900;
+
+/** The first real answer, or null once all have missed. */
+function firstAnswer(asks: Array<Promise<string | null>>): Promise<string | null> {
+	return new Promise((resolve) => {
+		let left = asks.length;
+		const miss = () => void (--left || resolve(null));
+		for (const a of asks) a.then((u) => (u ? resolve(u) : miss()), miss);
+	});
+}
+
 async function search(id: CoverIdentity, own: string | null, signal: AbortSignal, late: () => boolean): Promise<string | null> {
 	const uid = id.uid ?? '';
 	const before = getCachedCover(id.artist, id.title);
@@ -132,28 +144,44 @@ async function search(id: CoverIdentity, own: string | null, signal: AbortSignal
 		if (!signal.aborted) markCoverUrlDead(u);
 		return false;
 	};
-	if (isNeteaseCover(own)) {
-		const itunes = await itunesSongCover(id.artist, id.title, signal, DISPLAY_ARTWORK_SIZE).catch(() => null);
-		if (signal.aborted) return null;
-		if (usable(itunes) && (await loads(itunes))) {
-			if (late()) return itunes; // saved for the next open, shown nowhere now
-			// A cover another surface wrote meanwhile is newer than ours: latest wins.
-			const now = getCachedCover(id.artist, id.title);
-			if (now !== before && usable(now)) return now;
-			writeCoverBoth(uid, id.artist, id.title, itunes);
-			return itunes;
+	const askItunes = async () => {
+		const u = await itunesSongCover(id.artist, id.title, signal, DISPLAY_ARTWORK_SIZE).catch(() => null);
+		return !signal.aborted && usable(u) && (await loads(u)) ? u : null;
+	};
+	const askChain = async (stop: AbortSignal) => {
+		const found = await resolveCoverForTrack({ uid, artist: id.artist, title: id.title } as Track, stop);
+		// The chain caches its answer unchecked. Put back what was there in the same turn, so no surface
+		// can paint an answer that turns out dead or comes too late.
+		if (found && found !== own && getCachedCover(id.artist, id.title) === found) {
+			removeCoverBoth(uid, id.artist, id.title);
+			if (before && before !== found && !isCoverUrlDead(before)) writeCoverBoth(uid, id.artist, id.title, before);
 		}
+		return usable(found) && (await loads(found)) ? found : null;
+	};
+
+	const itunesFirst = isNeteaseCover(own);
+	let better = itunesFirst ? await askItunes() : null;
+	if (!better && !signal.aborted) {
+		const chain = new AbortController();
+		const stop = () => chain.abort();
+		signal.addEventListener('abort', stop, { once: true });
+		// iTunes turns away part of a burst (403) and mostly answers a moment later, long before the
+		// chain's slow sources. A song it really lacks is answered from the browser's HTTP cache.
+		const again = async () => {
+			await new Promise((r) => setTimeout(r, ITUNES_AGAIN_MS));
+			return signal.aborted || chain.signal.aborted ? null : askItunes();
+		};
+		better = await firstAnswer([askChain(chain.signal), ...(itunesFirst ? [again()] : [])]);
+		stop(); // a chain still running must not write its answer to the cache
+		signal.removeEventListener('abort', stop);
 	}
-	const found = await resolveCoverForTrack({ uid, artist: id.artist, title: id.title } as Track, signal);
-	// The chain caches its answer unchecked. Put back what was there in the same turn, so no surface
-	// can paint an answer that turns out dead or comes too late.
-	if (found && found !== own && getCachedCover(id.artist, id.title) === found) {
-		removeCoverBoth(uid, id.artist, id.title);
-		if (before && before !== found && !isCoverUrlDead(before)) writeCoverBoth(uid, id.artist, id.title, before);
-	}
-	if (!usable(found) || !(await loads(found))) return null;
-	if (!late()) writeCoverBoth(uid, id.artist, id.title, found);
-	return found;
+	if (!better || signal.aborted) return null;
+	if (late()) return better; // saved for the next open, shown nowhere now
+	// A cover another surface wrote meanwhile is newer than ours: latest wins.
+	const now = getCachedCover(id.artist, id.title);
+	if (now !== before && usable(now)) return now;
+	writeCoverBoth(uid, id.artist, id.title, better);
+	return better;
 }
 
 interface Search {
