@@ -120,7 +120,7 @@ describe('COVER-FIRST-PAINT-GATE: rules', () => {
 		});
 	}
 
-	it('a tile waiting in the queue is released on time too, and a hung source frees its slot', async () => {
+	it('a tile waiting in the queue is released on time too, and hung searches do not block the next tile', async () => {
 		vi.useFakeTimers();
 		itunes.mockReturnValue(new Promise(() => {}));
 		const all = Array.from({ length: 8 }, song);
@@ -129,10 +129,12 @@ describe('COVER-FIRST-PAINT-GATE: rules', () => {
 		await vi.advanceTimersByTimeAsync(HOLD_MS);
 		expect(await Promise.all(ps)).toEqual(Array(8).fill(null));
 		expect(firstPaintCover(all[7], NE)).toEqual({ url: NE, hold: false });
-		expect(itunes).toHaveBeenCalledTimes(6);
-		// A source that never answers gives its slot back: the two waiting songs get theirs.
-		await vi.advanceTimersByTimeAsync(SEARCH_MS);
-		expect(itunes).toHaveBeenCalledTimes(8);
+		// A search nobody waits for any more gives its slot back: a new tile is searched at once.
+		const seen = song();
+		itunes.mockClear();
+		void healBeforePaint(seen, NE);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(itunes.mock.calls.map((c) => c[1])).toContain(seen.title);
 		await vi.advanceTimersByTimeAsync(SEARCH_MS);
 	});
 

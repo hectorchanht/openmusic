@@ -1,5 +1,5 @@
 // conv-452 (Hector 2026-10-21, Dawn-App-Playbook §F "Live/DJ top hit ≠ no audio") — the seam
-// tests for the authentic hunt in catalog.resolveNameStub → fallback.huntAuthentic.
+// tests for the authentic hunt in catalog.resolveNameStub (the name walk's priority race).
 //
 // Each case FAILS on the pre-conv-452 walk: that walk returned the first playable hit whatever its
 // tier, so a Live/DJ top hit played (or, unplayable, became 'no audio') while a later source held

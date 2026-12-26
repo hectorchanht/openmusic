@@ -13,7 +13,9 @@ import { matchKey, cjkSearchQuery } from './dedupe';
 import { scoreMatch } from './score-match';
 import { lyricsOvhLrc } from './lyrics-ovh';
 import { lyricsMatchAcceptable, lyricVersionExact } from './song-variant';
-import { walkSource, huntAuthentic, DEGRADED_PRIORITY_WINDOW_MS } from './fallback';
+import { walkSource, playable, DEGRADED_PRIORITY_WINDOW_MS, type FallbackHit } from './fallback';
+import { priorityRace } from './priority-race';
+import { PRIORITY_WINDOW_MS } from '$lib/sources/source-order';
 import { readResolveCache, registerServedResolve } from './resolve-cache-client';
 import { logAction } from '$lib/stores/actionLog.svelte';
 import { isTrackReady } from './track-ready';
@@ -243,7 +245,7 @@ function interleave(perSource: SettledSourceResult[]): Track[] {
 /**
  * conv-452 (Hector 2026-10-21, Dawn-App-Playbook §F "Live/DJ top hit ≠ no audio") — the bound on
  * the authentic hunt inside resolveNameStub. When the walk's first playable hit is a Live/DJ/short
- * variant, the sources it has not asked yet race (fallback.huntAuthentic) for the authentic cut for
+ * variant, the sources it has not asked yet race (resolveNameStub) for the authentic cut for
  * AT MOST this long, then the held variant plays. It REUSES the race's DEGRADED window — the same
  * question ("how long may a variant wait for the original?") gets the same answer everywhere.
  */
@@ -255,6 +257,13 @@ export const AUTHENTIC_HUNT_MS = DEGRADED_PRIORITY_WINDOW_MS;
  * plus ≤400ms edge-cache read ahead of the walk) — the hunt can shorten, never extend, a play.
  */
 export const NAME_STUB_HUNT_CEILING_MS = 4500;
+
+/**
+ * conv-669: how long each source of the name walk (and the lyric walk) is asked alone before the next one starts too. A
+ * healthy source answers inside it (joox search + detail, 0.6 to 1.9 s live on 2026-12-26), so most
+ * plays still cost about one source; a stalled one (qq that day: a 500 after 8.5 s) no longer blocks the rest.
+ */
+export const WALK_HEAD_START_MS = 1500;
 
 /** conv-452: the hunt's settled answer is search METADATA (which row won), so it shares the search
  *  TTL and the search cache store — `__clearSearchCache` / `evictCached` reach it too. */
@@ -269,9 +278,10 @@ const authenticMemoKey = (artist: string, title: string) =>
 /**
  * RESOLVE-02 (POLICY.md / spikes 001+002+004): resolve a sourceless name-only stub (`{artist,title}`
  * — the shape Plan 26-03's Last.fm `track.getSimilar` Up-Next emits) to a playable Track by walking
- * the PLAYBACK_ORDER (quick-261102-sqn) ONE source at a time through fallback.ts walkSource
+ * the PLAYBACK_ORDER (quick-261102-sqn) through fallback.ts walkSource, as a staggered priority race
+ * (conv-669: the next source starts on a miss or after WALK_HEAD_START_MS)
  * (quick-261102-sy0): single-source search, isAutoAcceptable gate + rankAutoCandidates order over the
- * RAW rows, up to three candidate resolves, return the FIRST that yields a truthy `audioUrl`.
+ * RAW rows, up to three candidate resolves, return the best hit by priority with a truthy `audioUrl`.
  * Never-throws (per-source failures are swallowed), AbortSignal-honoring (bails after every await),
  * and stops at the first playable hit — so ~all plays resolve in ONE kuwo call (the ~59→~3 floor).
  *
@@ -323,7 +333,7 @@ export async function resolveNameStub(
 	};
 	// quick-261102-sy0 (DECISIONS.md §3): the SAME per-source walker the cross-source fallback
 	// races (fallback.ts walkSource) — same pool depth, same isAutoAcceptable gate + ranking, same
-	// per-candidate continue-on-throw, same verdicts. This loop is the sequential exhaustive pass:
+	// per-candidate continue-on-throw, same verdicts. This walk is the exhaustive pass:
 	// every eligible source gets one genuine attempt, so a name stub is never called unplayable
 	// because a source merely errored.
 	// conv-452 MEMO READ: a previous resolve already ran the authentic hunt for this song and
@@ -343,31 +353,36 @@ export async function resolveNameStub(
 	}
 	const startedAt = Date.now();
 	const walkAll = async (q: string): Promise<Track | null> => {
-		for (let i = 0; i < order.length; i++) {
-			if (sig.aborted) return null;
-			const attempt = await walkSource(order[i], q, want, sig);
-			if (sig.aborted) return null;
-			const hit = attempt.hit;
-			if (!hit) continue;
-			if (hit.tier === 0) return hit.track;
-			// conv-452 AUTHENTIC HUNT: the first playable hit is a Live/DJ/short variant. Hold it and
-			// give every source NOT asked yet one bounded parallel chance at the authentic cut before
-			// settling — never a 'no audio' while a variant plays, never a long stall (conv-445).
-			const bound = Math.min(AUTHENTIC_HUNT_MS, NAME_STUB_HUNT_CEILING_MS - (Date.now() - startedAt));
-			const hunt = await huntAuthentic(order.slice(i + 1), q, want, bound, sig);
-			if (sig.aborted) return null;
-			const winner = hunt.hit ?? hit;
-			// Memo only a SETTLED answer: an authentic winner, or a conclusive "no authentic anywhere".
-			// A hunt the bound cut short is not memoised — the slow source gets its chance next time.
-			if (winner.stub && (hunt.hit || hunt.conclusive)) {
-				putCached<AuthenticMemo>(memoKey, AUTHENTIC_MEMO_TTL_MS, {
-					stub: { ...winner.stub },
-					mismatch: Boolean(winner.track.versionMismatch)
-				});
-			}
-			return winner.track;
+		let inconclusive = false;
+		let sawVariant = false;
+		const { winner, complete } = await priorityRace<SourceId, FallbackHit>({
+			order,
+			run: async (src, s) => {
+				const attempt = await walkSource(src, q, want, s);
+				if (attempt.verdict === 'inconclusive') inconclusive = true;
+				// conv-452 AUTHENTIC HUNT: a Live/DJ/short variant is held as a degraded hit while every
+				// source not asked yet gets one bounded parallel chance at the authentic cut: never a
+				// 'no audio' while a variant plays, never a long stall (conv-445).
+				if (attempt.hit?.tier === 1) sawVariant = true;
+				return playable(attempt.hit);
+			},
+			staggerMs: WALK_HEAD_START_MS,
+			windowMs: PRIORITY_WINDOW_MS,
+			degradedWindowMs: AUTHENTIC_HUNT_MS,
+			degradedCapMs: NAME_STUB_HUNT_CEILING_MS - (Date.now() - startedAt),
+			signal: sig
+		});
+		if (!winner) return null;
+		// Memo only a hunt's SETTLED answer: an authentic winner, or a conclusive "no authentic
+		// anywhere". One the bound cut short is not memoised: the slow source gets its chance next time.
+		const { stub, tier, track } = winner.value;
+		if (stub && sawVariant && (tier === 0 || (complete && !inconclusive))) {
+			putCached<AuthenticMemo>(memoKey, AUTHENTIC_MEMO_TTL_MS, {
+				stub: { ...stub },
+				mismatch: Boolean(track.versionMismatch)
+			});
 		}
-		return null;
+		return track;
 	};
 	const hit = await walkAll(query);
 	if (hit || sig.aborted) return hit;
@@ -702,18 +717,21 @@ async function lyricWalk(
 		const wantKey = matchKey(artist, title);
 		const q = { artist, title };
 		// PLAYBACK_ORDER inherited from the registry (quick-261102-sqn) — one lyric-capable source per step.
-		const order = getEnabledAdapters({}).map((a) => a.id);
-		for (const src of order) {
-			if (signal.aborted) return null;
-			if (src === skipSource || LYRICLESS_SOURCES.has(src)) continue;
-			const lrc = await lyricFromSource(src, query, wantKey, q, signal, false, durationSec);
-			if (lrc) return lrc;
-			// dry / lyric-less — advance to the next lyric-capable source (bounded walk).
-		}
-		// quick-261206-lovh (top-picks API #1): LAST rung — Lyrics.ovh, METADATA ONLY (a bare
-		// string, never an audioUrl). Reached only after every CN/JOOX source came back dry, so the
-		// main lyric path is untouched; it returns unsynced text shaped into an estimated LRC.
-		// Never throws, honours `signal`, and play() reaches it only via the deferred backfill.
+		// conv-669: the same head-start race as the name walk, so a stalled source cannot hold up a
+		// song that is waiting for its lyric. A healthy first source is still the only one asked.
+		const { winner } = await priorityRace<SourceId, string>({
+			order: getEnabledAdapters({})
+				.map((a) => a.id)
+				.filter((src) => src !== skipSource && !LYRICLESS_SOURCES.has(src)),
+			run: async (src, sig) => {
+				const lrc = await lyricFromSource(src, query, wantKey, q, sig, false, durationSec);
+				return lrc ? { value: lrc } : null;
+			},
+			staggerMs: WALK_HEAD_START_MS,
+			windowMs: PRIORITY_WINDOW_MS,
+			signal
+		});
+		if (winner) return winner.value;
 		if (signal.aborted) return null;
 		return await lyricsOvhLrc(artist, title, durationSec, signal);
 	} catch {

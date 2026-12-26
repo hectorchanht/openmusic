@@ -117,7 +117,7 @@ export function firstPaintCover(id: CoverIdentity, url: string | null | undefine
 
 // ── the search ──────────────────────────────────────────────────────────────────────────────────
 let active = 0;
-const waiting: Array<() => void> = [];
+const waiting: Array<{ go: () => void; s: Search }> = [];
 
 async function search(id: CoverIdentity, own: string | null, signal: AbortSignal, late: () => boolean): Promise<string | null> {
 	const uid = id.uid ?? '';
@@ -154,28 +154,34 @@ async function search(id: CoverIdentity, own: string | null, signal: AbortSignal
 	return found;
 }
 
-/** Resolves when a slot is free; the newest waiter goes first. */
-async function slot(): Promise<() => void> {
-	if (active >= CAP) await new Promise<void>((r) => waiting.push(r));
-	else active++;
-	return () => {
-		const next = waiting.pop();
-		if (next) next(); // hands its slot over
-		else active--;
-	};
-}
-
 interface Search {
 	answer: Promise<string | null>;
 	/** A tile already gave up waiting and painted its own cover. */
 	released: boolean;
+	/** Gives the slot back (once). */
+	free: () => void;
 }
 const searches = new Map<string, Search>();
 
+/** Resolves when a slot is free. The newest tile still waiting goes first. */
+async function slot(s: Search): Promise<void> {
+	if (active >= CAP) await new Promise<void>((go) => waiting.push({ go, s }));
+	else active++;
+	let held = true;
+	s.free = () => {
+		if (!held) return;
+		held = false;
+		const i = waiting.findLastIndex((w) => !w.s.released);
+		const next = i >= 0 ? waiting.splice(i, 1)[0] : waiting.pop();
+		if (next) next.go(); // hands its slot over
+		else active--;
+	};
+}
+
 function startSearch(id: CoverIdentity, key: string, own: string | null): Search {
-	const s: Search = { released: false, answer: Promise.resolve(null) };
+	const s: Search = { released: false, answer: Promise.resolve(null), free: () => {} };
 	s.answer = (async () => {
-		const free = await slot();
+		await slot(s);
 		const ac = new AbortController();
 		const stop = setTimeout(() => ac.abort(), SEARCH_MS);
 		try {
@@ -191,7 +197,7 @@ function startSearch(id: CoverIdentity, key: string, own: string | null): Search
 		} finally {
 			clearTimeout(stop);
 			searches.delete(key);
-			free();
+			s.free();
 		}
 	})();
 	searches.set(key, s);
@@ -205,6 +211,7 @@ async function wait(key: string, s: Search): Promise<string | null> {
 		timer = setTimeout(() => {
 			s.released = true;
 			keepsOwn.add(key);
+			s.free(); // it finishes in the background; the tiles on screen now come first
 			r(null);
 		}, HOLD_MS);
 	});
