@@ -31,6 +31,7 @@
 // `results[0].artworkUrl100`. itunesArtistCover uses that album-art path.
 
 import { isCoverOf } from '$lib/services/song-variant';
+import { ensureFoldReady } from '$lib/services/zh-convert';
 import { combinedSignal as combineWithTimeout } from './abort-signal';
 
 const ITUNES_SEARCH = 'https://itunes.apple.com/search';
@@ -138,6 +139,16 @@ async function fetchTopArtwork(
 }
 
 /**
+ * conv-670: the store to ask. The default (US) store names Chinese and Japanese artists in English
+ * ("Faye Wong" for 王菲), so the identity gate refuses the right song. The TW / JP stores answer in
+ * the artist's own script. Null = the default store.
+ */
+function storeFor(term: string): 'TW' | 'JP' | null {
+	if (/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(term)) return 'JP';
+	return /\p{Script=Han}/u.test(term) ? 'TW' : null;
+}
+
+/**
  * Resolve a song cover via iTunes Search (entity=song) for `${artist} ${title}`.
  * Returns the upgraded artwork URL or null on any miss/abort/throw (never throws).
  * `size` selects the artwork variant; the default keeps the historic 1200x1200bb byte-identical,
@@ -155,7 +166,11 @@ export async function itunesSongCover(
 	// quick-261102-tdc (DECISIONS.md §6): scan a few results through THE cover identity gate
 	// (song-variant isCoverOf) instead of trusting results[0].
 	const song = { artist: artist ?? '', title: title ?? '' };
-	return fetchTopArtwork(buildItunesSearchUrl(term, 'song', undefined, 5), signal, size, (r) =>
+	const store = storeFor(term);
+	// 红豆 and 紅豆 are one title to the gate only once the script table is loaded.
+	if (store) await ensureFoldReady();
+	const url = buildItunesSearchUrl(term, 'song', undefined, 5) + (store ? `&country=${store}` : '');
+	return fetchTopArtwork(url, signal, size, (r) =>
 		isCoverOf(song, { artist: r.artistName, title: r.trackName })
 	);
 }

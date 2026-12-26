@@ -242,7 +242,7 @@
 
 	<section class="tv-np" aria-live="polite">
 		<div class="tv-np-art" style:background-image={coverGradient(np ? `${np.artist}${np.title}` : 'openmusic')}>
-			{#if cover}<CoverArt src={cover} />{/if}
+			{#if cover}<CoverArt src={cover} song={np} />{/if}
 		</div>
 		<div class="tv-np-meta">
 			{#if np}
@@ -294,7 +294,7 @@
 				{#each results as tr, i (tr.uid)}
 					<button type="button" class="tv-tile" data-tv-focus onclick={() => playResult(i)}>
 						<span class="tv-tile-art" style:background-image={coverGradient(`${tr.artist}${tr.title}`)}>
-							{#if tr.cover}<CoverArt src={tr.cover} />{/if}
+							{#if tr.cover}<CoverArt src={tr.cover} heal={tr} />{/if}
 						</span>
 						<span class="tv-tile-title">{names.dnTitle(tr.title, tr.artist)}</span>
 						<span class="tv-tile-artist">{names.dnArtist(tr.artist)}</span>

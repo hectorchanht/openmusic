@@ -141,6 +141,6 @@ describe('coverStall (quick-261122-npfix)', () => {
 
 	it('CoverArt routes a stall through its own fail path (fallback + host onerror)', async () => {
 		const src = (await import('node:fs')).readFileSync('src/lib/components/CoverArt.svelte', 'utf-8');
-		expect(src).toMatch(/class="ca-fit"[^>]*use:coverStall=\{\{ src, onstall: \(\) => fail\(/);
+		expect(src).toMatch(/class="ca-fit"[^>]*use:coverStall=\{\{ src: shown, onstall: \(\) => fail\(/);
 	});
 });
