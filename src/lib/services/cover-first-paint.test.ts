@@ -17,7 +17,7 @@ vi.stubGlobal('localStorage', {
 	setItem: (k: string, v: string) => void mem.set(k, String(v))
 } satisfies Storage);
 
-import { firstPaintCover, healBeforePaint, settledCover, warmCovers, HOLD_MS, SEARCH_MS, WARM_EVERY_MS, __resetCoverFirstPaint } from './cover-first-paint';
+import { firstPaintCover, healBeforePaint, settledCover, warmCovers, HOLD_MS, SEARCH_MS, WARM_EVERY_MS, WARM_SEARCH_MS, __resetCoverFirstPaint } from './cover-first-paint';
 import { clearCoverCache, getCachedCover } from './cover-cache';
 import { pinCover, unpinCover, writeCoverBoth } from '$lib/stores/cover-version.svelte';
 import { markCoverUrlDead, __resetDeadCoverUrls } from './dead-cover-urls';
@@ -249,6 +249,16 @@ describe('COVER-FIRST-PAINT-GATE: rules', () => {
 		expect(firstPaintCover(s, NE)).toEqual({ url: GOOD, hold: false });
 		expect(stop.aborted).toBe(true);
 		expect(itunes).toHaveBeenCalledTimes(2);
+	});
+
+	it('a warm-up search may outlast the on-screen limit: slow sources still settle the cover', async () => {
+		vi.useFakeTimers();
+		const s = song();
+		itunes.mockResolvedValue(null);
+		chain.mockImplementation(() => new Promise((r) => setTimeout(() => r(GOOD), WARM_SEARCH_MS - 1000)));
+		void warmCovers([{ ...s, cover: NE }]);
+		await vi.advanceTimersByTimeAsync(WARM_SEARCH_MS);
+		expect(firstPaintCover(s, NE)).toEqual({ url: GOOD, hold: false });
 	});
 
 	it('at most six songs are searched at once', async () => {

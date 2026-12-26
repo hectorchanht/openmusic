@@ -208,12 +208,12 @@ async function slot(s: Search): Promise<void> {
 	};
 }
 
-function startSearch(id: CoverIdentity, key: string, own: string | null, released = false): Search {
+function startSearch(id: CoverIdentity, key: string, own: string | null, released = false, limit = SEARCH_MS): Search {
 	const s: Search = { released, answer: Promise.resolve(null), free: () => {} };
 	s.answer = (async () => {
 		await slot(s);
 		const ac = new AbortController();
-		const stop = setTimeout(() => ac.abort(), SEARCH_MS);
+		const stop = setTimeout(() => ac.abort(), limit);
 		try {
 			// Raced with the stop, so a source that ignores the abort cannot keep its slot.
 			const stopped = new Promise<null>((r) => ac.signal.addEventListener('abort', () => r(null)));
@@ -278,6 +278,8 @@ export function healBeforePaint(id: CoverIdentity, own: string | null | undefine
 // ── ahead of time ───────────────────────────────────────────────────────────────────────────────
 /** One background search per this long: iTunes allows about 20 a minute from one address. */
 export const WARM_EVERY_MS = 3500;
+/** Nobody waits for a background search, and its requests queue behind the app's own: give it time. */
+export const WARM_SEARCH_MS = 25_000;
 let warmRun = 0;
 
 /**
@@ -298,7 +300,7 @@ export async function warmCovers(songs: ReadonlyArray<CoverIdentity & { cover?: 
 		if (retry) keepsOwn.add(key);
 		else if (skip(s, key)) continue;
 		const next = new Promise((r) => setTimeout(r, WARM_EVERY_MS));
-		await startSearch(s, key, s.cover ?? null, retry).answer;
+		await startSearch(s, key, s.cover ?? null, retry, WARM_SEARCH_MS).answer;
 		bumpCoverVersion();
 		await next;
 	}

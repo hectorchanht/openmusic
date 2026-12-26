@@ -4,6 +4,9 @@
 // recorded per tile, frame by frame; a tile that shows a second, different cover = a wrong-cover flash.
 // Usage: node scripts/cover-first-paint-check.mjs <origin> [resumed songs=4] [songs.json]
 // With songs.json the first run saves its songs there and later runs reuse them (before / after).
+// With "idle" as 4th argument it checks the everyday case instead: the app is open on Home for a
+// minute (its idle warm-up runs), then the library opens for the first time. Leave two quiet minutes
+// between runs: iTunes refuses an address that asks too often, and that shows up as unhealed covers.
 // Needs Google Chrome (or CHROME=<path>). About 80 seconds. Prints JSON; exit 0 = PASS, 1 = FAIL.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,6 +16,8 @@ import { join } from 'node:path';
 const origin = process.argv[2];
 const resumes = Number(process.argv[3] ?? 4);
 const saved = process.argv[4];
+const idle = process.argv[5] === 'idle';
+const IDLE_SONGS = 16;
 const ARTISTS = ['陳奕迅', '周杰倫', '王菲', 'Taylor Swift', 'Coldplay', 'Adele', '五月天', '宇多田ヒカル', 'Radiohead', '林家謙'];
 const PER_ARTIST = 4;
 const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -104,31 +109,44 @@ try {
 		}
 	};
 	const rows = async () => judge(await ev('window.__covers')).filter((t) => t.row !== 'mini-player');
-	await open('/library', { 'openmusic:library:v1': JSON.stringify({ liked: songs, playlists: [], downloads: [] }) });
-	await sleep(5000);
-	await scroll(500, 4000); // longer than the hold limit, so a late swap is caught
-	const list = await rows();
-	out.list = { ...sum(list), tiles: list };
-	await open('/library', null);
-	await sleep(2500);
-	await ev(`document.querySelectorAll('*').forEach((e) => { if (e.scrollTop) e.scrollTop = 0; })`);
-	await sleep(1000);
-	await scroll(400, 1000);
-	const again = await rows();
-	out.reopen = { ...sum(again), tiles: again };
-
-	// 2. the mini-player, one cold reopen per song
-	const mini = [];
-	for (const s of songs.filter((_, i) => i % PER_ARTIST === 0).slice(0, resumes)) {
-		await open('/library', { 'openmusic:player:v1': JSON.stringify({ v: 1, current: s, queue: [s], currentTime: 0, shuffle: false, repeatMode: 'off' }) });
-		await sleep(5000);
-		const t = judge(await ev('window.__covers')).find((x) => x.row === 'mini-player');
-		mini.push({ ...(t ?? { first: null, flashed: false }), row: `${s.artist} / ${s.title}` });
-	}
-	out.miniPlayer = { asked: mini.length, ...sum(mini.filter((t) => t.first)), tiles: mini };
 	// iTunes turns away part of a burst, so a first-ever open of 40 unknown songs may keep a few own covers.
 	const healed = (l) => l.firstPaintNetease <= l.painted * 0.25;
-	out.verdict = [out.list, out.reopen].every((l) => l.painted >= 20 && healed(l) && !l.flashed) && out.miniPlayer.painted >= mini.length - 1 && healed(out.miniPlayer) && !out.miniPlayer.flashed ? 'PASS' : 'FAIL';
+	const library = (liked) => ({ 'openmusic:library:v1': JSON.stringify({ liked, playlists: [], downloads: [] }) });
+	if (idle) {
+		songs = songs.filter((_, i) => i % 5 < 2).slice(0, IDLE_SONGS);
+		await open('/', library(songs));
+		await sleep(70_000);
+		await open('/library', null);
+		await sleep(3000);
+		await scroll(400, 700);
+		const t = await rows();
+		out.afterIdle = { ...sum(t), tiles: t };
+		out.verdict = t.length >= IDLE_SONGS - 2 && healed(out.afterIdle) && !out.afterIdle.flashed ? 'PASS' : 'FAIL';
+	} else {
+		await open('/library', library(songs));
+		await sleep(5000);
+		await scroll(500, 4000); // longer than the hold limit, so a late swap is caught
+		const list = await rows();
+		out.list = { ...sum(list), tiles: list };
+		await open('/library', null);
+		await sleep(2500);
+		await ev(`document.querySelectorAll('*').forEach((e) => { if (e.scrollTop) e.scrollTop = 0; })`);
+		await sleep(1000);
+		await scroll(400, 1000);
+		const again = await rows();
+		out.reopen = { ...sum(again), tiles: again };
+
+		// 2. the mini-player, one cold reopen per song
+		const mini = [];
+		for (const s of songs.filter((_, i) => i % PER_ARTIST === 0).slice(0, resumes)) {
+			await open('/library', { 'openmusic:player:v1': JSON.stringify({ v: 1, current: s, queue: [s], currentTime: 0, shuffle: false, repeatMode: 'off' }) });
+			await sleep(5000);
+			const t = judge(await ev('window.__covers')).find((x) => x.row === 'mini-player');
+			mini.push({ ...(t ?? { first: null, flashed: false }), row: `${s.artist} / ${s.title}` });
+		}
+		out.miniPlayer = { asked: mini.length, ...sum(mini.filter((t) => t.first)), tiles: mini };
+		out.verdict = [out.list, out.reopen].every((l) => l.painted >= 20 && healed(l) && !l.flashed) && out.miniPlayer.painted >= mini.length - 1 && healed(out.miniPlayer) && !out.miniPlayer.flashed ? 'PASS' : 'FAIL';
+	}
 } catch (e) {
 	out.error = String(e);
 	out.verdict = 'FAIL';
