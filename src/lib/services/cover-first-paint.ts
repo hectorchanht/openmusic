@@ -8,14 +8,16 @@
 //
 //   firstPaintCover(id, url)  what a tile may paint now. A reactive READ, never a fetch.
 //   healBeforePaint(id, url)  THE search for a better cover: one per song at a time, CAP songs at
-//                             once, each stopped after HOLD_MS. Being stopped means "keep your own
-//                             cover", so a late answer can never swap a cover already on screen.
+//                             once, newest first (= what is on screen now). A tile waits HOLD_MS at
+//                             most, queueing included, then paints its own cover and keeps it for
+//                             the session. A later answer is only saved for the next open, so it
+//                             never swaps a cover already on screen.
 //
 // CoverArt calls both for every surface; lazyCover and the player call healBeforePaint and share the
 // same run. A cover the user or the crowd chose is never held or searched for.
 import { resolveCoverForTrack } from '$lib/services/cover-backfill';
 import { coverCacheKey, getCachedCover } from '$lib/services/cover-cache';
-import { COVER_STALL_MS, probeCoverImage } from '$lib/services/cover-probe';
+import { probeCoverImage } from '$lib/services/cover-probe';
 import { isCoverUrlDead, markCoverUrlDead } from '$lib/services/dead-cover-urls';
 import { DISPLAY_ARTWORK_SIZE, itunesSongCover } from '$lib/services/itunes-cover';
 import { hasHttpsScheme } from '$lib/services/url-safety';
@@ -36,8 +38,11 @@ export function isNeteaseCover(url: string | null | undefined): boolean {
 	return !!url && NETEASE_PIC_RE.test(url);
 }
 
-/** Longest a tile holds its gradient: the same budget after which an unloaded cover counts as dead. */
-export const HOLD_MS = COVER_STALL_MS;
+/** Longest a tile holds its gradient. Measured on 40 real songs (2026-12-26): an iTunes answer takes
+ *  about 0.6 s and the whole chain 1 to 2 s; what takes longer is a stalled source. */
+export const HOLD_MS = 3000;
+/** A search still running after this is given up; the song is searched again next session. */
+export const SEARCH_MS = 8000;
 const CAP = 6;
 
 // ── what the search settled on, per song ────────────────────────────────────────────────────────
@@ -80,6 +85,7 @@ function settle(key: string, better: string | null): void {
 
 // ── the read ────────────────────────────────────────────────────────────────────────────────────
 const running = new Map<string, Promise<string | null>>();
+const keepsOwn = new Set<string>(); // released before an answer came: keep that cover this session
 const keyOf = (id: CoverIdentity) => coverCacheKey(id.artist ?? '', id.title ?? '');
 const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
@@ -98,6 +104,7 @@ export function firstPaintCover(id: CoverIdentity, url: string | null | undefine
 	const searching = running.has(key);
 	if (!netease && !searching) return { url, hold: false };
 	if (!hasHttpsScheme(url) || readChosenCover(id.uid ?? '', id.artist, id.title) === url) return { url, hold: false };
+	if (keepsOwn.has(key)) return { url, hold: false };
 	const done = settledFor(key);
 	if (done) {
 		if (!netease || !done.better) return { url, hold: false };
@@ -111,14 +118,14 @@ export function firstPaintCover(id: CoverIdentity, url: string | null | undefine
 let active = 0;
 const waiting: Array<() => void> = [];
 
-async function search(id: CoverIdentity, own: string | null, signal: AbortSignal): Promise<string | null> {
+async function search(id: CoverIdentity, own: string | null, signal: AbortSignal, late: () => boolean): Promise<string | null> {
 	const uid = id.uid ?? '';
 	const before = getCachedCover(id.artist, id.title);
 	const usable = (u: string | null | undefined): u is string =>
 		hasHttpsScheme(u) && !isNeteaseCover(u) && u !== own && !isCoverUrlDead(u);
 	// Verify before commit (the 2026-10-20 healCover lesson). No Image() = nothing to verify with.
 	const loads = async (u: string) => {
-		if (typeof Image === 'undefined' || (await probeCoverImage(u, HOLD_MS))) return !signal.aborted;
+		if (typeof Image === 'undefined' || (await probeCoverImage(u, SEARCH_MS))) return !signal.aborted;
 		if (!signal.aborted) markCoverUrlDead(u);
 		return false;
 	};
@@ -126,6 +133,7 @@ async function search(id: CoverIdentity, own: string | null, signal: AbortSignal
 		const itunes = await itunesSongCover(id.artist, id.title, signal, DISPLAY_ARTWORK_SIZE).catch(() => null);
 		if (signal.aborted) return null;
 		if (usable(itunes) && (await loads(itunes))) {
+			if (late()) return itunes; // saved for the next open, shown nowhere now
 			// A cover another surface wrote meanwhile is newer than ours: latest wins.
 			const now = getCachedCover(id.artist, id.title);
 			if (now !== before && usable(now)) return now;
@@ -134,42 +142,61 @@ async function search(id: CoverIdentity, own: string | null, signal: AbortSignal
 		}
 	}
 	const found = await resolveCoverForTrack({ uid, artist: id.artist, title: id.title } as Track, signal);
-	if (signal.aborted && !found) return null;
-	if (usable(found) && (await loads(found))) return found; // the chain wrote both cache layers
+	const good = usable(found) && (await loads(found));
+	if (good && !late()) return found; // the chain wrote both cache layers
 	// The chain caches its answer before anyone checked it: put back what was there.
-	if (found && found !== own) {
+	if (found && found !== own && getCachedCover(id.artist, id.title) === found) {
 		removeCoverBoth(uid, id.artist, id.title);
 		if (before && !isCoverUrlDead(before)) writeCoverBoth(uid, id.artist, id.title, before);
 	}
-	return null;
+	return good ? found : null;
+}
+
+/** Resolves when a slot is free; the newest waiter goes first. */
+async function slot(): Promise<() => void> {
+	if (active >= CAP) await new Promise<void>((r) => waiting.push(r));
+	else active++;
+	return () => {
+		const next = waiting.pop();
+		if (next) next(); // hands its slot over
+		else active--;
+	};
 }
 
 async function run(id: CoverIdentity, key: string, own: string | null): Promise<string | null> {
-	if (active >= CAP) await new Promise<void>((r) => waiting.push(r));
-	else active++;
-	const ac = new AbortController();
+	let released = false;
+	const answer = (async () => {
+		const free = await slot();
+		const ac = new AbortController();
+		const stop = setTimeout(() => ac.abort(), SEARCH_MS);
+		try {
+			// Raced with the stop, so a source that ignores the abort cannot keep its slot.
+			const stopped = new Promise<null>((r) => ac.signal.addEventListener('abort', () => r(null)));
+			const better = await Promise.race([search(id, own, ac.signal, () => released), stopped]);
+			if (!ac.signal.aborted || better) settle(key, better);
+			else keepsOwn.add(key);
+			return better;
+		} catch {
+			keepsOwn.add(key); // never leave a tile on its gradient
+			return null;
+		} finally {
+			clearTimeout(stop);
+			free();
+		}
+	})();
 	let timer: ReturnType<typeof setTimeout> | undefined;
-	try {
-		const stopped = new Promise<null>((r) => {
-			timer = setTimeout(() => {
-				ac.abort();
-				r(null);
-			}, HOLD_MS);
-		});
-		const better = await Promise.race([search(id, own, ac.signal), stopped]);
-		settle(key, better);
-		return better;
-	} catch {
-		settle(key, null); // never leave a tile on its gradient
-		return null;
-	} finally {
-		clearTimeout(timer);
-		const next = waiting.shift();
-		if (next) next(); // hands its slot over
-		else active--;
-		running.delete(key);
-		bumpCoverVersion();
-	}
+	const limit = new Promise<null>((r) => {
+		timer = setTimeout(() => {
+			released = true;
+			keepsOwn.add(key);
+			r(null);
+		}, HOLD_MS);
+	});
+	const better = await Promise.race([answer, limit]);
+	clearTimeout(timer);
+	running.delete(key);
+	bumpCoverVersion();
+	return better;
 }
 
 /**
@@ -181,6 +208,7 @@ export function healBeforePaint(id: CoverIdentity, own: string | null | undefine
 	const key = keyOf(id);
 	const inFlight = running.get(key);
 	if (inFlight) return inFlight;
+	if (keepsOwn.has(key)) return Promise.resolve(null);
 	const done = settledFor(key);
 	if (done) return Promise.resolve(done.better === own ? null : done.better);
 	if (offline() || readChosenCover(id.uid ?? '', id.artist, id.title)) return Promise.resolve(null);
@@ -204,4 +232,5 @@ export function settledCover(id: CoverIdentity): string | null {
 export function __resetCoverFirstPaint(): void {
 	memo = new Map();
 	running.clear();
+	keepsOwn.clear();
 }

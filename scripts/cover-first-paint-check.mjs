@@ -96,7 +96,7 @@ try {
 		await ev(`(() => { const els = [document.scrollingElement, ...document.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 200 && (e === document.scrollingElement || /auto|scroll/.test(getComputedStyle(e).overflowY))); els.forEach((e) => (e.scrollTop += 400)); })()`);
 		await sleep(1200);
 	}
-	await sleep(8000); // past the hold limit, so a late swap would be caught
+	await sleep(6000); // past the hold limit, so a late swap would be caught
 	const list = judge(await ev('window.__covers')).filter((t) => t.row !== 'mini-player');
 	out.list = { ...sum(list), tiles: list };
 
@@ -109,7 +109,7 @@ try {
 		mini.push({ ...(t ?? { first: null, flashed: false }), row: `${s.artist} / ${s.title}` });
 	}
 	out.miniPlayer = { asked: mini.length, ...sum(mini.filter((t) => t.first)), tiles: mini };
-	out.verdict = out.list.painted >= 20 && !out.list.flashed && out.miniPlayer.painted >= mini.length - 1 && !out.miniPlayer.flashed ? 'PASS' : 'FAIL';
+	out.verdict = out.list.painted >= 20 && out.list.firstPaintNetease < out.list.painted / 2 && !out.list.flashed && out.miniPlayer.painted >= mini.length - 1 && !out.miniPlayer.flashed ? 'PASS' : 'FAIL';
 } catch (e) {
 	out.error = String(e);
 	out.verdict = 'FAIL';

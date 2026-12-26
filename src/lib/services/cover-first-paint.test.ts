@@ -17,7 +17,7 @@ vi.stubGlobal('localStorage', {
 	setItem: (k: string, v: string) => void mem.set(k, String(v))
 } satisfies Storage);
 
-import { firstPaintCover, healBeforePaint, settledCover, HOLD_MS, __resetCoverFirstPaint } from './cover-first-paint';
+import { firstPaintCover, healBeforePaint, settledCover, HOLD_MS, SEARCH_MS, __resetCoverFirstPaint } from './cover-first-paint';
 import { clearCoverCache, getCachedCover } from './cover-cache';
 import { pinCover, unpinCover, writeCoverBoth } from '$lib/stores/cover-version.svelte';
 import { markCoverUrlDead, __resetDeadCoverUrls } from './dead-cover-urls';
@@ -96,19 +96,44 @@ describe('COVER-FIRST-PAINT-GATE: rules', () => {
 		expect(settledCover(s)).toBe(GOOD);
 	});
 
-	it('a search that hangs is stopped at the hold limit, and its late answer swaps nothing', async () => {
+	for (const [tier, own] of [['iTunes', NE], ['the chain', OWN]] as const) {
+		it(`a slow answer from ${tier} swaps nothing now, and is what the next open paints`, async () => {
+			vi.useFakeTimers();
+			const s = song();
+			let late!: (u: string) => void;
+			const slow = new Promise<string>((r) => (late = r));
+			itunes.mockReturnValue(slow);
+			chain.mockImplementation(async (t: { uid: string; artist: string; title: string }) => {
+				const u = await slow;
+				writeCoverBoth(t.uid, t.artist, t.title, u); // the real chain caches its answer itself
+				return u;
+			});
+			const p = healBeforePaint(s, own);
+			await vi.advanceTimersByTimeAsync(HOLD_MS);
+			expect(await p).toBeNull();
+			expect(firstPaintCover(s, own)).toEqual({ url: own, hold: false });
+			late(GOOD);
+			await vi.advanceTimersByTimeAsync(10);
+			expect(firstPaintCover(s, own).url).toBe(own);
+			expect(getCachedCover(s.artist, s.title)).toBeNull();
+			expect(settledCover(s)).toBe(GOOD);
+		});
+	}
+
+	it('a tile waiting in the queue is released on time too, and a hung source frees its slot', async () => {
 		vi.useFakeTimers();
-		const s = song();
-		let late!: (u: string) => void;
-		itunes.mockReturnValue(new Promise((r) => (late = r)));
-		const p = healBeforePaint(s, NE);
+		itunes.mockReturnValue(new Promise(() => {}));
+		const all = Array.from({ length: 8 }, song);
+		const ps = all.map((s) => healBeforePaint(s, NE));
+		expect(firstPaintCover(all[7], NE).hold).toBe(true);
 		await vi.advanceTimersByTimeAsync(HOLD_MS);
-		expect(await p).toBeNull();
-		expect(firstPaintCover(s, NE)).toEqual({ url: NE, hold: false });
-		late(GOOD);
-		await vi.advanceTimersByTimeAsync(10);
-		expect(firstPaintCover(s, NE).url).toBe(NE);
-		expect(getCachedCover(s.artist, s.title)).toBeNull();
+		expect(await Promise.all(ps)).toEqual(Array(8).fill(null));
+		expect(firstPaintCover(all[7], NE)).toEqual({ url: NE, hold: false });
+		expect(itunes).toHaveBeenCalledTimes(6);
+		// A source that never answers gives its slot back: the two waiting songs get theirs.
+		await vi.advanceTimersByTimeAsync(SEARCH_MS);
+		expect(itunes).toHaveBeenCalledTimes(8);
+		await vi.advanceTimersByTimeAsync(SEARCH_MS);
 	});
 
 	it('a settled cover that dies is searched for again', async () => {
@@ -129,6 +154,16 @@ describe('COVER-FIRST-PAINT-GATE: rules', () => {
 		});
 		expect(await healBeforePaint(s, OWN)).toBeNull();
 		expect(getCachedCover(s.artist, s.title)).toBe(OWN);
+	});
+
+	it('the newest tile (what is on screen now) is searched before older waiting ones', async () => {
+		const all = Array.from({ length: 8 }, song);
+		itunes.mockImplementation(async () => {
+			await new Promise((r) => setTimeout(r, 5));
+			return GOOD;
+		});
+		await Promise.all(all.map((s) => healBeforePaint(s, NE)));
+		expect(itunes.mock.calls.slice(6).map((c) => c[1])).toEqual([all[7].title, all[6].title]);
 	});
 
 	it('at most six songs are searched at once', async () => {
