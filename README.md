@@ -65,7 +65,7 @@ Italiano、Русский、Türkçe、العربية、हिन्दी、Bah
 | Bandcamp | 獨立／廠牌發行（mp3-128 串流） | 非官方 |
 | YouTube Music | 各類都有一點 | 匿名，無需帳戶（且絕不用於下載） |
 
-每個來源均可在 **Settings → Playback** 開啟或關閉。
+每個來源均可在 **設定 → 播放（Settings → Playback）** 開啟或關閉。
 
 ## 🛠️ 如何構建
 
