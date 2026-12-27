@@ -720,6 +720,7 @@ const id: Dict = {
 	"settings.sourcesAdvancedNote": "Nonaktifkan sumber untuk menyembunyikannya dari pencarian.",
 	"menu.shuffleQueue": "Acak antrean",
 	"menu.clearQueue": "Kosongkan antrean",
+	"menu.removeFromQueue": "Hapus dari antrean",
 	"toast.addedToPlaylist": "Ditambahkan ke daftar putar",
 	"toast.playlistCreated": "Daftar putar dibuat",
 	"toast.importDone": "Impor selesai · {count} lagu ditambahkan",

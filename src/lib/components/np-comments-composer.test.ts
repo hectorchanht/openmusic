@@ -13,11 +13,11 @@ const src = readFileSync('src/lib/components/NpComments.svelte', 'utf-8');
 
 describe('NpComments composer — Post on top, counter inside, drafts kept', () => {
 	it('there is exactly one Post button', () => {
-		expect(src.split('class="post"')).toHaveLength(2);
+		expect(src.split('class="post ')).toHaveLength(2);
 	});
 
 	it('the Post button sits above the name input', () => {
-		const post = src.indexOf('class="post"');
+		const post = src.indexOf('class="post ');
 		const name = src.indexOf("placeholder={t('comments.namePlaceholder')}");
 		expect(post).toBeGreaterThan(-1);
 		expect(name).toBeGreaterThan(-1);
@@ -46,7 +46,7 @@ describe('NpComments composer — Post on top, counter inside, drafts kept', () 
 		const barStart = src.indexOf('<div class="bar">');
 		const bar = src.slice(barStart, src.indexOf('</div>', barStart));
 		expect(bar).not.toContain('comments.remaining');
-		expect(bar).not.toContain('class="post"');
+		expect(bar).not.toContain('class="post ');
 		expect(bar).toContain('class="cancel"');
 	});
 

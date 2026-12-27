@@ -196,7 +196,7 @@ export const kugou: SourceAdapter = {
 		for (const rung of ordered) {
 			const path = `/api/kugou/url?hash=${encodeURIComponent(rung.hash)}${albumParam}`;
 			try {
-				const res = await apiFetch(path, { signal });
+				const res = await apiFetch(path, { signal, noCache: 'signed audio url, expires' });
 				if (!res.ok) throw new Error(`kugou: HTTP ${res.status}`);
 				const j = (await res.json()) as KgUrlResponse | null;
 				if (j && typeof j === 'object') answered = true;

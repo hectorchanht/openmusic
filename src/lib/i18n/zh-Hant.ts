@@ -746,6 +746,7 @@ const zhHant: Dict = {
 	"settings.sourcesAdvancedNote": "停用某來源可將其隱藏於搜尋結果。",
 	"menu.shuffleQueue": "隨機播放佇列",
 	"menu.clearQueue": "清除佇列",
+	"menu.removeFromQueue": "從待播清單移除",
 	"toast.addedToPlaylist": "已加入播放清單",
 	"toast.playlistCreated": "已建立播放清單",
 	"toast.importDone": "匯入完成 · 已加入 {count} 首歌曲",

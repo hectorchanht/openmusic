@@ -77,8 +77,8 @@
 			<div class="lyr-body" role="group" aria-label={t('nowplaying.lyrics')} data-no-drag>{text}</div>
 			<MenuActionButton icon={Mic2} onclick={() => use(v)}>{t('menu.useTheseLyrics')}</MenuActionButton>
 			<div class="row">
-				<button type="button" class="mini" aria-label={t('community.fork')} title={t('community.fork')} onclick={() => onfork(v.lrc)} use:tapBounce><Pencil size={13} /></button>
-				<button type="button" class="mini" class:armed={armed === v.id} onclick={() => report(v)} use:tapBounce
+				<button type="button" class="mini btn-ghost" aria-label={t('community.fork')} title={t('community.fork')} onclick={() => onfork(v.lrc)} use:tapBounce><Pencil size={13} /></button>
+				<button type="button" class="mini btn-ghost" class:btn-danger={armed === v.id} onclick={() => report(v)} use:tapBounce
 					><Flag size={13} /> {t(armed === v.id ? 'comments.reportConfirm' : 'comments.report')}</button
 				>
 			</div>
@@ -98,6 +98,5 @@
 	.lyr-cur { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--color-primary); font-size: 0.75rem; white-space: nowrap; }
 	.lyr-body { max-height: 7.5em; overflow-y: auto; white-space: pre-line; font-size: 0.8rem; line-height: 1.5; color: var(--color-text-muted); padding: 4px 12px; }
 	.row { display: flex; gap: 8px; padding: 0 12px 10px; }
-	.mini { display: inline-flex; align-items: center; gap: 4px; background: none; border: 1px solid var(--color-border); border-radius: 999px; color: var(--color-text); font: inherit; font-size: 0.75rem; padding: 4px 10px; min-height: 32px; cursor: pointer; }
-	.mini.armed { border-color: var(--color-danger-text); color: var(--color-danger-text); }
+	.mini { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; font: inherit; font-size: 0.75rem; padding: 4px 10px; min-height: 32px; cursor: pointer; }
 </style>

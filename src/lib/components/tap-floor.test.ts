@@ -39,7 +39,12 @@ describe('#1 Android 48dp touch floor — the element BOX meets it (a11y node bo
 	}
 
 	it('visual size stays: background-clip comes AFTER any background shorthand (which resets it)', () => {
-		for (const [file, sel] of [['src/lib/components/SponsoredStrip.svelte', '.tip-btn'], ['src/routes/(app)/+page.svelte', '.gear'], ['src/routes/(app)/+page.svelte', '.more']]) {
+		// .gear and .more take their paint, clip included, from the one button source (buttons.css).
+		const home = read('src/routes/(app)/+page.svelte');
+		expect(home).toMatch(/class="gear btn-bare"/);
+		expect(home).toMatch(/class="more btn-ring"/);
+		for (const sel of ['.gear', '.more']) expect(block(home, sel), `${sel} repaints over its clip`).not.toMatch(/background:/);
+		for (const [file, sel] of [['src/lib/components/SponsoredStrip.svelte', '.tip-btn'], ['src/lib/buttons.css', '.btn-bare'], ['src/lib/buttons.css', '.btn-ring']]) {
 			const b = block(read(file), sel);
 			const clip = b.lastIndexOf('background-clip: padding-box');
 			expect(clip, `${sel} keeps background-clip`).toBeGreaterThan(-1);

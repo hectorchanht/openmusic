@@ -144,7 +144,7 @@
 			     same disabled logic; only its place moved. -->
 			<div class="topbar">
 				<button
-					class="post"
+					class="post btn-primary"
 					aria-label={t('comments.post')}
 					title={t('comments.post')}
 					disabled={!text.trim() || posting || !comments.key || !token || comments.unavailable}
@@ -198,7 +198,7 @@
 		</div>
 	{:else if !comments.unavailable}
 		<div class="write-row">
-			<button class="write" aria-label={t('comments.write')} title={t('comments.write')} onclick={() => (composing = true)} use:tapBounce><PenLine size={16} /></button>
+			<button class="write btn-soft btn-muted" aria-label={t('comments.write')} title={t('comments.write')} onclick={() => (composing = true)} use:tapBounce><PenLine size={16} /></button>
 		</div>
 	{/if}
 
@@ -242,9 +242,6 @@
 	.ta-wrap :global(.cm-text .ax-field__control .ax-field__textarea) { padding-bottom: 24px; }
 	.count { position: absolute; right: 8px; bottom: 6px; color: var(--color-text-muted); font-size: 0.75rem; pointer-events: none; }
 	.post {
-		background: var(--color-primary);
-		color: var(--color-on-primary); /* quick-261102-rrb */
-		border: none;
 		border-radius: 999px;
 		padding: 6px 14px;
 		font-size: 0.8125rem;
@@ -264,9 +261,6 @@
 	.write-row { margin-bottom: 14px; }
 	/* Looks like an inert input: a tap opens the real composer. */
 	.write {
-		background: var(--color-surface);
-		color: var(--color-text-muted);
-		border: none;
 		border-radius: 999px;
 		padding: 8px 12px;
 		width: 100%;

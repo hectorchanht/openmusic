@@ -36,7 +36,9 @@ import type { Track } from '$lib/sources/types';
 import type { DefaultQuality } from '$lib/stores/settings.svelte';
 import { ensureTrackDetails } from '$lib/services/catalog';
 import { hasFreshAudioUrl } from '$lib/services/track-ready';
+import { RESOLVE_URL_TTL_S } from '$lib/proxy/resolve-cache';
 import { combinedSignal } from '$lib/services/abort-signal';
+import { peekCached, putCached } from '$lib/services/ttl-cache';
 import { AUDIO_EXTENSIONS } from '$lib/services/download-filename';
 import { currentQualityMeets } from '$lib/services/download-track';
 import { settings } from '$lib/stores/settings.svelte';
@@ -62,7 +64,18 @@ const MAX_MEMO = 200;
 
 /** Keyed `${uid}|${downloadQuality}` — the tier is part of the answer, so it is part of the key.
  *  PLAIN Map (house idiom: an internal cache the UI never reads reactively is never a rune). */
-const memo = new Map<string, DownloadProbe>();
+const memo = new Map<string, { probe: DownloadProbe; until: number }>();
+
+/** A measured row is what a tap SAVES, so it may be reused only while its signed url is trusted
+ *  (the same window track-ready.ts applies). A file on the device has no expiry. */
+const URL_TRUST_MS = RESOLVE_URL_TTL_S * 1000;
+function readMemo(key: string): DownloadProbe | null {
+	const e = memo.get(key);
+	if (!e) return null;
+	if (e.until > Date.now()) return e.probe;
+	memo.delete(key);
+	return null;
+}
 
 /** The all-null sentinel. Built fresh per call so no caller can mutate a shared object. */
 const none = (): DownloadProbe => ({ container: null, qualityLabel: null, bytes: null, track: null });
@@ -156,7 +169,7 @@ export function containerFromMagic(head: Uint8Array | null | undefined): string 
 export async function localFileMeta(track: Track): Promise<DownloadProbe> {
 	if (!track?.uid) return none();
 	const key = `local|${track.uid}`;
-	const hit = memo.get(key);
+	const hit = readMemo(key);
 	if (hit) return hit;
 	let st: { bytes: number; head: Uint8Array } | null = null;
 	try {
@@ -173,7 +186,7 @@ export async function localFileMeta(track: Track): Promise<DownloadProbe> {
 		track
 	};
 	if (memo.size >= MAX_MEMO) memo.clear();
-	memo.set(key, result);
+	memo.set(key, { probe: result, until: Infinity });
 	return result;
 }
 
@@ -225,6 +238,7 @@ async function measure(url: string, signal?: AbortSignal): Promise<{ bytes: numb
 	let bytes: number | null = null;
 	let ct: string | null = null;
 	try {
+		// no-cache: measures a signed media url; the probe result is memoised
 		const r = await fetch(url, {
 			method: 'HEAD',
 			referrerPolicy: 'no-referrer',
@@ -239,6 +253,7 @@ async function measure(url: string, signal?: AbortSignal): Promise<{ bytes: numb
 	}
 	if (bytes != null) return { bytes, ct };
 	try {
+		// no-cache: measures a signed media url; the probe result is memoised
 		const r = await fetch(url, {
 			headers: { Range: 'bytes=0-0' },
 			referrerPolicy: 'no-referrer',
@@ -269,7 +284,7 @@ export async function probeDownload(
 ): Promise<DownloadProbe> {
 	const tier = want ?? settings.downloadQuality;
 	const key = `${track.uid}|${tier}`;
-	const hit = memo.get(key);
+	const hit = readMemo(key);
 	if (hit) return hit;
 	if (signal?.aborted) return none();
 
@@ -309,9 +324,26 @@ export async function probeDownload(
 	if (signal?.aborted) return none();
 	if (result.bytes != null || result.container != null) {
 		if (memo.size >= MAX_MEMO) memo.clear();
-		memo.set(key, result);
+		memo.set(key, { probe: result, until: Math.min(Date.now() + URL_TRUST_MS, r.urlExpiresAt ?? Infinity) });
 	}
 	return result;
+}
+
+/** How long the "Download from…" sheet remembers that a source had nothing to give. */
+export const PROBE_MISS_TTL_MS = 2 * 60_000;
+
+/**
+ * probeDownload for the picker's rows: a source that just came back empty is not asked again on every
+ * reopen (live 2026-12-26: 6 requests a time to the same dead sources). Only here. A real download
+ * walks its sources through probeDownload itself, so a remembered miss never makes it skip one.
+ */
+export async function probeForPicker(track: Track, signal: AbortSignal, want?: DefaultQuality): Promise<DownloadProbe> {
+	const key = `menu:probe-miss:${track.uid}|${want ?? settings.downloadQuality}`;
+	const missed = peekCached<DownloadProbe>(key);
+	if (missed) return missed;
+	const p = await probeDownload(track, signal, want);
+	if (!p.track?.audioUrl && !signal.aborted) putCached(key, PROBE_MISS_TTL_MS, p);
+	return p;
 }
 
 /** TEST-ONLY: drop the memo between cases (mirrors prewarm.ts's `__resetPrewarm`). */

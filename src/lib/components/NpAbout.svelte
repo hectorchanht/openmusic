@@ -56,7 +56,7 @@
 		<div class="err" role="alert">
 			<p>{t('about.error')}</p>
 			{#if result.detail}<p class="detail">{result.detail}</p>{/if}
-			<button aria-label={t('video.retry')} title={t('video.retry')} onclick={() => attempt++}><RotateCcw size={14} /></button>
+			<button class="btn-ghost" aria-label={t('video.retry')} title={t('video.retry')} onclick={() => attempt++}><RotateCcw size={14} /></button>
 		</div>
 	{:else if result.kind === 'empty'}
 		<p class="muted">{t('about.empty')}</p>
@@ -75,5 +75,5 @@
 	.about .err { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 	.about .err p { margin: 0; font-size: 13.5px; color: var(--color-text); }
 	.about .err .detail { font-family: ui-monospace, monospace; font-size: 11px; color: var(--color-text-muted); }
-	.about .err button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--color-border); background: transparent; color: var(--color-text); font-size: 12.5px; cursor: pointer; }
+	.about .err button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 999px; font-size: 12.5px; cursor: pointer; }
 </style>

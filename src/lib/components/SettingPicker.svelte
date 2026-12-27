@@ -81,6 +81,7 @@
 	<div class="seg" class:disabled role="group" aria-label={label}>
 		{#each options as o (o.v)}
 			<button
+				class="btn-seg"
 				class:on={value === o.v}
 				class:icon-only={iconOnly}
 				aria-pressed={value === o.v}
@@ -128,9 +129,6 @@
 		opacity: 0.5;
 	}
 	.seg button {
-		background: none;
-		border: none;
-		color: var(--color-text-muted);
 		padding: 7px 16px;
 		border-radius: 999px;
 		font-size: 0.8125rem;
@@ -140,10 +138,6 @@
 		gap: 6px;
 		flex: none;
 		white-space: nowrap;
-	}
-	.seg button.on {
-		background: var(--color-primary);
-		color: var(--color-on-primary); /* quick-261102-rrb */
 	}
 	.seg button:disabled {
 		cursor: default;

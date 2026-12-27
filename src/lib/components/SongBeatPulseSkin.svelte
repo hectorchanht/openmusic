@@ -85,7 +85,7 @@
 			{@const fl = flash[lane]}
 			<button
 				type="button"
-				class="pulse-lane"
+				class="pulse-lane btn-default"
 				class:flash-perfect={fl?.j === 'perfect'}
 				class:flash-great={fl?.j === 'great'}
 				class:flash-good={fl?.j === 'good'}
@@ -113,7 +113,7 @@
 	.holdclip { position: absolute; inset: 0; overflow: hidden; border-radius: 50%; pointer-events: none; }
 	.holdfill { position: absolute; left: 0; right: 0; bottom: 0; background: var(--color-accent, #00c2b8); opacity: 0.35; pointer-events: none; }
 	.pulse-lanes { display: flex; gap: 10px; width: 100%; }
-	.pulse-lane { position: relative; flex: 1 1 0; min-width: 0; height: 64px; display: grid; place-items: center; border-radius: 12px; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); background: var(--color-surface-2); color: var(--color-text); cursor: pointer; touch-action: none; }
+	.pulse-lane { position: relative; flex: 1 1 0; min-width: 0; height: 64px; display: grid; place-items: center; border-radius: 12px; cursor: pointer; touch-action: none; }
 	.pulse-lane:active { background: var(--color-surface-3, var(--color-surface-2)); }
 	.flash-perfect { border-color: var(--color-accent, #00c2b8); box-shadow: 0 0 0 2px var(--color-accent, #00c2b8) inset; }
 	.flash-great { border-color: var(--color-accent, #00c2b8); }

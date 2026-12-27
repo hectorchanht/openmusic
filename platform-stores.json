@@ -626,6 +626,18 @@
   },
   {
    "kind": "localStorage",
+   "name": "openmusic:cover-settled:v1",
+   "file": "src/lib/services/cover-first-paint.ts",
+   "ok": "result of the better-cover search per song key: a cover URL or none, with its time; URLs, not platform records"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:deep-guide-dismissed:v1",
+   "file": "src/lib/components/DeepGuide.svelte",
+   "ok": "dismissed flag of the Home guide card"
+  },
+  {
+   "kind": "localStorage",
    "name": "openmusic:lyrics-tr:v3:*:*",
    "ok": "translated lyric batch cache keyed by a content hash, text only"
   },
@@ -713,6 +725,24 @@
    "kind": "localStorage",
    "name": "openmusic:songbeat:mode:v1",
    "ok": "rhythm game mode preference"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:songbeat:best:v1:*:*:*",
+   "file": "src/lib/components/NpGame.svelte",
+   "ok": "the player's own best score per song hash, difficulty and mode; joins sources on purpose, no platform records"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:songbeat:chart:v*:*:*",
+   "file": "src/lib/components/NpGame.svelte",
+   "ok": "generated game chart cache keyed by song hash (artist + title), difficulty and lyric offset; note times and lanes only, no uid or source; rebuilt on a miss"
+  },
+  {
+   "kind": "localStorage",
+   "name": "openmusic:songbeat:chart:v*:*:char:*",
+   "file": "src/lib/components/NpGame.svelte",
+   "ok": "generated character chart cache, same key and caveat as the note chart; characters come from the lyric text"
   },
   {
    "kind": "localStorage",

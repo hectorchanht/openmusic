@@ -222,7 +222,7 @@ async function tryQqDetail(url: string, signal: AbortSignal): Promise<QQDetailIt
 		// tang sends `access-control-allow-origin: *` with NO Allow-Credentials, so a credentialed
 		// request hard-fails CORS — and it does send Set-Cookie, which is exactly the thing that
 		// invites someone to "fix" it that way.
-		const res = await apiFetch(url, { signal });
+		const res = await apiFetch(url, { signal, noCache: 'signed audio url, expires' });
 		const text = await res.text();
 		// quick-260930-x3q: matched as a SUBSTRING of the raw text, not a parsed field — the limited
 		// reply's shape is not pinned down, and a substring is shape-agnostic. It only ever becomes a

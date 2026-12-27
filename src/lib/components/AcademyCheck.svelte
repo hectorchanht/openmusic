@@ -40,7 +40,7 @@
 <section class="check" aria-live="polite" data-testid="academy-check">
 	{#if finished}
 		<p class="ask">{t('academy.finished')}</p>
-		<button type="button" class="plain" onclick={ondone} use:tapBounce>{t('common.done')}</button>
+		<button type="button" class="plain btn-default" onclick={ondone} use:tapBounce>{t('common.done')}</button>
 	{:else}
 		{#if q.kind === 'ear'}
 			<h2 class="ask">{t('academy.whichPart')}</h2>
@@ -51,7 +51,7 @@
 		{/if}
 		<div class="opts">
 			{#each q.options as o (o)}
-				<button type="button" class="opt" class:right={picked && o === q.id} class:wrong={picked === o && o !== q.id} disabled={picked !== null} onclick={() => (picked = o)} use:tapBounce>
+				<button type="button" class="opt btn-default" class:btn-right={picked && o === q.id} class:btn-wrong={picked === o && o !== q.id} disabled={picked !== null} onclick={() => (picked = o)} use:tapBounce>
 					<span>{t(termKey(o, 'name'))}</span>
 					{#if picked && o === q.id}<Check size={18} aria-hidden="true" />{:else if picked === o}<X size={18} aria-hidden="true" />{/if}
 				</button>
@@ -64,16 +64,16 @@
 				<textarea rows="2" bind:value={own}></textarea>
 			</label>
 			{#if !shown}
-				<button type="button" class="plain" onclick={() => (shown = true)} use:tapBounce>{t('academy.compare')}</button>
+				<button type="button" class="plain btn-default" onclick={() => (shown = true)} use:tapBounce>{t('academy.compare')}</button>
 			{:else}
 				<p class="def">{t(termKey(q.id, 'def'))}</p>
 				{#if right}
 					<div class="row">
-						<button type="button" class="plain" onclick={() => settle(false)} use:tapBounce>{t('academy.notYet')}</button>
-						<button type="button" class="plain go" onclick={() => settle(true)} use:tapBounce>{t('academy.hadIt')}</button>
+						<button type="button" class="plain btn-default" onclick={() => settle(false)} use:tapBounce>{t('academy.notYet')}</button>
+						<button type="button" class="plain go btn-primary" onclick={() => settle(true)} use:tapBounce>{t('academy.hadIt')}</button>
 					</div>
 				{:else}
-					<button type="button" class="plain go" onclick={() => settle(false)} use:tapBounce>{t('academy.next')}</button>
+					<button type="button" class="plain go btn-primary" onclick={() => settle(false)} use:tapBounce>{t('academy.next')}</button>
 				{/if}
 			{/if}
 		{/if}
@@ -85,15 +85,13 @@
 	.ask { margin: 0; font-size: 1.0625rem; font-weight: 700; line-height: 1.4; }
 	.def { margin: 0; font-size: 1rem; line-height: 1.55; max-width: 65ch; }
 	.opts { display: grid; gap: 8px; }
-	.opt, .plain { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface-2); color: var(--color-text); font: inherit; font-size: 0.9375rem; font-weight: 600; text-align: start; cursor: pointer; }
+	.opt, .plain { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-radius: 12px; font: inherit; font-size: 0.9375rem; font-weight: 600; text-align: start; cursor: pointer; }
 	.opt:disabled { cursor: default; }
-	.opt.right { border: 2px solid var(--color-primary); background: color-mix(in srgb, var(--color-primary) 18%, transparent); }
-	.opt.wrong { border: 2px dashed var(--color-danger-text); color: var(--color-danger-text); }
+	.plain.go { padding: 11px 15px; } /* no border: keeps the box of its bordered siblings */
 	.opt:focus-visible, .plain:focus-visible, textarea:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 	.verdict { margin: 0; font-weight: 700; }
 	.teach { display: flex; flex-direction: column; gap: 6px; font-size: 0.9375rem; }
 	textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-bg); color: var(--color-text); caret-color: var(--color-primary); font: inherit; font-size: 1rem; line-height: 1.5; resize: vertical; }
 	.plain { justify-content: center; text-align: center; }
-	.plain.go { background: var(--color-primary); border-color: transparent; color: var(--color-on-primary); }
 	.row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 </style>

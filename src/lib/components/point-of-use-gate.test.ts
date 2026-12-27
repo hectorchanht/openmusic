@@ -95,7 +95,7 @@ describe('POU-GATE — moved rows have ONE home, at the point of use (quick-2612
 	});
 
 	it('POU-GATE B1 the quality button survives a hidden or unknown quality tag (its only home)', () => {
-		const at = np.indexOf('class="quality-tag quality-btn"');
+		const at = np.indexOf('class="quality-tag quality-btn ');
 		expect(at).toBeGreaterThan(-1);
 		// The nearest guard above the button is "a track is loaded", never the tag's own visibility.
 		const guards = np.slice(0, at).match(/\{#if [^}]+\}|\{\/if\}/g) ?? [];

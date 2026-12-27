@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { memStorage } from '$lib/testing/mem-storage';
 
 // cover-first-paint — COVER-FIRST-PAINT-GATE (conv-670), the rules behind the mounted fixture in
 // components/cover-first-paint.dom.test.ts. Real cache, real settled memo; only the network tiers are stubbed.
@@ -7,15 +8,8 @@ const chain = vi.hoisted(() => vi.fn());
 vi.mock('$lib/services/itunes-cover', () => ({ itunesSongCover: itunes, DISPLAY_ARTWORK_SIZE: 400 }));
 vi.mock('$lib/services/cover-backfill', () => ({ resolveCoverForTrack: chain }));
 
-const mem = new Map<string, string>();
-vi.stubGlobal('localStorage', {
-	get length() { return mem.size; },
-	clear: () => mem.clear(),
-	getItem: (k: string) => mem.get(k) ?? null,
-	key: (i: number) => [...mem.keys()][i] ?? null,
-	removeItem: (k: string) => void mem.delete(k),
-	setItem: (k: string, v: string) => void mem.set(k, String(v))
-} satisfies Storage);
+const { mem, storage } = memStorage();
+vi.stubGlobal('localStorage', storage);
 
 import { firstPaintCover, healBeforePaint, settledCover, warmCovers, HOLD_MS, SEARCH_MS, WARM_EVERY_MS, WARM_SEARCH_MS, __resetCoverFirstPaint } from './cover-first-paint';
 import { clearCoverCache, getCachedCover } from './cover-cache';

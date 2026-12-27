@@ -720,6 +720,7 @@ const ru: Dict = {
 	"settings.sourcesAdvancedNote": "Отключите источник, чтобы скрыть его из поиска.",
 	"menu.shuffleQueue": "Перемешать очередь",
 	"menu.clearQueue": "Очистить очередь",
+	"menu.removeFromQueue": "Удалить из очереди",
 	"toast.addedToPlaylist": "Добавлено в плейлист",
 	"toast.playlistCreated": "Плейлист создан",
 	"toast.importDone": "Импорт завершён · добавлено песен: {count}",

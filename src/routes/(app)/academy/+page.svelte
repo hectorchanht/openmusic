@@ -54,7 +54,7 @@
 		{#if checking}
 			<AcademyCheck ids={ready} ondone={() => { checking = false; now = Date.now(); }} />
 		{:else if ready.length}
-			<button type="button" class="start" onclick={() => (checking = true)} use:tapBounce>
+			<button type="button" class="start btn-primary" onclick={() => (checking = true)} use:tapBounce>
 				<span class="big">{t('academy.check')}</span>
 				<span class="small">{t('academy.checkDesc', { count: ready.length })}</span>
 			</button>
@@ -95,7 +95,7 @@
 	.pill.met { border: 1px dashed var(--color-text-muted); }
 	.pill.due { border: 1px solid #d98a1f; background: color-mix(in srgb, #d98a1f 22%, transparent); }
 	.pill.learned { border: 1px solid var(--color-primary); background: var(--color-primary); color: var(--color-on-primary); }
-	.start { width: 100%; min-height: 56px; margin-top: 12px; padding: 10px 16px; display: flex; flex-direction: column; align-items: center; gap: 2px; border: none; border-radius: 12px; background: var(--color-primary); color: var(--color-on-primary); font: inherit; cursor: pointer; }
+	.start { width: 100%; min-height: 56px; margin-top: 12px; padding: 10px 16px; display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 12px; font: inherit; cursor: pointer; }
 	.big { font-weight: 700; }
 	.small { font-size: 0.8125rem; }
 	section :global(.check) { margin-top: 12px; }

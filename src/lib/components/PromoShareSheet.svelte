@@ -171,8 +171,7 @@
 	/* Both actions are Astryx Buttons (.btn-ax); the WhatsApp one keeps its brand
 	   green via .btn-wa-ax (identity colour, not a theme token). */
 	.actions :global(.btn-ax) { flex: 1; }
-	.actions :global(.btn-wa-ax.ax-button) { background: #25d366; color: #0b2e17; }
-	:global(.btn-ghost-ax) { width: 100%; margin-top: 14px; border: 1px solid var(--color-border); }
+	:global(.btn-ghost-ax) { width: 100%; margin-top: 14px; }
 	.short-lbl { margin-top: 18px; }
 	.short-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--color-surface); border: 1px solid var(--color-border); }
 	.short-text { flex: 1; margin: 0; font-size: 0.875rem; line-height: 1.45; color: var(--color-text); overflow-wrap: anywhere; }

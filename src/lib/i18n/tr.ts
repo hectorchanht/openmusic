@@ -720,6 +720,7 @@ const tr: Dict = {
 	"settings.sourcesAdvancedNote": "Bir kaynağı aramada gizlemek için devre dışı bırakın.",
 	"menu.shuffleQueue": "Sırayı karıştır",
 	"menu.clearQueue": "Sırayı temizle",
+	"menu.removeFromQueue": "Sıradan kaldır",
 	"toast.addedToPlaylist": "Çalma listesine eklendi",
 	"toast.playlistCreated": "Oynatma listesi oluşturuldu",
 	"toast.importDone": "İçe aktarma bitti · {count} şarkı eklendi",

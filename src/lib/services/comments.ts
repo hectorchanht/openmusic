@@ -64,7 +64,7 @@ function projectItems(raw: unknown): CommentItem[] | null {
  */
 export async function fetchComments(k: string, signal?: AbortSignal): Promise<CommentItem[] | null> {
 	try {
-		const res = await apiFetch(`/api/comments?k=${k}`, { signal });
+		const res = await apiFetch(`/api/comments?k=${k}`, { signal, noCache: 'other listeners post here; a reopened thread must show the new comments' });
 		if (!res.ok) return null;
 		const body = (await res.json()) as { ok?: unknown; items?: unknown } | null;
 		return body?.ok === true ? projectItems(body.items) : null;

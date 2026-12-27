@@ -9,28 +9,24 @@
 //          waiting for qq
 // Usage: node scripts/priority-race-live-check.mjs <origin>   Prints JSON; exit 0 = PASS, 1 = FAIL.
 // Needs Google Chrome (or CHROME=<path>). No source request leaves the machine.
-import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { launchChrome, sleep } from './headless-chrome.mjs';
 
 const origin = process.argv[2];
-const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const port = 9300 + Math.floor(Math.random() * 500);
-const prof = mkdtempSync(join(tmpdir(), 'race-live-'));
-const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, '--no-first-run', '--lang=en', '--window-size=390,844', 'about:blank'], { stdio: 'ignore' });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ARTIST = 'Race Probe';
 const TITLE = 'Slow Truth';
 const STALL_TITLE = 'Stuck Neighbour';
 const ART = { itunes: 'https://is1-ssl.mzstatic.com/image/thumb/raceprobe/100x100bb.jpg', deezer: 'https://cdn-images.dzcdn.net/images/cover/raceprobe/500x500-000000-80-0-0.jpg' };
-let ws, id = 0, walking = false, stall = false;
-const waits = new Map();
+let walking = false, stall = false;
 const marks = [];
 const t0 = Date.now();
 const mark = (what) => marks.push([Date.now() - t0, what]);
-const send = (method, params = {}) => new Promise((r) => { const i = ++id; waits.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-const ev = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result?.result?.value;
+const { send, ev, connectFirstPage, finish } = launchChrome('race-live', {
+	flags: ['--lang=en'],
+	onEvent: (msg) => {
+		if (msg.method === 'Fetch.requestPaused') void onPaused(msg.params);
+		else if (msg.method === 'Runtime.bindingCalled') mark(msg.params.payload);
+	}
+});
 
 /** The stub sources: [delay ms, JSON body] for a request, null = refuse it. */
 function answer(u) {
@@ -71,20 +67,7 @@ async function onPaused({ requestId, request }) {
 
 const out = { origin, at: new Date().toISOString() };
 try {
-	for (let i = 0; !ws; i++) {
-		try {
-			const page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page');
-			const s = new WebSocket(page.webSocketDebuggerUrl);
-			await new Promise((r, j) => { s.onopen = r; s.onerror = j; });
-			ws = s;
-		} catch (e) { if (i > 50) throw e; await sleep(200); }
-	}
-	ws.onmessage = (m) => {
-		const msg = JSON.parse(m.data);
-		if (msg.id) { waits.get(msg.id)?.(msg); waits.delete(msg.id); }
-		else if (msg.method === 'Fetch.requestPaused') void onPaused(msg.params);
-		else if (msg.method === 'Runtime.bindingCalled') mark(msg.params.payload);
-	};
+	await connectFirstPage();
 	await send('Page.enable');
 	await send('Runtime.enable');
 	await send('Network.enable');
@@ -104,7 +87,7 @@ try {
 	const itunes = marks.filter(([t, w]) => w === 'answer itunes.apple.com' && (!cover || t <= cover[0])).at(-1);
 	out.hunt = { loaded: audio?.[1] ?? null };
 	out.cover = { used: cover?.[1] ?? null, msAfterItunesAnswered: cover && itunes ? cover[0] - itunes[0] : null };
-	out.page = (await ev(`document.body.innerText`))?.replace(/\s+/g, ' ').slice(0, 200);
+	out.page = (await ev(`document.body?.innerText`))?.replace(/\s+/g, ' ').slice(0, 200);
 	stall = true;
 	marks.length = 0;
 	await send('Page.navigate', { url: `${origin}/song/${encodeURIComponent(ARTIST)}/${encodeURIComponent(STALL_TITLE)}` });
@@ -124,10 +107,5 @@ try {
 	out.verdict = 'FAIL';
 } finally {
 	if (process.env.DEBUG) out.marks = marks;
-	console.log(JSON.stringify(out, null, 1));
-	try { ws?.close(); } catch {}
-	proc.kill();
-	await sleep(500);
-	rmSync(prof, { recursive: true, force: true, maxRetries: 5 });
-	process.exitCode = out.verdict === 'PASS' ? 0 : 1;
+	await finish(out);
 }

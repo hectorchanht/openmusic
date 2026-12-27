@@ -34,7 +34,7 @@
 			<p>{t(termKey(id, 'listen'))}</p>
 		</div>
 		<GlossaryListen {id} />
-		<button type="button" class="more" onclick={toAcademy} use:tapBounce><GraduationCap size={18} aria-hidden="true" />{t('glossary.toAcademy')}</button>
+		<button type="button" class="more btn-default" onclick={toAcademy} use:tapBounce><GraduationCap size={18} aria-hidden="true" />{t('glossary.toAcademy')}</button>
 	{/if}
 </PointSheet>
 
@@ -44,6 +44,6 @@
 	.cue { margin-bottom: 8px; }
 	.cue h3 { margin: 0 0 2px; font-size: 0.8125rem; font-weight: 600; color: var(--color-text-muted); }
 	.cue p { margin: 0; font-size: 0.9375rem; line-height: 1.5; max-width: 65ch; }
-	.more { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface-2); color: var(--color-text); font: inherit; font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
+	.more { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; font: inherit; font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
 	.more:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 </style>

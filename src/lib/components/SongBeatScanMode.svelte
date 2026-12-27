@@ -50,7 +50,7 @@
 				style:top={`${Math.min(o.y, o.endY) * 100}%`}
 				style:height={`${Math.abs(o.endY - o.y) * 100}%`}></span>
 		{/if}
-		<button type="button" class="note" class:hold={o.kind === 'hold'} class:held={v.holding} class:preview={nextPage}
+		<button type="button" class="scan-note btn-game-note" class:hold={o.kind === 'hold'} class:held={v.holding} class:preview={nextPage}
 			class:flash-ghost={fl?.j === 'ghost'} class:flash-perfect={fl?.j === 'perfect'} class:flash-great={fl?.j === 'great'} class:flash-good={fl?.j === 'good'} class:flash-miss={fl?.j === 'miss'} class:perfect-now={isPerfectNow(o.t - now)} use:tapBounce
 			style:left={`${o.x * 100}%`} style:top={`${(v.holding ? lineY : o.y) * 100}%`}
 			aria-label={groupLabel}
@@ -75,11 +75,9 @@
 	.field { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 62vh; border-radius: 14px; border: 1px solid var(--color-border, rgba(255,255,255,0.14)); background: var(--color-surface-2); overflow: hidden; touch-action: none; user-select: none; }
 	.sweep { position: absolute; inset: calc(var(--d) / 2) 0; }
 	.line { position: absolute; left: 0; right: 0; height: 3px; margin-top: -1.5px; background: var(--color-accent, #00c2b8); box-shadow: 0 0 10px var(--color-accent, #00c2b8); pointer-events: none; z-index: 2; }
-	.note { position: absolute; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); border-radius: 50%; border: 3px solid var(--color-text); background: color-mix(in srgb, var(--color-accent, #00c2b8) 45%, transparent); padding: 0; cursor: pointer; touch-action: none; z-index: 3; }
-	.note.hold { border-radius: 30%; }
-	.note.held { background: var(--color-accent, #00c2b8); }
-	.note.preview { opacity: 0.4; }
-	.note.flash-ghost { border-color: var(--color-text-muted); }
+	.scan-note { position: absolute; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); border-radius: 50%; padding: 0; cursor: pointer; touch-action: none; z-index: 3; }
+	.scan-note.hold { border-radius: 30%; }
+	.scan-note.preview { opacity: 0.4; }
 	.approach { position: absolute; inset: 6px; border-radius: inherit; background: var(--color-text); opacity: 0.55; pointer-events: none; }
 	.holdbar { position: absolute; width: 14px; margin-left: -7px; border-radius: 7px; background: var(--color-accent, #00c2b8); opacity: 0.35; pointer-events: none; z-index: 1; }
 	.holdbar.held { opacity: 0.7; }

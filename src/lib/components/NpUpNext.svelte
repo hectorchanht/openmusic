@@ -45,7 +45,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		startIndex: number;
 		resolvedCovers: Record<string, string>;
 		open: boolean;
-		onMenu: (track: Track) => void;
+		onMenu: (track: Track, onremove?: () => void) => void;
 		onVersions: (track: Track) => void;
 	} = $props();
 
@@ -198,6 +198,10 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	function queueSwipeVersions(track: Track) {
 		onVersions(track);
 		hapticTick();
+	}
+	// conv-677: ⋮, long-press and right-click all open the menu here, and it carries the swipe-left action.
+	function rowMenu(track: Track) {
+		onMenu(track, track.uid === player.current?.uid ? undefined : () => queueSwipeRemove(track));
 	}
 	function queueSwipeRemove(track: Track) {
 		const r = player.removeFromQueue(track.uid);
@@ -353,7 +357,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 				     onSwipeLeft UNDEFINED instead: swipeAction calls `onSwipeLeft?.()`, i.e. a silent no-op that
 				     still springs the row back. Preserves the old swipe-to-remove `enabled: uid !== current` contract
 				     (T-nx6-01: the playing track can never be removed by gesture). -->
-				<button class="row q-row" class:playing={track.uid === player.current?.uid} class:skipped use:swipeAction={{ onSwipeRight: () => queueSwipeVersions(track), onSwipeLeft: track.uid === player.current?.uid ? undefined : () => queueSwipeRemove(track) }} use:longpress onlongpress={(e) => { (e.currentTarget as HTMLElement)?.blur(); onMenu(track); }} oncontextmenu={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement)?.blur(); onMenu(track); }} onclick={(e) => { (e.currentTarget as HTMLElement)?.blur(); skipped ? player.retryUnplayable(track) : player.play(track, {fresh: false}); }} title={skipped ? t('nowplaying.skippedRetry') : undefined}>
+				<button class="row q-row" class:playing={track.uid === player.current?.uid} class:skipped use:swipeAction={{ onSwipeRight: () => queueSwipeVersions(track), onSwipeLeft: track.uid === player.current?.uid ? undefined : () => queueSwipeRemove(track) }} use:longpress onlongpress={(e) => { (e.currentTarget as HTMLElement)?.blur(); rowMenu(track); }} oncontextmenu={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement)?.blur(); rowMenu(track); }} onclick={(e) => { (e.currentTarget as HTMLElement)?.blur(); skipped ? player.retryUnplayable(track) : player.play(track, {fresh: false}); }} title={skipped ? t('nowplaying.skippedRetry') : undefined}>
 					<!-- Gap 3 (26-10): the Up-Next LIST tile paints from the SEEDED cover (26-07 seeds the
 					     name-stub's cover with the Last.fm image; search/resolved tracks carry their real cover),
 					     with a gradient on a true miss — NO per-tile use:lazyCover Deezer→iTunes→CN chain (that
@@ -384,6 +388,9 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 					<RowBadges uid={track.uid} {track} />
 				</button>
 				</span>
+				{#if settings.showRowMenu}
+					<button class="row-menu" aria-label={t('menu.options')} aria-haspopup="dialog" onclick={() => rowMenu(track)}><svg class="lucide-icon lucide lucide-ellipsis-vertical" width="18" height="18" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button>
+				{/if}
 				<button
 					class="grip-handle"
 					aria-label={t('nowplaying.reorderTrack')}
@@ -460,6 +467,9 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	.q-art { position: relative; overflow: hidden; width: 36px; height: 36px; border-radius: 6px; background-color: rgba(255,255,255,0.04); flex: none; margin-inline-end: 8px; }
 	.q-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 	/* quick-261102-s5t: padding-sized (~30x34) -> a 44px box, the DESIGN.md hit minimum. */
+	/* conv-677: the row menu is not long-press only — the same ⋮ SongRow draws, and it follows the
+	   same Settings → Appearance switch (settings.showRowMenu). */
+	.row-menu { flex: 0 0 auto; width: 36px; min-height: 44px; padding: 0; display: grid; place-items: center; background: none; border: none; border-radius: 8px; color: var(--color-text-muted); cursor: pointer; }
 	.grip-handle { flex: 0 0 auto; background: none; border: none; color: var(--color-text-muted); opacity: 0.55; cursor: grab; touch-action: none; display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border-radius: 8px; }
 	.grip-handle:active { cursor: grabbing; opacity: 0.9; }
 	.list li.lifted { position: relative; z-index: 2; opacity: 0.92; }

@@ -50,7 +50,7 @@
 	</div>
 	{#if detail}<span class="sc-detail" data-sc-detail>{detail}</span>{/if}
 	<button
-		class="sc-btn"
+		class="sc-btn btn-primary"
 		data-sc-btn
 		disabled={(busy && !stoppable) || disabled}
 		aria-busy={busy}
@@ -111,10 +111,7 @@
 		width: 100%;
 		min-height: 44px;
 		margin-top: 4px;
-		border: none;
 		border-radius: 999px;
-		background: var(--color-primary);
-		color: var(--color-on-primary, #fff);
 		cursor: pointer;
 	}
 	/* Disabled / in progress: OPAQUE muted fill + spinner — readable, never see-through. */

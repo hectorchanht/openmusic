@@ -585,13 +585,13 @@
 	     buttons in the album-page action-bar visual language (34px circles, a 56px primary Play);
 	     the labels live in aria-label + title. -->
 	<div class="actions">
-		<button class="act" class:on={favArtist} aria-pressed={favArtist} aria-label={t('artist.favorite')} title={favArtist ? t('artist.unfavorite') : t('artist.favorite')} onclick={toggleFavourite} use:tapBounce>
+		<button class="act btn-tonal" class:btn-accent={favArtist} aria-pressed={favArtist} aria-label={t('artist.favorite')} title={favArtist ? t('artist.unfavorite') : t('artist.favorite')} onclick={toggleFavourite} use:tapBounce>
 			<Heart size={20} fill={favArtist ? 'currentColor' : 'none'} />
 		</button>
-		<button class="act play" aria-label={t('artist.playArtist')} title={t('artist.playArtist')} disabled={loading || !rankedSongs.length} onclick={playArtist} use:tapBounce>
+		<button class="act play btn-primary" aria-label={t('artist.playArtist')} title={t('artist.playArtist')} disabled={loading || !rankedSongs.length} onclick={playArtist} use:tapBounce>
 			<Play size={20} fill="currentColor" />
 		</button>
-		<button class="act" aria-label={t('artist.share')} title={t('artist.share')} onclick={shareArtist} use:tapBounce>
+		<button class="act btn-tonal" aria-label={t('artist.share')} title={t('artist.share')} onclick={shareArtist} use:tapBounce>
 			<Share2 size={20} />
 		</button>
 	</div>
@@ -637,7 +637,7 @@
 	<div class="offline-state">
 		<p class="offline-title">{t('offline.title')}</p>
 		<p class="offline-body">{t('offline.body')}</p>
-		<button type="button" class="offline-cta" aria-label={t('offline.goToLibrary')} title={t('offline.goToLibrary')} onclick={() => goto('/library')} use:tapBounce><Library size={18} /></button>
+		<button type="button" class="offline-cta btn-primary" aria-label={t('offline.goToLibrary')} title={t('offline.goToLibrary')} onclick={() => goto('/library')} use:tapBounce><Library size={18} /></button>
 	</div>
 {/if}
 
@@ -735,7 +735,7 @@
 			{#if loadingMoreSongs}
 				<div class="more"><p class="muted">{t('search.loadingMore')}</p></div>
 			{:else if rankedSongs.length > shown || hasMoreSongs}
-				<div class="more"><button class="act" aria-label={t('artist.showMore')} title={t('artist.showMore')} use:tapBounce onclick={loadMoreSongs}><ChevronDown size={18}/></button></div>
+				<div class="more"><button class="act btn-default" aria-label={t('artist.showMore')} title={t('artist.showMore')} use:tapBounce onclick={loadMoreSongs}><ChevronDown size={18}/></button></div>
 			{/if}
 		{:else}<p class="muted">{t('artist.noSongs', { name: names.dnArtist(displayName) })}</p>{/if}
 	</section>
@@ -783,16 +783,14 @@
 	   the album page's values. The round look is scoped to `.actions` because the "Show more" button
 	   further down also uses `.act` and must stay a text pill. */
 	.actions { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 8px 0; }
-	.act { display: inline-flex; align-items: center; gap: 8px; background: var(--color-surface-2); border: 1px solid var(--color-border); color: var(--color-text); padding: 9px 16px; border-radius: 999px; font-size: 0.8125rem; cursor: pointer; }
-	@media (hover: hover) { .act:hover { background: var(--color-surface); } }
+	.act { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; font-size: 0.8125rem; cursor: pointer; }
+	@media (hover: hover) { .act:not(.play):hover { background: var(--color-surface); } }
 	.act:disabled { opacity: 0.45; cursor: default; }
-	.act.on { color: var(--color-primary); border-color: var(--color-primary); }
-	.actions .act { position: relative; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; gap: 0; border-radius: 50%; border-color: transparent; transition: background 0.15s, transform 0.1s; }
+	.actions .act { position: relative; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; gap: 0; border-radius: 50%; transition: background 0.15s, transform 0.1s; }
 	/* quick-261102-w2q: the 34px circle stays the visual; the hit area grows to the 44px floor. */
 	.actions .act::before { content: ''; position: absolute; inset: -5px; border-radius: 50%; }
-	.actions .act.on { border-color: var(--color-primary); }
 	@media (hover: hover) { .actions .act:active { transform: scale(0.92); } }
-	.actions .act.play { width: 56px; height: 56px; background: var(--color-primary); color: var(--color-on-primary); /* quick-261102-rrb */ }
+	.actions .act.play { width: 56px; height: 56px; }
 	@media (hover: hover) { .actions .act.play:hover { filter: brightness(1.06); } }
 	.bio { text-align: start; margin: 18px 0; }
 	.bio h2 { font-size: calc(1.1rem * var(--fs-title, 1)); margin: 0;  display: flex; align-items: center; }
@@ -848,8 +846,7 @@
 	.offline-state { text-align: center; padding: 32px 16px; color: var(--color-text-muted); }
 	.offline-title { font-size: 0.9375rem; font-weight: 600; color: var(--color-text); margin: 0 0 6px; }
 	.offline-body { font-size: 0.8125rem; margin: 0 0 16px; }
-	.offline-cta {
-		background: var(--color-primary); border: none; color: var(--color-on-primary); /* quick-261102-rrb */ border-radius: 999px;
+	.offline-cta { border-radius: 999px;
 		padding: 9px 18px; font-size: 0.8125rem; font-weight: 600; cursor: pointer; position: relative;
 	}
 	/* quick-261103-2xk: the pill is ~34px tall; the invisible ring takes the hit area to 44px. */

@@ -37,13 +37,13 @@
 	}
 </script>
 
-<button type="button" class="hear" class:busy disabled={busy} aria-busy={busy} onclick={hear} use:tapBounce>
+<button type="button" class="hear btn-primary" class:busy disabled={busy} aria-busy={busy} onclick={hear} use:tapBounce>
 	<span class="ic" aria-hidden="true">{#if busy}<span class="spin motion-always"></span>{:else}<Play size={18} fill="currentColor" />{/if}</span>
 	<span class="lbl">{label}</span>
 </button>
 
 <style>
-	.hear { position: relative; overflow: hidden; width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 16px; border: none; border-radius: 12px; background: var(--color-primary); color: var(--color-on-primary); font: inherit; font-size: 0.9375rem; font-weight: 700; line-height: 1.3; cursor: pointer; }
+	.hear { position: relative; overflow: hidden; width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 16px; border-radius: 12px; font: inherit; font-size: 0.9375rem; font-weight: 700; line-height: 1.3; cursor: pointer; }
 	.hear:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 	.lbl { min-width: 0; overflow-wrap: anywhere; text-align: start; }
 	.ic { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; }

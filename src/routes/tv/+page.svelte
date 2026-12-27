@@ -234,7 +234,7 @@
 				placeholder={t('tv.searchHint')}
 			/>
 		</form>
-		<button type="button" class="tv-btn tv-phone" data-tv-focus onclick={phoneLayout}>
+		<button type="button" class="tv-btn tv-phone btn-tv" data-tv-focus onclick={phoneLayout}>
 			<Smartphone size={30} aria-hidden="true" />
 			<span>{t('tv.phoneLayout')}</span>
 		</button>
@@ -255,7 +255,7 @@
 			<div class="tv-np-ctrl">
 				<button
 					type="button"
-					class="tv-btn tv-round"
+					class="tv-btn tv-round btn-tv"
 					data-tv-focus
 					aria-label={t('nowplaying.previous')}
 					disabled={!np}
@@ -263,7 +263,7 @@
 				>
 				<button
 					type="button"
-					class="tv-btn tv-round tv-play"
+					class="tv-btn tv-round tv-play btn-tv-play"
 					data-tv-focus
 					data-testid="tv-playpause"
 					aria-label={t('nowplaying.playPause')}
@@ -274,7 +274,7 @@
 				</button>
 				<button
 					type="button"
-					class="tv-btn tv-round"
+					class="tv-btn tv-round btn-tv"
 					data-tv-focus
 					aria-label={t('nowplaying.next')}
 					disabled={!np}
@@ -388,9 +388,6 @@
 		align-items: center;
 		justify-content: center;
 		gap: calc(var(--u) * 1);
-		border: 0;
-		background: rgba(255, 255, 255, 0.1);
-		color: inherit;
 		font: inherit;
 		border-radius: calc(var(--u) * 4);
 		padding: calc(var(--u) * 1.6) calc(var(--u) * 3);
@@ -476,8 +473,6 @@
 	.tv-play {
 		width: calc(var(--u) * 12);
 		height: calc(var(--u) * 12);
-		background: var(--color-accent, #a78bfa);
-		color: #0b0b0f;
 	}
 	.tv-shelf h2 {
 		margin: calc(var(--u) * 3) 0 calc(var(--u) * 1.5);

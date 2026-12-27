@@ -574,35 +574,35 @@ import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 				aria-label={t('lyricsEditor.pasteHint')}
 			></textarea>
 			<div class="tools">
-				<button type="button" class="tool" aria-label={t('lyricsEditor.import')} title={t('lyricsEditor.import')} onclick={() => fileEl?.click()} use:tapBounce><FileUp size={14} /></button>
+				<button type="button" class="tool btn-ghost" aria-label={t('lyricsEditor.import')} title={t('lyricsEditor.import')} onclick={() => fileEl?.click()} use:tapBounce><FileUp size={14} /></button>
 				<input class="file" type="file" accept=".lrc,.txt,text/plain" bind:this={fileEl} onchange={onFile} />
 				{#if lines.length}<span class="count">{t('lyricsEditor.linesCount', { count: lines.length })}</span>{/if}
 				{#if estimated}<span class="badge">{t('lyricsEditor.estimated')}</span>{/if}
 				{#if isCurrent && lines.length}
-					<button type="button" class="tool" class:on={retime} aria-pressed={retime} aria-label={t('lyricsEditor.retime')} title={t('lyricsEditor.retime')} onclick={toggleRetime} use:tapBounce><Clock size={12} /></button>
+					<button type="button" class="tool btn-ghost" class:btn-accent={retime} aria-pressed={retime} aria-label={t('lyricsEditor.retime')} title={t('lyricsEditor.retime')} onclick={toggleRetime} use:tapBounce><Clock size={12} /></button>
 				{/if}
 				<!-- quick-261125-cascade: the cascade mode toggle (chain = Ripple-Train).
 				     Icon + micro-label per the 2026-11-25 dense-controls rule. -->
 				{#if lines.length}
 					<div class="modes" role="group" aria-label={t('lyricsEditor.title')}>
-						<button type="button" class="mode" class:on={mode === 'single'} onclick={() => (mode = 'single')} use:tapBounce><Unlink size={12} /> {t('lyricsEditor.modeSingle')}</button>
-						<button type="button" class="mode" class:on={mode === 'ripple'} onclick={() => (mode = 'ripple')} use:tapBounce><Link size={12} /> {t('lyricsEditor.modeRipple')}</button>
-						<button type="button" class="mode" class:on={mode === 'anchor'} onclick={() => (mode = 'anchor')} use:tapBounce><Anchor size={12} /> {t('lyricsEditor.modeAnchor')}</button>
+						<button type="button" class="mode btn-ghost btn-muted" class:btn-accent={mode === 'single'} onclick={() => (mode = 'single')} use:tapBounce><Unlink size={12} /> {t('lyricsEditor.modeSingle')}</button>
+						<button type="button" class="mode btn-ghost btn-muted" class:btn-accent={mode === 'ripple'} onclick={() => (mode = 'ripple')} use:tapBounce><Link size={12} /> {t('lyricsEditor.modeRipple')}</button>
+						<button type="button" class="mode btn-ghost btn-muted" class:btn-accent={mode === 'anchor'} onclick={() => (mode = 'anchor')} use:tapBounce><Anchor size={12} /> {t('lyricsEditor.modeAnchor')}</button>
 					</div>
-					<button type="button" class="tool" onclick={() => addInterlude(0)} use:tapBounce><Plus size={12} /> {t('lyricsEditor.addInterlude')}</button>
+					<button type="button" class="tool btn-ghost" onclick={() => addInterlude(0)} use:tapBounce><Plus size={12} /> {t('lyricsEditor.addInterlude')}</button>
 				{/if}
 			</div>
 
 			{#if degenerate && !retime}
 				<div class="warn" role="alert">
 					<p>{t('lyricsEditor.degenerate', { time: fmt(duration) })}</p>
-					<button type="button" class="tool" aria-label={t('lyricsEditor.distribute')} title={t('lyricsEditor.distribute')} onclick={distributeEvenly} use:tapBounce><AlignVerticalDistributeCenter size={14} /></button>
+					<button type="button" class="tool btn-ghost" aria-label={t('lyricsEditor.distribute')} title={t('lyricsEditor.distribute')} onclick={distributeEvenly} use:tapBounce><AlignVerticalDistributeCenter size={14} /></button>
 				</div>
 			{/if}
 
 			{#if retime}
 				<div class="retimebar">
-					<button type="button" class="primary stampnext" onclick={stampNext} disabled={retimeCursor >= lines.length} use:tapBounce>
+					<button type="button" class="primary stampnext btn-primary" onclick={stampNext} disabled={retimeCursor >= lines.length} use:tapBounce>
 						<span class="sn-lab"><Clock size={14} /> {t('lyricsEditor.stampNext')}</span>
 						{#if lines[retimeCursor]}<span class="sn-txt">{lines[retimeCursor].text}</span>{/if}
 					</button>
@@ -626,9 +626,9 @@ import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 							<LoaderCircle size={14} class="spin" />
 						{/if}
 						<span class="seginfo">{fmt(s.start)} – {fmt(s.end)} · {(s.end - s.start).toFixed(1)}s</span>
-						<button type="button" class="nb" onclick={() => resizeSeg(s, -0.1)} use:tapBounce>−0.1</button>
-						<button type="button" class="nb" onclick={() => resizeSeg(s, 0.1)} use:tapBounce>+0.1</button>
-						<button type="button" class="nb" aria-label={t('lyricsEditor.removeInterlude')} onclick={() => removeSeg(s)} use:tapBounce><Trash2 size={12} /></button>
+						<button type="button" class="nb btn-ghost" onclick={() => resizeSeg(s, -0.1)} use:tapBounce>−0.1</button>
+						<button type="button" class="nb btn-ghost" onclick={() => resizeSeg(s, 0.1)} use:tapBounce>+0.1</button>
+						<button type="button" class="nb btn-ghost" aria-label={t('lyricsEditor.removeInterlude')} onclick={() => removeSeg(s)} use:tapBounce><Trash2 size={12} /></button>
 					</div>
 				</div>
 			{/snippet}
@@ -670,18 +670,18 @@ import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 						<div class="times">
 							{#if retime && i === retimeCursor}<span class="badge">{t('lyricsEditor.nextLine')}</span>{/if}
 							<span class="lab">{t('lyricsEditor.start')}</span>
-							<button type="button" class="nb" onclick={() => nudgeStart(i, -0.1)} use:tapBounce>−0.1</button>
+							<button type="button" class="nb btn-ghost" onclick={() => nudgeStart(i, -0.1)} use:tapBounce>−0.1</button>
 							<button type="button" class="tm" onclick={() => seekLine(l)} use:tapBounce>{fmt(l.start)}</button>
-							<button type="button" class="nb" onclick={() => nudgeStart(i, 0.1)} use:tapBounce>+0.1</button>
+							<button type="button" class="nb btn-ghost" onclick={() => nudgeStart(i, 0.1)} use:tapBounce>+0.1</button>
 							<span class="lab">{t('lyricsEditor.end')}</span>
-							<button type="button" class="nb" onclick={() => nudgeEnd(i, -0.1)} use:tapBounce>−0.1</button>
+							<button type="button" class="nb btn-ghost" onclick={() => nudgeEnd(i, -0.1)} use:tapBounce>−0.1</button>
 							<span class="tm">{fmt(l.end)}</span>
-							<button type="button" class="nb" onclick={() => nudgeEnd(i, 0.1)} use:tapBounce>+0.1</button>
+							<button type="button" class="nb btn-ghost" onclick={() => nudgeEnd(i, 0.1)} use:tapBounce>+0.1</button>
 							{#if isCurrent}
-								<button type="button" class="nb stamp" aria-label={t('lyricsEditor.stamp')} title={t('lyricsEditor.stamp')} onclick={() => stamp(i)} use:tapBounce><Clock size={12} /></button>
+								<button type="button" class="nb stamp btn-ghost" aria-label={t('lyricsEditor.stamp')} title={t('lyricsEditor.stamp')} onclick={() => stamp(i)} use:tapBounce><Clock size={12} /></button>
 							{/if}
-							<button type="button" class="nb" class:on={charsOpen === i} aria-expanded={charsOpen === i} aria-label={t('lyricsEditor.chars')} title={t('lyricsEditor.chars')} onclick={() => toggleChars(i)} use:tapBounce><Type size={12} /></button>
-							<button type="button" class="nb" aria-label={t('lyricsEditor.addInterlude')} onclick={() => addInterlude(i + 1)} use:tapBounce><Plus size={12} /></button>
+							<button type="button" class="nb btn-ghost" class:btn-accent={charsOpen === i} aria-expanded={charsOpen === i} aria-label={t('lyricsEditor.chars')} title={t('lyricsEditor.chars')} onclick={() => toggleChars(i)} use:tapBounce><Type size={12} /></button>
+							<button type="button" class="nb btn-ghost" aria-label={t('lyricsEditor.addInterlude')} onclick={() => addInterlude(i + 1)} use:tapBounce><Plus size={12} /></button>
 						</div>
 						{#if charsOpen === i}
 							{@const spans = spansOf(l)}
@@ -700,14 +700,14 @@ import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 							</div>
 							<div class="times">
 								<span class="lab">{t('lyricsEditor.charStart')}</span>
-								<button type="button" class="nb" disabled={charSel < 1} onclick={() => charAdjust(i, (sp, ln) => nudgeCharStart(sp, charSel, -0.1, ln.start, ln.end))} use:tapBounce>−0.1</button>
+								<button type="button" class="nb btn-ghost" disabled={charSel < 1} onclick={() => charAdjust(i, (sp, ln) => nudgeCharStart(sp, charSel, -0.1, ln.start, ln.end))} use:tapBounce>−0.1</button>
 								<span class="tm">{fmt(spans[charSel]?.start ?? l.start)}</span>
-								<button type="button" class="nb" disabled={charSel < 1} onclick={() => charAdjust(i, (sp, ln) => nudgeCharStart(sp, charSel, 0.1, ln.start, ln.end))} use:tapBounce>+0.1</button>
+								<button type="button" class="nb btn-ghost" disabled={charSel < 1} onclick={() => charAdjust(i, (sp, ln) => nudgeCharStart(sp, charSel, 0.1, ln.start, ln.end))} use:tapBounce>+0.1</button>
 								{#if isCurrent}
-									<button type="button" class="nb stamp" disabled={charSel < 1} aria-label={t('lyricsEditor.stamp')} title={t('lyricsEditor.stamp')} onclick={() => charAdjust(i, (sp, ln) => setCharStart(sp, charSel, Math.round(player.currentTime * 10) / 10, ln.start, ln.end))} use:tapBounce><Clock size={12} /></button>
+									<button type="button" class="nb stamp btn-ghost" disabled={charSel < 1} aria-label={t('lyricsEditor.stamp')} title={t('lyricsEditor.stamp')} onclick={() => charAdjust(i, (sp, ln) => setCharStart(sp, charSel, Math.round(player.currentTime * 10) / 10, ln.start, ln.end))} use:tapBounce><Clock size={12} /></button>
 								{/if}
 								{#if l.chars}
-									<button type="button" class="nb" aria-label={t('lyricsEditor.charsEven')} title={t('lyricsEditor.charsEven')} onclick={() => charsEven(i)} use:tapBounce><AlignHorizontalDistributeCenter size={12} /></button>
+									<button type="button" class="nb btn-ghost" aria-label={t('lyricsEditor.charsEven')} title={t('lyricsEditor.charsEven')} onclick={() => charsEven(i)} use:tapBounce><AlignHorizontalDistributeCenter size={12} /></button>
 								{/if}
 							</div>
 							{#if !l.chars}<p class="hint">{t('lyricsEditor.charsHint')}</p>{/if}
@@ -720,7 +720,7 @@ import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 			</div>
 
 			{#if lines.length}
-				<button type="button" class="primary" aria-label={t('lyricsEditor.review')} title={t('lyricsEditor.review')} onclick={() => (step = 'confirm')} use:tapBounce><Eye size={16} /></button>
+				<button type="button" class="primary btn-primary" aria-label={t('lyricsEditor.review')} title={t('lyricsEditor.review')} onclick={() => (step = 'confirm')} use:tapBounce><Eye size={16} /></button>
 			{/if}
 		{:else}
 			<!-- Identity confirmation (brief §2.2): the lyric attaches to the confirmed clean
@@ -777,7 +777,7 @@ import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 	.row2 :global(.le-grow) { flex: 1; }
 	.raw { resize: vertical; }
 	.tools { display: flex; align-items: center; gap: 8px; padding: 6px 2px; flex-wrap: wrap; }
-	.tool { background: none; border: 1px solid var(--color-border); border-radius: 999px; color: var(--color-text); font-size: 0.8125rem; padding: 6px 12px; min-height: 32px; cursor: pointer; }
+	.tool { border-radius: 999px; font-size: 0.8125rem; padding: 6px 12px; min-height: 32px; cursor: pointer; }
 	.file { display: none; }
 	.count { color: var(--color-text-muted); font-size: 0.75rem; }
 	.badge { color: var(--color-primary); font-size: 0.75rem; border: 1px solid var(--color-primary); border-radius: 999px; padding: 1px 8px; }
@@ -789,15 +789,14 @@ import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 	.seg { position: absolute; top: 3px; bottom: 3px; background: var(--color-primary); opacity: 0.75; border-radius: 4px; cursor: grab; touch-action: none; }
 	.times { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 0.75rem; color: var(--color-text-muted); }
 	.lab { min-width: 30px; }
-	.nb { background: none; border: 1px solid var(--color-border); border-radius: 999px; color: var(--color-text); font: inherit; padding: 2px 7px; min-height: 24px; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; }
+	.nb { border-radius: 999px; font: inherit; padding: 2px 7px; min-height: 24px; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; }
 	.tm { background: none; border: none; color: var(--color-text); font: inherit; font-variant-numeric: tabular-nums; min-width: 40px; cursor: pointer; }
-	.primary { width: 100%; background: var(--color-primary); color: var(--color-on-primary); border: none; border-radius: 999px; padding: 10px 14px; font-size: 0.875rem; cursor: pointer; margin-top: 8px; }
+	.primary { width: 100%; border-radius: 999px; padding: 10px 14px; font-size: 0.875rem; cursor: pointer; margin-top: 8px; }
 	.hint { color: var(--color-text-muted); font-size: 0.75rem; margin: 6px 2px 0; overflow-wrap: anywhere; }
 	.row2 { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
 	.primary:disabled { opacity: 0.55; cursor: default; }
 	/* quick-261122-ugcb4: character chips. The chip's own fill previews the per-character sweep
 	   (sung share in primary), so a nudge is SEEN against the playing song. */
-	.nb.on { border-color: var(--color-primary); color: var(--color-primary); }
 	.nb:disabled { opacity: 0.4; cursor: default; }
 	.chars { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 0 4px; }
 	.chip { display: inline-flex; flex-direction: column; align-items: center; min-width: 36px; min-height: 44px; padding: 3px 5px; border-radius: 8px; border: 1px solid var(--color-border); color: var(--color-text); font: inherit; cursor: pointer; background: linear-gradient(90deg, color-mix(in srgb, var(--color-primary) 28%, transparent) calc(var(--p, 0) * 100%), var(--color-bg) calc(var(--p, 0) * 100%)); }
@@ -811,7 +810,6 @@ import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 	.stampnext { margin-top: 0; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
 	.sn-lab { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 	.sn-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.tool.on { border-color: var(--color-primary); color: var(--color-primary); }
 	.line.next { border-color: var(--color-text-muted); border-style: dashed; }
 	.share { display: flex; align-items: center; gap: 8px; padding: 8px 2px 0; font-size: 0.8125rem; color: var(--color-text); }
 	.share input { width: 18px; height: 18px; accent-color: var(--color-primary); }
@@ -819,8 +817,7 @@ import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 	.hint a { color: var(--color-primary); }
 	/* quick-261125-cascade: mode toggle + interlude rows. */
 	.modes { display: inline-flex; gap: 4px; }
-	.mode { display: inline-flex; align-items: center; gap: 3px; background: none; border: 1px solid var(--color-border); border-radius: 999px; color: var(--color-text-muted); font: inherit; font-size: 0.75rem; padding: 4px 9px; min-height: 32px; cursor: pointer; }
-	.mode.on { color: var(--color-primary); border-color: var(--color-primary); }
+	.mode { display: inline-flex; align-items: center; gap: 3px; border-radius: 999px; font: inherit; font-size: 0.75rem; padding: 4px 9px; min-height: 32px; cursor: pointer; }
 	.interlude { border-style: dashed; }
 	.segrow { display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--color-text-muted); padding: 2px 0; }
 	.seginfo { font-variant-numeric: tabular-nums; }

@@ -1,0 +1,75 @@
+/* The one button source (canon conv-676: buttons look clickable and come from one shared source).
+   A button's fill, border, shadow and ink live HERE and nowhere else; a component's own class only
+   sizes and places it (and may restyle a :hover / :disabled / [aria-*] state). Wear exactly one LOOK,
+   then any MODIFIER. Judged by src/lib/buttons.test.ts and
+   `node ~/agent-board/tools/design-lint/lint.js check <repo>` (T36).
+   Every rule is a single class, so a scoped state rule in a component always wins over it. */
+
+/* ---- looks ---- */
+.btn-primary { background: var(--color-primary); color: var(--color-on-primary); border: none; }
+.btn-default { background: var(--color-surface-2); color: var(--color-text); border: 1px solid var(--color-border); }
+.btn-surface { background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border); }
+.btn-ghost { background: none; color: var(--color-text); border: 1px solid var(--color-border); }
+/* icon alone, on a sheet header */
+.btn-plain { background: none; color: var(--color-text); border: none; }
+.btn-soft { background: var(--color-surface); color: var(--color-text); border: none; }
+/* round icon actions on the page background (album / artist / library) */
+.btn-tonal { background: var(--color-surface-2); color: var(--color-text); border: 1px solid transparent; }
+/* translucent, over artwork; --glass sets the strength */
+.btn-glass { background: rgba(255, 255, 255, var(--glass, 0.06)); color: var(--color-text); border: 1px solid rgba(255, 255, 255, calc(var(--glass, 0.06) * 2)); }
+/* the big play / pause: white in the dark themes, ink in the light one */
+.btn-media { background: #fff; color: #000; border: none; }
+:root[data-theme='light'] .btn-media { background: var(--color-text); color: var(--color-bg); }
+/* over video, which is dark in every theme */
+.btn-video { background: transparent; color: inherit; border: 1px solid rgba(255, 255, 255, 0.35); }
+/* 48px targets that draw smaller: the transparent border is hit area, not paint */
+.btn-bare { background: none; background-clip: padding-box; color: var(--color-text); border: 5px solid transparent; }
+.btn-ring { background: none; background-clip: padding-box; color: var(--color-text-muted); border: 4px solid transparent; box-shadow: inset 0 0 0 1px var(--color-border); }
+.btn-fab { background: var(--color-primary); color: var(--color-on-primary); border: 2px solid color-mix(in srgb, var(--color-on-primary) 25%, transparent); box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 60%, transparent); }
+.btn-boost { background: transparent; color: var(--color-text); border: 1px solid color-mix(in srgb, var(--color-text) 22%, transparent); }
+.btn-boost.on { background: var(--color-primary); color: var(--color-on-primary); border-color: var(--color-primary); }
+/* one choice of a segmented control; the frame belongs to the group */
+.btn-seg { background: none; color: var(--color-text-muted); border: none; }
+.btn-seg.on { background: var(--color-primary); color: var(--color-on-primary); }
+.btn-switch { background: var(--color-border); border: none; }
+.btn-switch.on { background: var(--color-primary); }
+/* a picture you pick */
+.btn-cover { background: var(--color-surface); border: 2px solid transparent; }
+/* an editable part of a preview */
+.btn-edit { outline: 1.5px dashed color-mix(in srgb, var(--color-primary) 55%, transparent); outline-offset: 3px; background-color: color-mix(in srgb, var(--color-primary) 10%, transparent); }
+.btn-edit.sel { outline-style: solid; outline-color: var(--color-primary); background-color: color-mix(in srgb, var(--color-primary) 18%, transparent); }
+.btn-slot { background: none; color: var(--color-text-muted); border: 1px dashed transparent; }
+/* TV layout: ten-foot buttons, focus ring drawn by the page */
+.btn-tv { background: rgba(255, 255, 255, 0.1); color: inherit; border: 0; }
+.btn-tv-play { background: var(--color-accent, #a78bfa); color: #0b0b0f; border: 0; }
+/* SongBeat: the game accent is its own, not the app accent */
+.btn-game { background: var(--color-accent, #00c2b8); color: #04211f; border: 1px solid var(--color-accent, #00c2b8); }
+.btn-game-tap { background: transparent; color: var(--color-text); border: 2px dashed var(--color-accent, #00c2b8); }
+/* --hit-border is the pad's own: the grow-out note shape is inset by the same value */
+.btn-game-pad { background: var(--color-surface-2); color: var(--color-text); border: var(--hit-border) solid var(--color-border); }
+.btn-game-note { background: color-mix(in srgb, var(--color-accent, #00c2b8) var(--note-fill, 45%), transparent); color: var(--color-text); border: 3px solid var(--color-text); }
+.btn-game-note.held { background: var(--color-accent, #00c2b8); }
+.btn-game-note.flash-ghost { border-color: var(--color-text-muted); }
+.btn-game-spin { background: transparent; border: 2px dashed var(--color-text-muted); }
+.btn-game-spin.held { border-color: var(--color-accent, #00c2b8); }
+.btn-game-rim { background: color-mix(in srgb, var(--ka) 70%, var(--color-surface-2)); border: 3px solid var(--color-text); }
+.btn-game-face { background: color-mix(in srgb, var(--don) 80%, var(--color-surface-2)); border: 3px solid var(--color-text); box-shadow: inset 0 -6px 14px rgba(0, 0, 0, 0.25); }
+
+/* ---- groups: the container wears it, its buttons take the look ---- */
+.btn-group-tabs button { background: none; color: var(--color-text-muted); border: none; border-bottom: 2px solid transparent; }
+.btn-group-line button { background: none; color: inherit; border: 1px solid var(--color-text-muted); }
+
+/* ---- modifiers (after the looks: same specificity, later wins) ---- */
+.btn-muted { color: var(--color-text-muted); }
+.btn-ink-accent { color: var(--color-primary); }
+.btn-accent { color: var(--color-primary); border-color: var(--color-primary); }
+.btn-edge-accent { border-color: var(--color-primary); }
+.btn-strong { border-width: 2px; }
+.btn-chosen { background: var(--color-surface); color: var(--color-primary); border-color: var(--color-primary); }
+.btn-danger { color: var(--color-danger-text); border-color: var(--color-danger-text); }
+.btn-right { background: color-mix(in srgb, var(--color-primary) 18%, transparent); border: 2px solid var(--color-primary); }
+.btn-wrong { color: var(--color-danger-text); border: 2px dashed var(--color-danger-text); }
+
+/* ---- on @dawn-studio/astryx-svelte <Button> (doubled class: its own rules are scoped) ---- */
+.btn-wa-ax.btn-wa-ax.ax-button.ax-button { background: #25d366; color: #0b2e17; }
+.btn-ghost-ax.btn-ghost-ax.ax-button.ax-button { border: 1px solid var(--color-border); }

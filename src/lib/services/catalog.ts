@@ -9,6 +9,7 @@ import { makeUid, type ResolveOpts, type SourceId, type Track, type SettledSourc
 import type { DefaultQuality } from '$lib/stores/settings.svelte';
 import { sleep } from '$lib/proxy/http';
 import { cached, evictCached, peekCached, putCached, __clearSearchCache } from './ttl-cache';
+import { clearFetchMemo, DEFAULT_TTL_MS, MENU_TTL_MS } from './fetch-cache';
 import { matchKey, cjkSearchQuery } from './dedupe';
 import { scoreMatch } from './score-match';
 import { lyricsOvhLrc } from './lyrics-ovh';
@@ -150,6 +151,8 @@ export async function searchAll(
 export function evictSearch(keyword: string): void {
 	// quick-261102-sdm: same fold as searchAll's cache key (sync: a search ran first, so warm).
 	evictCached(`${foldScript(keyword).trim().toLowerCase()}|`);
+	// The GET memo sits below this one: without this the retry would replay the same HTTP answer.
+	clearFetchMemo();
 }
 
 /**
@@ -858,12 +861,39 @@ export interface LyricCandidate {
  *
  * quick-261021-cache1 (user): memoized by artist|title — repeat opens instant.
  */
-const lyricCandidatesMemo = new Map<string, LyricCandidate[]>();
+const LYRIC_MEMO = 'menu:lyrics:';
+const lyricMemoKey = (artist: string, title: string, durationSec: number, sources: SourceId[]): string =>
+	`${LYRIC_MEMO}${artist}|${title}|${Math.round(durationSec)}|${sources.join(',')}`.toLowerCase();
+const lyricSources = (): SourceId[] =>
+	getEnabledAdapters({})
+		.map((a) => a.id)
+		.filter((id) => !LYRICLESS_SOURCES.has(id));
+
+/** Keep a finished walk. Live measurement 2026-12-26: a dead source holds the walk to its 15 s ceiling,
+ *  so that answer has to count too, or every reopen waits 15 s again. A walk the USER cut short (sheet
+ *  closed) is not an answer. A dry or cut-off list is kept for less time; the sheet's Retry evicts it. */
+function keepLyricWalk(key: string, list: LyricCandidate[], signal: AbortSignal): void {
+	const timedOut = signal.aborted && (signal.reason as { name?: string } | undefined)?.name === 'TimeoutError';
+	if (signal.aborted && !timedOut) return;
+	putCached(key, list.length && !timedOut ? MENU_TTL_MS : DEFAULT_TTL_MS, list);
+}
+
+/** "Retry" on a dry sheet: forget the walk and the answers under it. */
+export function evictLyricCandidates(artist: string, title: string): void {
+	evictCached(`${LYRIC_MEMO}${artist}|${title}|`.toLowerCase());
+	evictSearch(`${artist} ${title}`);
+	evictSearch(title);
+}
+
+/** The list a reopen shows on the same tick, or undefined when it has to be fetched. */
+export function peekLyricCandidates(artist: string, title: string, durationSec = 0): LyricCandidate[] | undefined {
+	return peekCached<LyricCandidate[]>(lyricMemoKey(artist, title, durationSec, lyricSources()));
+}
 
 /** Test hook (mirrors ttl-cache's __clearSearchCache): the memo is session-scoped by
  *  design, so suites that re-drive collectLyricCandidates with fixture names must reset it. */
 export function __clearLyricCandidatesCache(): void {
-	lyricCandidatesMemo.clear();
+	evictCached(LYRIC_MEMO);
 }
 export async function collectLyricCandidates(
 	artist: string,
@@ -875,13 +905,10 @@ export async function collectLyricCandidates(
 		if (!artist && !title) return [];
 		if (signal.aborted) return [];
 		// quick-261021-cache1: memo hit — instant.
-		const memoKey = `${artist}|${title}|${Math.round(durationSec)}`.toLowerCase();
-		if (lyricCandidatesMemo.has(memoKey)) {
-			return lyricCandidatesMemo.get(memoKey)!;
-		}
-		const order = getEnabledAdapters({})
-			.map((a) => a.id)
-			.filter((id) => !LYRICLESS_SOURCES.has(id));
+		const order = lyricSources();
+		const memoKey = lyricMemoKey(artist, title, durationSec, order);
+		const hit = peekCached<LyricCandidate[]>(memoKey);
+		if (hit) return hit;
 
 		// One pass of the identical per-source step, parameterized — the title-only fallback below
 		// reuses the exact same matching algorithm (no second implementation to drift).
@@ -909,7 +936,7 @@ export async function collectLyricCandidates(
 
 		const withArtist = await runPass(artist, false);
 		if (withArtist.length > 0) {
-			lyricCandidatesMemo.set(memoKey, withArtist);
+			keepLyricWalk(memoKey, withArtist, signal);
 			return withArtist;
 		}
 		// quick-261014-lyrnotitle: fan covers carry the FAN's name as artist, so no lyric source
@@ -917,9 +944,12 @@ export async function collectLyricCandidates(
 		// the original recording's lyrics are what the user wants to pick from. Strictly AFTER an
 		// empty first pass (a title-only match is looser and must never outrank an exact
 		// artist+title hit), and only when there is a title to search with.
-		if (!artist.trim() || !title.trim() || signal.aborted) return [];
+		if (!artist.trim() || !title.trim() || signal.aborted) {
+			keepLyricWalk(memoKey, [], signal);
+			return [];
+		}
 		const titleOnly = await runPass('', true);
-		if (titleOnly.length > 0) lyricCandidatesMemo.set(memoKey, titleOnly);
+		keepLyricWalk(memoKey, titleOnly, signal);
 		return titleOnly;
 	} catch {
 		return [];

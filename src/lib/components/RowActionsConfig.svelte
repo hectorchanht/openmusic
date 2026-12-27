@@ -200,7 +200,7 @@
 	     `--cover-scale` sizing, so selecting it and dragging grows the very tile you tapped. -->
 	<button
 		type="button"
-		class="wing cfg-art"
+		class="wing cfg-art btn-edit"
 		class:sel={target === 'cover'}
 		aria-pressed={target === 'cover'}
 		aria-label={wingLabel('cover')}
@@ -211,7 +211,7 @@
 	<span class="cfg-meta">
 		<button
 			type="button"
-			class="wing cfg-title"
+			class="wing cfg-title btn-edit"
 			class:sel={target === 'title'}
 			aria-pressed={target === 'title'}
 			aria-label={wingLabel('title')}
@@ -219,7 +219,7 @@
 		>
 		<button
 			type="button"
-			class="wing cfg-sub"
+			class="wing cfg-sub btn-edit"
 			class:sel={target === 'artist'}
 			aria-pressed={target === 'artist'}
 			aria-label={wingLabel('artist')}
@@ -230,10 +230,10 @@
 		{@const on = enabled.includes(a)}
 		{@const pos = enabled.indexOf(a) + 1}
 		<button
-			class="slot"
+			class="slot btn-slot"
 			class:on
 			class:lifted={on && enabled.indexOf(a) === dragFrom}
-			class:over={on && enabled.indexOf(a) === dragOver && dragOver !== dragFrom}
+			class:btn-edge-accent={on && enabled.indexOf(a) === dragOver && dragOver !== dragFrom}
 			data-act={a}
 			data-on={on}
 			aria-pressed={on}
@@ -311,23 +311,15 @@
 		text-align: start;
 		cursor: pointer;
 		border-radius: 6px;
-		outline: 1.5px dashed color-mix(in srgb, var(--color-primary) 55%, transparent);
-		outline-offset: 3px;
 		/* background-COLOR, not the `background` shorthand: the cover wing paints a gradient over
 		   this and must keep it. */
-		background-color: color-mix(in srgb, var(--color-primary) 10%, transparent);
-	}
-	.wing.sel {
-		outline-style: solid;
-		outline-color: var(--color-primary);
-		background-color: color-mix(in srgb, var(--color-primary) 18%, transparent);
 	}
 	.wing:focus-visible {
 		/* quick-261102-s0k: focus token, >=3:1 on every theme */
 		outline: 2px solid var(--color-focus);
 		outline-offset: 2px;
 	}
-	.cfg-art {
+	.cfg-art { /* design-lint: skip T36 — sample artwork, not a button look */
 		flex: none;
 		width: calc(44px * var(--cover-scale, 1));
 		height: calc(44px * var(--cover-scale, 1));
@@ -368,10 +360,7 @@
 		display: grid;
 		place-items: center;
 		padding: 0;
-		background: none;
-		border: 1px dashed transparent;
 		border-radius: var(--radius-full);
-		color: var(--color-text-muted);
 		cursor: grab;
 		/* The chip is a drag target: keep the horizontal axis, let the page still pan vertically. */
 		touch-action: pan-y;
@@ -395,10 +384,6 @@
 		opacity: 0.85;
 		cursor: grabbing;
 		z-index: 1;
-	}
-	.slot.over {
-		border-color: var(--color-primary);
-		border-style: dashed;
 	}
 	/* Only the SPRING-BACK is animated; the drag itself follows the finger 1:1 (direct
 	   manipulation, not decoration). Reduced motion drops the spring and the chip simply lands.

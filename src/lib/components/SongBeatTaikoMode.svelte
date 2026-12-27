@@ -57,13 +57,13 @@
 		<SongBeatFeel pop={latestPop} flash={latestFlash?.f} {combo} x={JUDGE * 100} />
 	</div>
 	<div class="drum">
-		<button type="button" class="rim" use:tapBounce aria-label={kaLabel} title={`${kaLabel} · ${keyLabels[1] ?? ''}`} data-lane="1"
+		<button type="button" class="rim btn-game-rim" use:tapBounce aria-label={kaLabel} title={`${kaLabel} · ${keyLabels[1] ?? ''}`} data-lane="1"
 			onpointerdown={(e) => onLaneDown(1, `ptr:${e.pointerId}`, e)}
 			onpointerup={(e) => onLaneUp(`ptr:${e.pointerId}`)}
 			onpointercancel={(e) => onLaneUp(`ptr:${e.pointerId}`)}>
 			<span class="key ka-key" aria-hidden="true">{keyLabels[1] ?? ''}</span>
 		</button>
-		<button type="button" class="face" use:tapBounce aria-label={donLabel} title={`${donLabel} · ${keyLabels[0] ?? ''}`} data-lane="0"
+		<button type="button" class="face btn-game-face" use:tapBounce aria-label={donLabel} title={`${donLabel} · ${keyLabels[0] ?? ''}`} data-lane="0"
 			onpointerdown={(e) => onLaneDown(0, `ptr:${e.pointerId}`, e)}
 			onpointerup={(e) => onLaneUp(`ptr:${e.pointerId}`)}
 			onpointercancel={(e) => onLaneUp(`ptr:${e.pointerId}`)}>
@@ -83,8 +83,8 @@
 	.roll.held { opacity: 0.9; }
 	.drum { position: relative; width: min(64vw, 232px); aspect-ratio: 1; touch-action: none; }
 	.rim, .face { position: absolute; border-radius: 50%; padding: 0; cursor: pointer; touch-action: none; }
-	.rim { inset: 0; border: 3px solid var(--color-text); background: color-mix(in srgb, var(--ka) 70%, var(--color-surface-2)); }
-	.face { inset: 20%; border: 3px solid var(--color-text); background: color-mix(in srgb, var(--don) 80%, var(--color-surface-2)); box-shadow: inset 0 -6px 14px rgba(0,0,0,0.25); }
+	.rim { inset: 0; }
+	.face { inset: 20%; }
 	.rim:active { filter: brightness(1.25); }
 	.face:active { filter: brightness(1.2); }
 	.rim:focus-visible, .face:focus-visible { outline: 2px solid var(--color-accent, #00c2b8); outline-offset: 3px; }

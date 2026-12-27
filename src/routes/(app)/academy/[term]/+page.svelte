@@ -40,7 +40,7 @@
 			{#if checking}
 				<AcademyCheck ids={[id]} ondone={() => (checking = false)} />
 			{:else}
-				<button type="button" class="start" onclick={() => (checking = true)} use:tapBounce>{t('academy.check')}</button>
+				<button type="button" class="start btn-default" onclick={() => (checking = true)} use:tapBounce>{t('academy.check')}</button>
 			{/if}
 		{/key}
 	</article>
@@ -52,6 +52,6 @@
 	h2 { margin: 0 0 4px; font-size: 1rem; }
 	.lesson > p:not(.def) { margin: 0; line-height: 1.55; max-width: 65ch; }
 	.act { margin: 20px 0 12px; }
-	.start { width: 100%; min-height: 48px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface-2); color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }
+	.start { width: 100%; min-height: 48px; border-radius: 12px; font: inherit; font-weight: 600; cursor: pointer; }
 	.start:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 </style>

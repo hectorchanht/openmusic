@@ -1269,8 +1269,8 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 		<SponsoredStrip />
 		<!-- quick-261224-pou35 (D1-D12): Home's own layout controls, one tap from Home. Opens the ONE
 		     editor; the Settings index row is a pointer to that same page, not a copy. -->
-		<button class="gear" data-pou="home-customize" aria-label={t('home.customize')} title={t('home.customize')} use:tapBounce onclick={() => goto('/settings/home?from=home')}><LayoutGrid size={20} /></button>
-		<button class="gear" aria-label={t('home.settings')} use:tapBounce onclick={() => goto('/settings')}><Settings size={20} /></button>
+		<button class="gear btn-bare" data-pou="home-customize" aria-label={t('home.customize')} title={t('home.customize')} use:tapBounce onclick={() => goto('/settings/home?from=home')}><LayoutGrid size={20} /></button>
+		<button class="gear btn-bare" aria-label={t('home.settings')} use:tapBounce onclick={() => goto('/settings')}><Settings size={20} /></button>
 	</div>
 </header>
 
@@ -1293,7 +1293,7 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 <nav class="entrances" aria-label={t('home.audioEntrances')} data-testid="home-entrances">
 	{#each HOME_ENTRANCES as e (e.id)}
 		{@const Icon = ENTRANCE_ICONS[e.id]}
-		<button class="entrance" use:tapBounce onclick={() => goto(e.dest)}>
+		<button class="entrance btn-default" use:tapBounce onclick={() => goto(e.dest)}>
 			<span class="entrance-icon"><Icon size={22} /></span>
 			<span class="entrance-label">{t(e.label)}</span>
 		</button>
@@ -1310,7 +1310,7 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 			     adaptive pre-buffer via the carMode store; the panel itself is
 			     mounted by the (app) layout. Same .more box as Randomize so the
 			     pair reads as one control cluster. -->
-			<button class="more" use:tapBounce onclick={() => carMode.enter()} aria-label={t('home.carMode')} title={t('home.carMode')}><Car size={16} /></button>
+			<button class="more btn-ring" use:tapBounce onclick={() => carMode.enter()} aria-label={t('home.carMode')} title={t('home.carMode')}><Car size={16} /></button>
 		{/if}
 		{#if settings.homeShowRandomize}
 			<!-- UI-SPEC §1.7: the chart shelves re-sample locally, so the disabled "Loading…" state is
@@ -1319,7 +1319,7 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 			<!-- quick-261006-ico: icon-only Randomize (icon-first UI pass) — the glyph spins while a
 			     refresh is in flight, so the loading state stays visible without any text. Labelled
 			     via aria-label + title. -->
-			<button class="more" class:spinning={loading && classicVisible} use:tapBounce onclick={() => refresh(true, false, true)} disabled={loading && classicVisible} aria-label={t('home.randomize')} title={t('home.randomize')}><RotateCw size={16} /></button>
+			<button class="more btn-ring" class:spinning={loading && classicVisible} use:tapBounce onclick={() => refresh(true, false, true)} disabled={loading && classicVisible} aria-label={t('home.randomize')} title={t('home.randomize')}><RotateCw size={16} /></button>
 		{/if}
 	</div>
 
@@ -1334,7 +1334,7 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 		</div>
 	{:else if error}
 		<!-- quick-261006-ico: icon-only Retry (icon-first UI pass), labelled via aria-label + title. -->
-		<p class="error">{error} <button class="retry" use:tapBounce onclick={() => refresh(true)} aria-label={t('common.retry')} title={t('common.retry')}><RotateCw size={16} /></button></p>
+		<p class="error">{error} <button class="retry btn-ring" use:tapBounce onclick={() => refresh(true)} aria-label={t('common.retry')} title={t('common.retry')}><RotateCw size={16} /></button></p>
 	{:else if useFallback}
 		<!-- D-06 fallback: the random buildDiversePicks grid (real Tracks → tap-to-play). -->
 		<div class="grid">
@@ -1999,7 +1999,7 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 	.topnav .top-actions { flex: none; gap: 0; }
 	/* openmusic-pilot-fixes #1: the BOX is the 48px floor (a11y node bounds), the visible 38px
 	   hover circle is the padding box inside a 5px transparent border. */
-	.gear { position: relative; background: none; border: 5px solid transparent; background-clip: padding-box; color: var(--color-text); cursor: pointer; width: var(--tap-min); height: var(--tap-min); display: grid; place-items: center; border-radius: 50%; transition: opacity 0.15s ease; }
+	.gear { position: relative; cursor: pointer; width: var(--tap-min); height: var(--tap-min); display: grid; place-items: center; border-radius: 50%; transition: opacity 0.15s ease; }
 	/* quick-261102-sfc: Android 48dp touch floor (PRODUCT.md: APK is first-class); hit box only,
 	   glyph/circle unchanged — the ::after belongs to the button for hit-testing. 38 + 2×5 = 48. */
 	.gear:hover { background: var(--color-surface-2); }
@@ -2022,8 +2022,7 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 	.entrance {
 		flex: 0 0 76px; width: 76px; min-width: 0; min-height: 76px;
 		display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
-		background: var(--color-surface-2); border: 1px solid var(--color-border);
-		border-radius: 16px; padding: 10px 6px; cursor: pointer; color: var(--color-text);
+		border-radius: 16px; padding: 10px 6px; cursor: pointer;
 	}
 	.entrance-icon { display: flex; color: var(--color-accent, var(--color-text)); }
 	.entrance-label {
@@ -2093,7 +2092,6 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 	/* openmusic-pilot-fixes #1: 48px box (a11y node bounds); the visible 40px ring is an inset
 	   shadow on the padding box inside a 4px transparent border — same look, real hit box. */
 	.more, .retry {
-		background: none; border: 4px solid transparent; background-clip: padding-box; box-shadow: inset 0 0 0 1px var(--color-border); color: var(--color-text-muted);
 		width: var(--tap-min); height: var(--tap-min); padding: 0; border-radius: 50%; cursor: pointer;
 		display: inline-grid; place-items: center; transition: opacity 0.15s ease;
 		vertical-align: middle;

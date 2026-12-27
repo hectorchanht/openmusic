@@ -836,6 +836,7 @@ const en = {
 	"settings.sourcesAdvancedNote": "Disable a source to hide it from search.",
 	"menu.shuffleQueue": "Shuffle queue",
 	"menu.clearQueue": "Clear queue",
+	"menu.removeFromQueue": "Remove from queue",
 	"toast.addedToPlaylist": "Added to playlist",
 	"toast.playlistCreated": "Playlist created",
 	"toast.importDone": "Import finished · {count} songs added",

@@ -119,7 +119,7 @@
 <PageHeader title={t("settings.groupAppearance")} backLabel={t("settings.backToSettings")} onback={() => goto("/settings")}>
     {#snippet trailing()}
         <button
-            class="reset"
+            class="reset btn-ghost btn-muted"
             onclick={() => (resetOpen = true)}
             use:tapBounce
             aria-label={t("settings.resetGroup")}
@@ -288,9 +288,6 @@
 <style>
     /* quick-261006-ico: icon-only reset — 40px ghost circle. */
     .reset {
-        background: none;
-        border: 1px solid var(--color-border);
-        color: var(--color-text-muted);
         width: 40px;
         height: 40px;
         padding: 0;

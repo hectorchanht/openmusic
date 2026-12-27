@@ -97,6 +97,7 @@ async function probeJooxAudioUrl(
 			typeof AbortSignal.any === 'function' ? AbortSignal.any([timeout, outerSignal]) : timeout;
 		// RAW fetch (not apiFetch — fetch→apiFetch audit): `u` is an ABSOLUTE JOOX CDN audio URL probed
 		// for playability (media, HEAD/GET), not an /api JSON call. apiFetch would corrupt an absolute URL.
+		// no-cache: asks whether this signed url answers right now
 		const res = await fetch(u, {
 			method,
 			cache: 'no-store',
@@ -217,7 +218,7 @@ async function fetchJooxSearchSongs(
 ): Promise<JooxSearchItem[]> {
 	try {
 		const path = `/api/joox/search?msg=${encodeURIComponent(keyword)}`;
-		const res = await apiFetch(path, { signal });
+		const res = await apiFetch(path, { signal, noCache: 'self-heal needs the live row order' });
 		const json = (await res.json()) as JooxSearchResponse;
 		const songs =
 			json && json.code === 200 && Array.isArray(json.data?.songs) ? json.data!.songs! : null;
@@ -240,7 +241,7 @@ async function fetchJooxDetailData(
 ): Promise<JooxDetailData | null> {
 	const path =
 		`/api/joox/detail?msg=${encodeURIComponent(keyword)}` + `&n=${encodeURIComponent(String(n))}`;
-	const res = await apiFetch(path, { signal });
+	const res = await apiFetch(path, { signal, noCache: 'signed audio url, expires' });
 	const j = (await res.json()) as JooxDetailResponse;
 	if (!j || j.code !== 200 || !j.data) return null;
 	return j.data;

@@ -203,7 +203,7 @@
 				<h2>{names.dnTitle(s.name)}</h2>
 				<p class="sub">{names.dnArtist(s.narrator)}{#if chapters.length > 1} · {t('books.chapters', { n: chapters.length })}{/if}</p>
 				{#if chapters.length}
-					<button class="primary" onclick={() => playFrom(chapters, (resumeRow?.entry as Track | undefined) ?? chapters[0])} use:tapBounce>
+					<button class="primary btn-primary" onclick={() => playFrom(chapters, (resumeRow?.entry as Track | undefined) ?? chapters[0])} use:tapBounce>
 						<Play size={16} />
 						{resumeRow ? t('books.continue') : t('library.playAll')}
 					</button>
@@ -231,7 +231,7 @@
 		{:else if !chapters.length}
 			<p class="empty"><BookHeadphones size={28} /><span>{t('books.noChapters')}</span></p>
 		{:else if hasMore}
-			<button class="more" aria-label={t('artist.showMore')} title={t('artist.showMore')} onclick={loadMore} disabled={loadingMore} aria-busy={loadingMore || undefined} use:tapBounce><BusyIcon icon={ChevronDown} busy={loadingMore} size={20} />{#if loadingMore}<span class="busy-bar motion-always" aria-hidden="true"></span>{/if}</button>
+			<button class="more btn-default" aria-label={t('artist.showMore')} title={t('artist.showMore')} onclick={loadMore} disabled={loadingMore} aria-busy={loadingMore || undefined} use:tapBounce><BusyIcon icon={ChevronDown} busy={loadingMore} size={20} />{#if loadingMore}<span class="busy-bar motion-always" aria-hidden="true"></span>{/if}</button>
 		{/if}
 	</section>
 {:else}
@@ -314,13 +314,13 @@
 	.series-meta { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 	.series-meta h2 { margin: 0; font-size: calc(1.2rem * var(--fs-title, 1)); overflow-wrap: anywhere; }
 	.sub { margin: 0; color: var(--color-text-muted); font-size: 0.8125rem; }
-	.primary { align-self: flex-start; white-space: nowrap; margin-top: 6px; display: inline-flex; align-items: center; gap: 6px; background: var(--color-primary); color: var(--color-on-primary); border: none; border-radius: 999px; padding: 0 18px; min-height: 44px; font-weight: 600; font-size: 0.875rem; cursor: pointer; }
+	.primary { align-self: flex-start; white-space: nowrap; margin-top: 6px; display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 0 18px; min-height: 44px; font-weight: 600; font-size: 0.875rem; cursor: pointer; }
 	.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 	.row-wrap { display: flex; flex-direction: column; gap: 2px; }
 	.swipe { position: relative; overflow: hidden; border-radius: 10px; }
 	.row-wrap.resume .swipe { box-shadow: inset 3px 0 0 var(--color-primary); }
 	.resume-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 0.6875rem; font-weight: 600; color: var(--color-primary); padding: 6px 8px 0; }
-	.more { position: relative; overflow: hidden; display: grid; place-items: center; width: 100%; margin-top: 12px; min-height: 44px; border-radius: 12px; background: var(--color-surface-2); border: 1px solid var(--color-border); color: var(--color-text); cursor: pointer; }
+	.more { position: relative; overflow: hidden; display: grid; place-items: center; width: 100%; margin-top: 12px; min-height: 44px; border-radius: 12px; cursor: pointer; }
 	.hint { display: grid; place-items: center; padding: 20px 0; margin: 0; }
 	.spinner { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--color-border); border-top-color: var(--color-primary); animation: spin 0.8s linear infinite; }
 	@keyframes spin { to { transform: rotate(360deg); } }

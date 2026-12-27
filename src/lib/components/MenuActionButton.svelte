@@ -30,7 +30,7 @@
 </script>
 
 <button
-	class="menu-action-btn {klass}"
+	class="menu-action-btn btn-glass {klass}"
 	class:icon-only={label && !children}
 	disabled={disabled || busy}
 	aria-disabled={disabled || busy}
@@ -54,10 +54,7 @@
 		gap: 12px;
 		width: 100%;
 		padding: 14px 16px;
-		background: rgba(255, 255, 255, 0.06);
-		border: 1px solid rgba(255, 255, 255, 0.12);
 		border-radius: 12px;
-		color: var(--color-text);
 		font-size: 0.9375rem;
 		font-weight: 500;
 		cursor: pointer;

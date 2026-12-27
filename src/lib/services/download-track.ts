@@ -106,6 +106,7 @@ const YTMUSIC_FETCH_ATTEMPTS = 3;
 async function fetchRetrying(url: string, attempts: number, signal?: AbortSignal): Promise<Response> {
 	for (let i = 1; ; i++) {
 		try {
+			// no-cache: audio bytes, saved to disk once
 			const resp = signal ? await fetch(url, { signal }) : await fetch(url);
 			if (resp.ok || i >= attempts) return resp;
 		} catch (e) {
@@ -406,6 +407,7 @@ async function runDownload(track: Track, opts?: DownloadOpts): Promise<DownloadR
 				let directBlob: Blob | null = null;
 				if (directUrl) {
 					try {
+						// no-cache: audio bytes, saved to disk once
 						const directResp = opts?.signal ? await fetch(directUrl, { signal: opts.signal }) : await fetch(directUrl);
 						if (directResp.ok) {
 							const b = await readBlobWithProgress(directResp, reportProgress, {

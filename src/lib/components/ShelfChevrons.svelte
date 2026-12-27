@@ -104,7 +104,7 @@
 		     are the upgrade once the i18n files are free. -->
 		<button
 			type="button"
-			class="chev prev"
+			class="chev prev btn-default"
 			aria-label={t('nowplaying.previous')}
 			disabled={!canPrev}
 			onclick={() => page('prev')}
@@ -113,7 +113,7 @@
 		</button>
 		<button
 			type="button"
-			class="chev next"
+			class="chev next btn-default"
 			aria-label={t('nowplaying.next')}
 			disabled={!canNext}
 			onclick={() => page('next')}
@@ -150,9 +150,6 @@
 			width: 36px;
 			height: 36px;
 			border-radius: var(--radius-full);
-			border: 1px solid var(--color-border);
-			background: var(--color-surface-2);
-			color: var(--color-text);
 			cursor: pointer;
 			padding: 0;
 			z-index: 2;

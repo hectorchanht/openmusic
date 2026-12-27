@@ -51,7 +51,7 @@
 	>
 		<div class="sheet-head">
 			<span>{title}</span>
-			<button type="button" class="x" aria-label={t('menu.close')} onclick={onclose} use:tapBounce><X size={18} /></button>
+			<button type="button" class="x btn-soft" aria-label={t('menu.close')} onclick={onclose} use:tapBounce><X size={18} /></button>
 		</div>
 		{@render children()}
 	</div>
@@ -65,5 +65,5 @@
 	.sheet > :global(.seg) { align-self: flex-start; }
 	@media (min-width: 640px) { .sheet { left: 50%; right: auto; width: min(560px, calc(100vw - 32px)); transform: translateX(-50%); border-radius: var(--radius-sheet); bottom: 16px; } }
 	.sheet-head { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 0.95rem; min-height: 44px; }
-	.x { margin-inline-start: auto; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: none; border-radius: 50%; background: var(--color-surface); color: var(--color-text); cursor: pointer; }
+	.x { margin-inline-start: auto; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; }
 </style>

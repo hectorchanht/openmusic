@@ -57,7 +57,7 @@
 	<span class="np-art" aria-hidden="true" style:background={coverGradient(title)}></span>
 	<button
 		type="button"
-		class="wing np-title"
+		class="wing np-title btn-edit"
 		class:sel={target === 'npTitle'}
 		aria-pressed={target === 'npTitle'}
 		aria-label={wingLabel('npTitle')}
@@ -65,7 +65,7 @@
 	>
 	<button
 		type="button"
-		class="wing np-artist"
+		class="wing np-artist btn-edit"
 		class:sel={target === 'npArtist'}
 		aria-pressed={target === 'npArtist'}
 		aria-label={wingLabel('npArtist')}
@@ -123,14 +123,6 @@
 		text-align: start;
 		cursor: pointer;
 		border-radius: 6px;
-		outline: 1.5px dashed color-mix(in srgb, var(--color-primary) 55%, transparent);
-		outline-offset: 3px;
-		background-color: color-mix(in srgb, var(--color-primary) 10%, transparent);
-	}
-	.wing.sel {
-		outline-style: solid;
-		outline-color: var(--color-primary);
-		background-color: color-mix(in srgb, var(--color-primary) 18%, transparent);
 	}
 	.wing:focus-visible {
 		/* quick-261102-s0k: focus token, >=3:1 on every theme */

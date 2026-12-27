@@ -807,7 +807,7 @@
 			</button>
 		{/if}
 	</div>
-	<button type="submit" disabled={loading} aria-busy={loading} aria-label={t('search.go')} use:tapBounce>
+	<button type="submit" class="btn-primary" disabled={loading} aria-busy={loading} aria-label={t('search.go')} use:tapBounce>
 		{#if loading}<span class="spin motion-always" aria-hidden="true"><LoaderCircle size={18} /></span>{:else}<Search size={18} />{/if}
 	</button>
 </form>
@@ -917,7 +917,7 @@
 	<div class="offline-state">
 		<p class="offline-title">{t('offline.title')}</p>
 		<p class="offline-body">{t('offline.body')}</p>
-		<button type="button" class="offline-cta" aria-label={t('offline.goToLibrary')} title={t('offline.goToLibrary')} onclick={() => goto('/library')} use:tapBounce><Library size={18} /></button>
+		<button type="button" class="offline-cta btn-primary" aria-label={t('offline.goToLibrary')} title={t('offline.goToLibrary')} onclick={() => goto('/library')} use:tapBounce><Library size={18} /></button>
 	</div>
 {/if}
 
@@ -1108,12 +1108,10 @@
 		position: absolute; inset-inline-end: 0; top: 0; bottom: 0; width: 44px;
 		display: grid; place-items: center; background: none; border: none; padding: 0;
 		color: var(--color-text-muted); cursor: pointer;
-		background: transparent !important;
 	}
 	/* User 2026-10-06 (audit): 34px -> 44px width for minimum touch target. */
 	@media (hover: hover) { .clear-input:hover { color: var(--color-text); } }
-	.bar button {
-		background: var(--color-primary); border: none; color: var(--color-on-primary); /* quick-261102-rrb */ border-radius: 999px;
+	.bar button { border-radius: 999px;
 		width: 44px; height: 44px; font-weight: 700; cursor: pointer;
 		display: inline-flex; align-items: center; justify-content: center;
 	}
@@ -1145,8 +1143,7 @@
 	.offline-state { text-align: center; padding: 32px 16px; color: var(--color-text-muted); }
 	.offline-title { font-size: 0.9375rem; font-weight: 600; color: var(--color-text); margin: 0 0 6px; }
 	.offline-body { font-size: 0.8125rem; margin: 0 0 16px; }
-	.offline-cta {
-		background: var(--color-primary); border: none; color: var(--color-on-primary); /* quick-261102-rrb */ border-radius: 999px;
+	.offline-cta { border-radius: 999px;
 		padding: 9px 18px; font-size: 0.8125rem; font-weight: 600; cursor: pointer;
 	}
 
