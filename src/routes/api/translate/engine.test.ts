@@ -97,6 +97,16 @@ describe('AI-ENGINE-GATE lyrics translation', () => {
 		expect(run).not.toHaveBeenCalled();
 	});
 
+	it('a picked Google that is refused once is asked again, not replaced', async () => {
+		fetchMock.mockImplementationOnce(async () => json({}, 429));
+		const { data } = await translate({ engine: 'google' });
+		expect(data.translated[0]).toBe('Hello moon google');
+		expect(new Set(hosts())).toEqual(new Set(['translate.googleapis.com']));
+		fetchMock.mockImplementation(async () => json({}, 429));
+		expect((await translate({ lines: ['Still here'], engine: 'google' })).data.error).toBe('failed');
+		expect(run).not.toHaveBeenCalled();
+	});
+
 	it('a missing key or an unknown engine calls nobody', async () => {
 		expect((await translate({ engine: 'openai' })).data.error).toBe('key');
 		expect((await translate({ engine: 'https://evil.example' })).data.error).toBe('failed');

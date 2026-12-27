@@ -275,7 +275,7 @@ const googleTranslate: Provider = async (text, appTo, _env, note) => {
 		// Google Translate URL. apiFetch is the client seam and would prepend the /api base — wrong here.
 		const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
 		if (!res.ok) {
-			note?.(statusError(res.status) === 'limit' ? 'limit' : 'failed');
+			note?.('failed'); // keyless: a 429 is about our edge address, not a quota of the listener
 			return null;
 		}
 		// shape: [ [ [translatedChunk, originalChunk, ...], ... ], ... ]
@@ -600,6 +600,18 @@ async function chatLines(ls: string[], appTo: string, route: Route, pick: AiPick
 	return done.flat();
 }
 
+// Google refuses some of our edge addresses at random (measured 2026-12-27: 4 of 6 calls). Auto moves
+// on to its next tier; a listener who picked Google has no next tier, so ask again before giving up.
+const GOOGLE_TRIES = 4;
+const googlePicked: Provider = async (text, appTo, env, note) => {
+	for (let i = 1; i <= GOOGLE_TRIES; i++) {
+		const r = await googleTranslate(text, appTo, env, i === GOOGLE_TRIES ? note : undefined);
+		if (r) return r;
+		if (i < GOOGLE_TRIES) await new Promise((ok) => setTimeout(ok, 150 * i));
+	}
+	return null;
+};
+
 // The picked engine → its route. A named engine sees only its own key, so no other tier can answer.
 function routeFor(pick: AiPick, env: Env | undefined): Route {
 	const own = { ...env, AZURE_TRANSLATOR_KEY: undefined, DEEPL_KEY: pick.apiKey } as Env;
@@ -609,7 +621,7 @@ function routeFor(pick: AiPick, env: Env | undefined): Route {
 		case 'workers-ai':
 			return { env: own, providers: [workersAiTranslate] };
 		case 'google':
-			return { env: own, providers: [googleTranslate] };
+			return { env: own, providers: [googlePicked] };
 		case 'deepl':
 			return { env: own, providers: [pick.apiKey?.endsWith(':fx') ? deeplTranslate : deeplOn('api.deepl.com')] };
 		default:

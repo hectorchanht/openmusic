@@ -167,12 +167,11 @@ function pickMime(): string {
 /** The upload for one clip: raw audio for Auto; JSON when an engine is picked, so a key stays in the body. */
 export async function clipRequest(blob: Blob, ai: AiPick): Promise<RequestInit> {
 	const mime = blob.type.split(';')[0] || 'audio/webm';
-	if (ai.engine === 'auto') return { method: 'POST', headers: { 'content-type': mime }, body: blob };
+	if (ai.engine === 'auto') return { headers: { 'content-type': mime }, body: blob };
 	const bytes = new Uint8Array(await blob.arrayBuffer());
 	let raw = '';
 	for (let i = 0; i < bytes.length; i += 0x8000) raw += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
 	return {
-		method: 'POST',
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify({ audio: btoa(raw), mime, ...pickBody(ai) })
 	};
@@ -228,7 +227,10 @@ function startRecord(lang: VoiceLang, cb: CaptureCallbacks, ai: AiPick): Capture
 			const blob = new Blob(chunks, { type: recorder?.mimeType || mime || 'audio/webm' });
 			cb.onUploading?.();
 			try {
-				const res = await apiFetch(`/api/voice/transcribe?lang=${lang}`, await clipRequest(blob, ai));
+				const res = await apiFetch(`/api/voice/transcribe?lang=${lang}`, {
+					method: 'POST',
+					...(await clipRequest(blob, ai))
+				});
 				const data = (await res.json()) as { text?: string; error?: AiError };
 				if (aborted) return;
 				ai.onError?.(data.error ?? null);

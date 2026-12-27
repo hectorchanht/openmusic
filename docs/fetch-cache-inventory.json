@@ -1,8 +1,8 @@
 {
  "note": "Generated: UPDATE_FETCH_INVENTORY=1 pnpm vitest --run src/lib/services/fetch-cache-gate.test.ts. Client code only. Rules: src/lib/services/fetch-cache.ts.",
  "total": 100,
- "memoised": 50,
- "writes": 11,
+ "memoised": 49,
+ "writes": 12,
  "optedOut": 39,
  "sites": [
   {
@@ -308,8 +308,8 @@
   },
   {
    "file": "src/lib/services/voice-capture.ts",
-   "call": "apiFetch(`/api/voice/transcribe?lang=${lang}`, await clipRequest(blob, ai))",
-   "cache": "memoised"
+   "call": "apiFetch(`/api/voice/transcribe?lang=${lang}`, { method: 'POST', ...(await clip…)",
+   "cache": "write"
   },
   {
    "file": "src/lib/services/ytmusic-native.ts",
