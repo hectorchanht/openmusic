@@ -104,6 +104,10 @@ describe('AI-ENGINE-GATE lyrics translation', () => {
 		expect(new Set(hosts())).toEqual(new Set(['translate.googleapis.com']));
 		fetchMock.mockImplementation(async () => json({}, 429));
 		expect((await translate({ lines: ['Still here'], engine: 'google' })).data.error).toBe('failed');
+		// A refused batch is not re-sent line by line: 4 tries for 12 lines, not 4 + 48.
+		fetchMock.mockClear();
+		await translate({ lines: Array.from({ length: 12 }, (_, i) => `Line ${i}`), engine: 'google' });
+		expect(fetchMock).toHaveBeenCalledTimes(4);
 		expect(run).not.toHaveBeenCalled();
 	});
 

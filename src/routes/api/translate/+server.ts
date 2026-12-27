@@ -173,6 +173,8 @@ interface Route {
 	providers: readonly Provider[];
 	/** Set for the engines that translate by chat; `providers` is then empty. */
 	chat?: AiPick;
+	/** The listener named this engine: nobody answers in its place. */
+	picked?: boolean;
 	error?: AiError;
 }
 
@@ -528,6 +530,9 @@ async function translateChunk(lines: string[], appTo: string, route: Route): Pro
 	// Batched path: join with unique sentinels, split the reply back on them.
 	const joined = lines.map((l, i) => (i === 0 ? l : sentinel(i) + l)).join('');
 	const res = await cascade(joined, appTo, route);
+	// A picked engine that REFUSED the batch would refuse its lines too: one request per line then only
+	// deepens a rate limit (or spends the listener's quota). Per-line stays for misaligned answers.
+	if (res == null && route.picked && route.error) return lines.map((text) => ({ text, translated: false }));
 	if (res != null) {
 		// ECHO-MODE GUARD: a multi-line payload returned as a single segment was NOT
 		// translated (Google echoed the input). The sentinel-split count would still match,
@@ -619,11 +624,11 @@ function routeFor(pick: AiPick, env: Env | undefined): Route {
 		case 'auto':
 			return { env, providers: PROVIDERS };
 		case 'workers-ai':
-			return { env: own, providers: [workersAiTranslate] };
+			return { picked: true, env: own, providers: [workersAiTranslate] };
 		case 'google':
-			return { env: own, providers: [googlePicked] };
+			return { picked: true, env: own, providers: [googlePicked] };
 		case 'deepl':
-			return { env: own, providers: [pick.apiKey?.endsWith(':fx') ? deeplTranslate : deeplOn('api.deepl.com')] };
+			return { picked: true, env: own, providers: [pick.apiKey?.endsWith(':fx') ? deeplTranslate : deeplOn('api.deepl.com')] };
 		default:
 			return { env, providers: [], chat: pick };
 	}
