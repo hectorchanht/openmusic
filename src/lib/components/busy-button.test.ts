@@ -101,13 +101,13 @@ describe('T28 static gate: every async click handler has a pending state or a re
 		expect(hits).toEqual([]);
 	});
 
-	it('every design-lint skip names T28 AND a reason', () => {
+	it('every design-lint skip names its rule (T28, T36, T37) AND a reason', () => {
 		const bad: string[] = [];
 		for (const f of walk('src')) {
 			readFileSync(f, 'utf-8')
 				.split('\n')
 				.forEach((l, i) => {
-					if (KEEP.test(l) && !/design-lint:\s*skip\s+T28\s+—\s+\S/.test(l)) bad.push(`${relative('.', f)}:${i + 1}`);
+					if (KEEP.test(l) && !/design-lint:\s*skip\s+T(28|36|37)\s+—\s+\S/.test(l)) bad.push(`${relative('.', f)}:${i + 1}`);
 				});
 		}
 		expect(bad).toEqual([]);

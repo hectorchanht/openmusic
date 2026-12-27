@@ -44,6 +44,7 @@ export async function downscaleCoverImage(dataUrl: string, maxPx = 192): Promise
 		if (typeof dataUrl !== 'string' || !INLINE_IMAGE_RE.test(dataUrl)) return null;
 		// data: URL → Blob. fetch() supports data: URLs in every target browser (incl. the
 		// Capacitor WebView) and avoids a manual base64 decode.
+		// no-cache: decodes an in-memory data: url, no network
 		const blob = await (await fetch(dataUrl)).blob();
 		if (!blob.size) return null;
 		// Decode. createImageBitmap is worker-safe; fall back to <img> where it is missing.

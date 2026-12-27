@@ -48,6 +48,7 @@ export function downmix(channels: Float32Array[]): Float32Array {
 async function fetchBytes(urls: string[], signal: AbortSignal): Promise<ArrayBuffer | null> {
 	for (const u of urls) {
 		try {
+			// no-cache: audio bytes on a signed url
 			const r = await fetch(u, { signal });
 			if (!r.ok) continue;
 			const b = await r.arrayBuffer();

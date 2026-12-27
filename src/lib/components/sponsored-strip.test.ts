@@ -105,7 +105,7 @@ describe('tip-jar-only rail (quick-261119-tiponly)', () => {
 		// The gear lives in the same right-side cluster.
 		const cluster = home.slice(headerOpen, headerClose);
 		expect(cluster).toContain('class="top-actions"');
-		expect(cluster).toContain('class="gear"');
+		expect(cluster).toContain('class="gear ');
 		// Exactly one mount on the page.
 		expect([...home.matchAll(/<SponsoredStrip \/>/g)]).toHaveLength(1);
 	});

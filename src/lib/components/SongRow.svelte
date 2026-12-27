@@ -461,12 +461,10 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	use:swipeAction={swipeOpts /* visible-twin: src/lib/components/TrackMenu.svelte "{t('menu.micro.playNext')}" — like / play next / queue are cells of the ⋮ menu */}
 >
 	<!-- D-6: the stretched transparent hit target. It carries play + long-press and nothing else;
-	     its aria-label is the row's whole readable content, since the visuals below are inert.
-	     design-lint skip: T36 reads this empty overlay as a blank button; what a person sees is the
-	     row on top of it (cover, title, artist), and its long-press menu is also the row's ⋮. -->
+	     its aria-label is the row's whole readable content, since the visuals below are inert. -->
 	<button
 		class="hit"
-		data-design-lint="skip"
+		data-design-lint={'skip' /* design-lint: skip T36 — an empty overlay reads as a blank button; the person sees the row on top of it, whose ⋮ also holds this menu */}
 		aria-label={`${names.dnTitle(track.title, track.artist)} — ${artistLine}${albumText ? ` · ${albumText}` : ''}`}
 		use:longpress
 		onlongpress={openRowMenu}

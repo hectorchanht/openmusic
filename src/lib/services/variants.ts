@@ -13,17 +13,29 @@
 import type { Track } from '$lib/sources/types';
 import { searchAll } from './catalog';
 import { collapseVariants, groupVariants, sameSongKey, songKey } from './dedupe';
+import { getEnabledAdapters } from '$lib/sources/registry';
+import { evictCached, peekCached, putCached } from './ttl-cache';
+import { MENU_TTL_MS } from './fetch-cache';
 
 // quick-261021-cache1 (user): in-memory memo for fetchVariants.
 // The data (cross-source variants) doesn't change frequently, so cache by track UID.
 // searchAll has its own TTL cache, but the menu needs instant open — this skips even the
 // cache-key computation and grouping on repeat opens.
-const variantsMemo = new Map<string, Track[]>();
+// conv-671: it lives in ttl-cache under MENU_TTL_MS (it used to be a Map that never expired), and the
+// enabled sources are part of the key, so switching one on shows it at once.
+const PREFIX = 'menu:variants:';
+const memoKeyOf = (track: Track): string | null =>
+	track.uid ? `${PREFIX}${track.uid}|${getEnabledAdapters({}).map((a) => a.id).join(',')}` : null;
 
-/** Test hook (mirrors ttl-cache's __clearSearchCache): the memo is session-scoped by
- *  design, so suites that re-drive fetchVariants with fixture uids must reset it. */
+/** The list a reopen shows on the same tick, or undefined when it has to be fetched. */
+export function peekVariants(track: Track): Track[] | undefined {
+	const key = memoKeyOf(track);
+	return key ? peekCached<Track[]>(key) : undefined;
+}
+
+/** Test hook: suites that re-drive fetchVariants with fixture uids must reset the memo. */
 export function __clearVariantsCache(): void {
-	variantsMemo.clear();
+	evictCached(PREFIX);
 }
 
 /**
@@ -42,10 +54,9 @@ export function __clearVariantsCache(): void {
  */
 export async function fetchVariants(track: Track, signal?: AbortSignal): Promise<Track[]> {
 	// Memo hit — instant.
-	const memoKey = track.uid;
-	if (memoKey && variantsMemo.has(memoKey)) {
-		return variantsMemo.get(memoKey)!;
-	}
+	const memoKey = memoKeyOf(track);
+	const hit = memoKey ? peekCached<Track[]>(memoKey) : undefined;
+	if (hit) return hit;
 	const query = `${track.artist ?? ''} ${track.title ?? ''}`.trim();
 	if (!query) return [];
 	try {
@@ -65,12 +76,12 @@ export async function fetchVariants(track: Track, signal?: AbortSignal): Promise
 		const groups = groupVariants(result.interleaved);
 		const exact = groups.get(songKey(track.artist ?? '', track.title ?? ''));
 		if (exact) {
-			if (memoKey) variantsMemo.set(memoKey, exact);
+			if (memoKey) putCached(memoKey, MENU_TTL_MS, exact);
 			return exact;
 		}
 		for (const variants of groups.values()) {
 			if (variants.some((v) => sameSongKey(v, track))) {
-				if (memoKey) variantsMemo.set(memoKey, variants);
+				if (memoKey) putCached(memoKey, MENU_TTL_MS, variants);
 				return variants;
 			}
 		}

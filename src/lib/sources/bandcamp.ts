@@ -105,7 +105,7 @@ export const bandcamp: SourceAdapter = {
 	async resolve(track: Track, signal: AbortSignal): Promise<Track> {
 		if (!track.songid) throw new Error('bandcamp: missing songid on resolve');
 		const id = encodeURIComponent(track.songid);
-		const res = await apiFetch(`/api/bandcamp/resolve?id=${id}`, { signal });
+		const res = await apiFetch(`/api/bandcamp/resolve?id=${id}`, { signal, noCache: 'signed audio url, expires' });
 		if (!res.ok) throw new Error(`bandcamp: resolve ${res.status}`);
 		const json = (await res.json()) as BcResolveResponse | null;
 		// T-43-17: only an https string is adopted as a media URL; anything else

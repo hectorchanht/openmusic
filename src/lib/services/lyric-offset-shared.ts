@@ -32,7 +32,7 @@ export async function lyricOffsetKey(uid: string, lrc: string): Promise<string |
  */
 export async function fetchSharedOffset(k: string, signal?: AbortSignal): Promise<number | null> {
 	try {
-		const res = await apiFetch(`/api/lyric-offset?k=${k}`, { signal });
+		const res = await apiFetch(`/api/lyric-offset?k=${k}`, { signal, noCache: 'a live vote count; the server edge-caches it and drops that on a vote' });
 		if (!res.ok) return null;
 		const body = (await res.json()) as { offset?: unknown } | null;
 		return typeof body?.offset === 'number' ? normalizeLyricOffset(body.offset) : null;

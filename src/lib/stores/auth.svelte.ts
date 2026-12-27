@@ -245,7 +245,7 @@ class Auth {
 		if (Capacitor.isNativePlatform() && this.bearer) {
 			headers.set('authorization', `Bearer ${this.bearer}`);
 		}
-		return apiFetch(path, { ...init, credentials: 'include', headers });
+		return apiFetch(path, { noCache: 'per-user session data', ...init, credentials: 'include', headers });
 	}
 
 	/** Boot probe: GET /api/auth/session, then start the sync engine when signed in.
