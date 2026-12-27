@@ -65,6 +65,9 @@
 import type { RequestHandler } from './$types';
 import type { Env } from '$lib/proxy/proxy-types';
 import { edgeCache, ownOriginCacheKey } from '$lib/proxy/edge-cache';
+import { engineKeyPart, engineNeedsKey, type AiError, type AiPick } from '$lib/config/ai-engines';
+import { errorCode, parsePick, statusError } from '$lib/proxy/ai-engine';
+import { llmTranslate } from '$lib/proxy/translate-llm';
 
 const LANG_MAP: Record<string, string> = {
 	'zh-Hant': 'zh-TW',
@@ -122,9 +125,13 @@ interface LineResult {
 	translated: boolean;
 }
 
-function reply(translated: string[], flags: boolean[]): Response {
-	return new Response(JSON.stringify({ translated, flags }), {
-		headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' }
+// `error` (named engines only) says why some lines stayed untranslated; such a reply is not cacheable.
+function reply(translated: string[], flags: boolean[], error?: AiError): Response {
+	return new Response(JSON.stringify(error ? { translated, flags, error } : { translated, flags }), {
+		headers: {
+			'content-type': 'application/json',
+			'cache-control': error ? 'no-store' : 'public, max-age=86400'
+		}
 	});
 }
 
@@ -152,7 +159,22 @@ const SENTINEL_RE = /\s*‹\d+›\s*/;
 // and injected into upstream HEADERS ONLY — never echoed to the client (D-06 / T-25c-01).
 
 // A provider: (joined-or-single text, APP target code, edge env) → GResult | null.
-type Provider = (text: string, appTo: string, env: Env | undefined) => Promise<GResult | null>;
+// `note` hears why a provider failed; Auto ignores it (it moves on), a named engine reports it.
+type Provider = (
+	text: string,
+	appTo: string,
+	env: Env | undefined,
+	note?: (e: AiError) => void
+) => Promise<GResult | null>;
+
+// Who answers this request: the whole cascade (Auto), one provider of it, or a chat engine.
+interface Route {
+	env: Env | undefined;
+	providers: readonly Provider[];
+	/** Set for the engines that translate by chat; `providers` is then empty. */
+	chat?: AiPick;
+	error?: AiError;
+}
 
 // Azure BCP-47 target codes. zh-Hant/zh-Hans are Azure's exact codes; the rest pass through.
 const AZURE_MAP: Record<string, string> = {
@@ -206,13 +228,17 @@ const azureTranslate: Provider = async (text, appTo, env) => {
 };
 
 // TIER 2 — DeepL Free (500k chars/mo, api-free.deepl.com). Skipped (null) with no key.
-const deeplTranslate: Provider = async (text, appTo, env) => {
+// Free keys end in ':fx' and work only on the free host; a listener's paid key needs the other one.
+const deeplOn = (host: string): Provider => async (text, appTo, env, note) => {
 	const key = env?.DEEPL_KEY;
 	if (!key) return null; // absent key → skip this tier (supported state)
 	const dlTo = DEEPL_MAP[appTo];
-	if (!dlTo) return null; // target unsupported by DeepL (ar/hi/vi/th) → advance to Google
+	if (!dlTo) {
+		note?.('failed');
+		return null; // target unsupported by DeepL (ar/hi/vi/th) → advance to Google
+	}
 	try {
-		const res = await fetch('https://api-free.deepl.com/v2/translate', {
+		const res = await fetch(`https://${host}/v2/translate`, {
 			method: 'POST',
 			headers: {
 				authorization: `DeepL-Auth-Key ${key}`,
@@ -221,21 +247,26 @@ const deeplTranslate: Provider = async (text, appTo, env) => {
 			body: JSON.stringify({ text: [text], target_lang: dlTo }),
 			signal: AbortSignal.timeout(TIMEOUT_MS)
 		});
-		if (!res.ok) return null; // non-2xx (incl. 456 quota / 429) → advance
+		if (!res.ok) {
+			note?.(statusError(res.status));
+			return null; // non-2xx (incl. 456 quota / 429) → advance
+		}
 		// shape: { translations: [ { detected_source_language, text } ] }
 		const data = (await res.json()) as { translations?: Array<{ text?: string }> };
 		const out = data?.translations?.[0]?.text;
 		if (typeof out !== 'string') return null;
 		return { text: out, segments: out.split(SENTINEL_RE).length };
 	} catch {
+		note?.('failed');
 		return null;
 	}
 };
+const deeplTranslate = deeplOn('api-free.deepl.com');
 
 // TIER 3 — keyless unofficial Google (the ORIGINAL gtranslate body, verbatim). Always attempted
 // last; maps via LANG_MAP (zh-Hant→zh-TW). `segments` is Google's own array length — the value
 // the echo-mode guard was originally calibrated against.
-const googleTranslate: Provider = async (text, appTo) => {
+const googleTranslate: Provider = async (text, appTo, _env, note) => {
 	const to = LANG_MAP[appTo];
 	if (!to) return null; // not Google-supported (unreachable — validated at the top level)
 	try {
@@ -243,12 +274,16 @@ const googleTranslate: Provider = async (text, appTo) => {
 		// RAW fetch (not apiFetch — fetch→apiFetch audit): SERVER-SIDE (edge) fetch of the ABSOLUTE upstream
 		// Google Translate URL. apiFetch is the client seam and would prepend the /api base — wrong here.
 		const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-		if (!res.ok) return null;
+		if (!res.ok) {
+			note?.(statusError(res.status) === 'limit' ? 'limit' : 'failed');
+			return null;
+		}
 		// shape: [ [ [translatedChunk, originalChunk, ...], ... ], ... ]
 		const data = (await res.json()) as [Array<[string, string]>];
 		const segs = data?.[0] ?? [];
 		return { text: segs.map((seg) => seg?.[0] ?? '').join(''), segments: segs.length };
 	} catch {
+		note?.('failed');
 		return null;
 	}
 };
@@ -298,11 +333,14 @@ const AI_LANG_NAMES: Record<string, string> = {
 	th: 'thai',
 	tr: 'turkish'
 };
-const workersAiTranslate: Provider = async (text, appTo, env) => {
+const workersAiTranslate: Provider = async (text, appTo, env, note) => {
 	const ai = (env as Record<string, unknown> | undefined)?.AI as
 		| { run: (model: string, input: Record<string, string>) => Promise<unknown> }
 		| undefined;
-	if (!ai || !aiBudgetOk()) return null; // no binding, or $5 cap hit → advance
+	if (!ai || !aiBudgetOk()) {
+		note?.(ai ? 'limit' : 'failed');
+		return null; // no binding, or $5 cap hit → advance
+	}
 	const target = AI_LANG_NAMES[appTo];
 	if (!target) return null;
 	// m2m100 needs an explicit source_lang — minimal script-based guess.
@@ -332,6 +370,7 @@ const workersAiTranslate: Provider = async (text, appTo, env) => {
 		const byLine = translated.split('\n').filter((l) => l.trim()).length;
 		return { text: translated, segments: Math.max(bySentinel, byLine) };
 	} catch {
+		note?.('failed');
 		return null;
 	}
 };
@@ -345,12 +384,12 @@ const workersAiTranslate: Provider = async (text, appTo, env) => {
 // Providers run SEQUENTIALLY per chunk (advance-on-failure, NOT a parallel fan-out across
 // providers — T-25c-03).
 const PROVIDERS: Provider[] = [azureTranslate, deeplTranslate, workersAiTranslate, googleTranslate];
-async function cascade(text: string, appTo: string, env: Env | undefined): Promise<GResult | null> {
+async function cascade(text: string, appTo: string, route: Route): Promise<GResult | null> {
 	// The segment-count echo heuristic only applies to a joined batch (carries sentinels): a
 	// single short line legitimately translates to ONE segment and must not be rejected as echo.
 	const multiSegment = /‹\d+›/.test(text);
-	for (const provider of PROVIDERS) {
-		const r = await provider(text, appTo, env);
+	for (const provider of route.providers) {
+		const r = await provider(text, appTo, route.env, (e) => (route.error ??= e));
 		if (r == null) continue; // transport / non-2xx / absent key / unsupported → next provider
 		if (multiSegment && r.segments <= 1) continue; // echo-mode: multi-line collapsed to one segment
 		if (r.text === text) continue; // pure echo (output identical to input) → next provider
@@ -362,7 +401,7 @@ async function cascade(text: string, appTo: string, env: Env | undefined): Promi
 // Per-line fallback: translate each line independently so a single misaligning (or echoed)
 // line cannot collapse the rest of the chunk. Bounded concurrency; preserves order and
 // empty/failed slots. A line is `translated` only when the cascade succeeded AND changed it.
-async function perLine(lines: string[], appTo: string, env: Env | undefined): Promise<LineResult[]> {
+async function perLine(lines: string[], appTo: string, route: Route): Promise<LineResult[]> {
 	const out = new Array<LineResult>(lines.length);
 	let next = 0;
 	async function worker() {
@@ -373,7 +412,7 @@ async function perLine(lines: string[], appTo: string, env: Env | undefined): Pr
 				out[i] = { text: line, translated: false }; // blank line → nothing to translate
 				continue;
 			}
-			const t = await cascade(line, appTo, env);
+			const t = await cascade(line, appTo, route);
 			if (t == null) out[i] = { text: line, translated: false };
 			else out[i] = { text: t.text, translated: t.text !== line };
 		}
@@ -394,8 +433,10 @@ async function perLine(lines: string[], appTo: string, env: Env | undefined): Pr
 async function workersAiBatch(
 	lines: string[],
 	appTo: string,
-	env: Env | undefined
+	route: Route
 ): Promise<LineResult[] | null> {
+	const env = route.env;
+	if (!route.providers.includes(workersAiTranslate)) return null; // another engine was picked
 	if (env?.AZURE_TRANSLATOR_KEY || env?.DEEPL_KEY) return null; // keyed tiers keep D-05 order
 	const ai = (env as Record<string, unknown> | undefined)?.AI as
 		| { run: (model: string, input: Record<string, string>) => Promise<unknown> }
@@ -461,7 +502,7 @@ async function workersAiBatch(
 					out[base + j] = { text, translated: Boolean(src) && text !== src };
 				});
 			} else {
-				const sub = await perLine(groups[gi], appTo, env);
+				const sub = await perLine(groups[gi], appTo, route);
 				sub.forEach((r, j) => (out[base + j] = r));
 			}
 			base += groups[gi].length;
@@ -472,21 +513,21 @@ async function workersAiBatch(
 }
 
 // Translate one chunk (<= CHUNK_SIZE lines) and return positionally-aligned per-line results.
-async function translateChunk(lines: string[], appTo: string, env: Env | undefined): Promise<LineResult[]> {
+async function translateChunk(lines: string[], appTo: string, route: Route): Promise<LineResult[]> {
 	if (lines.length === 1) {
-		const t = await cascade(lines[0], appTo, env);
+		const t = await cascade(lines[0], appTo, route);
 		if (t == null) return [{ text: lines[0], translated: false }];
 		return [{ text: t.text, translated: t.text !== lines[0] }];
 	}
 
 	// quick-261116-perf: plain-newline Workers-AI batch first (keyless deployments) —
 	// one AI call per chunk instead of a per-line wave. Null → the sentinel cascade.
-	const batch = await workersAiBatch(lines, appTo, env);
+	const batch = await workersAiBatch(lines, appTo, route);
 	if (batch) return batch;
 
 	// Batched path: join with unique sentinels, split the reply back on them.
 	const joined = lines.map((l, i) => (i === 0 ? l : sentinel(i) + l)).join('');
-	const res = await cascade(joined, appTo, env);
+	const res = await cascade(joined, appTo, route);
 	if (res != null) {
 		// ECHO-MODE GUARD: a multi-line payload returned as a single segment was NOT
 		// translated (Google echoed the input). The sentinel-split count would still match,
@@ -515,7 +556,7 @@ async function translateChunk(lines: string[], appTo: string, env: Env | undefin
 	}
 
 	// Residual mismatch / echo-mode / transport failure → per-line so we never collapse the chunk.
-	return perLine(lines, appTo, env);
+	return perLine(lines, appTo, route);
 }
 
 // quick-261116-lyrux (Task 4): the per-line KV layer's key material. SHA-256 hex of the
@@ -529,8 +570,52 @@ async function sha256Hex(s: string): Promise<string> {
 		.map((b) => b.toString(16).padStart(2, '0'))
 		.join('');
 }
-const lineKvKey = (appTo: string, hash: string) =>
-	`translate-line:${TRANSLATE_CACHE_VER}:${appTo}:${hash}`;
+const lineKvKey = (part: string, appTo: string, hash: string) =>
+	`translate-line:${TRANSLATE_CACHE_VER}:${part}${appTo}:${hash}`;
+
+const CHAT_CHUNK = 40;
+// A chat engine answers line by number. A line it returns is its answer even when unchanged ("la la
+// la"), so it counts as translated; only a line it left out, or a failed call, does not.
+async function chatLines(ls: string[], appTo: string, route: Route, pick: AiPick): Promise<LineResult[]> {
+	const chunks: string[][] = [];
+	for (let i = 0; i < ls.length; i += CHAT_CHUNK) chunks.push(ls.slice(i, i + CHAT_CHUNK));
+	const done = await Promise.all(
+		chunks.map(async (chunk): Promise<LineResult[]> => {
+			try {
+				const onOurBill = !engineNeedsKey(pick.engine);
+				if (onOurBill && !aiBudgetOk()) {
+					route.error ??= 'limit';
+					return chunk.map((text) => ({ text, translated: false }));
+				}
+				const { out, neurons } = await llmTranslate(route.env, pick, chunk, appTo);
+				if (onOurBill) aiNeuronsUsed += neurons;
+				if (out.includes(null)) route.error ??= 'failed';
+				return chunk.map((l, i) => ({ text: out[i] ?? l, translated: out[i] !== null }));
+			} catch (e) {
+				route.error ??= errorCode(e);
+				return chunk.map((text) => ({ text, translated: false }));
+			}
+		})
+	);
+	return done.flat();
+}
+
+// The picked engine → its route. A named engine sees only its own key, so no other tier can answer.
+function routeFor(pick: AiPick, env: Env | undefined): Route {
+	const own = { ...env, AZURE_TRANSLATOR_KEY: undefined, DEEPL_KEY: pick.apiKey } as Env;
+	switch (pick.engine) {
+		case 'auto':
+			return { env, providers: PROVIDERS };
+		case 'workers-ai':
+			return { env: own, providers: [workersAiTranslate] };
+		case 'google':
+			return { env: own, providers: [googleTranslate] };
+		case 'deepl':
+			return { env: own, providers: [pick.apiKey?.endsWith(':fx') ? deeplTranslate : deeplOn('api.deepl.com')] };
+		default:
+			return { env, providers: [], chat: pick };
+	}
+}
 
 // Translate a lines array end-to-end (single-line cascade, or chunked batch) into
 // aligned LineResults. Extracted verbatim from POST (quick-261116-lyrux) so the
@@ -538,10 +623,11 @@ const lineKvKey = (appTo: string, hash: string) =>
 // failure mode collapses to per-line originals exactly as the inline code did.
 // This is the machinery proper — callers go through computeAll (below), which
 // collapses duplicate lines first; nothing else calls computeEach directly.
-async function computeEach(ls: string[], appTo: string, env: Env | undefined): Promise<LineResult[]> {
+async function computeEach(ls: string[], appTo: string, route: Route): Promise<LineResult[]> {
+	if (route.chat) return chatLines(ls, appTo, route, route.chat);
 	// Single line: no batching needed, no alignment risk.
 	if (ls.length === 1) {
-		const t = await cascade(ls[0], appTo, env);
+		const t = await cascade(ls[0], appTo, route);
 		if (t == null) return [{ text: ls[0], translated: false }];
 		return [{ text: t.text, translated: t.text !== ls[0] }];
 	}
@@ -550,7 +636,7 @@ async function computeEach(ls: string[], appTo: string, env: Env | undefined): P
 	const chunks: string[][] = [];
 	for (let i = 0; i < ls.length; i += CHUNK_SIZE) chunks.push(ls.slice(i, i + CHUNK_SIZE));
 	try {
-		const results = (await Promise.all(chunks.map((c) => translateChunk(c, appTo, env)))).flat();
+		const results = (await Promise.all(chunks.map((c) => translateChunk(c, appTo, route)))).flat();
 		if (results.length !== ls.length) return ls.map((l) => ({ text: l, translated: false }));
 		return results;
 	} catch {
@@ -570,7 +656,7 @@ async function computeEach(ls: string[], appTo: string, env: Env | undefined): P
 // once, and scatters the result back to every original position, so
 // out.length === ls.length always. Blank lines never enter the machinery
 // (nothing to translate — they pass through as untranslated originals).
-async function computeAll(ls: string[], appTo: string, env: Env | undefined): Promise<LineResult[]> {
+async function computeAll(ls: string[], appTo: string, route: Route): Promise<LineResult[]> {
 	const uniqIdx = new Map<string, number>();
 	const uniq: string[] = [];
 	const back: number[] = []; // per input position: index into uniq, or -1 for a blank pass-through
@@ -588,7 +674,7 @@ async function computeAll(ls: string[], appTo: string, env: Env | undefined): Pr
 		back.push(u);
 	}
 	if (!uniq.length) return ls.map((l) => ({ text: l, translated: false }));
-	const uRes = await computeEach(uniq, appTo, env);
+	const uRes = await computeEach(uniq, appTo, route);
 	return ls.map((l, i) =>
 		back[i] === -1 ? { text: l, translated: false } : (uRes[back[i]] ?? { text: l, translated: false })
 	);
@@ -600,7 +686,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 	// they are threaded through the cascade and injected into upstream headers only.
 	const env = platform?.env as Env | undefined;
 
-	let body: { lines?: unknown; to?: unknown };
+	let body: { lines?: unknown; to?: unknown; engine?: unknown; apiKey?: unknown };
 	try {
 		body = await request.json();
 	} catch {
@@ -612,6 +698,15 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 	// `to` is rejected here and the originals are returned with all-false flags.
 	const appTo = typeof body.to === 'string' && body.to in LANG_MAP ? body.to : undefined;
 	if (!lines.length || !appTo) return reply(lines, lines.map(() => false));
+
+	// conv-685: the engine the listener picked (absent = Auto, the cascade as it always was).
+	const pick = parsePick(body, 'translate');
+	if (typeof pick === 'string') return reply(lines, lines.map(() => false), pick);
+	const route = routeFor(pick, env);
+	// Each engine has its own cache entries. An answer paid for with a listener's key is not shared
+	// at all: their own device caches it.
+	const enginePart = engineKeyPart(pick.engine);
+	const shared = !engineNeedsKey(pick.engine);
 
 	// quick-261116-perf — PROVIDER-SIDE CACHE (standing KV-cache rule; the repo's edge
 	// pattern is caches.default via edgeCache(), keyed by an own-origin synthetic GET
@@ -630,8 +725,8 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 	// a genuine result writes BOTH layers (KV permanently — quick-261116-kvttl). A KV hit backfills L1
 	// so this PoP serves the next hit at edge speed. Every KV operation is wrapped —
 	// a KV fault degrades to L1/cascade and NEVER fails or blocks the response.
-	const cache = edgeCache();
-	const kv = env?.TRANSLATE_CACHE;
+	const cache = shared ? edgeCache() : null;
+	const kv = shared ? env?.TRANSLATE_CACHE : undefined;
 	let cacheReq: Request | null = null;
 	let kvKey: string | null = null;
 	try {
@@ -642,10 +737,10 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 		const hash = Array.from(new Uint8Array(digest))
 			.map((b) => b.toString(16).padStart(2, '0'))
 			.join('');
-		kvKey = `translate:${TRANSLATE_CACHE_VER}:${appTo}:${hash}`;
+		kvKey = `translate:${TRANSLATE_CACHE_VER}:${enginePart}${appTo}:${hash}`;
 		if (cache)
 			cacheReq = ownOriginCacheKey(
-				`https://openmusic.lol/api/translate/cache?v=${TRANSLATE_CACHE_VER}&to=${appTo}&h=${hash}`
+				`https://openmusic.lol/api/translate/cache?v=${TRANSLATE_CACHE_VER}${enginePart && `&e=${pick.engine}`}&to=${appTo}&h=${hash}`
 			);
 	} catch {
 		kvKey = null; // cache is an optimization — a fault must never fail the request
@@ -707,7 +802,9 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 				}
 			}
 		}
-		return reply(translated, flags);
+		// Auto never reports an error: its next tier is the answer to a failed one.
+		const failed = pick.engine !== 'auto' && lines.some((l, i) => l && !flags[i]);
+		return reply(translated, flags, failed ? route.error : undefined);
 	};
 
 	// quick-261116-lyrux (Task 4) — LINE-LEVEL KV RESOLUTION. On a batch L1/L2 miss,
@@ -722,7 +819,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 	if (kv && lines.length <= LINE_KV_MAX_LINES) {
 		try {
 			const hashes = await Promise.all(lines.map((l) => sha256Hex(l)));
-			const keys = hashes.map((h) => lineKvKey(appTo, h));
+			const keys = hashes.map((h) => lineKvKey(enginePart, appTo, h));
 			const stored = await Promise.all(
 				lines.map((l, i) => (l ? kv.get(keys[i]) : Promise.resolve(null)))
 			);
@@ -749,7 +846,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 				const sub = await computeAll(
 					groupList.map((g) => lines[g[0]]),
 					appTo,
-					env
+					route
 				);
 				const writes: Promise<void>[] = [];
 				groupList.forEach((positions, j) => {
@@ -773,7 +870,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 			results = null; // line layer fault — fall through to the whole-batch compute
 		}
 	}
-	if (!results) results = await computeAll(lines, appTo, env);
+	if (!results) results = await computeAll(lines, appTo, route);
 	return finish(
 		results.map((r) => r.text),
 		results.map((r) => r.translated)

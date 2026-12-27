@@ -40,6 +40,7 @@ import { MENU_ACTIONS, normalizeMenuOrder, type MenuActionId } from '$lib/servic
 // quick-261116-perf: the haptics leaf util's enable seam — the store pushes the toggle
 // into the util (load/apply/reset), never the reverse, so both stay leaf-shaped.
 import { setHapticsEnabled } from '$lib/util/haptics';
+import { engineOf, type AiEngineId } from '$lib/config/ai-engines';
 import { VOICE_LANGS, type VoiceLangSetting } from '$lib/services/voice-intent';
 
 export type LyricsLang =
@@ -224,6 +225,8 @@ class Settings {
 	lyricsHideParenLines = $state<boolean>(TRANSLATION_DEFAULTS.lyricsHideParenLines);
 	/** quick-261120-lsheet: identical-translation dedupe (see TRANSLATION_DEFAULTS). */
 	lyricsDedupeIdentical = $state<boolean>(TRANSLATION_DEFAULTS.lyricsDedupeIdentical);
+	/** conv-685: the picked AI engine. Requests read it through stores/ai-engine (keys live there). */
+	aiEngine = $state<AiEngineId>(TRANSLATION_DEFAULTS.aiEngine);
 	/** quick-261120-furi: furigana ruby readings in Japanese lyrics (see TRANSLATION_DEFAULTS). */
 	lyricsFurigana = $state<boolean>(TRANSLATION_DEFAULTS.lyricsFurigana);
 	/** quick-261130-lytbar: lyrics-tab toolbar (timing row) shown — see TRANSLATION_DEFAULTS.
@@ -522,6 +525,7 @@ class Settings {
 					typeof v.lyricsHideParenLines === 'boolean'
 						? v.lyricsHideParenLines
 						: TRANSLATION_DEFAULTS.lyricsHideParenLines;
+				this.aiEngine = engineOf(v.aiEngine)?.id ?? TRANSLATION_DEFAULTS.aiEngine;
 				this.lyricsDedupeIdentical =
 					typeof v.lyricsDedupeIdentical === 'boolean'
 						? v.lyricsDedupeIdentical
@@ -769,6 +773,7 @@ class Settings {
 					lyricsHideParenTranslation: this.lyricsHideParenTranslation,
 					lyricsHideParenLines: this.lyricsHideParenLines,
 					lyricsDedupeIdentical: this.lyricsDedupeIdentical,
+					aiEngine: this.aiEngine,
 					lyricsFurigana: this.lyricsFurigana,
 					lyricsToolbar: this.lyricsToolbar,
 					lyricsInterludeCountdown: this.lyricsInterludeCountdown,
@@ -935,6 +940,7 @@ class Settings {
 		this.lyricsHideParenTranslation = d.lyricsHideParenTranslation;
 		this.lyricsHideParenLines = d.lyricsHideParenLines;
 		this.lyricsDedupeIdentical = d.lyricsDedupeIdentical;
+		this.aiEngine = d.aiEngine;
 		this.lyricsFurigana = d.lyricsFurigana;
 		this.lyricsToolbar = d.lyricsToolbar;
 		this.lyricsInterludeCountdown = d.lyricsInterludeCountdown;

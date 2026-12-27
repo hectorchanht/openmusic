@@ -5,11 +5,14 @@
 // rule parser with ZERO AI cost; (2) the global KV cache (TRANSLATE_CACHE namespace, disjoint
 // `voice-intent:` prefix) answers repeats; (3) Workers AI (voice-ai.ts, budget-capped);
 // (4) the rule parser again as the never-throw floor. Always 200 with a valid intent — the
-// client never has to handle an error shape. CORS is central (hooks.server.ts).
+// client never has to handle an error shape. A picked engine that failed adds `error`: the rules
+// still answer, no other AI does. CORS is central (hooks.server.ts).
 import type { RequestHandler } from './$types';
 import type { Env } from '$lib/proxy/proxy-types';
 import { jsonResponse } from '$lib/proxy/http';
 import { aiIntent } from '$lib/proxy/voice-ai';
+import { parsePick } from '$lib/proxy/ai-engine';
+import { engineKeyPart, engineNeedsKey, type AiError } from '$lib/config/ai-engines';
 import {
 	MAX_UTTERANCE,
 	VOICE_LANGS,
@@ -33,10 +36,11 @@ async function sha256Hex(s: string): Promise<string> {
 export const POST: RequestHandler = async ({ request, platform }) => {
 	const origin = request.headers.get('origin');
 	const env = platform?.env as Env | undefined;
+	let error: AiError | undefined;
 	const reply = (intent: VoiceIntent, via: 'rules' | 'ai' | 'cache') =>
-		jsonResponse({ intent, via }, origin, { cacheControl: 'no-store' });
+		jsonResponse(error ? { intent, via, error } : { intent, via }, origin, { cacheControl: 'no-store' });
 
-	let body: { text?: unknown; lang?: unknown };
+	let body: { text?: unknown; lang?: unknown; engine?: unknown; apiKey?: unknown };
 	try {
 		body = await request.json();
 	} catch {
@@ -47,8 +51,14 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 	const local = parseIntentLocal(text);
 	if (!text || isConfidentLocal(text, local)) return reply(local, 'rules');
 
-	const kv = env?.TRANSLATE_CACHE;
-	const key = `voice-intent:${INTENT_CACHE_VER}:${lang}:${await sha256Hex(text.toLowerCase())}`;
+	const pick = parsePick(body, 'voice');
+	if (typeof pick === 'string') {
+		error = pick;
+		return reply(local, 'rules');
+	}
+	// Each engine has its own cache entries; an answer on the listener's own key is never shared.
+	const kv = engineNeedsKey(pick.engine) ? undefined : env?.TRANSLATE_CACHE;
+	const key = `voice-intent:${INTENT_CACHE_VER}:${engineKeyPart(pick.engine)}${lang}:${await sha256Hex(text.toLowerCase())}`;
 	if (kv) {
 		try {
 			const hit = await kv.get(key);
@@ -58,7 +68,9 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 		}
 	}
 
-	const ai = await aiIntent(env, text, lang);
+	const ai = await aiIntent(env, text, lang, pick, (e) => {
+		if (pick.engine !== 'auto') error = e;
+	});
 	if (ai) {
 		if (kv && ai.kind !== 'unknown') {
 			try {

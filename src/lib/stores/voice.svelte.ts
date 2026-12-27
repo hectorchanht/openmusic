@@ -34,6 +34,8 @@ import { dedupeShelfList } from '$lib/services/dedupe';
 import { rankSearchResults, lyricOriginalAsk } from '$lib/services/search-rank';
 import { resolveLyricOriginal } from '$lib/services/lyric-original';
 import { apiFetch } from '$lib/services/api-base';
+import { aiEngine } from '$lib/stores/ai-engine.svelte';
+import { pickBody, type AiError } from '$lib/config/ai-engines';
 import {
 	normalizeIntent,
 	parseIntentLocal,
@@ -47,6 +49,7 @@ import { ALTERNATES, LIST_CAP, controlFor, pickArtistTracks, swapAlternate, type
 export type VoicePhase = 'listening' | 'thinking' | 'card' | 'error';
 
 const INTENT_TIMEOUT_MS = 8000;
+const PICKED_TIMEOUT_MS = 22_000;
 const SEARCH_TIMEOUT_MS = 7000;
 
 class Voice {
@@ -116,7 +119,7 @@ class Voice {
 				this.error = code;
 				this.phase = 'error';
 			}
-		});
+		}, aiEngine.pick('voice'));
 	}
 
 	/** The "I'm done talking" button. */
@@ -134,6 +137,11 @@ class Voice {
 		void this.understand(t, gen);
 	}
 
+	/** Another engine was picked on the card: ask it the same sentence. */
+	reask() {
+		if (this.phase === 'card' && this.transcript) this.submitText(this.transcript);
+	}
+
 	private async understand(text: string, gen: number) {
 		this.phase = 'thinking';
 		const ac = new AbortController();
@@ -148,17 +156,21 @@ class Voice {
 	}
 
 	private async fetchIntent(text: string, signal: AbortSignal): Promise<VoiceIntent> {
-		const timeout = AbortSignal.timeout(INTENT_TIMEOUT_MS);
+		const ai = aiEngine.pick('voice');
+		// A picked chat engine reasons before it answers; the built-in one does not.
+		const timeout = AbortSignal.timeout(ai.engine === 'auto' ? INTENT_TIMEOUT_MS : PICKED_TIMEOUT_MS);
 		try {
 			const res = await apiFetch('/api/voice/intent', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ text, lang: this.lang }),
+				body: JSON.stringify({ text, lang: this.lang, ...pickBody(ai) }),
 				signal: AbortSignal.any ? AbortSignal.any([signal, timeout]) : signal
 			});
-			const data = (await res.json()) as { intent?: unknown };
+			const data = (await res.json()) as { intent?: unknown; error?: AiError };
+			ai.onError?.(data.error ?? null);
 			return normalizeIntent(data.intent);
 		} catch {
+			if (!signal.aborted) ai.onError?.('failed');
 			// Offline / route down — the same rules the edge falls back to.
 			return parseIntentLocal(text);
 		}

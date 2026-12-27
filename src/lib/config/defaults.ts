@@ -1,4 +1,5 @@
 import type { VoiceLangSetting } from '$lib/services/voice-intent';
+import { DEFAULT_AI_ENGINE } from '$lib/config/ai-engines';
 // Central settings defaults (quick-260607-k3y). Edit this file to change what new users
 // see + what reset-to-default reverts to. The Settings class in stores/settings.svelte.ts
 // reads from these consts on class-field init AND on the reset-group methods.
@@ -182,6 +183,9 @@ export const TRANSLATION_DEFAULTS = {
 	 *  IDENTICAL to the original line, show ONE line instead of the doubled pair in
 	 *  below mode. Default ON (his call — identical doubling reads as a bug). */
 	lyricsDedupeIdentical: true,
+	/** conv-685: the AI engine for lyrics translation AND the voice button ($lib/config/ai-engines).
+	 *  'auto' = the built-in choice, unchanged from before the setting existed. */
+	aiEngine: DEFAULT_AI_ENGINE,
 	/** quick-261120-furi (Hector 2026-11-20): furigana — ruby readings above kanji
 	 *  in Japanese lyrics, from the local finite-table engine (services/furigana).
 	 *  Default OFF (his spec: a user-selectable option); lines without kana are

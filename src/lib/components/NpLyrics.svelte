@@ -21,6 +21,9 @@
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { player } from '$lib/stores/player.svelte';
 	import { t } from '$lib/i18n';
+	import { untrack } from 'svelte';
+	import { aiEngine } from '$lib/stores/ai-engine.svelte';
+	import { engineOf } from '$lib/config/ai-engines';
 	import { translateLinesEx, peekLineTranslation, bustLyricsTranslation } from '$lib/services/translate';
 	// quick-261116-kvprog: pure chunk arithmetic for the progressive translation below.
 	// quick-261116-lyrux: + the per-line pending arithmetic (Fix 1) and skeleton widths.
@@ -637,6 +640,11 @@
 		const lang = effectiveTarget(rawLang);
 		trLang = lang;
 		const skip = settings.lyricsSkip;
+		// conv-685: the picked engine. In the key, so a new pick re-translates this song at once.
+		const engine = aiEngine.active('translate');
+		const engineTag = engine === 'auto' ? '' : `:${engine}`;
+		// The file writer runs once per (song, tag): another engine's text is another tag.
+		const syncTag = engine === 'auto' ? lang : `${lang}@${engine}`;
 		const t = player.current;
 		const n = lines.length;
 		// quick-261116-lyrux: the exact lines array THIS run translates (the derived's
@@ -676,7 +684,7 @@
 		// their ORIGINAL text in the corresponding output slot so index alignment +
 		// showTr/translateMode (below/replace) render unchanged. Include skip in the key so
 		// toggling the whitelist re-runs the effect.
-		const key = `${t.uid}:${lang}:${n}:${skip.toSorted().join(',')}`;
+		const key = `${t.uid}:${lang}:${n}:${skip.toSorted().join(',')}${engineTag}`;
 		if (trKey === key && !forceRun) return;
 		// quick-261121-trfix (Hector 2026-11-21 00:48): WHOLE-SONG SKIP PRE-GATE —
 		// ahead of the cache serve and ahead of ANY fetch. When the song's majority
@@ -734,7 +742,7 @@
 				// quick-261116-lyrux (Fix 3): a cache hit is still a COMPLETED translation —
 				// offer it to the downloaded file too (the player's per-(uid, lang) session
 				// cap + already-tagged check make the replay a no-op when it already landed).
-				player.syncTranslatedLyricsToFile(t.uid, lang, serializeLRC(srcLines, cached));
+				player.syncTranslatedLyricsToFile(t.uid, syncTag, serializeLRC(srcLines, cached));
 				return;
 			}
 		}
@@ -810,7 +818,7 @@
 		if (!forceRun) {
 			let seeded = 0;
 			for (let s = 0; s < sendIdx.length; s++) {
-				const hit = peekLineTranslation(sendText[s], lang);
+				const hit = peekLineTranslation(sendText[s], lang, engine);
 				if (hit === null) continue;
 				slots0[sendIdx[s]] = hit;
 				genuine0[sendIdx[s]] = true;
@@ -826,7 +834,7 @@
 				translating = false;
 				if (slots0.length === lines.length) {
 					trCache.set(key, slots0);
-					player.syncTranslatedLyricsToFile(t.uid, lang, serializeLRC(srcLines, slots0));
+					player.syncTranslatedLyricsToFile(t.uid, syncTag, serializeLRC(srcLines, slots0));
 				}
 				return;
 			}
@@ -847,6 +855,7 @@
 		// mid-flight) can never write into the current run's arrays.
 		const runGen = ++trRunGen;
 		const ranges = chunkRanges(uniqText.length, LYRICS_CHUNK_SIZE);
+		const ai = untrack(() => aiEngine.pick('translate'));
 		let nextRange = 0;
 		let settledRanges = 0;
 		let allComplete = true;
@@ -866,8 +875,9 @@
 					// these lines and this target) immediately before the call, so
 					// the pipeline genuinely re-derives what the user rejected.
 					// Normal runs never bust anything.
-					if (forceRun) bustLyricsTranslation(chunkLines, lang, { segments: true, skip });
-					const res = await translateLinesEx(chunkLines, lang, { segments: true, skip });
+					const trOpts = { segments: true, skip, ai };
+					if (forceRun) bustLyricsTranslation(chunkLines, lang, trOpts);
+					const res = await translateLinesEx(chunkLines, lang, trOpts);
 					if (trKey !== key || runGen !== trRunGen) stale = true; // a newer song/lang/skip (or a force re-entry) owns the pane now
 					else {
 						// An incomplete chunk still surfaces its genuinely-translated
@@ -912,7 +922,7 @@
 						// downloaded file learns the translated lyrics (rebuilt LRC:
 						// this run's timestamps + the raw translation column). Partial
 						// or echoed renders never reach this call.
-						player.syncTranslatedLyricsToFile(t.uid, lang, serializeLRC(srcLines, translated));
+						player.syncTranslatedLyricsToFile(t.uid, syncTag, serializeLRC(srcLines, translated));
 					}
 				}
 			}
@@ -1067,7 +1077,7 @@
 		<!-- quick-261121-trfix: the run settled with NO genuine line (whole-song
 		     echo) — say so plainly, and make the row itself the retry: one tap
 		     force-runs this song + target again. -->
-		<button type="button" class="tr-retry" onclick={forceRetranslate} use:tapBounce>{t('nowplaying.translationUnavailable')}</button>
+		<button type="button" class="tr-retry" onclick={forceRetranslate} use:tapBounce>{aiEngine.errors.translate ? t(aiEngine.errors.translate === 'key' ? 'ai.errKey' : aiEngine.errors.translate === 'limit' ? 'ai.errLimit' : 'ai.errFailed', { engine: engineOf(aiEngine.active('translate'))?.label ?? '' }) : t('nowplaying.translationUnavailable')}</button>
 	{:else if showTr && trSent.some(Boolean)}
 		<!-- quick-261121-trfix (Hector 2026-11-21): force refresh AT THE POINT OF
 		     USE — while a translation is on screen, one tap busts this song +

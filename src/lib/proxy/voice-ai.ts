@@ -23,16 +23,17 @@ import {
 	type VoiceLang
 } from '$lib/services/voice-intent';
 
+import { AUTO_PICK, engineNeedsKey, type AiError, type AiPick } from '$lib/config/ai-engines';
+import { aiBinding, chatJson, errorCode, transcribe } from './ai-engine';
+
+export { aiBinding };
+
 export const INTENT_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 export const INTENT_MODEL_FALLBACK = '@cf/meta/llama-3.1-8b-instruct';
 export const WHISPER_MODEL = '@cf/openai/whisper-large-v3-turbo';
 
 /** ≈ $2/month at $0.011/1K neurons beyond the free 10K/day — Hector's cost cap for voice. */
 export const VOICE_MONTHLY_BUDGET_NEURONS = 180_000;
-
-interface AiBinding {
-	run(model: string, input: Record<string, unknown>): Promise<unknown>;
-}
 
 let neuronsUsed = 0;
 let budgetMonth = '';
@@ -57,11 +58,6 @@ export function __resetVoiceBudget(used = 0): void {
 	budgetMonth = new Date().toISOString().slice(0, 7);
 }
 
-export function aiBinding(env: unknown): AiBinding | null {
-	const ai = (env as Record<string, unknown> | undefined)?.AI as AiBinding | undefined;
-	return ai && typeof ai.run === 'function' ? ai : null;
-}
-
 /** Pull the model's JSON out of either shape Workers AI returns (object or string). */
 export function extractJson(out: unknown): unknown {
 	const r = (out as { response?: unknown } | null)?.response;
@@ -81,9 +77,38 @@ export function extractJson(out: unknown): unknown {
  * JSON-mode miss, invalid shape → `unknown` is treated as a miss so the caller's rule
  * fallback gets a chance).
  */
-export async function aiIntent(env: unknown, text: string, lang: VoiceLang): Promise<VoiceIntent | null> {
+export async function aiIntent(
+	env: unknown,
+	text: string,
+	lang: VoiceLang,
+	pick: AiPick = AUTO_PICK,
+	note?: (e: AiError) => void
+): Promise<VoiceIntent | null> {
+	const ownKey = engineNeedsKey(pick.engine);
+	if (!ownKey && !voiceBudgetOk()) {
+		note?.('limit');
+		return null;
+	}
+	if (ownKey || pick.engine === 'gpt-oss') {
+		try {
+			const { json, neurons } = await chatJson(env, pick, {
+				system: intentSystemPrompt(lang),
+				user: text,
+				schema: { ...INTENT_JSON_SCHEMA, additionalProperties: false },
+				maxTokens: 1500
+			});
+			neuronsUsed += neurons;
+			return normalizeIntent(json);
+		} catch (e) {
+			note?.(errorCode(e));
+			return null;
+		}
+	}
 	const ai = aiBinding(env);
-	if (!ai || !voiceBudgetOk()) return null;
+	if (!ai) {
+		note?.('failed');
+		return null;
+	}
 	const messages = [
 		{ role: 'system', content: intentSystemPrompt(lang) },
 		{ role: 'user', content: text }
@@ -104,6 +129,7 @@ export async function aiIntent(env: unknown, text: string, lang: VoiceLang): Pro
 			/* advance to the fallback model */
 		}
 	}
+	note?.('failed');
 	return null;
 }
 
@@ -117,11 +143,26 @@ export function toBase64(bytes: Uint8Array): string {
 	return btoa(s);
 }
 
-/** Whisper transcription. '' on any failure. */
-export async function aiTranscribe(env: unknown, audio: Uint8Array, lang: VoiceLang): Promise<string> {
-	const ai = aiBinding(env);
-	if (!ai || !voiceBudgetOk() || audio.length === 0) return '';
+/**
+ * Speech to text. '' on any failure. OpenAI and Groq hear with their own speech model on the
+ * listener's key; the Cloudflare engines (gpt-oss is text only) hear with Whisper on Workers AI.
+ */
+export async function aiTranscribe(
+	env: unknown,
+	audio: Uint8Array,
+	lang: VoiceLang,
+	pick: AiPick = AUTO_PICK,
+	mime = 'audio/webm',
+	note?: (e: AiError) => void
+): Promise<string> {
+	if (audio.length === 0) return '';
 	try {
+		if (engineNeedsKey(pick.engine)) return await transcribe(pick, audio, mime, whisperLanguage(lang));
+		const ai = aiBinding(env);
+		if (!ai || !voiceBudgetOk()) {
+			note?.(ai ? 'limit' : 'failed');
+			return '';
+		}
 		const out = await ai.run(WHISPER_MODEL, {
 			audio: toBase64(audio),
 			task: 'transcribe',
@@ -131,7 +172,8 @@ export async function aiTranscribe(env: unknown, audio: Uint8Array, lang: VoiceL
 		charge(out, 20);
 		const text = (out as { text?: unknown } | null)?.text;
 		return typeof text === 'string' ? text.trim() : '';
-	} catch {
+	} catch (e) {
+		note?.(errorCode(e));
 		return '';
 	}
 }

@@ -756,6 +756,12 @@
   },
   {
    "kind": "localStorage",
+   "name": "openmusic:ai-keys:v1",
+   "file": "src/lib/stores/ai-engine.svelte.ts",
+   "ok": "the user's own AI provider keys, this device only, no platform records"
+  },
+  {
+   "kind": "localStorage",
    "name": "openmusic:auth-token:v1",
    "ok": "auth token"
   },

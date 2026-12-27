@@ -9,7 +9,7 @@
 	import { untrack } from 'svelte';
 	import ModalScrim from '$lib/components/ModalScrim.svelte';
 	import { fly, fade } from '$lib/motion';
-	import { Mic, Check, RotateCcw, X, Loader, Play, Pause, SkipForward, SkipBack, Heart, Clock, MessageCircle, SendHorizontal } from '@lucide/svelte';
+	import { Mic, Check, RotateCcw, X, Loader, Play, Pause, SkipForward, SkipBack, ChevronDown, Heart, Clock, MessageCircle, SendHorizontal } from '@lucide/svelte';
 	import { focusTrap } from '$lib/actions/focusTrap';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { overlays } from '$lib/stores/overlays.svelte';
@@ -22,11 +22,20 @@
 	import { speak } from '$lib/services/voice-capture';
 	import type { VoiceProposal } from '$lib/services/voice-plan';
 	import CoverArt from '$lib/components/CoverArt.svelte';
+	import AiEnginePicker from '$lib/components/AiEnginePicker.svelte';
+	import { aiEngine } from '$lib/stores/ai-engine.svelte';
+	import { engineOf } from '$lib/config/ai-engines';
 	import { t, type TranslationKey } from '$lib/i18n';
 
 	const LANG_LABEL: Record<VoiceLang, string> = { yue: '廣東話', cmn: '普通話', en: 'English' };
 
 	let typed = $state('');
+
+	// conv-685: the engine that answers, closed to one quiet line (one decision per screen); it opens
+	// by itself when the picked engine failed, because the reason is in there.
+	let aiOpen = $state(false);
+	const aiShown = $derived(aiOpen || !!aiEngine.errors.voice);
+	const aiName = $derived(engineOf(aiEngine.active('voice'))?.label || t('settings.optAuto'));
 
 	$effect(() => {
 		if (voice.open) {
@@ -218,6 +227,15 @@
 				<button type="submit" class="btn-primary" aria-label={t('voice.ok')} disabled={!typed.trim()}><SendHorizontal size={22} /></button>
 			</form>
 		{/if}
+
+		{#if voice.phase !== 'thinking'}
+			<div class="ai">
+				<button type="button" class="ai-line btn-ghost btn-muted" aria-expanded={aiShown} onclick={() => (aiOpen = !aiShown)}>
+					{t('ai.engine')}: {aiName} <ChevronDown size={16} />
+				</button>
+				{#if aiShown}<AiEnginePicker feature="voice" onchange={() => voice.reask()} />{/if}
+			</div>
+		{/if}
 	</div>
 {/if}
 
@@ -273,6 +291,9 @@
 	.alt-text b { font-size: 1.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.alt-text small { font-size: 0.95rem; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.type { width: 100%; display: flex; gap: 8px; }
+	.ai { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+	.ai-line { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 22px; font-size: 0.95rem; cursor: pointer; }
+	.ai-line[aria-expanded='true'] :global(svg) { transform: rotate(180deg); }
 	.type input { flex: 1; min-width: 0; min-height: 56px; border-radius: 16px; border: 2px solid var(--color-border); background: var(--color-surface); color: var(--color-text); font-size: 1.2rem; padding: 0 16px; }
 	.type button { width: 56px; min-height: 56px; border-radius: 16px; display: grid; place-items: center; cursor: pointer; }
 	.type button:disabled { opacity: 0.4; }

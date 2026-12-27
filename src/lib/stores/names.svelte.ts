@@ -39,6 +39,7 @@
 import { browser } from '$app/environment';
 import { settings, effectiveTarget } from '$lib/stores/settings.svelte';
 import { translateLinesEx } from '$lib/services/translate';
+import { aiEngine } from '$lib/stores/ai-engine.svelte';
 import { shouldTranslate } from '$lib/i18n/detect';
 import { isChineseLine, s2tConvertLineSync, lockScriptSync, warmScript, type ZhScript } from '$lib/services/zh-convert';
 import { zhLockTarget } from '$lib/services/zh-ui-script';
@@ -49,6 +50,12 @@ import { splitArtists } from '$lib/util/artist-split';
 
 // Bump to abandon all previously-persisted (possibly poisoned) name translations.
 const STORE_VER = 'v2';
+// conv-685: a cache slot is the target language, plus the engine when one is picked
+// ('en@google'), so two engines never share an entry. Auto keeps the plain-language slot.
+const slotFor = (target: string) => {
+	const engine = aiEngine.active('translate');
+	return engine === 'auto' ? target : `${target}@${engine}`;
+};
 const keyFor = (lang: string) => `openmusic:name-tr:${STORE_VER}:${lang}`;
 // Bounded per-session retries for a name that keeps coming back untranslated (genuinely
 // identical in the target script), so we don't loop forever re-requesting it. An attempt is
@@ -213,11 +220,14 @@ class Names {
 				if (!set || !set.size) return;
 				const items = [...set];
 				this.pending.set(lang, new Set());
+				const [target, engine = 'auto'] = lang.split('@');
+				const ai = aiEngine.pick('translate');
+				if (ai.engine !== engine) return; // the engine changed meanwhile; the re-render asks again
 				// Mark these as in flight so a re-render during the round-trip doesn't re-queue
 				// them (and doesn't burn an attempt). Cleared in finally.
 				const flying = this.inflightSet(lang);
 				for (const it of items) flying.add(it);
-				translateLinesEx(items, lang)
+				translateLinesEx(items, target, { ai })
 					.then(({ out, flags }) => {
 						const m = this.langCache(lang);
 						const attempts = this.attemptCount(lang);
@@ -262,7 +272,8 @@ class Names {
 		void this.rev; // reactive dependency
 		if (!text || target === 'off' || !browser) return text;
 		if (!shouldTranslate(text, target, whitelist)) return text;
-		const m = this.langCache(target);
+		const slot = slotFor(target);
+		const m = this.langCache(slot);
 		// quick-260712-et3 — zh-Hant NO-FLASH fast path. Simplified→Traditional is a
 		// deterministic OFFLINE conversion (tongwen s2t), so when the dict is already warm we
 		// convert on THIS render and return Traditional immediately — never Simplified-then-flip
@@ -294,13 +305,13 @@ class Names {
 					// same value. Rewrites a stale (raw-s2t) entry in place.
 					if (m.get(text) !== conv) {
 						m.set(text, conv);
-						this.persist(target);
+						this.persist(slot);
 					}
 				} else if (m.has(text)) {
 					// Identity (already Traditional) is left uncached: it re-converts trivially next
 					// time and never flashes — and a poisoned identity entry is deleted.
 					m.delete(text);
-					this.persist(target);
+					this.persist(slot);
 				}
 				return conv;
 			}
@@ -312,17 +323,17 @@ class Names {
 		if (hit !== undefined) return hit;
 		// Already awaiting a response — don't re-queue, don't touch attempts. The flush will
 		// bump rev and this resolver will re-run with a cache hit (or count the attempt then).
-		if (this.inflightSet(target).has(text)) return text;
-		const attempts = this.attemptCount(target);
+		if (this.inflightSet(slot).has(text)) return text;
+		const attempts = this.attemptCount(slot);
 		if ((attempts.get(text) ?? 0) >= MAX_ATTEMPTS) return text; // give up retrying; show original
-		let set = this.pending.get(target);
+		let set = this.pending.get(slot);
 		if (!set) {
 			set = new Set();
-			this.pending.set(target, set);
+			this.pending.set(slot, set);
 		}
 		if (!set.has(text)) {
 			set.add(text);
-			this.schedule(target);
+			this.schedule(slot);
 		}
 		return text;
 	}

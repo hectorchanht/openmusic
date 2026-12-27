@@ -14,6 +14,7 @@
 // A `speech` session that dies with a `network` / `service-not-allowed` error (iOS PWA
 // quirks) retries once in `record` mode before giving up.
 import { apiFetch } from '$lib/services/api-base';
+import { AUTO_PICK, pickBody, type AiError, type AiPick } from '$lib/config/ai-engines';
 import { speechRecognitionLang, type VoiceLang } from '$lib/services/voice-intent';
 
 export type CaptureMode = 'speech' | 'record' | 'none';
@@ -68,14 +69,20 @@ export function captureMode(): CaptureMode {
 	return 'none';
 }
 
-export function startCapture(lang: VoiceLang, appLang: string, cb: CaptureCallbacks, mode = captureMode()): CaptureHandle {
-	if (mode === 'speech') return startSpeech(lang, appLang, cb);
-	if (mode === 'record') return startRecord(lang, cb);
+export function startCapture(
+	lang: VoiceLang,
+	appLang: string,
+	cb: CaptureCallbacks,
+	ai: AiPick = AUTO_PICK,
+	mode = captureMode()
+): CaptureHandle {
+	if (mode === 'speech') return startSpeech(lang, appLang, cb, ai);
+	if (mode === 'record') return startRecord(lang, cb, ai);
 	queueMicrotask(() => cb.onError('unsupported'));
 	return { stop() {}, abort() {} };
 }
 
-function startSpeech(lang: VoiceLang, appLang: string, cb: CaptureCallbacks): CaptureHandle {
+function startSpeech(lang: VoiceLang, appLang: string, cb: CaptureCallbacks, ai: AiPick): CaptureHandle {
 	const Ctor = speechCtor()!;
 	const rec = new Ctor();
 	rec.lang = speechRecognitionLang(lang, appLang);
@@ -107,7 +114,7 @@ function startSpeech(lang: VoiceLang, appLang: string, cb: CaptureCallbacks): Ca
 		if ((e.error === 'network' || e.error === 'service-not-allowed') && canRecord()) {
 			// iOS standalone-PWA / offline-recogniser quirk → one retry through Whisper.
 			done = true;
-			fallback = startRecord(lang, cb);
+			fallback = startRecord(lang, cb, ai);
 			return;
 		}
 		if (e.error === 'no-speech' || e.error === 'aborted') return finish(() => (heard ? cb.onFinal(heard) : cb.onError('no-speech')));
@@ -157,7 +164,21 @@ function pickMime(): string {
 	return '';
 }
 
-function startRecord(lang: VoiceLang, cb: CaptureCallbacks): CaptureHandle {
+/** The upload for one clip: raw audio for Auto; JSON when an engine is picked, so a key stays in the body. */
+export async function clipRequest(blob: Blob, ai: AiPick): Promise<RequestInit> {
+	const mime = blob.type.split(';')[0] || 'audio/webm';
+	if (ai.engine === 'auto') return { method: 'POST', headers: { 'content-type': mime }, body: blob };
+	const bytes = new Uint8Array(await blob.arrayBuffer());
+	let raw = '';
+	for (let i = 0; i < bytes.length; i += 0x8000) raw += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+	return {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ audio: btoa(raw), mime, ...pickBody(ai) })
+	};
+}
+
+function startRecord(lang: VoiceLang, cb: CaptureCallbacks, ai: AiPick): CaptureHandle {
 	let aborted = false;
 	let stopped = false;
 	let stream: MediaStream | null = null;
@@ -207,13 +228,10 @@ function startRecord(lang: VoiceLang, cb: CaptureCallbacks): CaptureHandle {
 			const blob = new Blob(chunks, { type: recorder?.mimeType || mime || 'audio/webm' });
 			cb.onUploading?.();
 			try {
-				const res = await apiFetch(`/api/voice/transcribe?lang=${lang}`, {
-					method: 'POST',
-					headers: { 'content-type': blob.type.split(';')[0] || 'audio/webm' },
-					body: blob
-				});
-				const data = (await res.json()) as { text?: string };
+				const res = await apiFetch(`/api/voice/transcribe?lang=${lang}`, await clipRequest(blob, ai));
+				const data = (await res.json()) as { text?: string; error?: AiError };
 				if (aborted) return;
+				ai.onError?.(data.error ?? null);
 				const text = (data.text ?? '').trim();
 				if (text) cb.onFinal(text);
 				else cb.onError('no-speech');

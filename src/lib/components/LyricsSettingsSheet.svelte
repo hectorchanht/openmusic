@@ -56,6 +56,7 @@
 	import MenuActionButton from '$lib/components/MenuActionButton.svelte';
 	import SettingPicker from '$lib/components/SettingPicker.svelte';
 	import SettingToggle from '$lib/components/SettingToggle.svelte';
+	import AiEnginePicker from '$lib/components/AiEnginePicker.svelte';
 	import GlossaryText from '$lib/components/GlossaryText.svelte';
 	import LyricsEditor from '$lib/components/LyricsEditor.svelte';
 	import CommunityLyricsList from '$lib/components/CommunityLyricsList.svelte';
@@ -325,6 +326,7 @@
 					value={settings.translateMode}
 					onpick={(v) => { settings.translateMode = v; settings.save(); }}
 				/>
+				<AiEnginePicker feature="translate" />
 			{/if}
 			<SettingToggle
 				label={t('lyricsSettings.dedupe')}

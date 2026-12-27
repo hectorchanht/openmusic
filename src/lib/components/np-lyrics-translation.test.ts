@@ -22,9 +22,9 @@ describe('NpLyrics translation — switch is display/cache only (brief pins 1, 2
 
 	it('pin 2: a completed render is served from the pane cache, and the line cache is seeded BEFORE any chunk fires', () => {
 		expect(pane).toContain('const cached = trCache.get(key);');
-		expect(pane).toContain('peekLineTranslation(sendText[s], lang)');
+		expect(pane).toContain('peekLineTranslation(sendText[s], lang, engine)');
 		// seed order: the peek loop runs ahead of the chunk worker setup.
-		expect(pane.indexOf('peekLineTranslation(sendText[s], lang)')).toBeLessThan(
+		expect(pane.indexOf('peekLineTranslation(sendText[s], lang, engine)')).toBeLessThan(
 			pane.indexOf('const ranges = chunkRanges(')
 		);
 		// a fully-seeded switch completes without entering the worker path:
@@ -89,7 +89,7 @@ describe('NpLyrics translation — force refresh (Hector 2026-11-21)', () => {
 		expect(pane).toContain('lyricsTranslation.retranslateUid === (t?.uid ?? \'\')');
 		expect(pane).toContain('trCache.delete(key);');
 		expect(pane).toContain(
-			'if (forceRun) bustLyricsTranslation(chunkLines, lang, { segments: true, skip });'
+			'if (forceRun) bustLyricsTranslation(chunkLines, lang, trOpts);'
 		);
 		// a force run skips the cache seed (distrusting the cache is its point):
 		expect(pane).toContain('if (!forceRun) {\n\t\t\tlet seeded = 0;');
