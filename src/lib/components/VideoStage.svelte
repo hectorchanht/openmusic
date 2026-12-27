@@ -13,6 +13,7 @@
 	import { t } from '$lib/i18n';
 	import { VideoFeeder, syncDecision, probeDirectVideo, type VideoStageError } from '$lib/services/video-stage';
 	import { videoAvailability } from '$lib/services/video-availability.svelte';
+	import { dismissOnOutside } from '$lib/actions/dismissOnOutside';
 
 	let { videoId, onclose }: { videoId: string; onclose: () => void } = $props();
 
@@ -188,8 +189,12 @@
 		clearRetry();
 	});
 
-	function pickQuality(q: VideoQuality) {
+	function closeQuality() {
 		qualityOpen = false;
+	}
+
+	function pickQuality(q: VideoQuality) {
+		closeQuality();
 		if (q === settings.videoQuality) return;
 		settings.videoQuality = q;
 		settings.save();
@@ -313,7 +318,7 @@
 			}}
 		/>
 		<span class="v-time">{player.duration > 0 ? fmtTime(player.duration) : '--:--'}</span>
-		<div class="v-q">
+		<div class="v-q" use:dismissOnOutside={qualityOpen ? closeQuality : null}>
 			<button class="v-btn v-qbtn" aria-haspopup="menu" aria-expanded={qualityOpen} onclick={() => (qualityOpen = !qualityOpen)}>
 				{height > 0 ? `${height}p` : t('video.quality')}<ChevronDown size={14} />
 			</button>
