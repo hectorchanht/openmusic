@@ -16,22 +16,23 @@ const tracked = (...paths: string[]) =>
 	execFileSync('git', ['ls-files', '--', ...paths], { encoding: 'utf-8' }).split('\n').filter(Boolean);
 const sources = () => tracked('src').filter((f) => /\.(ts|svelte)$/.test(f) && existsSync(f));
 
-describe('DOCS-DRIFT: README matches the repo', () => {
+// README.md is Traditional Chinese (the default a visitor sees), README.en.md English; both make the same claims.
+describe.each(['README.md', 'README.en.md'])('DOCS-DRIFT: %s matches the repo', (README) => {
 	it.fails('names a Node version that package.json engines accepts', () => {
 		const min = Number(JSON.parse(read('package.json')).engines.node.match(/>=(\d+)/)[1]);
-		const claimed = Number(read('README.md').match(/\*\*Node (\d+)\*\*/)?.[1]);
+		const claimed = Number(read(README).match(/\*\*Node (\d+)\*\*/)?.[1]);
 		expect(claimed).toBeGreaterThanOrEqual(min);
 	});
 
 	it.fails('every relative link points at a tracked file', () => {
-		const links = [...read('README.md').matchAll(/\]\((?!https?:|mailto:|#)([^)\s]+)\)/g)].map((m) => m[1]);
+		const links = [...read(README).matchAll(/\]\((?!https?:|mailto:|#)([^)\s]+)\)/g)].map((m) => m[1]);
 		expect(links.length).toBeGreaterThan(0);
 		expect([...new Set(links)].filter((l) => tracked(l).length === 0)).toEqual([]);
 	});
 
 	it.fails('names only the licence that LICENSE carries', () => {
 		expect(read('LICENSE')).toContain('PolyForm Noncommercial');
-		expect(read('README.md')).not.toMatch(/Apache/);
+		expect(read(README)).not.toMatch(/Apache/);
 	});
 });
 
