@@ -12,6 +12,7 @@
 import en from './en';
 import { settings } from '$lib/stores/settings.svelte';
 import { dictSignal } from './dict-signal.svelte';
+import { uiLang } from '$lib/services/zh-ui-script';
 
 export type AppLang =
 	| 'en'
@@ -152,7 +153,7 @@ export function detectAppLang(navLang?: string): AppLang {
  */
 export function t(key: TranslationKey, params?: Record<string, string | number>): string {
 	void dictSignal.version; // subscribe: repaint when a locale chunk lands
-	return interpolate(lookupKey(key, settings.appLang), params);
+	return interpolate(lookupKey(key, uiLang(settings.appLang, settings.zhScript)), params);
 }
 
 /**
@@ -178,5 +179,5 @@ export function formatCount(n: number): string {
  */
 export function tMaybeKey(s: string, params?: Record<string, string | number>): string {
 	void dictSignal.version; // subscribe: repaint when a locale chunk lands
-	return interpolate(lookupKey(s, settings.appLang), params);
+	return interpolate(lookupKey(s, uiLang(settings.appLang, settings.zhScript)), params);
 }

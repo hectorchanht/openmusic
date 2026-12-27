@@ -14,7 +14,7 @@
 	import { support } from '$lib/stores/support.svelte';
 	import { names } from '$lib/stores/names.svelte';
 	import { warmScript } from '$lib/services/zh-convert';
-	import { zhLockTarget } from '$lib/services/zh-ui-script';
+	import { uiLang, zhLockTarget } from '$lib/services/zh-ui-script';
 	import { online } from '$lib/stores/online.svelte';
 	import { swUpdate } from '$lib/stores/swUpdate.svelte';
 	import { LANDING_PATHS } from '$lib/services/home-layout';
@@ -196,16 +196,6 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		untrack(() => void communityLyrics.ensure(c));
 	});
 
-	// quick-261102-w2q (impeccable audit, WCAG 3.1.1): <html> was frozen at lang="en" with no `dir`,
-	// so the shipped Arabic locale rendered LTR and screen readers voiced every language with an
-	// English engine. Mirror the app language onto the root element. Writes DOM attributes only,
-	// never $state, so it cannot self-invalidate.
-	$effect(() => {
-		const lang = settings.appLang;
-		document.documentElement.lang = lang;
-		document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-	});
-
 	// --- Device-import notice host (34) ------------------------------------------------------
 	// The second, much smaller store→UI channel, mirroring the player-notice host above: the store
 	// emits a TranslationKey + params, this host localises it. UI-SPEC contract 3 is why it lives
@@ -324,7 +314,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		// quick-261006-i18n: fetch the active locale's dictionary chunk now (`en` is
 		// already in the bundle). Fire-and-forget — t() serves the en fallback until
 		// it lands, then repaints via dictSignal.
-		void ensureLocale(settings.appLang);
+		void ensureLocale(uiLang(settings.appLang, settings.zhScript));
 
 		// quick-260712-et3: warm the offline zh-Hans→zh-Hant s2t dict at boot when the user's
 		// content target is Traditional, so display names convert synchronously on their first

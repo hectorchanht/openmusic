@@ -26,3 +26,12 @@ export function zhLockTarget(choice: string | undefined, appLang: string | undef
 	if (choice === 'auto') return appLang === 'zh-Hans' ? 'zh-Hans' : 'zh-Hant';
 	return 'off';
 }
+
+/**
+ * conv-675: with the script set to Traditional, ALL Simplified Chinese in the UI converts, the app's
+ * own labels included. So a zh-Hans app under an explicit zh-Hant script reads the zh-Hant dictionary
+ * (hand-written, better than converting zh-Hans on the fly). Every other pair keeps the app language.
+ */
+export function uiLang<L extends string>(appLang: L, choice: string | undefined): L | 'zh-Hant' {
+	return appLang === 'zh-Hans' && choice === 'zh-Hant' ? 'zh-Hant' : appLang;
+}

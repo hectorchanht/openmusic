@@ -88,7 +88,14 @@
 
 	// quick-261006-i18n: fetch the newly-selected locale's chunk now; t() falls back
 	// to en until it lands, then repaints via dictSignal.
-	function setAppLang(v: AppLang) { settings.appLang = v; settings.save(); void ensureLocale(v); }
+	// conv-675: an explicit Traditional script outranks a Simplified app language (uiLang), so choosing
+	// 简体中文 here hands the script back to 'auto': the latest pick wins and the chip never looks dead.
+	function setAppLang(v: AppLang) {
+		settings.appLang = v;
+		if (v === 'zh-Hans' && settings.zhScript === 'zh-Hant') settings.zhScript = 'auto';
+		settings.save();
+		void ensureLocale(v);
+	}
 	function toggleShareTitle() { settings.shareIncludeTitle = !settings.shareIncludeTitle; settings.save(); }
 
 	// quick-261103-stg: the app-wide LOOK controls (theme, accent, app text size, reduce motion)
@@ -174,7 +181,7 @@
 		<h3><Globe size={15} /> {t('settings.appLanguage')}<SettingHint label={t('settings.appLanguage')} text={t('settings.appLanguageDesc')} /></h3>
 		<div class="chips">
 			{#each appLangs as l (l.v)}
-				<button class="chip" class:on={settings.appLang === l.v} onclick={() => setAppLang(l.v)} use:tapBounce>{l.label}</button>
+				<button class="chip" lang={l.v} class:on={settings.appLang === l.v} onclick={() => setAppLang(l.v)} use:tapBounce>{l.label}</button>
 			{/each}
 		</div>
 	</div>

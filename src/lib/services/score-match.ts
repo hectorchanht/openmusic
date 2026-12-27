@@ -207,8 +207,8 @@ function similarity(query: { artist: string; title: string }, candidate: Scorabl
 	// match, whichever field each word landed in — including a title-carried credit
 	// ("BIGBANG Blue" with a blank artist). Needs >= 2 query tokens (a single word already has
 	// the component paths) and is additive-only: it can only raise a zero/partial score to
-	// SIM_EXACT, never lower one. Han tokens stay whole words here (no per-char splitting), so
-	// 姜涛 ≠ 姜濤 is preserved exactly as in the component compare.
+	// SIM_EXACT, never lower one. Han tokens stay whole words here (no per-char splitting),
+	// exactly as in the component compare.
 	const qToksAll = new Set([
 		...tokens(foldScript(query.artist || '').toLowerCase()),
 		...tokens(foldScript(query.title || '').toLowerCase())
@@ -288,8 +288,9 @@ function kwHit(text: string, t: { kw: string; re: RegExp | null }): boolean {
  * Paired keywords are de-duped so `live`⊂`live版` counts ONCE, not twice (CR-02). Non-negative.
  */
 function variantPenalty(query: { artist: string; title: string }, candidate: Scorable): number {
-	const title = (candidate.title || '').toLowerCase();
-	const qTitle = (query.title || '').toLowerCase(); // WR-02: query TITLE only, not artist
+	// conv-668: both sides folded, so a query typed 現場 asks for a 现场版 row and the reverse.
+	const title = foldScript(candidate.title || '').toLowerCase();
+	const qTitle = foldScript(query.title || '').toLowerCase(); // WR-02: query TITLE only, not artist
 
 	// Keywords present in the candidate title that the query did NOT ask for.
 	const matched: string[] = [];
@@ -453,9 +454,9 @@ function tokenEditBudget(q: string, c: string): number {
 	return min >= 7 ? 2 : 1;
 }
 
-/** Tokenize an artist string the same way computeSetContext tokenizes the query. */
+/** Tokenize an artist string the same way computeSetContext tokenizes the query (script-folded). */
 function artistTokens(artist: string): string[] {
-	return (artist || '')
+	return foldScript(artist || '')
 		.toLowerCase()
 		.replace(/[（(【\[].*?[)）\]】]/g, ' ') // bracketed qualifiers are not part of the name
 		.replace(/\s*\(?\b(?:feat|ft)\.?\b[^)]*\)?\s*$/i, '') // a trailing feat. credit is not the act
@@ -473,16 +474,19 @@ function artistTokens(artist: string): string[] {
  *   2. Joined (spaces removed) comparison — catches spacing errors ("cigarettesafter
  *      sex", "cigarette aftersex"), where the token counts themselves differ.
  * Strictness guards, learned from the artist-page exactness work:
- *   - Han tokens compare EXACTLY (no edit distance, no script fold): one different Han
- *     character can be a different person (姜涛 ≠ 姜濤), and CJK names are short enough
- *     that a distance-1 rule would collide constantly.
+ *   - Han tokens compare EXACTLY after the script fold (no edit distance): CJK names are
+ *     short enough that a distance-1 rule would collide constantly. conv-668: the fold is
+ *     deliberate. Typing 姜濤 or 姜涛 is one search with one order; which of two same-spelled
+ *     acts leads is decided by fame, never by the keyboard. The artist PAGE still tells them
+ *     apart (dedupe rankByArtistExactness), because a page names one person.
  *   - Short Latin tokens (≤3) compare exactly (see tokenEditBudget).
  *   - Token ORDER matters (route 1 compares pairwise in order) — "After Sex Cigarette"
  *     is not the band.
  * Exported for direct unit tests.
  */
-export function fuzzyArtistMatchesQuery(artist: string, queryTokens: string[]): boolean {
-	if (!queryTokens.length) return false;
+export function fuzzyArtistMatchesQuery(artist: string, rawQueryTokens: string[]): boolean {
+	if (!rawQueryTokens.length) return false;
+	const queryTokens = rawQueryTokens.map(foldScript);
 	const cand = artistTokens(artist);
 	if (!cand.length) return false;
 

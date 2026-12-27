@@ -4,6 +4,7 @@
 	// verified data render a "coming soon" state, never fabricated songs.
 	// Row pattern mirrors the static 2026 pack pages (stubTrack + resolveStub + SongRow).
 	// No rank numbers (quick-261020-norank — Hector: numbering eats title width on every page).
+	import { names } from '$lib/stores/names.svelte';
 	import { page } from '$app/state';
 	import VirtualList from '$lib/components/VirtualList.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
@@ -285,7 +286,7 @@
 	<!-- quick-261010-soysrc: chart source attribution — where this page's data came from. -->
 	{#if srcInfo}
 		<footer class="src">
-			{t('pack.source')}: <a href={srcInfo.url} target="_blank" rel="noopener noreferrer">{srcInfo.name}</a>
+			{t('pack.source')}: <a href={srcInfo.url} target="_blank" rel="noopener noreferrer">{names.zhLock(srcInfo.name)}</a>
 		</footer>
 	{/if}
 {/if}

@@ -5,6 +5,7 @@
 	// the (app) layout, auto-hides when idle. Tap → sheet listing every job with
 	// cancel/retry/clear. Scrim is ModalScrim (swallow contract). Progressive
 	// disclosure: pill shows headline + count; detail lives in the sheet.
+	import { names } from '$lib/stores/names.svelte';
 	import { Play, Download, Heart, ListChecks, X, RotateCcw, Check, CircleAlert, WifiOff } from '@lucide/svelte';
 	import { actionPipeline, type PipelineJob } from '$lib/stores/action-pipeline.svelte';
 	import { downloads } from '$lib/stores/downloads.svelte';
@@ -40,7 +41,7 @@
 		use:tapBounce
 	>
 		{#if !online.isOnline}<WifiOff size={13} />{:else if headline.lane === 'play'}<Play size={13} />{:else if headline.lane === 'download'}<Download size={13} />{:else if headline.lane === 'like'}<Heart size={13} />{:else}<ListChecks size={13} />{/if}
-		<span class="pipe-title">{headline.title}</span>
+		<span class="pipe-title">{names.zhLock(headline.title)}</span>
 		<span class="pipe-state">{stateLabel(headline)}</span>
 		{#if actionPipeline.activeCount > 1}<span class="pipe-n">+{actionPipeline.activeCount - 1}</span>{/if}
 		{#if nextReady}<span class="pipe-ready" title={t('pipeline.nextReady')}><Check size={12} /></span>{/if}
@@ -63,8 +64,8 @@
 						{#if job.lane === 'play'}<Play size={15} />{:else if job.lane === 'download'}<Download size={15} />{:else if job.lane === 'like'}<Heart size={15} />{:else}<ListChecks size={15} />{/if}
 					</span>
 					<span class="pipe-meta">
-						<span class="pipe-name">{job.title}</span>
-						{#if job.artist}<span class="pipe-artist">{job.artist}</span>{/if}
+						<span class="pipe-name">{names.zhLock(job.title)}</span>
+						{#if job.artist}<span class="pipe-artist">{names.zhLock(job.artist)}</span>{/if}
 					</span>
 					<span class="pipe-state" class:bad={job.state === 'failed'}>
 						{#if job.state === 'failed'}<CircleAlert size={13} />{/if}{stateLabel(job)}
@@ -80,8 +81,8 @@
 				<li class="pipe-row">
 					<span class="pipe-icon"><Download size={15} /></span>
 					<span class="pipe-meta">
-						<span class="pipe-name">{dj.title}</span>
-						<span class="pipe-artist">{dj.artist}</span>
+						<span class="pipe-name">{names.zhLock(dj.title)}</span>
+						<span class="pipe-artist">{names.zhLock(dj.artist)}</span>
 					</span>
 					<span class="pipe-state">{dj.state === 'downloading' && dj.progress != null ? `${Math.round(dj.progress * 100)}%` : dj.state}</span>
 					{#if dj.state === 'queued' || dj.state === 'downloading' || dj.state === 'retrying'}

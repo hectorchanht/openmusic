@@ -129,6 +129,8 @@
 		if (v === 'auto') return t('settings.bioAuto');
 		return langs.find((l) => l.v === v)?.label ?? v;
 	}
+	/** The `lang` a language's own name is marked with; the two chrome options carry none. */
+	const ownLang = (v: string) => (v === 'off' || v === 'auto' ? undefined : v);
 	function toggleSkip(part: PartKey, v: SourceLang) {
 		const cur = SKIP[part]();
 		const next = cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v];
@@ -165,7 +167,7 @@
 	// zhScript gets NO preview — the endonym labels 繁體中文 / 简体中文 already ARE the difference,
 	// so a mockup could only redraw the same two words.
 	const zhOptions = $derived(
-		ZH_SCRIPTS.map((z) => ({ v: z.v, label: z.v === 'off' ? t('settings.optOff') : z.v === 'auto' ? t('settings.optAuto') : z.label }))
+		ZH_SCRIPTS.map((z) => ({ v: z.v, lang: ownLang(z.v), label: z.v === 'off' ? t('settings.optOff') : z.v === 'auto' ? t('settings.optAuto') : z.label }))
 	);
 
 </script>
@@ -221,7 +223,7 @@
 			<p class="sublabel">{t('settings.translateApplyAllNote')}</p>
 			<div class="chips">
 				{#each langs as l (l.v)}
-					<button class="chip" class:on={sharedTarget === l.v} onclick={() => applyAll(l.v)} use:tapBounce>{langLabel(l.v)}</button>
+					<button class="chip" lang={ownLang(l.v)} class:on={sharedTarget === l.v} onclick={() => applyAll(l.v)} use:tapBounce>{langLabel(l.v)}</button>
 				{/each}
 			</div>
 			{#if sharedTarget === null}<p class="muted">{t('settings.translateMixed')}</p>{/if}
@@ -231,7 +233,7 @@
 				<p class="sublabel">{t(part.noteKey)}</p>
 				<div class="chips">
 					{#each langs as l (l.v)}
-						<button class="chip" class:on={TARGET[part.key]() === l.v} onclick={() => setTarget(part.key, l.v)} use:tapBounce>{langLabel(l.v)}</button>
+						<button class="chip" lang={ownLang(l.v)} class:on={TARGET[part.key]() === l.v} onclick={() => setTarget(part.key, l.v)} use:tapBounce>{langLabel(l.v)}</button>
 					{/each}
 				</div>
 				{#if part.skip}
@@ -239,7 +241,7 @@
 						<p class="sublabel">{t('settings.skipLanguages')}<SettingHint label={t('settings.skipLanguages')} text={t('settings.skipLanguagesNote')} /></p>
 						<div class="chips">
 							{#each sources as s (s.v)}
-								<button class="chip skipchip" class:on={SKIP[part.key]().includes(s.v)} disabled={TARGET[part.key]() === 'off'} onclick={() => toggleSkip(part.key, s.v)} use:tapBounce>{s.label}</button>
+								<button class="chip skipchip" lang={s.v} class:on={SKIP[part.key]().includes(s.v)} disabled={TARGET[part.key]() === 'off'} onclick={() => toggleSkip(part.key, s.v)} use:tapBounce>{s.label}</button>
 							{/each}
 						</div>
 					</div>

@@ -844,7 +844,7 @@
 						}}
 						use:tapBounce
 					>
-						<span class="suggest-q">{entry.query}</span>
+						<span class="suggest-q">{names.zhLock(entry.query)}</span>
 					</button>
 					<button
 						type="button"

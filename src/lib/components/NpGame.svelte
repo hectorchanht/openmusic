@@ -3,6 +3,7 @@
 	// switching tabs unmounts this pane, so a live run is parked here keyed by
 	// song|difficulty|challenge and restored on return (brief §3.1: leaving the tab
 	// parks the run; the clock follows the song and state re-derives from note states).
+	import { names } from '$lib/stores/names.svelte';
 	import type { Run as BeatRun } from '$lib/services/songbeat';
 	const runPark = new Map<string, { run: BeatRun; endState: 'complete' | 'failed' | null }>();
 </script>
@@ -1116,7 +1117,7 @@
 	<!-- Results (§5.4): inside the tab, never a modal over the music. -->
 	{#if endState && stats && !cardClosed}
 		<div class="results" role="status">
-			{#if track}<div class="r-song">{track.title} — {track.artist} · {t(DIFF_KEY[beat.difficulty])} · {gameMode === 'classic' ? t(skinDef(effectiveSkin).labelKey) : t(GAME_MODES.find((m) => m.id === gameMode)?.labelKey ?? 'songbeat.mode')}</div>{/if}
+			{#if track}<div class="r-song">{names.dnTitle(track.title, track.artist)} — {names.dnArtist(track.artist)} · {t(DIFF_KEY[beat.difficulty])} · {gameMode === 'classic' ? t(skinDef(effectiveSkin).labelKey) : t(GAME_MODES.find((m) => m.id === gameMode)?.labelKey ?? 'songbeat.mode')}</div>{/if}
 			{#if endState === 'failed'}
 				<div class="r-grade fail">{t('songbeat.gameOver')}</div>
 				<div class="r-line">{t('songbeat.completed', { pct: stats.total ? Math.round((stats.settled / stats.total) * 100) : 0 })}</div>

@@ -20,6 +20,7 @@
 //
 // THIS FILE MAY EXPORT ONLY HTTP-VERB HANDLERS — helpers live in $lib/proxy/community-lyrics.
 
+import { ensureFoldReady } from '$lib/services/zh-convert';
 import type { RequestHandler } from './$types';
 import type { Env } from '$lib/proxy/proxy-types';
 import { jsonResponse, isAllowedOrigin } from '$lib/proxy/http';
@@ -186,6 +187,7 @@ export const POST: RequestHandler = async (event) => {
 
 	// Layers 1 + 2 (text). Pure and free — but AFTER Turnstile so a bot cannot use this route as a
 	// free validator oracle. The reason is returned so the editor can say what to fix.
+	await ensureFoldReady(); // conv-668: the compare below folds script, never cold
 	const checked = checkLyricText(body.lrc, {
 		durationSec: body.duration,
 		title: body.title,

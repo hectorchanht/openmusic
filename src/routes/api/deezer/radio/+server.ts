@@ -24,6 +24,7 @@
 // Security: `encodeURIComponent` the user-influenced name; both upstream hosts are fixed constants
 // (never user-supplied). Cache ONLY a non-empty success with a bounded TTL — a hard miss returns
 // the empty shape WITHOUT a long TTL, so a transient upstream failure is not pinned (T-17-13).
+import { ensureFoldReady } from '$lib/services/zh-convert';
 import type { RequestHandler } from './$types';
 import { fetchWithRetry, jsonResponse, corsPreflight } from '$lib/proxy/http';
 import { edgeCache } from '$lib/proxy/edge-cache';
@@ -90,6 +91,7 @@ export const GET: RequestHandler = async ({ url, request }) => {
 		const searchUrl = `${DEEZER_ARTIST_SEARCH}?q=${encodeURIComponent(artist)}&limit=${DEEZER_ARTIST_SEARCH_LIMIT}`;
 		const searchRes = await fetchWithRetry(searchUrl, { signal: AbortSignal.timeout(8000) }, 2);
 		const searchData = (await searchRes.json()) as DzSearchResp;
+		await ensureFoldReady(); // conv-668: the compare below folds script, never cold
 		const id = pickBestArtistId(searchData?.data ?? [], artist);
 		if (id === null) return jsonResult(EMPTY, origin);
 

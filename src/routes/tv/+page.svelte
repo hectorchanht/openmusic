@@ -306,15 +306,15 @@
 
 	{#each shelves as shelf (shelf.id)}
 		<section class="tv-shelf" data-tv-row={shelf.id}>
-			<h2>{shelf.title}</h2>
+			<h2>{names.zhLock(shelf.title)}</h2>
 			<div class="tv-row">
 				{#each shelf.songs as s, i (`${s.artist}|${s.title}`)}
 					<button type="button" class="tv-tile" data-tv-focus onclick={() => playPackSong(shelf, i)}>
 						<span class="tv-tile-art" style:background-image={coverGradient(`${s.artist}${s.title}`)}>
 							<span class="tv-tile-rank">{i + 1}</span>
 						</span>
-						<span class="tv-tile-title">{s.title}</span>
-						<span class="tv-tile-artist">{s.artist}</span>
+						<span class="tv-tile-title">{names.dnTitle(s.title, s.artist)}</span>
+						<span class="tv-tile-artist">{names.dnArtist(s.artist)}</span>
 					</button>
 				{/each}
 			</div>

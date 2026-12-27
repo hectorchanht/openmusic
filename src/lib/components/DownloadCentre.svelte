@@ -120,9 +120,9 @@
 							{:else}<Download size={16} />{/if}
 						</span>
 						<span class="meta">
-							<span class="song">{j.title}<span class="artist">&nbsp;·&nbsp;{j.artist}</span></span>
+							<span class="song">{names.zhLock(j.title)}<span class="artist">&nbsp;·&nbsp;{names.zhLock(j.artist)}</span></span>
 							<span class="assign">
-								{#if j.provider}{sourceName(j.provider)}{#if j.version}<span class="arr">&nbsp;→&nbsp;</span>{j.version}{/if}{/if}
+								{#if j.provider}{sourceName(j.provider)}{#if j.version}<span class="arr">&nbsp;→&nbsp;</span>{names.zhLock(j.version)}{/if}{/if}
 							</span>
 						</span>
 						<span class="pill {st}">
