@@ -129,6 +129,7 @@ const EXEMPT: Record<string, string> = {
 	'src/lib/components/NpGame.svelte strip.text': 'lines come from parseLyrics, already locked',
 	'src/lib/components/NpLyrics.svelte c.text': 'lines come from parseLyrics, already locked',
 	'src/lib/components/NpLyrics.svelte l.text': 'lines come from parseLyrics, already locked',
+	"src/lib/components/NpLyrics.svelte engineOf(aiEngine.active('translate'))?.label": 'AI engine brand name, a constant in ai-engines.ts',
 	'src/lib/components/NpPreviewEditor.svelte current.name': 't() copy',
 	'src/lib/components/PageOg.svelte og.title': 'server-rendered for crawlers; the root layout locks document.title in the browser',
 	'src/lib/components/SettingPicker.svelte o.label': 't() copy or a language endonym',
