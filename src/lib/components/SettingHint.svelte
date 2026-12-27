@@ -31,6 +31,7 @@
 	// the button to it for users who want the visual state too.
 	import { Info } from '@lucide/svelte';
 	import { tapBounce } from '$lib/actions/tapBounce';
+	import { dismissOnOutside } from '$lib/actions/dismissOnOutside';
 	import { t } from '$lib/i18n';
 
 	let {
@@ -45,7 +46,6 @@
 
 	const id = $props.id();
 	let open = $state(false);
-	let host: HTMLSpanElement | undefined = $state();
 
 	function toggle(e: MouseEvent) {
 		// A hint can sit inside a <summary> (Playback → Advanced sources). Without this, the click
@@ -56,26 +56,13 @@
 
 	// quick-261020-hintdismiss — an open panel closes when the user taps/clicks ANYWHERE
 	// outside it (Hector: "the tooltip should be hidden if user click somewhere else"), or
-	// presses Escape. Capture-phase pointerdown so a tap that ALSO toggles another hint
-	// still dismisses this one first; the button's own tap is inside `host` and unaffected.
-	$effect(() => {
-		if (!open) return;
-		const onDown = (e: PointerEvent) => {
-			if (host && !host.contains(e.target as Node)) open = false;
-		};
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key === 'Escape') open = false;
-		};
-		document.addEventListener('pointerdown', onDown, true);
-		document.addEventListener('keydown', onKey);
-		return () => {
-			document.removeEventListener('pointerdown', onDown, true);
-			document.removeEventListener('keydown', onKey);
-		};
-	});
+	// presses Escape: the shared dismissOnOutside, on the host that holds button + panel.
+	function close() {
+		open = false;
+	}
 </script>
 
-<span class="hint" bind:this={host}>
+<span class="hint" use:dismissOnOutside={open ? close : null}>
 	<button
 		class="info"
 		type="button"
