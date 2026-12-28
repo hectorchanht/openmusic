@@ -6,7 +6,7 @@ import { POST as translatePOST } from '../translate/+server';
 import { POST as intentPOST } from '../voice/intent/+server';
 import { POST as transcribePOST } from '../voice/transcribe/+server';
 import { __resetCatalog, INTENT_MODEL, safeWords } from '$lib/proxy/ai-models';
-import { __resetVoiceBudget, voiceBudgetOk, VOICE_MONTHLY_BUDGET_NEURONS } from '$lib/proxy/voice-ai';
+import { __resetVoiceBudget, __voiceNeuronsUsed, VOICE_MONTHLY_BUDGET_NEURONS } from '$lib/proxy/voice-ai';
 
 const KEY = 'sk-listener-secret-123';
 const fetchMock = vi.fn();
@@ -92,6 +92,7 @@ describe('PROVIDER-MODELS-GATE list', () => {
 	it('safeWords cuts a masked key and a part of a key', () => {
 		expect(safeWords('Incorrect API key provided: sk-li****-123. Try again', KEY)).toBe('Incorrect API key provided: [key] Try again');
 		expect(safeWords('key sk-listener-sec... was refused', KEY)).toBe('key [key] was refused');
+		expect(safeWords('key sk-l...-123 was refused', KEY)).toBe('key [key] was refused');
 	});
 });
 
@@ -120,48 +121,66 @@ describe('PROVIDER-MODELS-GATE picked model', () => {
 		expect(run).toHaveBeenCalledTimes(1); // nobody answers in its place
 	});
 
-	// 100 in + 100 out at the highest prices (2 and 11 USD per 1M) = 118 neurons; at the model's own price far less.
+	// 100 in + 100 out at the highest prices (2 and 11 USD per 1M) = 118 neurons.
 	it.each([
-		['@cf/v/dear', false],
-		['@cf/v/unpriced', false],
-		['@cf/v/unit-slip', false],
-		['@cf/v/cheap', true]
-	])('%s is counted: budget still open afterwards = %s', async (name, open) => {
-		__resetVoiceBudget(VOICE_MONTHLY_BUDGET_NEURONS - 100);
+		['@cf/v/dear', 118],
+		['@cf/v/unpriced', 118],
+		['@cf/v/unit-slip', 118],
+		['@cf/v/cheap', 4]
+	])('%s is counted at %s neurons', async (name, neurons) => {
 		expect((await ask({ engine: 'workers-ai', model: name })).via).toBe('ai');
-		expect(voiceBudgetOk()).toBe(open);
-		run.mockClear();
-		if (open) return;
-		expect((await ask({ engine: 'workers-ai', model: name })).error).toBe('limit');
-		expect(run).not.toHaveBeenCalled();
+		expect(Math.round(__voiceNeuronsUsed())).toBe(neurons);
 	});
 
-	it('an unreadable answer and calls side by side are counted too', async () => {
-		run.mockResolvedValue({ response: 'no json here', usage: { prompt_tokens: 100, completion_tokens: 100 } });
+	it('a call that could pass the budget does not run, alone or side by side', async () => {
 		__resetVoiceBudget(VOICE_MONTHLY_BUDGET_NEURONS - 100);
-		expect(await ask({ engine: 'workers-ai', model: '@cf/v/dear' })).toMatchObject({ error: 'failed', detail: 'the answer is not JSON' });
-		expect(voiceBudgetOk()).toBe(false);
-		__resetVoiceBudget(VOICE_MONTHLY_BUDGET_NEURONS - 100);
-		run.mockClear();
+		expect((await ask({ engine: 'workers-ai', model: '@cf/v/dear' })).error).toBe('limit');
+		expect(run).not.toHaveBeenCalled();
+		__resetVoiceBudget(VOICE_MONTHLY_BUDGET_NEURONS - 9000); // room for one, not for two
+		run.mockImplementation(() => new Promise((r) => setTimeout(r, 50, answer())));
 		await Promise.all([1, 2, 3, 4].map(() => ask({ engine: 'workers-ai', model: '@cf/v/dear' })));
 		expect(run).toHaveBeenCalledTimes(1);
 	});
 
-	it('a failed call is not counted', async () => {
+	it('an unreadable answer is counted, a failed call is not', async () => {
+		run.mockResolvedValue({ response: 'no json here', usage: { prompt_tokens: 100, completion_tokens: 100 } });
+		expect(await ask({ engine: 'workers-ai', model: '@cf/v/dear' })).toMatchObject({ error: 'failed', detail: 'the answer is not JSON' });
+		expect(Math.round(__voiceNeuronsUsed())).toBe(118);
+		__resetVoiceBudget();
 		run.mockRejectedValue(new Error('3040: Capacity temporarily exceeded'));
-		__resetVoiceBudget(VOICE_MONTHLY_BUDGET_NEURONS - 100);
 		await ask({ engine: 'workers-ai', model: '@cf/v/dear' });
-		expect(voiceBudgetOk()).toBe(true);
+		expect(Math.round(__voiceNeuronsUsed())).toBe(0);
 	});
 
-	it('the picked speech model hears the clip and is counted by its minute price', async () => {
-		run.mockResolvedValue({ results: { channels: [{ alternatives: [{ transcript: ' hello ' }] }] } });
-		const hear = (speechModel: string) =>
+	it('a catalog that gives no price at all runs nothing', async () => {
+		listed = { models: [model('@cf/v/cheap', [price([1, 'per 1M input'], [2, 'per 1M output'])])] };
+		expect((await ask({ engine: 'workers-ai', model: '@cf/v/cheap' })).detail).toContain('no price to count');
+		expect(run).not.toHaveBeenCalled();
+	});
+
+	describe('picked speech model', () => {
+		const hear = (speechModel = '@cf/deepgram/nova-3') =>
 			post(transcribePOST, '/api/voice/transcribe?lang=en', { audio: btoa('a'.repeat(45_000)), mime: 'audio/webm', engine: 'workers-ai', speechModel });
-		__resetVoiceBudget(VOICE_MONTHLY_BUDGET_NEURONS - 400); // one minute of nova-3 = 473 neurons
-		expect(await hear('@cf/deepgram/nova-3')).toEqual({ text: 'hello' });
-		expect(run.mock.calls[0][0]).toBe('@cf/deepgram/nova-3');
-		expect(voiceBudgetOk()).toBe(false);
-		expect((await hear('@cf/deepgram/flux')).error).toBe('limit');
+		const heard = (extra = {}) => ({ results: { channels: [{ alternatives: [{ transcript: ' hello ' }] }] }, ...extra });
+
+		it('hears the clip and is counted by its minute price', async () => {
+			run.mockResolvedValue(heard());
+			expect(await hear()).toEqual({ text: 'hello' });
+			expect(run.mock.calls[0][0]).toBe('@cf/deepgram/nova-3');
+			expect(Math.round(__voiceNeuronsUsed())).toBe(473); // one minute
+			__resetVoiceBudget();
+			run.mockResolvedValue(heard({ metadata: { duration: 300 } })); // near-silent audio is longer than its size says
+			await hear();
+			expect(Math.round(__voiceNeuronsUsed())).toBe(2364);
+			expect((await hear('@cf/deepgram/flux')).error).toBe('failed');
+		});
+
+		it('clips side by side cannot pass the budget together', async () => {
+			run.mockResolvedValue(heard());
+			__resetVoiceBudget(VOICE_MONTHLY_BUDGET_NEURONS - 4000); // the most one clip can cost = 3545
+			const all = await Promise.all([1, 2, 3, 4].map(() => hear()));
+			expect(run).toHaveBeenCalledTimes(1);
+			expect(all.filter((r) => r.error === 'limit')).toHaveLength(3);
+		});
 	});
 });

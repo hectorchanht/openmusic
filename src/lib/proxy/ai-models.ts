@@ -28,7 +28,7 @@ export const DEFAULT_MODELS: Partial<Record<AiEngineId, Record<Job, string>>> = 
 export function safeWords(text: string, apiKey?: string): string {
 	const key = apiKey ?? '';
 	const leaks = (word: string) => {
-		if (/\*{2,}/.test(word)) return true;
+		if (/\*{2,}|\w(\.{3}|…)[\w-]/.test(word)) return true;
 		for (let i = 0; i + 8 <= key.length; i++) if (word.includes(key.slice(i, i + 8))) return true;
 		return false;
 	};
@@ -42,7 +42,7 @@ export function safeWords(text: string, apiKey?: string): string {
 
 /** The words of a refused HTTP answer. */
 export async function refusalWords(res: Response, apiKey?: string): Promise<string> {
-	return safeWords(providerErrorText(await res.text().catch(() => ''), res.status), apiKey);
+	return safeWords(providerErrorText(redactKey(await res.text().catch(() => ''), apiKey ?? ''), res.status), apiKey);
 }
 
 /** The words of a thrown error (no answer, a timeout, a Workers AI refusal). */
@@ -154,6 +154,8 @@ export async function workersAiPrice(model: string, kind: 'chat' | 'speech'): Pr
 	if (!catalog || Date.now() - catalog.at > CATALOG_TTL_MS) catalog = await readCatalog();
 	const price = (kind === 'chat' ? catalog.tokenPrice : catalog.minutePrice).get(model);
 	if (price === undefined) throw new ModelListError('workers-ai', `${model} is not in Cloudflare's model list today`);
+	// The catalog changed its price units: without any price to count at, the model does not run.
+	if (typeof price === 'number' ? !price : !price.in || !price.out) throw new ModelListError('workers-ai', `Cloudflare lists no price to count ${model} at`);
 	return price;
 }
 

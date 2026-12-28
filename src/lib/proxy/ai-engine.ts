@@ -121,8 +121,9 @@ export interface ChatAsk {
 
 /** The monthly neuron budget of the feature that asks. */
 export interface Bill {
-	ok(): boolean;
-	/** Count neurons; a negative number gives back a hold. */
+	/** Count the most a call can cost before it runs. False, and nothing counted, when that passes the budget. */
+	hold(neurons: number): boolean;
+	/** Settle a hold: the difference with the real cost, negative when it cost less. */
 	add(neurons: number): void;
 }
 
@@ -157,11 +158,12 @@ export async function chatJson(env: unknown, pick: AiPick, ask: ChatAsk, bill: B
 	if (pick.engine === 'gpt-oss' && !/gpt-oss/.test(model)) throw new EngineError('failed', `${model} is not a GPT-OSS model`);
 	const price = tuned ? GPT_OSS_PRICE : await workersAiPrice(model, 'chat');
 	const neurons = (tokensIn: number, tokensOut: number) => usdToNeurons((tokensIn * price.in + tokensOut * price.out) / 1e6);
-	if (!bill.ok()) throw new EngineError('limit');
 	// Hold the most this call can cost while it runs, so calls side by side cannot pass the budget together,
 	// and settle before the answer is read: an unreadable answer was paid for too.
-	const hold = neurons(system.length + ask.user.length, maxTokens);
-	bill.add(hold);
+	// A token is at least one byte, so the byte count is the most the question can be.
+	const asked = new TextEncoder().encode(system + ask.user).length;
+	const hold = neurons(asked, maxTokens);
+	if (!bill.hold(hold)) throw new EngineError('limit');
 	let out: unknown;
 	try {
 		out = await ai.run(model, { messages, max_tokens: maxTokens, ...effort });
@@ -174,7 +176,7 @@ export async function chatJson(env: unknown, pick: AiPick, ask: ChatAsk, bill: B
 		typeof u?.neurons === 'number'
 			? u.neurons
 			: typeof u?.completion_tokens === 'number'
-				? neurons(u.prompt_tokens ?? system.length + ask.user.length, u.completion_tokens)
+				? neurons(u.prompt_tokens ?? asked, u.completion_tokens)
 				: hold;
 	bill.add(spent - hold);
 	return parseJson(contentOf(out));

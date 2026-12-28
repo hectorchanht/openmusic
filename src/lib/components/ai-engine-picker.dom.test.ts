@@ -124,6 +124,21 @@ describe('AI-ENGINE-GATE picker', () => {
 		expect(settings.aiEngine).toBe('gpt-oss');
 	});
 
+	it('a late failure of an earlier speech model or key is not shown for the present one', () => {
+		aiEngine.choose('groq');
+		aiEngine.setKey('groq', KEY);
+		const old = aiEngine.pick('voice');
+		aiEngine.chooseModel('groq', 'speech', 'whisper-b');
+		old.onError?.('failed', 'late words');
+		expect(aiEngine.errors.voice).toBeNull();
+		const oldKey = aiEngine.pick('voice');
+		aiEngine.setKey('groq', `${KEY}-new`);
+		oldKey.onError?.('key', 'late words');
+		expect(aiEngine.errors.voice).toBeNull();
+		aiEngine.pick('voice').onError?.('key', 'present words');
+		expect(aiEngine.details.voice).toBe('present words');
+	});
+
 	it('a recorded clip carries the engine and key in the body, raw audio for Auto', async () => {
 		const blob = new Blob(['abc'], { type: 'audio/webm;codecs=opus' });
 		expect((await clipRequest(blob, { engine: 'auto' })).body).toBe(blob);

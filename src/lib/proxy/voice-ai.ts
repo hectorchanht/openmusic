@@ -25,7 +25,7 @@ import {
 } from '$lib/services/voice-intent';
 
 import { AUTO_PICK, engineNeedsKey, type AiPick } from '$lib/config/ai-engines';
-import { aiBinding, chatJson, engineError, transcribe, type Bill, type Note } from './ai-engine';
+import { EngineError, aiBinding, chatJson, engineError, transcribe, type AiBinding, type Bill, type Note } from './ai-engine';
 import { INTENT_MODEL, WHISPER_MODEL, usdToNeurons, workersAiPrice } from './ai-models';
 
 export { aiBinding, INTENT_MODEL, WHISPER_MODEL };
@@ -50,13 +50,23 @@ function charge(out: unknown, fallbackNeurons: number): void {
 	neuronsUsed += typeof n === 'number' && Number.isFinite(n) ? n : fallbackNeurons;
 }
 
-const bill: Bill = { ok: () => voiceBudgetOk(), add: (n) => void (neuronsUsed += n) };
+const bill: Bill = {
+	hold(n) {
+		if (!voiceBudgetOk() || neuronsUsed + n > VOICE_MONTHLY_BUDGET_NEURONS) return false;
+		neuronsUsed += n;
+		return true;
+	},
+	add: (n) => void (neuronsUsed += n)
+};
 
 /** Test seam. */
 export function __resetVoiceBudget(used = 0): void {
 	neuronsUsed = used;
 	budgetMonth = new Date().toISOString().slice(0, 7);
 }
+
+/** Test seam. */
+export const __voiceNeuronsUsed = (): number => neuronsUsed;
 
 /** Pull the model's JSON out of either shape Workers AI returns (object or string). */
 export function extractJson(out: unknown): unknown {
@@ -168,17 +178,41 @@ export async function aiTranscribe(
 			else note?.('failed', 'Workers AI is not connected');
 			return '';
 		}
-		const model = pick.speechModel ?? WHISPER_MODEL;
-		// Recorded speech is at least 750 bytes a second, so this is the longest the clip can be.
-		const most = pick.speechModel ? usdToNeurons((await workersAiPrice(model, 'speech')) * (audio.length / 750 / 60)) : 20;
-		const out = await ai.run(model, speechInput(model, audio, mime, lang));
-		charge(out, most);
+		if (pick.speechModel) return heardText(await hearPicked(ai, pick.speechModel, audio, mime, lang));
+		const out = await ai.run(WHISPER_MODEL, speechInput(WHISPER_MODEL, audio, mime, lang));
+		charge(out, 20);
 		return heardText(out);
 	} catch (e) {
 		const { code, detail } = engineError(e);
 		note?.(code, detail);
 		return '';
 	}
+}
+
+/**
+ * A picked speech model is billed by the minute and the length of a clip is unknown until it is heard.
+ * Hold the price of near-silent audio (100 bytes a second) while it runs, then count the length the
+ * model reports, and never less than speech at 750 bytes a second.
+ */
+async function hearPicked(ai: AiBinding, model: string, audio: Uint8Array, mime: string, lang: VoiceLang): Promise<unknown> {
+	const perSecond = usdToNeurons(await workersAiPrice(model, 'speech')) / 60;
+	const hold = (audio.length / 100) * perSecond;
+	if (!bill.hold(hold)) throw new EngineError('limit');
+	let out: unknown;
+	try {
+		out = await ai.run(model, speechInput(model, audio, mime, lang));
+	} catch (e) {
+		bill.add(-hold);
+		throw e;
+	}
+	const o = out as {
+		usage?: { neurons?: number };
+		transcription_info?: { duration?: number };
+		metadata?: { duration?: number };
+	} | null;
+	const seconds = Math.max(audio.length / 750, Number(o?.transcription_info?.duration) || 0, Number(o?.metadata?.duration) || 0);
+	bill.add((o?.usage?.neurons ?? seconds * perSecond) - hold);
+	return out;
 }
 
 /** Each speech family on Workers AI takes the clip in its own shape. */

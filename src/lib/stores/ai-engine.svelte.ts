@@ -129,13 +129,15 @@ class AiEngineStore {
 	pick(feature: AiFeature): AiPick {
 		const engine = this.active(feature);
 		if (engine === 'auto') return { engine };
-		const tag = this.tag(feature);
+		const speechModel = feature === 'voice' ? this.model(engine, 'speech') : '';
+		// A late answer of an earlier engine, model or key says nothing about the present one.
+		const asked = () => JSON.stringify([this.tag(feature), this.model(engine, 'speech'), this.keys[engine]]);
+		const mine = asked();
 		const onError = (e: AiError | null, detail = '') => {
-			if (this.tag(feature) !== tag) return;
+			if (asked() !== mine) return;
 			if (this.errors[feature] !== e) this.errors[feature] = e;
 			if (this.details[feature] !== detail) this.details[feature] = detail;
 		};
-		const speechModel = feature === 'voice' ? this.model(engine, 'speech') : '';
 		return { engine, apiKey: this.keys[engine], model: this.model(engine) || undefined, speechModel: speechModel || undefined, onError };
 	}
 

@@ -323,7 +323,14 @@ function aiBudgetOk(): boolean {
 	}
 	return aiNeuronsUsed < MONTHLY_BUDGET_NEURONS;
 }
-const bill: Bill = { ok: aiBudgetOk, add: (n) => void (aiNeuronsUsed += n) };
+const bill: Bill = {
+	hold(n) {
+		if (!aiBudgetOk() || aiNeuronsUsed + n > MONTHLY_BUDGET_NEURONS) return false;
+		aiNeuronsUsed += n;
+		return true;
+	},
+	add: (n) => void (aiNeuronsUsed += n)
+};
 // m2m100 language names (the API takes English names, not codes).
 const AI_LANG_NAMES: Record<string, string> = {
 	'zh-Hant': 'chinese',
