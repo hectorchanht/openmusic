@@ -16,7 +16,7 @@ const read = (p: string) => readFileSync(p, 'utf-8');
 
 describe('brand display name — OpenMusic (2026-11-20 sweep)', () => {
 	it('home brand header renders the two-tone wordmark in the accent token', () => {
-		const home = read('src/routes/(app)/+page.svelte');
+		const home = read('src/lib/components/HomeHeader.svelte');
 		expect(home).toContain(
 			'<span class="brand-name"><span>Open</span><span class="brand-music">Music</span></span>'
 		);

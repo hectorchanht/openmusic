@@ -3,6 +3,7 @@
 	// A static curated list; each row is a stub that resolves through the normal multi-source
 	// search on tap (the charts/top stub pattern), so the pack ships no audio of its own.
 	import PageHeader from '$lib/components/PageHeader.svelte';
+	import PackHero from '$lib/components/PackHero.svelte';
 	import VirtualList from '$lib/components/VirtualList.svelte';
 	import SongRow from '$lib/components/SongRow.svelte';
 	import TrackMenu from '$lib/components/TrackMenu.svelte';
@@ -147,13 +148,14 @@
 <!-- Year picker: scrollable year pills; other years open the songs-of-year hub route. -->
 <YearSelector region="jpop" year={2026} />
 
-<header class="hero">
-	<h1>{t('pack.title.jpop')}</h1>
-	<p class="sub">{PACK_META_JPOP_2026.titleEn} · {JPOP_2026.length} {t('pack.songs')}</p>
-	<p class="desc">{t('pack.desc', { region: t('region.jpop') })}</p>
+<PackHero
+	title={t('pack.title.jpop')}
+	sub={`${PACK_META_JPOP_2026.titleEn} · ${JPOP_2026.length} ${t('pack.songs')}`}
+	desc={t('pack.desc', { region: t('region.jpop') })}
+>
 	<!-- quick-261010-soy2: Play / Shuffle action bar (album-page visual language). -->
 	<!-- quick-261010-soy4: Download button BEFORE Play (tip-jar supporters only). -->
-	<div class="actions">
+	{#snippet actions()}
 		<button
 			type="button"
 			class="act download btn-surface btn-accent"
@@ -185,8 +187,8 @@
 		>
 			<Shuffle size={20} />
 		</button>
-	</div>
-</header>
+	{/snippet}
+</PackHero>
 
 <ul class="list">
 	<VirtualList items={JPOP_2026} rowHeight={96} key={(s) => s.artist + s.title}>
@@ -206,32 +208,6 @@
 
 <TrackMenu track={menuTrack} open={menuOpen} loading={menuLoading} onclose={() => (menuOpen = false)} />
 <style>
-	.hero {
-		padding: 24px 16px 8px;
-		text-align: center;
-	}
-	.hero h1 {
-		font-size: calc(1.6rem * var(--fs-title, 1));
-		margin: 0;
-	}
-	.sub {
-		color: var(--color-text-muted);
-		font-size: 0.85rem;
-		margin: 6px 0 0;
-	}
-	.desc {
-		color: var(--color-text-muted);
-		font-size: 0.8rem;
-		margin: 4px 0 0;
-	}
-	/* quick-261010-soy2: Play / Shuffle action bar (album-page visual language). */
-	.actions {
-		display: flex;
-		justify-content: center;
-		align-items: center;
-		gap: 16px;
-		margin-top: 16px;
-	}
 	.act {
 		display: flex;
 		align-items: center;

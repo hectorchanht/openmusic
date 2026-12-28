@@ -120,7 +120,9 @@ describe('Home "Free forever" band', () => {
 
 	it('is not at the top of Home: the tip-jar pill in the header, search pill and Top picks header all come first', () => {
 		const firstBand = home.indexOf('<FreeBand />');
-		expect(home.indexOf('<SponsoredStrip />')).toBeLessThan(firstBand);
+		// The tip-jar pill lives in HomeHeader (sponsored-strip.test.ts).
+		expect(home.indexOf('<HomeHeader />')).toBeGreaterThan(-1);
+		expect(home.indexOf('<HomeHeader />')).toBeLessThan(firstBand);
 		expect(home.indexOf("t('home.topPicks')")).toBeLessThan(firstBand);
 	});
 
@@ -136,8 +138,8 @@ describe('Home "Free forever" band', () => {
 describe('footer link to /free', () => {
 	it('Home ends with a footer that links to /free', () => {
 		const home = read(HOME);
-		expect(home).toMatch(/<footer class="home-footer">\s*<a href="\/free"/);
-		expect(home.indexOf('<footer class="home-footer">')).toBeGreaterThan(home.indexOf('</section>'));
+		expect(read('src/lib/components/HomeFooter.svelte')).toMatch(/<footer class="home-footer">\s*<a href="\/free"/);
+		expect(home.indexOf('<HomeFooter />')).toBeGreaterThan(home.indexOf('</section>'));
 	});
 
 	it('Settings → About lists /free beside the other about links', () => {

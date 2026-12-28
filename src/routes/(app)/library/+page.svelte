@@ -38,7 +38,7 @@
 	import BooksList from '$lib/components/BooksList.svelte';
 	import ConfirmModal from '$lib/components/ConfirmModal.svelte';
 	// User 2026-10-06 (audit): replace native confirm() with in-app ConfirmModal.
-	import SettingsGear from '$lib/components/SettingsGear.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import type { Track } from '$lib/sources/types';
 	import type { QueueContext } from '$lib/config/defaults';
 	// quick-260919-2jo: the shared tab-URL mechanism. This page READ `?tab=` (D-13) but never
@@ -535,10 +535,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 <!-- quick-260915-vb9: the heading is the active tab's label alone. Edit moved to the action row
      below; the history-only Clear button became the sheet's per-tab "Clear all" row. -->
 <!-- quick-261006-gear: settings gear at the top-right corner (every page). -->
-<header class="head">
-	<h1>{tabLabel}</h1>
-	<SettingsGear />
-</header>
+<PageHeader root title={tabLabel} showSettings />
 
 <!-- kyf-followup: icon-only pills (text moved to the header sub-label) so all 7 tabs (quick-261122-books)
      fit in a single row at any reasonable viewport width. aria-label preserves the
@@ -805,8 +802,6 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 />
 
 <style>
-	.head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 16px 0 12px; flex-wrap: wrap; }
-	.head h1 { font-size: calc(1.4rem * var(--fs-title, 1)); margin: 0; min-width: 0; }
 	/* quick-261006-actrow: the action bar is the page's SECOND row (below the tab pills) and it
 	   now stretches across the FULL row width on every library tab — each button grows equally
 	   (`flex: 1` on `.actions .edit-btn`), so whether 2 or 4 buttons render they always span the

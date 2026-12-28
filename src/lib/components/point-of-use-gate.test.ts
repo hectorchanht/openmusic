@@ -111,7 +111,8 @@ describe('POU-GATE — moved rows have ONE home, at the point of use (quick-2612
 
 	// quick-261224-pou35, batch 5 (D1-D12 + F2).
 	it('POU-GATE D Home customize: Home opens the ONE editor, and Back returns to Home', () => {
-		const home = read('src/routes/(app)/+page.svelte');
+		expect(read('src/routes/(app)/+page.svelte')).toContain('<HomeHeader />');
+		const home = read('src/lib/components/HomeHeader.svelte');
 		expect(home).toMatch(/data-pou="home-customize"[^\n]*goto\('\/settings\/home\?from=home'\)/);
 		const editor = read(`${SETTINGS_DIR}/home/+page.svelte`);
 		expect(editor).toContain("goto(fromHome ? '/' : '/settings')");

@@ -62,22 +62,27 @@
 		 *  `trailing` control). Opt-in per page — /settings/* never passes it (a gear linking to
 		 *  the page you are already on is dead UI). */
 		showSettings?: boolean;
+		/** A bottom-nav tab's own root page (Library, Search): there is nothing to go back to, so
+		 *  no chevron. */
+		root?: boolean;
 	}
 
-	let { title, subtitle, backLabel, onback, trailing, showSettings }: Props = $props();
+	let { title, subtitle, backLabel, onback, trailing, showSettings, root = false }: Props = $props();
 </script>
 
 <!-- `bare` = a chevron-only header (album/artist). Its bottom margin collapses, because the hero
      body that follows brings its own top padding and 12px of dead air between the chevron and a
      160px cover reads as a gap, not as spacing. -->
 <header class="head" class:bare={title === undefined}>
-	<button
-		type="button"
-		class="back"
-		aria-label={backLabel ?? t('common.back')}
-		onclick={() => (onback ? onback() : history.back())}
-		use:tapBounce><ChevronLeft size={22} class="dir-flip" /></button
-	>
+	{#if !root}
+		<button
+			type="button"
+			class="back"
+			aria-label={backLabel ?? t('common.back')}
+			onclick={() => (onback ? onback() : history.back())}
+			use:tapBounce><ChevronLeft size={22} class="dir-flip" /></button
+		>
+	{/if}
 	{#if title !== undefined}
 		<!-- use:marquee so a long/CJK title SCROLLS instead of wrapping the header to two rows or
 		     sitting clipped. It self-measures and is inert when the text fits (isOverflowing is a

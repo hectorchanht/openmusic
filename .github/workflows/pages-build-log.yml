@@ -1,0 +1,32 @@
+name: pages-build-log
+# A red Cloudflare Pages build only says "Build failed" on GitHub; its log needs a dashboard login.
+# This reads that log and puts the failing step, tests and error lines on the commit as a
+# "Cloudflare build log" check (scripts/pages-build-log.mjs). Readable without any login:
+#   curl -s https://api.github.com/repos/hectorchanht/openmusic/commits/<sha>/check-runs
+# An older build by hand: git push origin HEAD:refs/heads/pages-log/<deployment id>, then delete the branch.
+on:
+  check_run:
+    types: [completed]
+  push:
+    branches: ['pages-log/**']
+permissions:
+  contents: read
+  checks: write
+jobs:
+  report:
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.check_run.app.slug == 'cloudflare-workers-and-pages' &&
+      github.event.check_run.conclusion == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: node scripts/pages-build-log.mjs "$TARGET"
+        env:
+          TARGET: ${{ github.event.check_run.details_url || github.ref_name }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}

@@ -556,7 +556,7 @@
 <PageHeader backLabel={t('common.back')} showSettings />
 
 <!-- quick-260919-hdr: the chevron left this hero for the shared PageHeader, so the hero is a
-     plain <div> now — two <header> elements on one page, one of them holding only a back button,
+     plain <div> now — two header elements on one page, one of them holding only a back button,
      was never the right shape. -->
 <div class="hero">
 	<!-- quick-261102-w2q: the photo paints OVER the seeded placeholder (same two-layer trick as the

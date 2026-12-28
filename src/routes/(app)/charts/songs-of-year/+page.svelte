@@ -5,6 +5,7 @@
 	// Only countries with verified data are shown — no "coming soon" placeholders
 	// (Hector 2026-10-11); combos without data simply don't render (FACT-CHECK rule).
 	import PageHeader from '$lib/components/PageHeader.svelte';
+	import PackHero from '$lib/components/PackHero.svelte';
 	import SoyYearStrip from '$lib/components/SoyYearStrip.svelte';
 	import { t, type TranslationKey } from '$lib/i18n';
 	import { tapBounce } from '$lib/actions/tapBounce';
@@ -55,14 +56,7 @@
 
 <PageHeader backLabel={t('common.back')} showSettings />
 
-<header class="hero">
-	<h1>{t('home.songsOfYear')}</h1>
-	{#if year === DEFAULT_YEAR}
-		<p class="sub">2026 · 5 regions</p>
-	{:else}
-		<p class="sub">{yearNum} · {t('soy.yearEndSub')}</p>
-	{/if}
-</header>
+<PackHero title={t('home.songsOfYear')} sub={year === DEFAULT_YEAR ? '2026 · 5 regions' : `${yearNum} · ${t('soy.yearEndSub')}`} />
 
 <!-- Year selector — shared strip; URL updates in time via syncTabUrl in selectYear. -->
 <SoyYearStrip active={year} onselect={selectYear} />
@@ -107,9 +101,6 @@
 {/if}
 
 <style>
-	.hero { padding: 24px 16px 8px; text-align: center; }
-	.hero h1 { font-size: calc(1.6rem * var(--fs-title, 1)); margin: 0; }
-	.sub { color: var(--color-text-muted); font-size: 0.85rem; margin: 6px 0 0; }
 	.packs { list-style: none; margin: 16px 0 0; padding: 0 16px 32px; display: grid; gap: 12px; }
 	.pack {
 		display: flex; align-items: center; justify-content: space-between; width: 100%;

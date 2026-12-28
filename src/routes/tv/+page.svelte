@@ -30,6 +30,7 @@
 	import { progressFraction } from '$lib/services/car-mode';
 	import { keyToAction, pickNext, TV_OPTOUT_KEY, type TvDirection } from '$lib/services/tv-nav';
 	import CoverArt from '$lib/components/CoverArt.svelte';
+	import TvShell from '$lib/components/TvShell.svelte';
 	import type { Track } from '$lib/sources/types';
 	import type { QueueContext } from '$lib/config/defaults';
 	import { CANTOPOP_2026, PACK_META, type PackSong } from '$lib/data/cantopop-2026';
@@ -213,8 +214,8 @@
 <svelte:window onkeydown={onKey} />
 
 <main class="tv" bind:this={root} data-testid="tv-root">
-	<header class="tv-top">
-		<h1 class="tv-brand">OpenMusic <span>{t('tv.title')}</span></h1>
+	<TvShell>
+	{#snippet tools()}
 		<form
 			class="tv-search"
 			role="search"
@@ -238,7 +239,7 @@
 			<Smartphone size={30} aria-hidden="true" />
 			<span>{t('tv.phoneLayout')}</span>
 		</button>
-	</header>
+	{/snippet}
 
 	<section class="tv-np" aria-live="polite">
 		<div class="tv-np-art" style:background-image={coverGradient(np ? `${np.artist}${np.title}` : 'openmusic')}>
@@ -320,8 +321,7 @@
 			</div>
 		</section>
 	{/each}
-
-	<footer class="tv-foot">{t('tv.castHint')}</footer>
+	</TvShell>
 </main>
 
 <style>
@@ -345,20 +345,6 @@
 	:global(html.tv-mode body) {
 		background: var(--color-bg, #0b0b0f);
 		cursor: none;
-	}
-	.tv-top {
-		display: flex;
-		align-items: center;
-		gap: calc(var(--u) * 3);
-	}
-	.tv-brand {
-		margin: 0;
-		font-size: calc(var(--u) * 4.4);
-		font-weight: 800;
-		white-space: nowrap;
-	}
-	.tv-brand span {
-		color: var(--color-accent, #a78bfa);
 	}
 	.tv-search {
 		flex: 1;
@@ -541,11 +527,6 @@
 	.tv-empty {
 		font-size: calc(var(--u) * 2.6);
 		opacity: 0.8;
-	}
-	.tv-foot {
-		margin-top: calc(var(--u) * 5);
-		font-size: calc(var(--u) * 2.2);
-		opacity: 0.75;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.tv-btn,

@@ -95,7 +95,9 @@ describe('tip-jar-only rail (quick-261119-tiponly)', () => {
 	});
 
 	it('Home mounts the pill INSIDE the header row, next to the gear — no strip row below it', () => {
-		const home = read(HOME);
+		expect([...read(HOME).matchAll(/<HomeHeader \/>/g)]).toHaveLength(1);
+		expect(read(HOME)).not.toContain('<SponsoredStrip');
+		const home = read('src/lib/components/HomeHeader.svelte');
 		const headerOpen = home.indexOf('<header class="topnav">');
 		const headerClose = home.indexOf('</header>');
 		const mount = home.indexOf('<SponsoredStrip />');
@@ -106,7 +108,7 @@ describe('tip-jar-only rail (quick-261119-tiponly)', () => {
 		const cluster = home.slice(headerOpen, headerClose);
 		expect(cluster).toContain('class="top-actions"');
 		expect(cluster).toContain('class="gear ');
-		// Exactly one mount on the page.
+		// Exactly one mount in the header.
 		expect([...home.matchAll(/<SponsoredStrip \/>/g)]).toHaveLength(1);
 	});
 

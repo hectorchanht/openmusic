@@ -1,0 +1,27 @@
+{
+  "about": "Design-eval checklist per UI surface (Dawn-App-Playbook §E; conv-509). Gate: design-lint rule E1. src/app.html is the app shell: served as is it shows the boot splash, which the first real page replaces.",
+  "surfaces": [
+    {
+      "surface": "src/app.html",
+      "primaryAction": { "label": "See the app start, then search from Home", "selector": "button.searchpill, #om-splash" },
+      "automated": [
+        { "step": "show something on the first frame while the bundle loads", "by": "#om-splash inline HTML/CSS, removed by src/lib/services/splash.ts" },
+        { "step": "send a TV to the 10-foot page", "by": "shouldEnterTv in src/routes/(app)/+layout.svelte" }
+      ],
+      "userEffort": ["wait for the app to start (no tap needed)"],
+      "evaluated": "2026-12-28",
+      "notes": "The shell is ssr=false, so design-lint can only see the splash here. Home, the page behind it, has its own entry."
+    },
+    {
+      "surface": "src/routes/(app)/+page.svelte",
+      "primaryAction": { "label": "Search for a song to play", "selector": "button.searchpill" },
+      "automated": [
+        { "step": "pick songs to start from without searching", "by": "Home shelves (src/routes/(app)/+page.svelte)" },
+        { "step": "find a playable source and fail over when one breaks", "by": "src/lib/stores/player.svelte.ts" },
+        { "step": "keep music going after the chosen song", "by": "Up Next in src/lib/stores/player.svelte.ts" }
+      ],
+      "userEffort": ["tap search and type a song, or tap a song on a shelf"],
+      "evaluated": "2026-12-28"
+    }
+  ]
+}

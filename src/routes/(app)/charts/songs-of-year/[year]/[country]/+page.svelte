@@ -8,6 +8,7 @@
 	import { page } from '$app/state';
 	import VirtualList from '$lib/components/VirtualList.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
+	import PackHero from '$lib/components/PackHero.svelte';
 	import SoyYearStrip from '$lib/components/SoyYearStrip.svelte';
 	import SongRow from '$lib/components/SongRow.svelte';
 	import TrackMenu from '$lib/components/TrackMenu.svelte';
@@ -217,20 +218,16 @@
 <SoyYearStrip active={String(yearNum)} onselect={selectYear} country={country} />
 
 {#if !valid || loadFailed}
-	<header class="hero">
-		<h1>{country} · {page.params.year}</h1>
-		<p class="sub">{t('lastfm.comingSoon')}</p>
-		<div class="actions">
+	<PackHero title={`${country} · ${page.params.year}`} sub={t('lastfm.comingSoon')}>
+		{#snippet actions()}
 			<button type="button" class="act back btn-surface" onclick={() => goto('/charts/songs-of-year')} use:tapBounce>
 				{t('common.back')}
 			</button>
-		</div>
-	</header>
+		{/snippet}
+	</PackHero>
 {:else}
-	<header class="hero">
-			<h1>{country} · {yearNum}</h1>
-		<p class="sub">{t('soy.yearEndSub')} · {songs.length} {t('pack.songs')}</p>
-		<div class="actions">
+	<PackHero title={`${country} · ${yearNum}`} sub={`${t('soy.yearEndSub')} · ${songs.length} ${t('pack.songs')}`}>
+		{#snippet actions()}
 			<button
 				type="button"
 				class="act download btn-surface btn-accent"
@@ -262,8 +259,8 @@
 			>
 				<Shuffle size={20} />
 			</button>
-		</div>
-	</header>
+		{/snippet}
+	</PackHero>
 
 	<ul class="list">
 		<VirtualList items={songs} rowHeight={96} key={(s) => s.artist + s.title}>
@@ -285,33 +282,13 @@
 
 	<!-- quick-261010-soysrc: chart source attribution — where this page's data came from. -->
 	{#if srcInfo}
-		<footer class="src">
+		<p class="src">
 			{t('pack.source')}: <a href={srcInfo.url} target="_blank" rel="noopener noreferrer">{names.zhLock(srcInfo.name)}</a>
-		</footer>
+		</p>
 	{/if}
 {/if}
 
 <style>
-	.hero {
-		padding: 24px 16px 8px;
-		text-align: center;
-	}
-	.hero h1 {
-		font-size: calc(1.6rem * var(--fs-title, 1));
-		margin: 0;
-	}
-	.sub {
-		color: var(--color-text-muted);
-		font-size: 0.85rem;
-		margin: 6px 0 0;
-	}
-	.actions {
-		display: flex;
-		justify-content: center;
-		align-items: center;
-		gap: 16px;
-		margin-top: 16px;
-	}
 	.act {
 		display: flex;
 		align-items: center;
@@ -346,6 +323,7 @@
 	}
 	/* quick-261010-soysrc: muted source-attribution footer. */
 	.src {
+		margin: 0;
 		color: var(--color-text-muted);
 		font-size: 0.72rem;
 		text-align: center;

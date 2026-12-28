@@ -33,6 +33,7 @@
 	import { sameSongKey } from '$lib/services/dedupe';
 	import { t, type TranslationKey } from '$lib/i18n';
 	import PageHeader from '$lib/components/PageHeader.svelte';
+	import PackHero from '$lib/components/PackHero.svelte';
 	import CoverArt from '$lib/components/CoverArt.svelte';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { marquee } from '$lib/actions/marquee';
@@ -309,11 +310,10 @@
 <PageHeader title={names.dnArtist(name)} backLabel={t('common.back')} showSettings />
 
 <!-- quick-261023-discmerge: the pack hero, merged in — one entrance, all album functions. -->
-<header class="hero">
-	<p class="sub">{t('pack.albumCount', { count: shown.length })}{#if yearRange} · {yearRange}{/if}</p>
+<PackHero compact sub={`${t('pack.albumCount', { count: shown.length })}${yearRange ? ` · ${yearRange}` : ''}`}>
 	<!-- quick-261023-discbtns: button order mirrors the album detail page —
 	     download, shuffle, play (bigger), append, share. No liner notes (Hector). -->
-	<div class="actions">
+	{#snippet actions()}
 		<button
 			type="button"
 			class="act download btn-surface btn-accent"
@@ -338,11 +338,13 @@
 		<button type="button" class="act btn-surface" aria-label={t('menu.share')} title={t('menu.share')} onclick={shareDiscography} use:tapBounce>
 			<Share2 size={20} />
 		</button>
-	</div>
-	{#if dlRunning}
-		<p class="dl-status" role="status">{dlDoneAlbums}/{dlTotalAlbums}</p>
-	{/if}
-</header>
+	{/snippet}
+	{#snippet status()}
+		{#if dlRunning}
+			<p class="dl-status" role="status">{dlDoneAlbums}/{dlTotalAlbums}</p>
+		{/if}
+	{/snippet}
+</PackHero>
 
 <div class="chips" role="tablist">
 	{#each FILTERS as f (f.id)}
@@ -399,9 +401,6 @@
 
 <style>
 	/* quick-261023-discmerge: pack hero — the single entrance's header. */
-	.hero { padding: 12px 16px 4px; text-align: center; }
-	.sub { color: var(--color-text-muted); font-size: 0.85rem; margin: 0; }
-	.actions { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 12px; }
 	.act {
 		display: flex; align-items: center; justify-content: center;
 		width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
