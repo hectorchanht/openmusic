@@ -16,7 +16,7 @@ describe('DEPLOY-GATE wiring', () => {
 	const script = read('scripts/deploy-gate.mjs');
 
 	it('the build (what Cloudflare Pages runs) ends with the gate', () => {
-		expect(pkg.scripts.build).toMatch(/^vite build && node scripts\/deploy-gate\.mjs$/);
+		expect(pkg.scripts.build).toMatch(/^vite build && node scripts\/size-budget\.mjs && node scripts\/deploy-gate\.mjs$/);
 	});
 
 	it('pnpm deploy forces the gate on before wrangler', () => {

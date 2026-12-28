@@ -41,7 +41,7 @@ describe('/free page', () => {
 		const at = order.map((f) => code.indexOf(`'/show/${f}'`));
 		for (const i of at) expect(i).toBeGreaterThan(-1);
 		expect(at).toEqual([...at].sort((a, b) => a - b));
-		expect(code).toMatch(/<img src=\{s\.src\} alt=\{t\(s\.alt\)\} width="2560" height="1600" loading="lazy"/);
+		expect(code).toMatch(/<img src=\{s\.src\} alt=\{t\(s\.alt\)\} width="1280" height="800" loading="lazy"/);
 		expect(code).toContain('<figcaption>{t(s.caption)}</figcaption>');
 		for (const f of order) expect(existsSync(`static/show/${f}`), f).toBe(true);
 	});
