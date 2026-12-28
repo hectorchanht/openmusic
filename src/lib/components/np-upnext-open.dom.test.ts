@@ -100,9 +100,9 @@ describe('UPNEXT-OPEN-GATE: Up Next opens from the in-memory queue, network held
 	}
 
 	/** Fastest mount, stopping at the first one within budget. `stall(i)` = ms to block on try i. */
-	async function fastestOpen(stall: (i: number) => number = () => 0) {
+	async function fastestOpen(stall: (i: number) => number = () => 0, budget = MOUNT_BUDGET_MS) {
 		let best = Infinity;
-		for (let i = 0; i < MOUNT_TRIES && best >= MOUNT_BUDGET_MS; i++) {
+		for (let i = 0; i < MOUNT_TRIES && best >= budget; i++) {
 			if (app) unmount(app);
 			app = null;
 			if (i > 0) await settle(0);
@@ -132,7 +132,8 @@ describe('UPNEXT-OPEN-GATE: Up Next opens from the in-memory queue, network held
 	});
 
 	it('a mount that is slow every time still fails the budget', async () => {
-		expect(await fastestOpen(() => MOUNT_BUDGET_MS + 10)).toBeGreaterThanOrEqual(MOUNT_BUDGET_MS);
+		// Small budget: five stalls of the real one would hog a CPU the other gate files need.
+		expect(await fastestOpen(() => 60, 50)).toBeGreaterThanOrEqual(50);
 	});
 
 	it('nothing reaches the network before the first paint (microtasks drained, no task yet)', async () => {
