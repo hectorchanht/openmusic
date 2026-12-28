@@ -19,11 +19,8 @@
 	//
 	// WHY THE PANEL IS ABSOLUTE, NOT IN FLOW: the (i) now lives inside a HEADING, and a description
 	// pushed into the heading's own flow would read as part of the title (and be announced as part
-	// of it). So the description is lifted out to `top: 100%; left: 0; right: 0` against its host,
-	// which spans it below the title at the host's full width. Every host is a full-width block, so
-	// that is the whole positioning story — no collision math, no measurement, no JS.
-	// THE HOST MUST BE `position: relative` — a scoped child cannot set that, so each call-site
-	// title carries the one line (see `section h2` / `.lab` / `.sub` in the settings pages).
+	// of it). So it is lifted out, and the shared `use:float` (actions/float.ts) places it under the
+	// (i), or above when there is no room below, always inside the view.
 	//
 	// SCREEN READERS ALWAYS REACH THE TEXT. The description is in the DOM at all times; collapsed
 	// it is visually hidden by CLIPPING, never `display: none` / `visibility: hidden` / `hidden`,
@@ -31,6 +28,7 @@
 	// the button to it for users who want the visual state too.
 	import { Info } from '@lucide/svelte';
 	import { tapBounce } from '$lib/actions/tapBounce';
+	import { float } from '$lib/actions/float';
 	import { dismissOnOutside } from '$lib/actions/dismissOnOutside';
 	import { t } from '$lib/i18n';
 
@@ -74,7 +72,7 @@
 	>
 		<Info size={14} />
 	</button>
-	<span class="desc" class:open {id}>{text}</span>
+	<span class="desc" class:open {id} use:float={{ anchor: 'previous', placement: 'bottom-start', gap: 6, margin: 16, open }}>{text}</span>
 </span>
 
 <style>
@@ -109,18 +107,16 @@
 	.info[aria-expanded='true'] {
 		color: var(--color-text);
 	}
-	/* The panel, anchored below the title against the host's full width. `* { box-sizing:
+	/* The panel; `use:float` writes left/top. `* { box-sizing:
 	   border-box }` is global, so the collapsed 1x1 box stays 1x1 WITH the padding and border —
 	   the panel look can therefore be declared once here instead of in all three reveal rules. */
 	.desc {
 		position: absolute;
-		top: 100%;
+		top: 0;
 		left: 0;
-		right: 0;
-		margin-top: 6px;
-		/* Spans the title on a phone (375 - 32 padding = 343) and stops sprawling into a 1300px
-		   one-liner on a desktop rail layout. */
-		max-width: 560px;
+		/* Spans the page column on a phone (375 - 32 padding = 343) and stops sprawling into a
+		   1300px one-liner on a desktop rail layout. */
+		max-width: min(560px, calc(100vw - 32px));
 		z-index: 20;
 		/* COLLAPSED: clipped, NOT removed. Still in the accessibility tree, still read in order. */
 		width: 1px;
@@ -146,7 +142,7 @@
 	/* REVEALED by tap (the toggle) or by keyboard focus. */
 	.desc.open,
 	.info:focus-visible ~ .desc {
-		width: auto;
+		width: max-content;
 		height: auto;
 		overflow: visible;
 		clip-path: none;
@@ -155,7 +151,7 @@
 	   cannot leave the panel stuck open after a tap. */
 	@media (hover: hover) {
 		.info:hover ~ .desc {
-			width: auto;
+			width: max-content;
 			height: auto;
 			overflow: visible;
 			clip-path: none;

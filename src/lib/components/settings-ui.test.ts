@@ -139,7 +139,8 @@ describe('shared settings rows (quick-260919-ebi F2)', () => {
 		// The (i) now sits INSIDE the title (an <h2>, a sub-heading, a <summary>), so the revealed
 		// description is lifted out of that title's flow rather than pushed into it.
 		expect(hint).toMatch(/position: absolute/);
-		expect(hint).toMatch(/top: 100%/);
+		// Placed by the one shared popup action (conv-696); float.dom.test.ts checks where it lands.
+		expect(hint).toMatch(/use:float=/);
 		expect(hint).toMatch(/@media \(hover: hover\)/);
 	});
 

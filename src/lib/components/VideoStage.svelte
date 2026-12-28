@@ -14,6 +14,7 @@
 	import { VideoFeeder, syncDecision, probeDirectVideo, type VideoStageError } from '$lib/services/video-stage';
 	import { videoAvailability } from '$lib/services/video-availability.svelte';
 	import { dismissOnOutside } from '$lib/actions/dismissOnOutside';
+	import { float } from '$lib/actions/float';
 
 	let { videoId, onclose }: { videoId: string; onclose: () => void } = $props();
 
@@ -323,7 +324,7 @@
 				{height > 0 ? `${height}p` : t('video.quality')}<ChevronDown size={14} />
 			</button>
 			{#if qualityOpen}
-				<div class="v-menu" role="menu">
+				<div class="v-menu" role="menu" use:float={{ anchor: 'previous', placement: 'top-end', gap: 6, open: true }}>
 					{#each VIDEO_QUALITIES as q (q)}
 						<button role="menuitemradio" aria-checked={settings.videoQuality === q} onclick={() => pickQuality(q)}>
 							{q}p {#if settings.videoQuality === q}<Check size={14} />{/if}
@@ -360,7 +361,7 @@
 	.v-time { font-size: 11.5px; font-variant-numeric: tabular-nums; opacity: 0.9; min-width: 34px; text-align: center; }
 	.v-seek { flex: 1; accent-color: #fff; min-width: 40px; }
 	.v-q { position: relative; }
-	.v-menu { position: absolute; inset-inline-end: 0; bottom: calc(100% + 6px); display: flex; flex-direction: column; min-width: 92px; padding: 4px; border-radius: 10px; background: rgba(18,16,30,0.97); box-shadow: 0 10px 30px rgba(0,0,0,0.5); z-index: 5; }
+	.v-menu { position: absolute; left: 0; top: 0; width: max-content; display: flex; flex-direction: column; min-width: 92px; padding: 4px; border-radius: 10px; background: rgba(18,16,30,0.97); box-shadow: 0 10px 30px rgba(0,0,0,0.5); z-index: 5; }
 	.v-menu button { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border: none; border-radius: 6px; background: transparent; color: #fff; font-size: 13px; cursor: pointer; text-align: start; }
 	.v-menu button:hover { background: rgba(255,255,255,0.12); }
 </style>

@@ -23,6 +23,8 @@
 	// after a tap (the same gate SettingHint uses for its description panel, MENU-03 / D-12) —
 	// and it is pointer-events:none everywhere, so it can never swallow the control's own tap.
 	// `:focus-visible` reveals it too, so keyboard users get the shortcut documented as well.
+	import { float } from '$lib/actions/float';
+
 	let {
 		label,
 		keys,
@@ -41,7 +43,7 @@
 	} = $props();
 </script>
 
-<span class="ktip" class:ktip-left={placement === 'left'} aria-hidden="true">
+<span class="ktip" class:ktip-left={placement === 'left'} aria-hidden="true" use:float={{ anchor: 'parent', placement, gap: 10 }}>
 	<span class="ktip-label">{label}</span>
 	{#each keys as k (k)}
 		<kbd>{k}</kbd>

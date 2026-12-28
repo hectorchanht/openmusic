@@ -46,6 +46,9 @@ dependencies:
   '@dawn-studio/zh-convert':
     specifier: github:hectorchanht/dawn-zh-convert#v0.8.2
     version: github.com/hectorchanht/dawn-zh-convert/cbfde68cf39270924f56d1630bdbf02935f54ff5
+  '@floating-ui/dom':
+    specifier: ^1.8.1
+    version: 1.8.1
   '@jofr/capacitor-media-session':
     specifier: 4.0.0
     version: 4.0.0(@capacitor/core@8.5.2)
@@ -511,6 +514,23 @@ packages:
     os: [win32]
     dev: true
     optional: true
+
+  /@floating-ui/core@1.8.1:
+    resolution: {integrity: sha512-ICELHXRERaMRzWhB8/3NbOyS+2C/bCmb1xblaZnXoI8Uv5L1vRLtw7ZHKKWC3OXstsWfBxQQRYFWnJbE4pR1lA==}
+    dependencies:
+      '@floating-ui/utils': 0.2.13
+    dev: false
+
+  /@floating-ui/dom@1.8.1:
+    resolution: {integrity: sha512-KNnegGZCJPfvsRRI8EdkX2iV2VLeUgpRg2H7kN4a7YlYLHP1bT3KtN9PDMVdHRbKVSNiZTtyo+fLuVWFJ+RvxQ==}
+    dependencies:
+      '@floating-ui/core': 1.8.1
+      '@floating-ui/utils': 0.2.13
+    dev: false
+
+  /@floating-ui/utils@0.2.13:
+    resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
+    dev: false
 
   /@img/colour@1.1.0:
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}

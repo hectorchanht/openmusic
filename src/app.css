@@ -457,17 +457,17 @@ button, a, [role="button"] { -webkit-tap-highlight-color: transparent; }
    SettingHint uses for its description panel (MENU-03 / D-12). :focus-visible is the
    keyboard-user equivalent and reveals it too (ungated — keyboard focus is never emulated).
    pointer-events:none everywhere so the bubble can never eat the control's own tap/click.
-   Placement: .ktip floats above the control (NowPlaying transport + scrubber — the sheet has
-   headroom); .ktip-left floats left of it, vertically centered (Nowbar — the bar is
-   overflow:hidden with ~12px of headroom, so a top bubble would clip; leftwards is open bar). */
+   Placement: KeyTip.svelte's `use:float` (actions/float.ts) writes left/top; nothing here pins
+   the bubble to an edge of the control. .ktip-left only turns the reveal's 4px slide sideways. */
 .tip-host {
 	position: relative;
 }
 .ktip {
 	position: absolute;
-	left: 50%;
-	bottom: calc(100% + 10px);
-	transform: translateX(-50%) translateY(4px);
+	left: 0;
+	top: 0;
+	width: max-content;
+	transform: translateY(4px);
 	display: inline-flex;
 	align-items: center;
 	gap: 8px;
@@ -488,13 +488,8 @@ button, a, [role="button"] { -webkit-tap-highlight-color: transparent; }
 		transform var(--dur-quick) var(--ease-out-quint),
 		visibility 0s linear var(--dur-quick);
 }
-/* Left placement: to the control's left, vertically centered. */
 .ktip-left {
-	left: auto;
-	right: calc(100% + 10px);
-	bottom: auto;
-	top: 50%;
-	transform: translateY(-50%) translateX(4px);
+	transform: translateX(4px);
 }
 .ktip kbd {
 	font: inherit;
@@ -515,11 +510,7 @@ button, a, [role="button"] { -webkit-tap-highlight-color: transparent; }
 		opacity: 1;
 		visibility: visible;
 		transition-delay: 0s;
-		transform: translateX(-50%) translateY(0);
-	}
-	.tip-host:hover > .ktip-left,
-	.tip-host:focus-visible > .ktip-left {
-		transform: translateY(-50%) translateX(0);
+		transform: none;
 	}
 }
 @media (prefers-reduced-motion: reduce) {
