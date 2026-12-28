@@ -21,7 +21,8 @@
 import type { RequestHandler } from './$types';
 import type { Env } from '$lib/proxy/proxy-types';
 import { jsonResponse, isAllowedOrigin } from '$lib/proxy/http';
-import { clientIp, getUserFromRequest, rateLimit, randomToken, sha256hex, TOKEN_RE } from '$lib/auth/auth-core';
+import { getUserFromRequest } from '$lib/server/session';
+import { clientIp, rateLimit, randomToken, sha256hex, TOKEN_RE } from '$lib/auth/auth-core';
 import {
 	bindDevice,
 	boostKey,

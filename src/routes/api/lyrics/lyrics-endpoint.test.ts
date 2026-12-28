@@ -40,7 +40,8 @@ type Bucket = ReturnType<typeof fakeBucket>;
 
 /** D1 stand-in for getUserFromRequest: any well-formed session resolves to `user` (or null). */
 function fakeDb(user: { id: string; email: string } | null) {
-	return { prepare: () => ({ bind: () => ({ first: async () => user }) }) };
+	const row = user && { ...user, expires_at: Date.now() + 1e9, created_at: Date.now() };
+	return { prepare: () => ({ bind: () => ({ first: async () => row, run: async () => ({}) }) }) };
 }
 
 interface EventOpts {

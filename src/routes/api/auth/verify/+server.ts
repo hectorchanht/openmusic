@@ -18,7 +18,8 @@
 
 import type { RequestHandler } from './$types';
 import { corsHeaders, jsonResponse, guardJsonPost } from '$lib/proxy/http';
-import { TOKEN_RE, buildSessionCookie, issueSessionForEmail, sha256hex } from '$lib/auth/auth-core';
+import { TOKEN_RE, buildSessionCookie, sha256hex } from '$lib/auth/auth-core';
+import { issueSessionForEmail } from '$lib/server/session';
 
 const MAX_BODY_BYTES = 1024;
 

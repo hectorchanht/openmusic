@@ -30,7 +30,7 @@
 import type { RequestHandler } from './$types';
 import type { Env } from '$lib/proxy/proxy-types';
 import { jsonResponse, isAllowedOrigin } from '$lib/proxy/http';
-import { getUserFromRequest } from '$lib/auth/auth-core';
+import { getUserFromRequest } from '$lib/server/session';
 import { validateEnvelope, validateSyncKey, BACKUP_MAGIC, BACKUP_FORMAT } from '$lib/backup/backup-logic';
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024;

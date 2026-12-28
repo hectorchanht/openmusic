@@ -1,6 +1,6 @@
 // auth-core unit tests (quick-261020-acct) — the pure primitives: token shape, hashing,
-// email screen, cookie builders, token extraction (cookie vs bearer), the D1 fixed-window
-// rate limiter, and getUserFromRequest over an in-memory D1 stand-in.
+// email screen, the sign-in cookie and the D1 fixed-window rate limiter over an in-memory D1
+// stand-in. Sessions: src/routes/api/auth/session/session-endpoint.test.ts.
 //
 // The stand-in implements exactly the statements auth-core issues, with Map semantics —
 // it proves the module's logic, not D1's SQL engine (the route tests drive the same fake
@@ -19,11 +19,6 @@ import {
 	buildSessionCookie,
 	buildSignInEmail,
 	diagLine,
-	clearSessionCookie,
-	getAuthToken,
-	getBearerToken,
-	getSessionTokenFromCookie,
-	getUserFromRequest,
 	isAllowedScheme,
 	isValidEmail,
 	parseAuthCallbackUrl,
@@ -35,21 +30,14 @@ import {
 	verifyGoogleIdToken
 } from './auth-core';
 
-// --- in-memory D1 stand-in (rate_limits + sessions + users only) -----------------------
+// --- in-memory D1 stand-in (rate_limits only) -----------------------
 
 interface RateRow {
 	count: number;
 	window_start: number;
 }
-interface SessionRow {
-	user_id: string;
-	expires_at: number;
-}
-
 function fakeDb() {
 	const rates = new Map<string, RateRow>();
-	const sessions = new Map<string, SessionRow>();
-	const users = new Map<string, { id: string; email: string }>();
 	const prepare = (sql: string) => {
 		let args: unknown[] = [];
 		const stmt = {
@@ -61,12 +49,6 @@ function fakeDb() {
 				if (sql.startsWith('SELECT count, window_start FROM rate_limits')) {
 					return rates.get(args[0] as string) ?? null;
 				}
-				if (sql.startsWith('SELECT s.user_id AS id')) {
-					const s = sessions.get(args[0] as string);
-					if (!s || s.expires_at <= (args[1] as number)) return null;
-					const u = users.get(s.user_id);
-					return u ? { id: u.id, email: u.email, expires_at: s.expires_at } : null;
-				}
 				return null;
 			},
 			async run() {
@@ -75,9 +57,6 @@ function fakeDb() {
 				} else if (sql.startsWith('UPDATE rate_limits SET count = count + 1')) {
 					const r = rates.get(args[0] as string);
 					if (r) r.count += 1;
-				} else if (sql.startsWith('UPDATE sessions SET expires_at')) {
-					const s = sessions.get(args[1] as string);
-					if (s) s.expires_at = args[0] as number;
 				}
 				return { success: true };
 			}
@@ -85,11 +64,8 @@ function fakeDb() {
 		return stmt;
 	};
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	return { db: { prepare } as any, rates, sessions, users };
+	return { db: { prepare } as any, rates };
 }
-
-const req = (headers: Record<string, string> = {}) =>
-	new Request('https://openmusic.lol/api/auth/session', { headers });
 
 describe('randomToken / sha256hex', () => {
 	it('randomToken is 64 lowercase hex and unique per call', () => {
@@ -124,40 +100,6 @@ describe('cookie builders', () => {
 			`${SESSION_COOKIE_NAME}=${tok}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${30 * 24 * 3600}`
 		);
 	});
-
-	it('clearSessionCookie expires the same cookie', () => {
-		expect(clearSessionCookie()).toBe(
-			`${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`
-		);
-	});
-});
-
-describe('token extraction', () => {
-	const tok = 'b'.repeat(64);
-
-	it('reads the cookie among others', () => {
-		const r = req({ cookie: `other=1; ${SESSION_COOKIE_NAME}=${tok}; x=2` });
-		expect(getSessionTokenFromCookie(r)).toBe(tok);
-		expect(getAuthToken(r)).toBe(tok);
-	});
-
-	it('falls back to the bearer header (native seam)', () => {
-		const r = req({ authorization: `Bearer ${tok}` });
-		expect(getBearerToken(r)).toBe(tok);
-		expect(getAuthToken(r)).toBe(tok);
-	});
-
-	it('the cookie wins over a bearer when both are present', () => {
-		const other = 'c'.repeat(64);
-		const r = req({ cookie: `${SESSION_COOKIE_NAME}=${tok}`, authorization: `Bearer ${other}` });
-		expect(getAuthToken(r)).toBe(tok);
-	});
-
-	it('malformed tokens on both channels → null', () => {
-		expect(getAuthToken(req({ cookie: `${SESSION_COOKIE_NAME}=short` }))).toBeNull();
-		expect(getAuthToken(req({ authorization: 'Bearer short' }))).toBeNull();
-		expect(getAuthToken(req())).toBeNull();
-	});
 });
 
 describe('rateLimit — fixed window', () => {
@@ -184,58 +126,6 @@ describe('rateLimit — fixed window', () => {
 		expect(await rateLimit(db, 'a', 1, 60_000)).toBe(true);
 		expect(await rateLimit(db, 'a', 1, 60_000)).toBe(false);
 		expect(await rateLimit(db, 'b', 1, 60_000)).toBe(true);
-	});
-});
-
-describe('getUserFromRequest', () => {
-	const T0 = 1_700_000_000_000;
-	beforeEach(() => vi.spyOn(Date, 'now').mockImplementation(() => T0));
-	afterEach(() => vi.restoreAllMocks());
-
-	async function seed() {
-		const f = fakeDb();
-		const token = 'd'.repeat(64);
-		f.users.set('u1', { id: 'u1', email: 'a@b.co' });
-		f.sessions.set(await sha256hex('session:' + token), { user_id: 'u1', expires_at: T0 + 1000 });
-		return { ...f, token };
-	}
-
-	it('resolves a cookie session and a bearer session to the user', async () => {
-		const { db, token } = await seed();
-		expect(await getUserFromRequest(req({ cookie: `${SESSION_COOKIE_NAME}=${token}` }), db)).toEqual({
-			id: 'u1',
-			email: 'a@b.co'
-		});
-		expect(await getUserFromRequest(req({ authorization: `Bearer ${token}` }), db)).toEqual({
-			id: 'u1',
-			email: 'a@b.co'
-		});
-	});
-
-	it('unknown token → null; expired session → null; no token → null', async () => {
-		const { db, sessions, token } = await seed();
-		expect(await getUserFromRequest(req({ cookie: `${SESSION_COOKIE_NAME}=${'e'.repeat(64)}` }), db)).toBeNull();
-		sessions.set(await sha256hex('session:' + token), { user_id: 'u1', expires_at: T0 - 1 });
-		expect(await getUserFromRequest(req({ cookie: `${SESSION_COOKIE_NAME}=${token}` }), db)).toBeNull();
-		expect(await getUserFromRequest(req(), db)).toBeNull();
-	});
-
-	// sync-p0-gaps: the session slides — use in the second half of its life extends it
-	// to now+30d, so an active device never silently falls out of sync at day 30.
-	it('extends a session in the second half of its life (sliding refresh)', async () => {
-		const { db, sessions, token } = await seed(); // expires T0+1000 — deep in the window
-		const hash = await sha256hex('session:' + token);
-		await getUserFromRequest(req({ cookie: `${SESSION_COOKIE_NAME}=${token}` }), db);
-		expect(sessions.get(hash)?.expires_at).toBe(T0 + 30 * 24 * 3600 * 1000);
-	});
-
-	it('leaves a fresh session untouched (no write before the half-life)', async () => {
-		const { db, sessions, token } = await seed();
-		const hash = await sha256hex('session:' + token);
-		const fresh = T0 + 29 * 24 * 3600 * 1000;
-		sessions.set(hash, { user_id: 'u1', expires_at: fresh });
-		await getUserFromRequest(req({ authorization: `Bearer ${token}` }), db);
-		expect(sessions.get(hash)?.expires_at).toBe(fresh);
 	});
 });
 

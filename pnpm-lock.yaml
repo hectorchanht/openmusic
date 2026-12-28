@@ -43,6 +43,9 @@ dependencies:
   '@dawn-studio/astryx-svelte':
     specifier: 0.2.1
     version: 0.2.1(svelte@5.57.1)
+  '@dawn-studio/auth':
+    specifier: github:hectorchanht/dawn-auth#b12bfee84f627062c36d62769159b611cd8465b7
+    version: github.com/hectorchanht/dawn-auth/b12bfee84f627062c36d62769159b611cd8465b7
   '@dawn-studio/zh-convert':
     specifier: github:hectorchanht/dawn-zh-convert#v0.8.2
     version: github.com/hectorchanht/dawn-zh-convert/cbfde68cf39270924f56d1630bdbf02935f54ff5
@@ -2646,6 +2649,12 @@ packages:
     resolution: {tarball: https://codeload.github.com/hectorchanht/dawn-ai-cache/tar.gz/351040923ea21de13eebd9daf5336455a764d4f9}
     name: '@dawn-studio/ai-cache'
     version: 0.7.0
+    dev: false
+
+  github.com/hectorchanht/dawn-auth/b12bfee84f627062c36d62769159b611cd8465b7:
+    resolution: {tarball: https://codeload.github.com/hectorchanht/dawn-auth/tar.gz/b12bfee84f627062c36d62769159b611cd8465b7}
+    name: '@dawn-studio/auth'
+    version: 0.6.0
     dev: false
 
   github.com/hectorchanht/dawn-zh-convert/cbfde68cf39270924f56d1630bdbf02935f54ff5:

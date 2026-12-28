@@ -1,7 +1,7 @@
 // POST /api/auth/logout — destroy the session (quick-261020-acct).
 //
 // Deletes the session row for whichever credential the request carried (cookie OR
-// bearer — getAuthToken) and ALWAYS answers 200 { ok:true } with a clearing Set-Cookie:
+// bearer) and ALWAYS answers 200 { ok:true } with a clearing Set-Cookie:
 // signing out must succeed from the client's point of view even when the session was
 // already gone or the binding is missing (the client still has local state to drop).
 // Clipbin functions/api/auth/logout.js, ported.
@@ -11,7 +11,7 @@
 import type { RequestHandler } from './$types';
 import type { Env } from '$lib/proxy/proxy-types';
 import { corsHeaders, jsonResponse, isAllowedOrigin } from '$lib/proxy/http';
-import { clearSessionCookie, getAuthToken, sha256hex } from '$lib/auth/auth-core';
+import { endSession } from '$lib/server/session';
 
 export const POST: RequestHandler = async ({ request, platform }) => {
 	const origin = request.headers.get('origin');
@@ -21,14 +21,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 		return jsonResponse({ ok: false, err: 'forbidden-origin' }, origin, { status: 403 });
 	}
 
-	const db = env?.ACCOUNTS_DB;
-	const token = getAuthToken(request);
-	if (db && token) {
-		await db
-			.prepare('DELETE FROM sessions WHERE token_hash = ?')
-			.bind(await sha256hex('session:' + token))
-			.run();
-	}
+	const clearCookie = await endSession(request, env?.ACCOUNTS_DB);
 
 	// Built by hand (like verify) because the response MUST carry the clearing Set-Cookie.
 	return new Response(JSON.stringify({ ok: true }), {
@@ -36,7 +29,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 		headers: {
 			...corsHeaders(origin),
 			'content-type': 'application/json',
-			'Set-Cookie': clearSessionCookie()
+			'Set-Cookie': clearCookie
 		}
 	});
 };
