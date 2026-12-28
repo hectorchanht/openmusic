@@ -46,9 +46,14 @@ try {
 	check('api: speech models', voice.speech?.length > 0, voice.speech);
 	for (const [name, r] of Object.entries({ openai, groq }))
 		check(`api: ${name} refuses a wrong key in its own words`, r.error === 'key' && /api key/i.test(r.detail) && !JSON.stringify(r).includes(WRONG.slice(0, 12)), r.detail);
-	const model = today.find((id) => /granite|gemma-4/.test(id)) ?? today[0];
-	const said = await post('/api/voice/intent', { text: `Who wrote the song Yesterday? (${Date.now()})`, lang: 'en', engine: 'workers-ai', model });
-	check(`api: ${model} answers when picked`, said.via === 'ai' || said.detail, said);
+	// Not every listed model can write JSON, so one of the first few big ones has to.
+	const said = await Promise.all(
+		today.filter((id) => /gpt-oss|glm|qwen|gemma-4/.test(id)).slice(0, 3).map(async (model) => {
+			const r = await post('/api/translate', { lines: [`I miss you ${Date.now()} times`], to: 'fr', engine: 'workers-ai', model });
+			return { model, ok: r.flags?.[0] === true, saw: r.detail ?? r.translated?.[0] };
+		})
+	);
+	check('api: a picked model translates', said.some((r) => r.ok), said);
 
 	await connectFirstPage();
 	await send('Page.enable');

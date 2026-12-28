@@ -8,6 +8,7 @@
 	import { settings } from '$lib/stores/settings.svelte';
 	import { aiEngine, type ModelList } from '$lib/stores/ai-engine.svelte';
 	import { AI_ENGINES, AI_ERROR_KEY, engineNeedsKey, engineOf, type AiEngineId, type AiFeature } from '$lib/config/ai-engines';
+	import { ChevronDown } from '@lucide/svelte';
 	import SettingPicker from '$lib/components/SettingPicker.svelte';
 
 	let {
@@ -105,11 +106,14 @@
 		{@const gone = !!model && !j.ids.includes(model)}
 		<div class="model">
 			<label for="{uid}-{j.job}">{j.label}</label>
+			<div class="pick">
 			<select id="{uid}-{j.job}" value={model} aria-invalid={gone} onchange={(e) => { const m = e.currentTarget.value; change(() => aiEngine.chooseModel(picked.id, j.job, m)); }}>
 				<option value="">{t('ai.modelDefault', { model: short(j.std) })}</option>
 				{#each j.ids.filter((id) => id !== j.std) as id (id)}<option value={id}>{short(id)}</option>{/each}
 				{#if gone}<option value={model}>{short(model)}</option>{/if}
 			</select>
+			<ChevronDown size={16} aria-hidden="true" />
+			</div>
 			{#if gone}<p class="err" role="alert">{t('ai.modelGone', { engine: picked.label, model: short(model) })}</p>{/if}
 		</div>
 	{/each}
@@ -133,7 +137,9 @@
 	.model { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 	.model label { font-size: 0.8125rem; line-height: 1.4; color: var(--color-text); }
 	/* 1rem text: iOS zooms the page into a smaller field. */
-	.model select { width: 100%; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); font-size: 1rem; text-overflow: ellipsis; cursor: pointer; }
+	.pick { position: relative; }
+	.pick :global(svg) { position: absolute; inset-inline-end: 14px; top: calc(50% - 8px); pointer-events: none; color: var(--color-text-muted); }
+	.model select { appearance: none; width: 100%; min-width: 0; min-height: 44px; padding: 0 12px; padding-inline-end: 38px; border-radius: 12px; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); font-size: 1rem; text-overflow: ellipsis; cursor: pointer; }
 	.model .line { width: 4.5rem; height: 0.8125rem; margin: 3px 0; }
 	.model .box { height: 44px; border-radius: 12px; }
 	.key { display: flex; flex-direction: column; gap: 8px; }
