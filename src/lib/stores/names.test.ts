@@ -61,13 +61,17 @@ const settingsMock = vi.hoisted(() => ({
 	lastfmSkip: [] as string[],
 	// quick-260919-2jo: the script lock. 'off' is the D-1 default and a byte-for-byte no-op, so
 	// every PRE-EXISTING test in this file runs against exactly the old behaviour.
-	zhScript: 'off' as string,
-	aiModels: {} as Record<string, string> // no model picked: every engine uses its default
+	zhScript: 'off' as string
 }));
-vi.mock('$lib/stores/settings.svelte', () => ({
-	settings: settingsMock,
-	effectiveTarget: (t: string) => t
-}));
+// The store under test also reads settings through other stores (ai-engine keys the cache on aiModels),
+// so the stub starts from the real defaults: a new settings field cannot leave a hole here (conv-697).
+vi.mock('$lib/stores/settings.svelte', async () => {
+	const { TRANSLATION_DEFAULTS } = await import('$lib/config/defaults');
+	return {
+		settings: Object.assign(settingsMock, { ...TRANSLATION_DEFAULTS, ...settingsMock }),
+		effectiveTarget: (t: string) => t
+	};
+});
 
 const memStore = new Map<string, string>();
 const localStorageMock: Storage = {
@@ -108,7 +112,7 @@ afterEach(() => {
 	vi.stubGlobal('localStorage', localStorageMock);
 });
 
-describe('names store — no-latch / no-storm / no-poison', () => {
+describe('NAMES-GATE names store — no-latch / no-storm / no-poison', () => {
 	it('caches a genuinely-translated name and serves it without re-requesting', async () => {
 		translateMock.mockResolvedValue({ out: ['周杰倫'], flags: [true] });
 		const { names } = await import('./names.svelte');
@@ -185,7 +189,7 @@ describe('names store — no-latch / no-storm / no-poison', () => {
 // service), so the language lives in the COMPOSITION at the call site: `names.dn*` in,
 // `songShareUrl` out. These tests pin exactly that composition, which is what TrackMenu /
 // album / artist now do.
-describe('names + songShareUrl — share links carry display-language names (quick-260808-urx)', () => {
+describe('NAMES-GATE names + songShareUrl — share links carry display-language names (quick-260808-urx)', () => {
 	/** Warm the s2t dict on the SAME module instance the freshly-reset names store imported. */
 	async function warmSyncS2T(): Promise<void> {
 		const zh = await import('$lib/services/zh-convert');
@@ -260,7 +264,7 @@ describe('names + songShareUrl — share links carry display-language names (qui
 
 
 // quick-260919-2jo — the Chinese script lock at the one display seam.
-describe('names — Chinese script lock (quick-260919-2jo)', () => {
+describe('NAMES-GATE names — Chinese script lock (quick-260919-2jo)', () => {
 	/** Warm one direction's dict on the SAME module instance the freshly-reset names store has. */
 	async function warmLock(target: 'zh-Hant' | 'zh-Hans'): Promise<void> {
 		const zh = await import('$lib/services/zh-convert');
@@ -342,7 +346,7 @@ describe('names — Chinese script lock (quick-260919-2jo)', () => {
 });
 
 // quick-260925-x8o — wa7-verified English→Chinese pairs DISPLAY through the seam while the lock is on.
-describe('names — rescued Chinese name aliases (quick-260925-x8o)', () => {
+describe('NAMES-GATE names — rescued Chinese name aliases (quick-260925-x8o)', () => {
 	const RESCUE_KEY = 'openmusic:name-rescue:v1';
 	const DAY = 24 * 60 * 60 * 1000;
 
@@ -546,7 +550,7 @@ describe('names — rescued Chinese name aliases (quick-260925-x8o)', () => {
 
 // quick-260926-hl9 — every in-app artist route goes through names.artistHref: the script lock
 // ONLY (zhLock), never the translation layer, encoded exactly once.
-describe('names.artistHref — artist routes follow the script lock (quick-260926-hl9)', () => {
+describe('NAMES-GATE names.artistHref — artist routes follow the script lock (quick-260926-hl9)', () => {
 	/** warmScript('zh-Hant') warms both dicts itself (quick-260926-bxg). */
 	async function warmLock(target: 'zh-Hant' | 'zh-Hans'): Promise<void> {
 		const zh = await import('$lib/services/zh-convert');
@@ -597,7 +601,7 @@ describe('names.artistHref — artist routes follow the script lock (quick-26092
 
 // quick-260926-hze — names.lockUrl: the script lock applied to a whole same-app entity href
 // (album title + ?artist=), never translation. 'off' hands back the input itself.
-describe('names.lockUrl (quick-260926-hze)', () => {
+describe('NAMES-GATE names.lockUrl (quick-260926-hze)', () => {
 	async function warmLock(target: 'zh-Hant' | 'zh-Hans'): Promise<void> {
 		const zh = await import('$lib/services/zh-convert');
 		await zh.warmScript(target);
@@ -623,7 +627,7 @@ describe('names.lockUrl (quick-260926-hze)', () => {
 // quick-260926-kvz — the zh-Hant TRANSLATION layer (not the lock) ran raw s2t, so a JOOX/HK 周杰倫
 // became 周傑倫 while a CN 周杰伦 became 周杰倫 — and the no-flash fast path PERSISTED the bad
 // result into openmusic:name-tr:v2:zh-Hant, where the cache hit (which ran first) served it forever.
-describe('names — zh-Hant translation is idempotent and self-heals (quick-260926-kvz)', () => {
+describe('NAMES-GATE names — zh-Hant translation is idempotent and self-heals (quick-260926-kvz)', () => {
 	const KEY = 'openmusic:name-tr:v2:zh-Hant';
 	const persisted = (): Record<string, string> => JSON.parse(memStore.get(KEY) ?? '{}');
 	/** Warm both dicts on the SAME module instance the freshly-reset names store imported. */
