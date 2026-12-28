@@ -2,7 +2,7 @@
 // profile, a DevTools connection, and the shared ending (print the JSON, clean up, exit 0 = PASS / 1 = FAIL).
 // Needs local Google Chrome (or CHROME=<path>).
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -53,4 +53,51 @@ export function launchChrome(name, { flags = [], onEvent } = {}) {
 		rmSync(prof, { recursive: true, force: true, maxRetries: 5 });
 	};
 	return { send, ev, http, connect, connectFirstPage, disconnect, finish };
+}
+
+/** A Chrome at 320x640 with one track in the player and video on, for checks of the UI alone: every /api/* call
+ *  is failed locally, so the probe never reaches the server. Call `start` once, then navigate. */
+export function launchOfflinePlayer(name, origin, shots) {
+	const chrome = launchChrome(name, {
+		flags: ['--lang=en'],
+		onEvent: (m) => { if (m.method === 'Fetch.requestPaused') void send('Fetch.failRequest', { requestId: m.params.requestId, errorReason: 'BlockedByClient' }); }
+	});
+	const { send, ev, connectFirstPage } = chrome;
+	const track = { uid: 'ytmusic:popupprobe1', source: 'ytmusic', songid: 'popupprobe1', title: 'Popup probe', artist: 'Probe', album: '', cover: null, quality: null, qualityLabel: null, keyword: '', displayIndex: 1 };
+	const seed = {
+		'openmusic:player:v1': { v: 1, current: track, queue: [track], currentTime: 0, shuffle: false, repeatMode: 'off', upNextAnchorUid: null, updatedAt: 0 },
+		'openmusic:settings:v1': { videoEnabled: true }
+	};
+	const waitFor = async (what, expression, ms = 12_000) => {
+		for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (await ev(expression)) return;
+		throw new Error(`timed out waiting for ${what}`);
+	};
+	const shot = async (file) => { if (shots) writeFileSync(join(shots, `${file}.png`), Buffer.from((await send('Page.captureScreenshot')).result.data, 'base64')); };
+	/** `touch`: a phone (no hover); otherwise a narrow desktop window with a mouse. */
+	const start = async ({ touch }) => {
+		await connectFirstPage();
+		await send('Page.enable');
+		await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 2, mobile: touch });
+		await send('Emulation.setTouchEmulationEnabled', { enabled: touch });
+		await send('Network.enable');
+		await send('Network.setBypassServiceWorker', { bypass: true });
+		await send('Fetch.enable', { patterns: [{ urlPattern: '*/api/*' }] });
+		await send('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.origin === ${JSON.stringify(new URL(origin).origin)}) for (const [k, v] of Object.entries(${JSON.stringify(seed)})) localStorage.setItem(k, JSON.stringify(v));` });
+	};
+	/** Settings page → mini player → Now Playing, ready for the video button. */
+	const openNowPlaying = async (before) => {
+		await send('Page.navigate', { url: `${origin}/settings` });
+		await waitFor('the mini player', `!!document.querySelector('.np-open')`, 25_000);
+		await sleep(800);
+		await before?.();
+		await ev(`document.querySelector('.np-open').click()`);
+		await waitFor('the video button', `!!document.querySelector('.mv-icon')`);
+		await sleep(800);
+	};
+	const openVideo = async () => {
+		await ev(`document.querySelector('.mv-icon').click()`);
+		await waitFor('the video stage', `!!document.querySelector('.v-qbtn')`);
+		await sleep(300);
+	};
+	return { ...chrome, waitFor, shot, start, openNowPlaying, openVideo };
 }

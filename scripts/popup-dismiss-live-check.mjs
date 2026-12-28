@@ -6,25 +6,10 @@
 // Every /api/* call is failed locally, so the probe never reaches the server.
 // Usage: node scripts/popup-dismiss-live-check.mjs <origin> [screenshot folder]
 // Needs local Google Chrome. Exit 0 = PASS, 1 = FAIL.
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { launchChrome, sleep } from './headless-chrome.mjs';
+import { launchOfflinePlayer, sleep } from './headless-chrome.mjs';
 
 const [origin, shots] = process.argv.slice(2);
-const { send, ev, connectFirstPage, finish } = launchChrome('popup-dismiss', {
-	flags: ['--lang=en'],
-	onEvent: (m) => { if (m.method === 'Fetch.requestPaused') void send('Fetch.failRequest', { requestId: m.params.requestId, errorReason: 'BlockedByClient' }); }
-});
-const track = { uid: 'ytmusic:popupprobe1', source: 'ytmusic', songid: 'popupprobe1', title: 'Popup probe', artist: 'Probe', album: '', cover: null, quality: null, qualityLabel: null, keyword: '', displayIndex: 1 };
-const SEED = {
-	'openmusic:player:v1': { v: 1, current: track, queue: [track], currentTime: 0, shuffle: false, repeatMode: 'off', upNextAnchorUid: null, updatedAt: 0 },
-	'openmusic:settings:v1': { videoEnabled: true }
-};
-
-const waitFor = async (what, expression, ms = 12_000) => {
-	for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (await ev(expression)) return;
-	throw new Error(`timed out waiting for ${what}`);
-};
+const { send, ev, waitFor, shot, start, openNowPlaying, openVideo, finish } = launchOfflinePlayer('popup-dismiss', origin, shots);
 const at = (sel, dx = 0.5, dy = 0.5) => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width * ${dx}, y: r.top + r.height * ${dy} }; })()`);
 const mouse = async (p) => {
 	await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...p, button: 'left', clickCount: 1 });
@@ -36,30 +21,15 @@ const touch = async (p) => {
 	await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 	await sleep(350);
 };
-const shot = async (name) => { if (shots) writeFileSync(join(shots, `${name}.png`), Buffer.from((await send('Page.captureScreenshot')).result.data, 'base64')); };
 
 const out = { origin, at: new Date().toISOString(), viewport: '320x640', checks: {} };
 const check = (name, ok) => { out.checks[name] = !!ok; };
 try {
-	await connectFirstPage();
-	await send('Page.enable');
-	await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 2, mobile: true });
-	await send('Emulation.setTouchEmulationEnabled', { enabled: true });
-	await send('Network.enable');
-	await send('Network.setBypassServiceWorker', { bypass: true });
-	await send('Fetch.enable', { patterns: [{ urlPattern: '*/api/*' }] });
-	await send('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.origin === ${JSON.stringify(new URL(origin).origin)}) for (const [k, v] of Object.entries(${JSON.stringify(SEED)})) localStorage.setItem(k, JSON.stringify(v));` });
+	await start({ touch: true });
 
 	// ---- the video quality menu ----
-	await send('Page.navigate', { url: `${origin}/settings` });
-	await waitFor('the mini player', `!!document.querySelector('.np-open')`, 25_000);
-	await sleep(800);
-	await ev(`document.querySelector('.np-open').click()`);
-	await waitFor('the video button', `!!document.querySelector('.mv-icon')`);
-	await sleep(600);
-	await ev(`document.querySelector('.mv-icon').click()`);
-	await waitFor('the video stage', `!!document.querySelector('.v-qbtn')`);
-	await sleep(300);
+	await openNowPlaying();
+	await openVideo();
 	const menu = () => ev(`!!document.querySelector('.v-menu')`);
 	const stage = () => ev(`!!document.querySelector('.vstage')`);
 	for (const [how, press] of [['mouse', mouse], ['touch', touch]]) {

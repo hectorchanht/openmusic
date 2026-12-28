@@ -7,25 +7,10 @@
 // Every /api/* call is failed locally, so the probe never reaches the server.
 // Usage: node scripts/floating-ui-live-check.mjs <origin> [screenshot folder]
 // Needs local Google Chrome. Exit 0 = PASS, 1 = FAIL.
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { launchChrome, sleep } from './headless-chrome.mjs';
+import { launchOfflinePlayer, sleep } from './headless-chrome.mjs';
 
 const [origin, shots] = process.argv.slice(2);
-const { send, ev, connectFirstPage, finish } = launchChrome('floating-ui', {
-	flags: ['--lang=en'],
-	onEvent: (m) => { if (m.method === 'Fetch.requestPaused') void send('Fetch.failRequest', { requestId: m.params.requestId, errorReason: 'BlockedByClient' }); }
-});
-const track = { uid: 'ytmusic:popupprobe1', source: 'ytmusic', songid: 'popupprobe1', title: 'Popup probe', artist: 'Probe', album: '', cover: null, quality: null, qualityLabel: null, keyword: '', displayIndex: 1 };
-const SEED = {
-	'openmusic:player:v1': { v: 1, current: track, queue: [track], currentTime: 0, shuffle: false, repeatMode: 'off', upNextAnchorUid: null, updatedAt: 0 },
-	'openmusic:settings:v1': { videoEnabled: true }
-};
-const waitFor = async (what, expression, ms = 12_000) => {
-	for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (await ev(expression)) return;
-	throw new Error(`timed out waiting for ${what}`);
-};
-const shot = async (name) => { if (shots) writeFileSync(join(shots, `${name}.png`), Buffer.from((await send('Page.captureScreenshot')).result.data, 'base64')); };
+const { send, ev, waitFor, shot, start, openNowPlaying, openVideo, finish } = launchOfflinePlayer('floating-ui', origin, shots);
 const move = (p) => send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...p });
 const centre = (js) => ev(`(() => { const r = (${js}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
 
@@ -54,25 +39,10 @@ const tips = async (where) => {
 };
 
 try {
-	await connectFirstPage();
-	await send('Page.enable');
-	await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 2, mobile: false });
-	await send('Network.enable');
-	await send('Network.setBypassServiceWorker', { bypass: true });
-	await send('Fetch.enable', { patterns: [{ urlPattern: '*/api/*' }] });
-	await send('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.origin === ${JSON.stringify(new URL(origin).origin)}) for (const [k, v] of Object.entries(${JSON.stringify(SEED)})) localStorage.setItem(k, JSON.stringify(v));` });
-
-	await send('Page.navigate', { url: `${origin}/settings` });
-	await waitFor('the mini player', `!!document.querySelector('.np-open')`, 25_000);
-	await sleep(800);
-	await tips('.nowbar');
-	await ev(`document.querySelector('.np-open').click()`);
-	await waitFor('the video button', `!!document.querySelector('.mv-icon')`);
-	await sleep(800);
+	await start({ touch: false });
+	await openNowPlaying(() => tips('.nowbar'));
 	await tips('.np');
-	await ev(`document.querySelector('.mv-icon').click()`);
-	await waitFor('the video stage', `!!document.querySelector('.v-qbtn')`);
-	await sleep(300);
+	await openVideo();
 	await ev(`document.querySelector('.v-qbtn').click()`);
 	await sleep(300);
 	await judge('menu', `document.querySelector('.v-menu')`, `document.querySelector('.v-qbtn')`);
