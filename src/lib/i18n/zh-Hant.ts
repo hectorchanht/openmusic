@@ -98,8 +98,6 @@ const zhHant: Dict = {
 	"search.suggestions": "建議",
 	"search.clearInput": "清除搜尋",
 	"search.removeRecent": "移除",
-	"search.confirmRemoveRecent": "從最近搜尋中移除「{q}」？",
-	"search.confirmClearAll": "清除所有最近搜尋？",
 
 	// --- settings ---
 	"settings.title": "設定 · OpenMusic",
@@ -227,7 +225,7 @@ const zhHant: Dict = {
 	"account.syncSyncing": "同步中…",
 	"account.syncError": "同步失敗 — 將自動重試",
 	"account.signOut": "登出",
-	"account.signOutConfirm": "在這部裝置登出？你的同步資料會保留在帳戶內。",
+	"account.signedOut": "已登出",
 	"account.verifyTitle": "正在登入…",
 	"account.verifySub": "正在驗證你的登入連結，請稍候。",
 	"account.verifyFailedTitle": "連結無效",
@@ -351,7 +349,6 @@ const zhHant: Dict = {
 	"settings.clearCoverCacheHint": "刪除已儲存的封面，下次檢視時會重新擷取缺失或過時的封面。",
 	"settings.resetAppearance": "重設外觀",
 	"settings.resetGroup": "還原預設值",
-	"settings.resetConfirm": "將此分頁還原為預設值？",
 	"settings.resetDone": "已還原預設值。",
 	"settings.nameCacheCleared": "已清除名稱翻譯快取。",
 	"settings.coverCacheCleared": "已清除封面快取。",

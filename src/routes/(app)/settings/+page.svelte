@@ -12,7 +12,7 @@
 	import SettingPicker from '$lib/components/SettingPicker.svelte';
 	import type { VoiceLangSetting } from '$lib/services/voice-intent';
 	import SettingHint from '$lib/components/SettingHint.svelte';
-	import ConfirmModal from '$lib/components/ConfirmModal.svelte';
+	import { resetWithUndo } from '$lib/services/undo-toast';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { t, ensureLocale, type AppLang, type TranslationKey } from '$lib/i18n';
 	import type { Component } from 'svelte';
@@ -65,7 +65,6 @@
 
 	// quick-261023-settings: the old /settings/general page's content, moved up here. The
 	// reset button opens an in-app confirm modal (not window.confirm) — carried over verbatim.
-	let resetOpen = $state(false);
 
 	// App-language endonyms render literally (NOT through t()).
 	const appLangs: { v: AppLang; label: string }[] = [
@@ -174,7 +173,7 @@
 	<div class="general-head">
 		<h2 id="general-h">{t('settings.groupGeneral')}</h2>
 		<!-- quick-261006-ico: icon-only reset — resetGroup doubles as aria-label + title. -->
-		<button class="reset btn-ghost btn-muted" onclick={() => (resetOpen = true)} use:tapBounce aria-label={t('settings.resetGroup')} title={t('settings.resetGroup')}><RotateCcw size={16} /></button>
+		<button class="reset btn-ghost btn-muted" onclick={() => resetWithUndo(() => settings.resetGeneral())} use:tapBounce aria-label={t('settings.resetGroup')} title={t('settings.resetGroup')}><RotateCcw size={16} /></button>
 	</div>
 
 	<div class="block">
@@ -250,16 +249,6 @@
 		/>
 	</div>
 </section>
-
-<ConfirmModal
-	open={resetOpen}
-	title={t('settings.resetGroup')}
-	body={t('settings.resetConfirm')}
-	confirmLabel={t('settings.resetGroup')}
-	confirmIcon={RotateCcw}
-	onconfirm={() => settings.resetGeneral()}
-	onclose={() => (resetOpen = false)}
-/>
 
 <!-- donor-wall-ui 2026-10-14: featured support card (the donor wall) — sits above the
      nav rows; opens the SupporterSheet. quick-261023-support: now the SINGLE Support

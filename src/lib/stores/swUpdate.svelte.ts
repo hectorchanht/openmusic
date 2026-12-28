@@ -9,12 +9,19 @@
 // web but my Android PWA still shows the old behavior". This watcher surfaces a Reload
 // prompt the moment a new SW is waiting, and forces an update check on refocus.
 //
-// SAFETY: the new SW is NEVER activated automatically (service-worker.ts does not
-// skipWaiting() on install). Activation happens ONLY when the user taps Reload →
-// applyUpdate() posts SKIP_WAITING → the SW activates + clients.claim() → a single
-// controllerchange-driven reload. This protects background audio (the app's core value)
-// from a surprise mid-session reload.
+// SAFETY: a reload must never cut background audio (the app's core value), so the new SW
+// does not skipWaiting() on install. It is activated in two cases, each ending in a single
+// controllerchange-driven reload:
+//   - the user taps Reload → applyUpdate();
+//   - the user comes back after IDLE_MS away, with nothing playing or open for input, and no
+//     other tab of the app exists (the waiting SW checks that, see service-worker.ts).
+//     Never while hidden: a paused song must stay resumable from the lock screen.
+// The banner can be closed; it stays closed for that build and returns for the next one.
 import { browser } from '$app/environment';
+
+const DISMISSED_KEY = 'openmusic:update-dismissed:v1';
+/** Longer than a sign-in code lives (15 min), so going to read the email never reloads the form. */
+export const IDLE_MS = 30 * 60 * 1000;
 
 class SwUpdate {
 	/** True once a NEW service worker is installed and waiting to take over. Drives the
@@ -26,13 +33,16 @@ class SwUpdate {
 	private reg: ServiceWorkerRegistration | null = null;
 	private refreshing = false; // controllerchange reload guard (never reload twice)
 	private started = false;
+	private version: string | null = null; // the waiting build, when known
+	private hiddenAt: number | null = null;
 
 	/**
 	 * Attach the update listeners. No-op under SSR or when the browser has no Service
 	 * Worker support / no registration (e.g. the Capacitor native build, where the SW is
-	 * not registered). Returns a teardown that detaches every listener.
+	 * not registered). Returns a teardown that detaches every listener. `isBusy` = a reload now
+	 * would interrupt something (playback, a download, a form).
 	 */
-	init(): () => void {
+	init(isBusy: () => boolean = () => false): () => void {
 		if (!browser || this.started) return () => {};
 		if (!('serviceWorker' in navigator)) return () => {};
 		this.started = true;
@@ -58,7 +68,16 @@ class SwUpdate {
 		const onVisibility = () => {
 			// A long-open PWA only re-checks for a new SW when we ask. On refocus, poke the
 			// registration so a post-deploy update is detected promptly.
-			if (document.visibilityState === 'visible') void this.reg?.update().catch(() => {});
+			if (document.visibilityState !== 'visible') {
+				this.hiddenAt = Date.now();
+				return;
+			}
+			const away = this.hiddenAt === null ? 0 : Date.now() - this.hiddenAt;
+			this.hiddenAt = null;
+			if (away >= IDLE_MS && this.reg?.waiting && !isBusy()) {
+				this.reg.waiting.postMessage({ type: 'SKIP_WAITING_IF_ALONE' });
+			}
+			void this.reg?.update().catch(() => {});
 		};
 
 		navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
@@ -70,7 +89,7 @@ class SwUpdate {
 				this.reg = reg;
 				// A worker may already be waiting from a prior load (deploy happened, page
 				// reopened) — surface it immediately. `controller` present = not first install.
-				if (reg.waiting && navigator.serviceWorker.controller) this.updateReady = true;
+				if (reg.waiting && navigator.serviceWorker.controller) void this.offer();
 
 				reg.addEventListener('updatefound', () => {
 					const installing = reg.installing;
@@ -79,7 +98,7 @@ class SwUpdate {
 						// `installed` WITH an existing controller = an UPDATE (a fresh first-ever
 						// install has no controller yet, and must NOT prompt).
 						if (installing.state === 'installed' && navigator.serviceWorker.controller) {
-							this.updateReady = true;
+							void this.offer();
 						}
 					});
 				});
@@ -93,6 +112,29 @@ class SwUpdate {
 		};
 	}
 
+	/** Show the banner, unless the user already closed it for this very build. */
+	private async offer(): Promise<void> {
+		this.version = await deployedVersion();
+		let dismissed: string | null = null;
+		try {
+			dismissed = localStorage.getItem(DISMISSED_KEY);
+		} catch {
+			/* storage blocked — show it */
+		}
+		this.updateReady = this.version === null || this.version !== dismissed;
+	}
+
+	/** Close the banner for this build. With the version unknown (offline), only until the next load. */
+	dismiss(): void {
+		this.updateReady = false;
+		if (this.version === null) return;
+		try {
+			localStorage.setItem(DISMISSED_KEY, this.version);
+		} catch {
+			/* storage blocked — closed for this visit only */
+		}
+	}
+
 	/**
 	 * Apply the waiting update: tell the waiting SW to activate now. The SW's message
 	 * handler calls skipWaiting(); its activate calls clients.claim(); the resulting
@@ -104,6 +146,18 @@ class SwUpdate {
 		worker?.postMessage({ type: 'SKIP_WAITING' });
 		// Clear the flag so the banner leaves; the reload follows on controllerchange.
 		this.updateReady = false;
+	}
+}
+
+/** The build the server has now, from SvelteKit's own version file; null when unreachable. */
+async function deployedVersion(): Promise<string | null> {
+	try {
+		// no-cache: the answer must be the build the server has right now
+		const res = await fetch('/_app/version.json', { cache: 'no-store' });
+		const v = ((await res.json()) as { version?: unknown }).version;
+		return res.ok && typeof v === 'string' ? v : null;
+	} catch {
+		return null;
 	}
 }
 

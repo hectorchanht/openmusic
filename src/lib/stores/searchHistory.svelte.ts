@@ -10,6 +10,7 @@ import { browser } from '$app/environment';
 import { library } from '$lib/stores/library.svelte';
 import { tombQuery } from '$lib/sync/merge-logic';
 import {
+	SEARCH_HISTORY_CAP,
 	SEARCH_HISTORY_KEY,
 	parseSearchHistory,
 	recordQuery,
@@ -56,6 +57,17 @@ class SearchHistory {
 			.map(tombQuery);
 		if (keys.length > 0) library.tombstone(keys);
 		this.entries = [];
+		this.save();
+	}
+
+	/** Undo of remove()/clear(): put `before` back around anything searched since, and lift the
+	 *  tombstones so the next cross-device merge keeps them. */
+	restore(before: SearchHistoryEntry[]) {
+		const seen = new Set(this.entries.map((e) => e.query.toLowerCase()));
+		const back = before.filter((e) => !seen.has(e.query.toLowerCase()));
+		if (back.length === 0) return;
+		library.untombstone(back.map((e) => tombQuery(e.query.trim().toLowerCase())));
+		this.entries = [...this.entries, ...back].sort((a, b) => b.ts - a.ts).slice(0, SEARCH_HISTORY_CAP);
 		this.save();
 	}
 

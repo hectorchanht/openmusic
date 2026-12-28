@@ -29,8 +29,8 @@
 	import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 	import SettingRow from '$lib/components/SettingRow.svelte';
 	import SettingToggle from '$lib/components/SettingToggle.svelte';
-	import ConfirmModal from '$lib/components/ConfirmModal.svelte';
 	import { tapBounce } from '$lib/actions/tapBounce';
+	import { UNDO_MS, undoToast } from '$lib/services/undo-toast';
 	import { t, type TranslationKey } from '$lib/i18n';
 
 	// quick-261020-acct: Settings → Account. The store stays i18n-free — it returns status
@@ -65,7 +65,6 @@
 	let recentEmails = $state<string[]>([]);
 	// A TranslationKey (not raw text) — the store→UI one-way rule.
 	let errorKey = $state<TranslationKey | null>(null);
-	let signOutOpen = $state(false);
 	// quick-261020-code — the 6-digit code entry shown after the link is sent (the
 	// native-APK path: typed into the app, no browser needed).
 	let code = $state('');
@@ -239,9 +238,8 @@
 		{ key: 'learned', icon: GraduationCap, label: 'account.syncLearned', hint: 'account.syncLearnedDesc' }
 	];
 
-	async function doSignOut() {
-		signOutOpen = false;
-		await auth.logout();
+	function signOut() {
+		undoToast(t('account.signedOut'), auth.signOut(UNDO_MS));
 		sent = false;
 		email = '';
 		code = '';
@@ -252,16 +250,6 @@
 <svelte:head><title>{t('settings.title')}</title></svelte:head>
 
 <PageHeader title={t('settings.groupAccount')} backLabel={t('settings.backToSettings')} onback={() => goto('/settings')} />
-
-<ConfirmModal
-	open={signOutOpen}
-	title={t('account.signOut')}
-	body={t('account.signOutConfirm')}
-	confirmLabel={t('account.signOut')}
-	confirmIcon={LogOut}
-	onconfirm={doSignOut}
-	onclose={() => (signOutOpen = false)}
-/>
 
 {#if !auth.ready}
 	<!-- Boot probe still in flight — render nothing rather than flashing the form. -->
@@ -286,7 +274,7 @@
 							: t('account.syncIdle')}
 				onclick={() => void auth.syncNow()}
 			/>
-			<SettingRow icon={LogOut} label={t('account.signOut')} onclick={() => (signOutOpen = true)} />
+			<SettingRow icon={LogOut} label={t('account.signOut')} onclick={signOut} />
 		</section>
 	{:else}
 		<section>

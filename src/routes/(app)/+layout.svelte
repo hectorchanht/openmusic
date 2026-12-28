@@ -5,7 +5,7 @@
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
 	import { page } from '$app/state';
 	import { goto, afterNavigate, preloadCode } from '$app/navigation';
-	import { House, Search, Library, Settings, Heart, ListMusic, Download, Users, Clock, Radio, BookHeadphones, RefreshCw } from '@lucide/svelte';
+	import { House, Search, Library, Settings, Heart, ListMusic, Download, Users, Clock, Radio, BookHeadphones, RefreshCw, X } from '@lucide/svelte';
 	import { player, SKIP_REASON_KEY } from '$lib/stores/player.svelte';
 	import { library } from '$lib/stores/library.svelte';
 	import { cacheLibraryBundles } from '$lib/services/song-cache';
@@ -377,7 +377,14 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		actionPipeline.init(); // quick-261214-pipe: restore + replay offline-queued actions
 		// quick-260713-7pi: watch for a new service-worker build and surface a Reload prompt
 		// (the .update-bar banner below). No-op on the native build / no-SW browsers.
-		const teardownSwUpdate = swUpdate.init();
+		// Returning to an idle app applies it, unless the reload would interrupt something.
+		const teardownSwUpdate = swUpdate.init(
+			() =>
+				player.playing ||
+				downloads.activeCount > 0 ||
+				retagQueue.phase === 'running' ||
+				document.querySelector('[aria-modal="true"] :is(input, textarea)') !== null
+		);
 
 		// quick-260919-npfix (Fix 2) — GLOBAL transport keys: Space = play/pause, left/right =
 		// prev/next, on every page of the shell rather than only inside the open NowPlaying overlay
@@ -602,6 +609,9 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 			<span class="update-msg">{t('update.available')}</span>
 			<button type="button" class="update-btn btn-primary" aria-label={t('update.reload')} title={t('update.reload')} onclick={() => swUpdate.applyUpdate()} use:tapBounce>
 				<RefreshCw size={16} />
+			</button>
+			<button type="button" class="update-close" aria-label={t('menu.close')} title={t('menu.close')} onclick={() => swUpdate.dismiss()} use:tapBounce>
+				<X size={16} />
 			</button>
 		</div>
 	{/if}
@@ -874,6 +884,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		padding: calc(env(safe-area-inset-top, 0px) + 6px) 12px 6px;
 	}
 	.update-msg { min-width: 0; }
+	.update-close { flex: none; display: grid; place-items: center; width: 44px; height: 36px; padding: 0; border: none; border-radius: 999px; background: none; color: inherit; cursor: pointer; }
 	.update-btn {
 		flex: none;
 		border-radius: 999px;

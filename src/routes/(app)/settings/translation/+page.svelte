@@ -9,13 +9,12 @@
 	import { settings, type LyricsLang, type SourceLang, type ZhScriptSetting } from '$lib/stores/settings.svelte';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { t, type TranslationKey } from '$lib/i18n';
-	import ConfirmModal from '$lib/components/ConfirmModal.svelte';
+	import { resetWithUndo } from '$lib/services/undo-toast';
 
 	onMount(() => settings.load());
 
 	// User call 2026-10-06: the reset button opens an in-app confirm modal (not the
 	// native window.confirm).
-	let resetOpen = $state(false);
 	// quick-261020-lyr6: active tab for TRANSLATION TARGETS (all | artist | title | bio).
 	let tabState = $state<'all' | PartKey>('all');
 
@@ -177,19 +176,10 @@
 <PageHeader title={t('settings.groupTranslation')} backLabel={t('settings.backToSettings')} onback={() => goto('/settings')}>
 	{#snippet trailing()}
 		<!-- quick-261006-ico: icon-only reset (icon-first UI pass) — resetGroup doubles as aria-label + title. -->
-		<button class="reset btn-ghost btn-muted" onclick={() => (resetOpen = true)} use:tapBounce aria-label={t('settings.resetGroup')} title={t('settings.resetGroup')}><RotateCcw size={16} /></button>
+		<button class="reset btn-ghost btn-muted" onclick={() => resetWithUndo(() => settings.resetTranslation())} use:tapBounce aria-label={t('settings.resetGroup')} title={t('settings.resetGroup')}><RotateCcw size={16} /></button>
 	{/snippet}
 </PageHeader>
 
-<ConfirmModal
-	open={resetOpen}
-	title={t('settings.resetGroup')}
-	body={t('settings.resetConfirm')}
-	confirmLabel={t('settings.resetGroup')}
-	confirmIcon={RotateCcw}
-	onconfirm={() => settings.resetTranslation()}
-	onclose={() => (resetOpen = false)}
-/>
 <!-- quick-261020-lyr10 (user): visual previews for the Hide toggles. -->
 
 <!-- 0. Chinese script lock (quick-260919-2jo) — sits ABOVE everything else because it governs the

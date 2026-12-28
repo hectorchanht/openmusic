@@ -33,9 +33,6 @@ describe('H batch 5 — ConfirmModal actions are icon-only', () => {
 	});
 	it('call sites pass the glyph that matches the confirm semantics', () => {
 		expect(libraryPage).toContain('confirmIcon={Trash2}');
-		expect(readFileSync('src/routes/(app)/search/+page.svelte', 'utf-8')).toContain('confirmIcon={Trash2}');
-		expect(readFileSync('src/routes/(app)/settings/+page.svelte', 'utf-8')).toContain('confirmIcon={RotateCcw}');
-		expect(readFileSync('src/routes/(app)/settings/account/+page.svelte', 'utf-8')).toContain('confirmIcon={LogOut}');
 	});
 });
 

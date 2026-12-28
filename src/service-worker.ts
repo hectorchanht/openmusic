@@ -64,11 +64,18 @@ sw.addEventListener('activate', (event) => {
 // quick-260713-7pi: message-driven skipWaiting. A newly-installed SW stays in `waiting`
 // (we deliberately do NOT skipWaiting() in `install`) so it can never reload the page —
 // and kill background audio, the app's core value — without user intent. The client
-// (swUpdate.svelte.ts) surfaces a "new version — Reload" prompt; only when the user taps
-// it does the client post { type: 'SKIP_WAITING' }, which activates this build now.
+// (swUpdate.svelte.ts) posts SKIP_WAITING when the user taps Reload, which activates this
+// build now, and SKIP_WAITING_IF_ALONE when they return to an idle app: activating reloads
+// EVERY open tab, so that one is ignored while another tab (maybe playing) exists.
 sw.addEventListener('message', (event) => {
-	if ((event.data as { type?: string } | null)?.type === 'SKIP_WAITING') {
-		sw.skipWaiting();
+	const type = (event.data as { type?: string } | null)?.type;
+	if (type === 'SKIP_WAITING') sw.skipWaiting();
+	if (type === 'SKIP_WAITING_IF_ALONE') {
+		event.waitUntil(
+			sw.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((tabs) => {
+				if (tabs.length <= 1) return sw.skipWaiting();
+			})
+		);
 	}
 });
 
