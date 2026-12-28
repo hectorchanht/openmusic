@@ -60,8 +60,12 @@ async function main() {
 	const { CLOUDFLARE_API_TOKEN, GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_STEP_SUMMARY } = process.env;
 	const api = `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/pages/projects/${PROJECT}/deployments/${id}`;
 	const headers = { authorization: `Bearer ${CLOUDFLARE_API_TOKEN}` };
-	const [dep, log] = await Promise.all([json(api, { headers }), json(`${api}/history/logs`, { headers })]);
-	const report = failureReport(dep.result.stages ?? [], (log.result.data ?? []).map((/** @type {{ line: string }} */ l) => l.line));
+	const [dep, log] = await Promise.all([json(api, { headers }), json(`${api}/history/logs?size=100000`, { headers })]);
+	const lines = (log.result.data ?? []).map((/** @type {{ line: string }} */ l) => l.line);
+	const report = failureReport(dep.result.stages ?? [], lines);
+	// Without `size` the API returns only the first part of a long log, and the failure is at its end.
+	const missing = (log.result.total ?? 0) - lines.length;
+	report.summary += `\n${lines.length} log lines read${missing > 0 ? `, ${missing} missing: the cause may be in the missing part` : ''}.\n`;
 	const sha = dep.result.deployment_trigger?.metadata?.commit_hash;
 	console.log(`${report.title}\ncommit ${sha}\n\n${report.summary}`);
 	if (GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY, `## ${report.title}\n\nCommit ${sha}, deployment ${id}\n\n${report.summary}`);
