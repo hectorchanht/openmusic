@@ -1,12 +1,15 @@
 // RELEASE-TAG-GUARD (conv-448): every release ships under a NEW, strictly newer tag, or the
 // release job fails. Seeded-reuse cases MUST fail; the wiring cases fail if either release
 // workflow stops calling the guard before it tags / builds / publishes.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { checkReleaseTag } from '../../scripts/release-tag-guard.mjs';
+
+// These tests start real node processes (2.5 s at load 35); the limit only stops a hang.
+vi.setConfig({ testTimeout: 20_000 });
 
 /** The failure reason, or '' when the guard passed (so a wrong pass fails the match). */
 const reasonOf = (r: ReturnType<typeof checkReleaseTag>) => (r.ok ? '' : r.reason);

@@ -2,12 +2,16 @@
 // first, so a checkout with a missing or stale dep fails naming the dep and the install command —
 // not deep inside vitest ("Cannot find package 'happy-dom'"). Seeded cases MUST fail; the wiring
 // case fails if test:gate stops running the preflight before vitest.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { checkDeps, lockVersions, satisfies } from '../../scripts/check-deps.mjs';
+import setup, { preflight } from '../../scripts/vitest-deps-preflight.mjs';
+
+// These tests start real node processes (2.5 s at load 35); the limit only stops a hang.
+vi.setConfig({ testTimeout: 20_000 });
 
 const ROOT = resolve(__dirname, '../..');
 const SCRIPT = join(ROOT, 'scripts/check-deps.mjs');
@@ -148,8 +152,7 @@ describe('DEVDEPS-GATE preflight', () => {
 		expect(cfg).toMatch(/globalSetup:\s*\[\s*'\.\/scripts\/vitest-deps-preflight\.mjs'\s*\]/);
 	});
 
-	it('SEEDED: the globalSetup preflight throws on the 0.5.0-vs-v0.8.2 borrowed node_modules case', async () => {
-		const { default: setup, preflight } = await import('../../scripts/vitest-deps-preflight.mjs');
+	it('SEEDED: the globalSetup preflight throws on the 0.5.0-vs-v0.8.2 borrowed node_modules case', () => {
 		expect(() => setup()).not.toThrow(); // this checkout's own install is clean
 		const dir = fixture(
 			{ dependencies: { '@dawn-studio/zh-convert': 'github:o/z#v0.8.2' } },

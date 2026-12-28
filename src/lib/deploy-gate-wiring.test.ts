@@ -1,11 +1,14 @@
 // DEPLOY-GATE: every OpenMusic deploy path runs the shared Dawn Deploy Gate on the build
 // output before anything reaches Cloudflare (Hector's law 2026-11-19: nothing ships
 // without a PASS). Pins the wiring so a refactor cannot quietly drop the gate.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
+
+// These tests start real node processes (2.5 s at load 35); the limit only stops a hang.
+vi.setConfig({ testTimeout: 20_000 });
 
 const root = join(__dirname, '..', '..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
