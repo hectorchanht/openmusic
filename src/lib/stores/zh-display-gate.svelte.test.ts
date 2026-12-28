@@ -127,6 +127,8 @@ const EXEMPT: Record<string, string> = {
 	'src/lib/components/NowPlaying.svelte player.current.title': 'BoostButton identity key, never printed',
 	'src/routes/(app)/charts/boost/+page.svelte r.title': 'BoostButton identity key, never printed',
 	'src/lib/components/NpGame.svelte strip.text': 'lines come from parseLyrics, already locked',
+	'src/lib/components/AiEnginePicker.svelte j.label': 't() copy',
+	'src/lib/components/AiEnginePicker.svelte picked.label': 'AI engine brand name, a constant in ai-engines.ts',
 	'src/lib/components/NpLyrics.svelte c.text': 'lines come from parseLyrics, already locked',
 	'src/lib/components/NpLyrics.svelte l.text': 'lines come from parseLyrics, already locked',
 	"src/lib/components/NpLyrics.svelte engineOf(aiEngine.active('translate'))?.label": 'AI engine brand name, a constant in ai-engines.ts',

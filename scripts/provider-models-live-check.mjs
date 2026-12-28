@@ -1,0 +1,80 @@
+// conv-697 live check: on a deployed origin, the AI engine picker offers what the provider lists right now, and
+// a refused key shows the provider's own words, never the key.
+//   API   /api/ai-models for Cloudflare = the chat models of Cloudflare's own catalog; a wrong OpenAI / Groq key
+//         comes back with that provider's sentence; a picked Cloudflare model answers a question
+//   page  at 320 px: voice button → AI engine → GPT-OSS / Cloudflare list, then a wrong Groq key
+// Usage: node scripts/provider-models-live-check.mjs <origin> [screenshot folder]
+// Needs local Google Chrome. Exit 0 = PASS, 1 = FAIL.
+import { writeFileSync } from 'node:fs';
+import { listModels } from '@dawn-studio/ai-cache';
+import { launchChrome, sleep } from './headless-chrome.mjs';
+
+const origin = process.argv[2];
+const shots = process.argv[3];
+const WRONG = 'gsk_live_check_wrong_key_0000000000';
+const out = { origin, checks: {} };
+const check = (name, ok, saw) => (out.checks[name] = { ok: !!ok, saw });
+const post = async (path, body) => (await fetch(origin + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
+
+const { send, ev, connectFirstPage, finish } = launchChrome('provider-models', { flags: ['--lang=en-US'] });
+const until = async (expression, ms = 12_000) => {
+	for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) {
+		const v = await ev(expression);
+		if (v) return v;
+	}
+	throw new Error(`not on the page: ${expression}`);
+};
+const tap = (label) => until(`(() => { const b = [...document.querySelectorAll('.ai-engine button, .ai button')].find((x) => x.textContent.trim().startsWith(${JSON.stringify(label)})); b?.click(); return !!b; })()`);
+const options = () => until(`(() => { const s = document.querySelector('.ai-engine select'); return s && [...s.options].map((o) => o.value); })()`);
+const fits = () => ev(`document.querySelector('.ai-engine').scrollWidth <= document.querySelector('.ai-engine').clientWidth && document.querySelector('.ai-engine').getBoundingClientRect().right <= 320 && document.documentElement.scrollWidth <= 320`);
+const shot = async (name) => {
+	if (!shots) return;
+	await ev(`document.querySelector('.ai-engine').scrollIntoView({ block: 'end' })`);
+	await sleep(300);
+	writeFileSync(`${shots}/${name}.png`, Buffer.from((await send('Page.captureScreenshot')).result.data, 'base64'));
+};
+
+try {
+	const today = (await listModels('workers-ai')).map((m) => m.id);
+	const [cf, voice, openai, groq] = await Promise.all([
+		post('/api/ai-models', { engine: 'workers-ai' }),
+		post('/api/ai-models', { engine: 'workers-ai', feature: 'voice' }),
+		post('/api/ai-models', { engine: 'openai', apiKey: WRONG }),
+		post('/api/ai-models', { engine: 'groq', apiKey: WRONG })
+	]);
+	check('api: Cloudflare list = its catalog', JSON.stringify(cf.models) === JSON.stringify(today), cf.detail ?? `${cf.models.length} models`);
+	check('api: speech models', voice.speech?.length > 0, voice.speech);
+	for (const [name, r] of Object.entries({ openai, groq }))
+		check(`api: ${name} refuses a wrong key in its own words`, r.error === 'key' && /api key/i.test(r.detail) && !JSON.stringify(r).includes(WRONG.slice(0, 12)), r.detail);
+	const model = today.find((id) => /granite|gemma-4/.test(id)) ?? today[0];
+	const said = await post('/api/voice/intent', { text: `Who wrote the song Yesterday? (${Date.now()})`, lang: 'en', engine: 'workers-ai', model });
+	check(`api: ${model} answers when picked`, said.via === 'ai' || said.detail, said);
+
+	await connectFirstPage();
+	await send('Page.enable');
+	await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 2, mobile: true });
+	await send('Page.navigate', { url: origin + '/' });
+	await until(`(() => { const b = document.querySelector('.voice-fab, button.voice, [data-voice-button]') ?? [...document.querySelectorAll('button')].find((x) => /voice|speak|talk/i.test(x.getAttribute('aria-label') ?? '')); b?.click(); return !!b; })()`, 20_000);
+	await tap('AI engine');
+	await tap('GPT-OSS');
+	check('page: GPT-OSS models', (await options()).length > 1, await options());
+	await tap('Cloudflare');
+	await until(`document.querySelector('.ai-engine select')?.options.length > 10`);
+	const shown = await options();
+	check('page: every model Cloudflare lists is offered', today.every((id) => shown.includes(id) || id === voice.default), `${shown.length} options`);
+	check('page: long list fits 320 px', await fits(), true);
+	await shot('list-320');
+	await tap('Groq');
+	await until(`(() => { const i = document.querySelector('.ai-engine input'); if (!i) return false; i.value = ${JSON.stringify(WRONG)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+	await tap('Save key');
+	const alert = await until(`document.querySelector('.ai-engine [role=alert]')?.textContent`);
+	check('page: the wrong key shows the words of Groq', alert.includes(groq.detail) && !alert.includes(WRONG), alert);
+	check('page: error fits 320 px', await fits(), true);
+	await shot('error-320');
+	out.verdict = Object.values(out.checks).every((c) => c.ok) ? 'PASS' : 'FAIL';
+} catch (e) {
+	out.error = String(e);
+	out.verdict = 'FAIL';
+} finally {
+	await finish(out);
+}

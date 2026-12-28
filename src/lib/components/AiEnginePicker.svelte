@@ -4,6 +4,7 @@
      provider gives no list, its own words say why. -->
 <script lang="ts">
 	import { t } from '$lib/i18n';
+	import { names } from '$lib/stores/names.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
 	import { aiEngine, type ModelList } from '$lib/stores/ai-engine.svelte';
 	import { AI_ENGINES, AI_ERROR_KEY, engineNeedsKey, engineOf, type AiEngineId, type AiFeature } from '$lib/config/ai-engines';
@@ -113,11 +114,11 @@
 		</div>
 	{/each}
 	{#if list?.error}
-		<p class="err" role="alert">{t(list.error === 'key' ? 'ai.errKey' : 'ai.modelsFailed', name)}{#if list.detail}<span class="said" dir="auto">{list.detail}</span>{/if}</p>
+		<p class="err" role="alert">{t(list.error === 'key' ? 'ai.errKey' : 'ai.modelsFailed', name)}{#if list.detail}<span class="said" dir="auto">{names.zhLock(list.detail)}</span>{/if}</p>
 		<button type="button" class="remove btn-surface" onclick={() => asked++}>{t('video.retry')}</button>
 	{/if}
 	{#if error && usable && !(error === 'key' && list?.error === 'key')}
-		<p class="err" role="alert">{t(AI_ERROR_KEY[error], name)}{#if aiEngine.details[feature]}<span class="said" dir="auto">{aiEngine.details[feature]}</span>{/if}</p>
+		<p class="err" role="alert">{t(AI_ERROR_KEY[error], name)}{#if aiEngine.details[feature]}<span class="said" dir="auto">{names.zhLock(aiEngine.details[feature])}</span>{/if}</p>
 	{/if}
 	<p class="note">{t('ai.shared')}</p>
 </div>

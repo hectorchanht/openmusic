@@ -147,7 +147,7 @@ describe('AI-ENGINE-GATE picker', () => {
 });
 
 describe('PROVIDER-MODELS-GATE picker', () => {
-	const select = (job = 'chat') => document.querySelector<HTMLSelectElement>(`select[id$="-${job}"]`);
+	const select = (job = 'chat') => document.querySelector(`select[id$="-${job}"]`) as unknown as HTMLSelectElement | null;
 	const options = (job?: string) => [...(select(job)?.options ?? [])].map((o) => o.value);
 	const choose = (value: string, job?: string) => {
 		select(job)!.value = value;

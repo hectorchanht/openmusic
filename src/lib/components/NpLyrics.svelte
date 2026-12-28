@@ -23,6 +23,7 @@
 	import { t } from '$lib/i18n';
 	import { untrack } from 'svelte';
 	import { aiEngine } from '$lib/stores/ai-engine.svelte';
+	import { names } from '$lib/stores/names.svelte';
 	import { AI_ERROR_KEY, engineOf } from '$lib/config/ai-engines';
 	import { translateLinesEx, peekLineTranslation, bustLyricsTranslation } from '$lib/services/translate';
 	// quick-261116-kvprog: pure chunk arithmetic for the progressive translation below.
@@ -1077,7 +1078,7 @@
 		<!-- quick-261121-trfix: the run settled with NO genuine line (whole-song
 		     echo) — say so plainly, and make the row itself the retry: one tap
 		     force-runs this song + target again. -->
-		<button type="button" class="tr-retry" onclick={forceRetranslate} use:tapBounce>{aiEngine.errors.translate ? t(AI_ERROR_KEY[aiEngine.errors.translate], { engine: engineOf(aiEngine.active('translate'))?.label ?? '' }) : t('nowplaying.translationUnavailable')}{#if aiEngine.errors.translate && aiEngine.details.translate}<span class="tr-said" dir="auto">{aiEngine.details.translate}</span>{/if}</button>
+		<button type="button" class="tr-retry" onclick={forceRetranslate} use:tapBounce>{aiEngine.errors.translate ? t(AI_ERROR_KEY[aiEngine.errors.translate], { engine: engineOf(aiEngine.active('translate'))?.label ?? '' }) : t('nowplaying.translationUnavailable')}{#if aiEngine.errors.translate && aiEngine.details.translate}<span class="tr-said" dir="auto">{names.zhLock(aiEngine.details.translate)}</span>{/if}</button>
 	{:else if showTr && trSent.some(Boolean)}
 		<!-- quick-261121-trfix (Hector 2026-11-21): force refresh AT THE POINT OF
 		     USE — while a translation is on screen, one tap busts this song +
