@@ -27,10 +27,10 @@ import type { Track } from '$lib/sources/types';
 const N = 200;
 const CUR = 100;
 const MOUNT_BUDGET_MS = 350; // Screenshot-QA perf-budget default: first visible response
-// The budget is wall-clock, so one sample also times whatever else the host is running: a ~50 ms
-// mount read 352-535 ms on a busy Mac and turned the deploy gate red for nothing. Other load can
-// only ADD time, so the fastest of a few mounts is the closest reading of the mount itself. A mount
-// that is really over budget is over it on every try and stays red. The budget is unchanged.
+// The mount is synchronous, so its cost is this thread's CPU time. Wall clock also counted the time the
+// host gave the CPU to others: a ~50 ms mount read 351 ms five times in a row at load 30. Contention
+// still adds a little CPU time (cold caches, slow cores), so the fastest of a few mounts counts.
+const cpuMs = () => { const c = process.threadCpuUsage(); return (c.user + c.system) / 1000; };
 const MOUNT_TRIES = 5;
 
 function track(i: number): Track {
@@ -73,18 +73,18 @@ describe('UPNEXT-OPEN-GATE: Up Next opens from the in-memory queue, network held
 		vi.unstubAllGlobals();
 	});
 
-	/** Mounts the open pane; returns the wall-clock ms. `stallMs` blocks the thread inside the mount. */
+	/** Mounts the open pane; returns its CPU ms. `stallMs` burns that much CPU inside the mount. */
 	function open(stallMs = 0) {
 		let stalled = false;
-		const t0 = performance.now();
+		const t0 = cpuMs();
 		app = mount(NpUpNext, {
 			target: host,
 			props: {
 				get rows() {
 					if (!stalled) {
 						stalled = true;
-						const until = performance.now() + stallMs;
-						while (performance.now() < until);
+						const until = cpuMs() + stallMs;
+						while (cpuMs() < until);
 					}
 					return rows;
 				},
@@ -96,7 +96,7 @@ describe('UPNEXT-OPEN-GATE: Up Next opens from the in-memory queue, network held
 			}
 		});
 		flushSync();
-		return performance.now() - t0;
+		return cpuMs() - t0;
 	}
 
 	/** Fastest mount, stopping at the first one within budget. `stall(i)` = ms to block on try i. */
@@ -127,7 +127,7 @@ describe('UPNEXT-OPEN-GATE: Up Next opens from the in-memory queue, network held
 		expect(await fastestOpen()).toBeLessThan(MOUNT_BUDGET_MS);
 	});
 
-	it('a one-off host stall during a mount does not fail the budget', async () => {
+	it('a one-off slow mount does not fail the budget', async () => {
 		expect(await fastestOpen((i) => (i === 0 ? MOUNT_BUDGET_MS + 50 : 0))).toBeLessThan(MOUNT_BUDGET_MS);
 	});
 
