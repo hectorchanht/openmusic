@@ -16,8 +16,12 @@ vi.mock('$lib/services/sync', () => ({
 }));
 vi.mock('$service-worker', () => ({ build: [], files: [], version: 'v2', base: '' }));
 
+// By variable: the worker has its own TS lib, so the app's type check must not follow this import.
+const WORKER = '../../service-worker';
 // Every test imports after vi.resetModules(); transform those graphs once, outside the 5 s test budget.
-warmModuleGraph(() => Promise.all([import('./auth.svelte'), import('./searchHistory.svelte'), import('./swUpdate.svelte'), import('$lib/services/undo-toast')]));
+warmModuleGraph(() => Promise.all([import('./auth.svelte'), import('./searchHistory.svelte'), import('./swUpdate.svelte'), import('$lib/services/undo-toast')]),
+	// Throws here (no worker `self` yet), which warmModuleGraph ignores; by then it is transformed.
+	() => import(/* @vite-ignore */ WORKER));
 
 const mem = new Map<string, string>();
 const page = new EventTarget();
@@ -241,9 +245,7 @@ describe('FRICTION-GATE update banner', () => {
 			clients: { matchAll: async () => Array.from({ length: tabs }) },
 			location: { origin: 'https://openmusic.lol' }
 		});
-		// By variable: the worker has its own TS lib, so the app's type check must not follow this import.
-		const worker = '../../service-worker';
-		await import(/* @vite-ignore */ worker);
+		await import(/* @vite-ignore */ WORKER);
 		const ask = async () => {
 			let done: Promise<unknown> = Promise.resolve();
 			on.message({ data: { type: 'SKIP_WAITING_IF_ALONE' }, waitUntil: (p: Promise<unknown>) => (done = p) });

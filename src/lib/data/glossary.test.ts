@@ -6,6 +6,9 @@ import { loadAllLocales } from '$lib/i18n';
 import { splitGlossary } from '$lib/services/glossary-text';
 import { makeQuestion } from '$lib/services/glossary-quiz';
 import { GET } from '../../routes/api/glossary/+server';
+import { warmModuleGraph } from '$lib/testing/warm-imports';
+
+warmModuleGraph(loadAllLocales); // 15 lazy dictionaries, outside the 5 s test budget
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
 

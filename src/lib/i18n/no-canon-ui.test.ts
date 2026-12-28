@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { loadAllLocales } from './index';
+import { warmModuleGraph } from '$lib/testing/warm-imports';
+
+warmModuleGraph(loadAllLocales); // 15 lazy dictionaries, outside the 5 s test budget
 
 // NO-CANON-UI (Hector 2026-11-23 01:19, quick-261201-canoncard): "Canon" / ManyToCanon /
 // golden record are INTERNAL engineering names — code identifiers, key names and docs keep
