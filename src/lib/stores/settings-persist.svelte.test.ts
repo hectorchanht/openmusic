@@ -8,6 +8,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HOME_DEFAULTS } from '$lib/config/defaults';
 import { CHART_SECTIONS, CLASSIC_SECTIONS, V2_DEFAULT_SECTION_ORDER, V3_DEFAULT_SECTION_ORDER } from '$lib/services/home-layout';
+import { warmModuleGraph } from '$lib/testing/warm-imports';
 vi.mock('$app/environment', () => ({ browser: true }));
 
 const memStore = new Map<string, string>();
@@ -29,6 +30,11 @@ vi.stubGlobal('navigator', { language: 'en-US' });
 vi.stubGlobal('document', { documentElement: { style: { setProperty: () => {} }, dataset: {} } });
 
 const KEY = 'openmusic:settings:v1';
+
+warmModuleGraph(
+	() => import('./settings.svelte'),
+	() => import('./lyric-offset.svelte')
+);
 
 // `settings` is a module-scope singleton carrying a `loaded` once-guard, so every load case needs
 // a FRESH module instance. Registered vi.mock factories survive resetModules.

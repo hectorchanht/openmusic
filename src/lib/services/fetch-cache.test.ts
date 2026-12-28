@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch, __resetGovernor } from './api-base';
 import { DEFAULT_TTL_MS, MAX_TTL_MS, memoFetch } from './fetch-cache';
+import { warmModuleGraph } from '$lib/testing/warm-imports';
+
+// The lyric walk below imports the whole catalog graph; cold on a loaded host that alone passed 5 s.
+warmModuleGraph(() => import('./catalog'));
 
 // The contract of the default-on GET memo (conv-673/674), driven through the real apiFetch.
 const json = (body: unknown, headers: Record<string, string> = {}) =>
