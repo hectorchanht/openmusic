@@ -45,12 +45,12 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Until nothing has been in flight for longer than searchAll's whole (shortened) stagger. A reopen can
  *  be answered from the memo alone: no request goes out, yet the walk ends only after the last source's
  *  turn (at most 2400 ms / 20 = 120 ms). 60 ms here turned the Cloudflare build of a97fceb3 red. */
-const QUIET_TICKS = 15;
+const QUIET_TICKS = 5;
+/** No deadline of its own: a wall-clock one ran out on a loaded host with nothing in flight. The test's
+ *  timeout is the limit. Few, longer ticks, because a busy event loop charges for each turn. */
 async function idle() {
-	const end = performance.now() + 5000;
 	for (let quiet = 0; quiet < QUIET_TICKS; ) {
-		if (performance.now() > end) throw new Error(`still ${pending} requests in flight`);
-		await wait(10);
+		await wait(30);
 		quiet = pending ? 0 : quiet + 1;
 	}
 	flushSync();
@@ -133,11 +133,12 @@ describe('MENU-REOPEN-GATE a menu action reopens from cache', { timeout: 6_000 }
 	const rowCount = (sel: string) => host.querySelectorAll(sel).length;
 	/** Close the top sheet through its scrim, as a tap outside does. */
 	const dismiss = async () => {
-		const scrims = host.querySelectorAll<HTMLElement>('.modal-scrim');
-		scrims[scrims.length - 1].click();
+		const scrim = [...host.querySelectorAll<HTMLElement>('.modal-scrim')].at(-1)!;
+		scrim.click();
 		flushSync();
 		await wait(40); // past the clicks ModalScrim eats after a close
-		flushSync();
+		// The sheet leaves the page when its exit animation ends, which on a loaded host is later than that.
+		await vi.waitFor(() => { flushSync(); expect(scrim.isConnected).toBe(false); }, { interval: 10, timeout: 4000 });
 	};
 
 	for (const a of ACTIONS) {
