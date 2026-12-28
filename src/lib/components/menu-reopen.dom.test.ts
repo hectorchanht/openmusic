@@ -42,10 +42,13 @@ const anySignal = AbortSignal.any.bind(AbortSignal);
 let calls: string[] = [];
 let pending = 0;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-/** Until nothing has been in flight for longer than searchAll's (shortened) gap between two sources. */
+/** Until nothing has been in flight for longer than searchAll's whole (shortened) stagger. A reopen can
+ *  be answered from the memo alone: no request goes out, yet the walk ends only after the last source's
+ *  turn (at most 2400 ms / 20 = 120 ms). 60 ms here turned the Cloudflare build of a97fceb3 red. */
+const QUIET_TICKS = 15;
 async function idle() {
 	const end = performance.now() + 5000;
-	for (let quiet = 0; quiet < 6; ) {
+	for (let quiet = 0; quiet < QUIET_TICKS; ) {
 		if (performance.now() > end) throw new Error(`still ${pending} requests in flight`);
 		await wait(10);
 		quiet = pending ? 0 : quiet + 1;
@@ -167,9 +170,9 @@ describe('MENU-REOPEN-GATE a menu action reopens from cache', { timeout: 6_000 }
 
 	it('closing a sheet mid-load does not leave a half-filled list behind', async () => {
 		tap(t('menu.changeCover'));
-		await wait(40); // Deezer has answered, the sources searched later have not
+		await vi.waitFor(() => expect(calls.some((u) => u.includes('/api/deezer/search'))).toBe(true), { interval: 2, timeout: 4000 });
+		await wait(20); // Deezer has answered, the sources searched later have not
 		await dismiss();
-		expect(calls.some((u) => u.includes('/api/deezer/search'))).toBe(true);
 		await idle();
 		tap(t('menu.changeCover'));
 		await idle();
