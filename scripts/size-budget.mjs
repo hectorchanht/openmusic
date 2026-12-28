@@ -12,7 +12,7 @@
 //
 // Baseline 2026-12-28 before slimming: first 449.9 KB gz, precache 2372.9 KB gz.
 // Budgets below are set just above the slimmed build (ratchet: lower them as
-// the queue in docs/poteto-queue.md lands; never raise without Hector's call).
+// the Poteto queue lands; never raise without Hector's call).
 // The game standard is 200 KB first download; OpenMusic is a full player
 // (queue/library/i18n/zh script lock) so its ratchet starts higher — the gate
 // exists so it can only move down.
