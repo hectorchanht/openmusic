@@ -26,9 +26,21 @@ const npLyrics = readFileSync('src/lib/components/NpLyrics.svelte', 'utf-8');
 // so lyricsAnchor has no slider — a control would be a silent no-op.
 const RETIRED = new Set(['lyricsAnchor']);
 
-describe('settings parity gate (no UI reform may swallow a function)', () => {
+// Written through a store method, so no .svelte file names the field as `settings.<field>`. The
+// control is the call to that method; the method must still write the field.
+const aiStore = readFileSync('src/lib/stores/ai-engine.svelte.ts', 'utf-8');
+const VIA_STORE: Record<string, { call: string; store: string }> = {
+	aiEngine: { call: 'aiEngine.choose(', store: aiStore },
+	aiModels: { call: 'aiEngine.chooseModel(', store: aiStore }
+};
+const hasControl = (f: string) => {
+	const via = VIA_STORE[f];
+	return via ? ui.includes(via.call) && via.store.includes(`settings.${f} =`) : ui.includes(f);
+};
+
+describe('SETTINGS-PARITY-GATE settings parity gate (no UI reform may swallow a function)', () => {
 	it('every settings field has a UI control somewhere', () => {
-		const missing = fields.filter((f) => !RETIRED.has(f) && !ui.includes(f));
+		const missing = fields.filter((f) => !RETIRED.has(f) && !hasControl(f));
 		expect(missing).toEqual([]);
 	});
 	it('every lyrics field is reachable from the lyrics sheet or lyrics tab', () => {
