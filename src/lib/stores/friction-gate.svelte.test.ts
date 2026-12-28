@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { warmModuleGraph } from '$lib/testing/warm-imports';
 
 vi.mock('$app/environment', () => ({ browser: true }));
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => false }, registerPlugin: () => ({}) }));
@@ -14,6 +15,9 @@ vi.mock('$lib/services/sync', () => ({
 	startSyncEngine: engine.start
 }));
 vi.mock('$service-worker', () => ({ build: [], files: [], version: 'v2', base: '' }));
+
+// Every test imports after vi.resetModules(); transform those graphs once, outside the 5 s test budget.
+warmModuleGraph(() => Promise.all([import('./auth.svelte'), import('./searchHistory.svelte'), import('./swUpdate.svelte'), import('$lib/services/undo-toast')]));
 
 const mem = new Map<string, string>();
 const page = new EventTarget();

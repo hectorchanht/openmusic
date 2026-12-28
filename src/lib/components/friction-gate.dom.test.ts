@@ -26,8 +26,7 @@ describe('FRICTION-GATE new playlist is named in the picker, not in a browser pr
 	});
 	afterEach(() => {
 		unmount(app);
-		document.body.innerHTML = '';
-		vi.unstubAllGlobals();
+		document.body.innerHTML = ''; // the fetch stub stays: the menu may still ask for a cover
 	});
 
 	it('typing a name and submitting creates the playlist with the song in it', () => {
