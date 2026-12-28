@@ -40,7 +40,7 @@ import { MENU_ACTIONS, normalizeMenuOrder, type MenuActionId } from '$lib/servic
 // quick-261116-perf: the haptics leaf util's enable seam — the store pushes the toggle
 // into the util (load/apply/reset), never the reverse, so both stay leaf-shaped.
 import { setHapticsEnabled } from '$lib/util/haptics';
-import { engineOf, type AiEngineId } from '$lib/config/ai-engines';
+import { cleanModel, engineOf, type AiEngineId } from '$lib/config/ai-engines';
 import { VOICE_LANGS, type VoiceLangSetting } from '$lib/services/voice-intent';
 
 export type LyricsLang =
@@ -227,6 +227,8 @@ class Settings {
 	lyricsDedupeIdentical = $state<boolean>(TRANSLATION_DEFAULTS.lyricsDedupeIdentical);
 	/** conv-685: the picked AI engine. Requests read it through stores/ai-engine (keys live there). */
 	aiEngine = $state<AiEngineId>(TRANSLATION_DEFAULTS.aiEngine);
+	/** The model picked per engine (defaults.ts aiModels). */
+	aiModels = $state<Record<string, string>>({ ...TRANSLATION_DEFAULTS.aiModels });
 	/** quick-261120-furi: furigana ruby readings in Japanese lyrics (see TRANSLATION_DEFAULTS). */
 	lyricsFurigana = $state<boolean>(TRANSLATION_DEFAULTS.lyricsFurigana);
 	/** quick-261130-lytbar: lyrics-tab toolbar (timing row) shown — see TRANSLATION_DEFAULTS.
@@ -526,6 +528,9 @@ class Settings {
 						? v.lyricsHideParenLines
 						: TRANSLATION_DEFAULTS.lyricsHideParenLines;
 				this.aiEngine = engineOf(v.aiEngine)?.id ?? TRANSLATION_DEFAULTS.aiEngine;
+				this.aiModels = Object.fromEntries(
+					Object.entries(v.aiModels ?? {}).filter(([k, m]) => engineOf(k.split(':')[0])?.models && cleanModel(m))
+				) as Record<string, string>;
 				this.lyricsDedupeIdentical =
 					typeof v.lyricsDedupeIdentical === 'boolean'
 						? v.lyricsDedupeIdentical
@@ -774,6 +779,7 @@ class Settings {
 					lyricsHideParenLines: this.lyricsHideParenLines,
 					lyricsDedupeIdentical: this.lyricsDedupeIdentical,
 					aiEngine: this.aiEngine,
+					aiModels: this.aiModels,
 					lyricsFurigana: this.lyricsFurigana,
 					lyricsToolbar: this.lyricsToolbar,
 					lyricsInterludeCountdown: this.lyricsInterludeCountdown,
@@ -941,6 +947,7 @@ class Settings {
 		this.lyricsHideParenLines = d.lyricsHideParenLines;
 		this.lyricsDedupeIdentical = d.lyricsDedupeIdentical;
 		this.aiEngine = d.aiEngine;
+		this.aiModels = { ...d.aiModels };
 		this.lyricsFurigana = d.lyricsFurigana;
 		this.lyricsToolbar = d.lyricsToolbar;
 		this.lyricsInterludeCountdown = d.lyricsInterludeCountdown;

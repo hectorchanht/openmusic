@@ -3,8 +3,9 @@
 // Two calls, both on the existing `AI` binding (wrangler.jsonc, quick-261020-wai) — no new
 // keys, no third-party egress:
 //  - INTENT: @cf/meta/llama-3.3-70b-instruct-fp8-fast in JSON mode (json_schema) turns one
-//    transcribed sentence into a VoiceIntent. ~700 tokens/call ≈ $0.0004. Falls back to the
-//    8B model, then to the pure rule parser — never throws.
+//    transcribed sentence into a VoiceIntent. ~700 tokens/call ≈ $0.0004. Falls back to
+//    gpt-oss (the same provider), then to the pure rule parser — never throws. A listener can
+//    pick any model of the live list instead; that one has no fallback.
 //  - TRANSCRIBE: @cf/openai/whisper-large-v3-turbo ($0.0005/audio-minute) for devices with
 //    no Web Speech API (the Capacitor Android WebView). Whisper large-v3 knows Cantonese
 //    (`yue`), which is the whole point of the feature.
@@ -23,14 +24,11 @@ import {
 	type VoiceLang
 } from '$lib/services/voice-intent';
 
-import { AUTO_PICK, engineNeedsKey, type AiError, type AiPick } from '$lib/config/ai-engines';
-import { aiBinding, chatJson, errorCode, transcribe } from './ai-engine';
+import { AUTO_PICK, engineNeedsKey, type AiPick } from '$lib/config/ai-engines';
+import { aiBinding, chatJson, engineError, transcribe, type Bill, type Note } from './ai-engine';
+import { INTENT_MODEL, WHISPER_MODEL, usdToNeurons, workersAiPrice } from './ai-models';
 
-export { aiBinding };
-
-export const INTENT_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
-export const INTENT_MODEL_FALLBACK = '@cf/meta/llama-3.1-8b-instruct';
-export const WHISPER_MODEL = '@cf/openai/whisper-large-v3-turbo';
+export { aiBinding, INTENT_MODEL, WHISPER_MODEL };
 
 /** ≈ $2/month at $0.011/1K neurons beyond the free 10K/day — Hector's cost cap for voice. */
 export const VOICE_MONTHLY_BUDGET_NEURONS = 180_000;
@@ -51,6 +49,8 @@ function charge(out: unknown, fallbackNeurons: number): void {
 	const n = (out as { usage?: { neurons?: number } } | null)?.usage?.neurons;
 	neuronsUsed += typeof n === 'number' && Number.isFinite(n) ? n : fallbackNeurons;
 }
+
+const bill: Bill = { ok: () => voiceBudgetOk(), add: (n) => void (neuronsUsed += n) };
 
 /** Test seam. */
 export function __resetVoiceBudget(used = 0): void {
@@ -82,55 +82,58 @@ export async function aiIntent(
 	text: string,
 	lang: VoiceLang,
 	pick: AiPick = AUTO_PICK,
-	note?: (e: AiError) => void
+	note?: Note
 ): Promise<VoiceIntent | null> {
 	const ownKey = engineNeedsKey(pick.engine);
 	if (!ownKey && !voiceBudgetOk()) {
 		note?.('limit');
 		return null;
 	}
-	if (ownKey || pick.engine === 'gpt-oss') {
+	const chat = async (who: AiPick) => {
 		try {
-			const { json, neurons } = await chatJson(env, pick, {
-				system: intentSystemPrompt(lang),
-				user: text,
-				schema: { ...INTENT_JSON_SCHEMA, additionalProperties: false },
-				maxTokens: 1500
-			});
-			neuronsUsed += neurons;
-			return normalizeIntent(json);
+			return normalizeIntent(
+				await chatJson(
+					env,
+					who,
+					{
+						system: intentSystemPrompt(lang),
+						user: text,
+						schema: { ...INTENT_JSON_SCHEMA, additionalProperties: false },
+						maxTokens: 1500
+					},
+					bill
+				)
+			);
 		} catch (e) {
-			note?.(errorCode(e));
+			const { code, detail } = engineError(e);
+			note?.(code, detail);
 			return null;
 		}
-	}
+	};
+	if (ownKey || pick.engine === 'gpt-oss' || pick.model) return chat(pick);
 	const ai = aiBinding(env);
 	if (!ai) {
-		note?.('failed');
+		note?.('failed', 'Workers AI is not connected');
 		return null;
 	}
 	const messages = [
 		{ role: 'system', content: intentSystemPrompt(lang) },
 		{ role: 'user', content: text }
 	];
-	for (const model of [INTENT_MODEL, INTENT_MODEL_FALLBACK]) {
-		try {
-			const out = await ai.run(model, {
-				messages,
-				max_tokens: 256,
-				temperature: 0,
-				response_format: { type: 'json_schema', json_schema: INTENT_JSON_SCHEMA }
-			});
-			charge(out, 60);
-			// A genuine "unknown" is an answer, not a fault — no fallback-model retry for it; the
-			// route decides whether the rule parser outranks it.
-			return normalizeIntent(extractJson(out));
-		} catch {
-			/* advance to the fallback model */
-		}
+	try {
+		const out = await ai.run(INTENT_MODEL, {
+			messages,
+			max_tokens: 256,
+			temperature: 0,
+			response_format: { type: 'json_schema', json_schema: INTENT_JSON_SCHEMA }
+		});
+		charge(out, 60);
+		// A genuine "unknown" is an answer, not a fault — no fallback-model retry for it; the
+		// route decides whether the rule parser outranks it.
+		return normalizeIntent(extractJson(out));
+	} catch {
+		return chat({ engine: 'gpt-oss' });
 	}
-	note?.('failed');
-	return null;
 }
 
 /** Base64 without Buffer (works in workerd and node). */
@@ -145,7 +148,8 @@ export function toBase64(bytes: Uint8Array): string {
 
 /**
  * Speech to text. '' on any failure. OpenAI and Groq hear with their own speech model on the
- * listener's key; the Cloudflare engines (gpt-oss is text only) hear with Whisper on Workers AI.
+ * listener's key; the Cloudflare engines (gpt-oss is text only) hear with Whisper on Workers AI, or
+ * with the speech model picked from its live list.
  */
 export async function aiTranscribe(
 	env: unknown,
@@ -153,27 +157,46 @@ export async function aiTranscribe(
 	lang: VoiceLang,
 	pick: AiPick = AUTO_PICK,
 	mime = 'audio/webm',
-	note?: (e: AiError) => void
+	note?: Note
 ): Promise<string> {
 	if (audio.length === 0) return '';
 	try {
 		if (engineNeedsKey(pick.engine)) return await transcribe(pick, audio, mime, whisperLanguage(lang));
 		const ai = aiBinding(env);
 		if (!ai || !voiceBudgetOk()) {
-			note?.(ai ? 'limit' : 'failed');
+			if (ai) note?.('limit');
+			else note?.('failed', 'Workers AI is not connected');
 			return '';
 		}
-		const out = await ai.run(WHISPER_MODEL, {
-			audio: toBase64(audio),
-			task: 'transcribe',
-			language: whisperLanguage(lang),
-			vad_filter: true
-		});
-		charge(out, 20);
-		const text = (out as { text?: unknown } | null)?.text;
-		return typeof text === 'string' ? text.trim() : '';
+		const model = pick.speechModel ?? WHISPER_MODEL;
+		// Recorded speech is at least 750 bytes a second, so this is the longest the clip can be.
+		const most = pick.speechModel ? usdToNeurons((await workersAiPrice(model, 'speech')) * (audio.length / 750 / 60)) : 20;
+		const out = await ai.run(model, speechInput(model, audio, mime, lang));
+		charge(out, most);
+		return heardText(out);
 	} catch (e) {
-		note?.(errorCode(e));
+		const { code, detail } = engineError(e);
+		note?.(code, detail);
 		return '';
 	}
+}
+
+/** Each speech family on Workers AI takes the clip in its own shape. */
+function speechInput(model: string, audio: Uint8Array, mime: string, lang: VoiceLang): Record<string, unknown> {
+	if (/deepgram/.test(model)) {
+		const language = lang === 'yue' ? 'zh-HK' : whisperLanguage(lang);
+		return { audio: { body: new Blob([audio as BlobPart]).stream(), contentType: mime }, language };
+	}
+	if (/whisper-large/.test(model))
+		return { audio: toBase64(audio), task: 'transcribe', language: whisperLanguage(lang), vad_filter: true };
+	return { audio: [...audio] };
+}
+
+function heardText(out: unknown): string {
+	const o = out as {
+		text?: unknown;
+		results?: { channels?: { alternatives?: { transcript?: unknown }[] }[] };
+	} | null;
+	const text = o?.text ?? o?.results?.channels?.[0]?.alternatives?.[0]?.transcript;
+	return typeof text === 'string' ? text.trim() : '';
 }

@@ -166,11 +166,11 @@ class Voice {
 				body: JSON.stringify({ text, lang: this.lang, ...pickBody(ai) }),
 				signal: AbortSignal.any ? AbortSignal.any([signal, timeout]) : signal
 			});
-			const data = (await res.json()) as { intent?: unknown; error?: AiError };
-			ai.onError?.(data.error ?? null);
+			const data = (await res.json()) as { intent?: unknown; error?: AiError; detail?: string };
+			ai.onError?.(data.error ?? null, data.detail);
 			return normalizeIntent(data.intent);
-		} catch {
-			if (!signal.aborted) ai.onError?.('failed');
+		} catch (e) {
+			if (!signal.aborted) ai.onError?.('failed', (e as Error)?.message);
 			// Offline / route down — the same rules the edge falls back to.
 			return parseIntentLocal(text);
 		}

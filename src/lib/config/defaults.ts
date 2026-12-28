@@ -186,6 +186,9 @@ export const TRANSLATION_DEFAULTS = {
 	/** conv-685: the AI engine for lyrics translation AND the voice button ($lib/config/ai-engines).
 	 *  'auto' = the built-in choice, unchanged from before the setting existed. */
 	aiEngine: DEFAULT_AI_ENGINE,
+	/** conv-697: the model picked per engine from the provider's live list ('groq', 'groq:speech' for
+	 *  speech to text). No entry = the engine's default model. */
+	aiModels: {} as Readonly<Record<string, string>>,
 	/** quick-261120-furi (Hector 2026-11-20): furigana — ruby readings above kanji
 	 *  in Japanese lyrics, from the local finite-table engine (services/furigana).
 	 *  Default OFF (his spec: a user-selectable option); lines without kana are

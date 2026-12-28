@@ -231,9 +231,9 @@ function startRecord(lang: VoiceLang, cb: CaptureCallbacks, ai: AiPick): Capture
 					method: 'POST',
 					...(await clipRequest(blob, ai))
 				});
-				const data = (await res.json()) as { text?: string; error?: AiError };
+				const data = (await res.json()) as { text?: string; error?: AiError; detail?: string };
 				if (aborted) return;
-				ai.onError?.(data.error ?? null);
+				ai.onError?.(data.error ?? null, data.detail);
 				const text = (data.text ?? '').trim();
 				if (text) cb.onFinal(text);
 				else cb.onError('no-speech');

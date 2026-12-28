@@ -65,8 +65,9 @@
 import type { RequestHandler } from './$types';
 import type { Env } from '$lib/proxy/proxy-types';
 import { edgeCache, ownOriginCacheKey } from '$lib/proxy/edge-cache';
-import { engineKeyPart, engineNeedsKey, type AiError, type AiPick } from '$lib/config/ai-engines';
-import { errorCode, parsePick, statusError } from '$lib/proxy/ai-engine';
+import { engineKeyPart, engineNeedsKey, pickTag, type AiError, type AiPick } from '$lib/config/ai-engines';
+import { engineError, parsePick, statusError, type Bill, type Note } from '$lib/proxy/ai-engine';
+import { M2M_MODEL, refusalWords, thrownWords } from '$lib/proxy/ai-models';
 import { llmTranslate } from '$lib/proxy/translate-llm';
 
 const LANG_MAP: Record<string, string> = {
@@ -125,9 +126,10 @@ interface LineResult {
 	translated: boolean;
 }
 
-// `error` (named engines only) says why some lines stayed untranslated; such a reply is not cacheable.
-function reply(translated: string[], flags: boolean[], error?: AiError): Response {
-	return new Response(JSON.stringify(error ? { translated, flags, error } : { translated, flags }), {
+// `error` (named engines only) says why some lines stayed untranslated, `detail` in the provider's own
+// words; such a reply is not cacheable.
+function reply(translated: string[], flags: boolean[], error?: AiError, detail?: string): Response {
+	return new Response(JSON.stringify(error ? { translated, flags, error, detail } : { translated, flags }), {
 		headers: {
 			'content-type': 'application/json',
 			'cache-control': error ? 'no-store' : 'public, max-age=86400'
@@ -164,7 +166,7 @@ type Provider = (
 	text: string,
 	appTo: string,
 	env: Env | undefined,
-	note?: (e: AiError) => void
+	note?: Note
 ) => Promise<GResult | null>;
 
 // Who answers this request: the whole cascade (Auto), one provider of it, or a chat engine.
@@ -176,6 +178,13 @@ interface Route {
 	/** The listener named this engine: nobody answers in its place. */
 	picked?: boolean;
 	error?: AiError;
+	detail?: string;
+}
+// The first failure is the reason; the ones after it are usually its echo.
+function fail(route: Route, error: AiError, detail?: string): void {
+	if (route.error) return;
+	route.error = error;
+	route.detail = detail;
 }
 
 // Azure BCP-47 target codes. zh-Hant/zh-Hans are Azure's exact codes; the rest pass through.
@@ -236,7 +245,7 @@ const deeplOn = (host: string): Provider => async (text, appTo, env, note) => {
 	if (!key) return null; // absent key → skip this tier (supported state)
 	const dlTo = DEEPL_MAP[appTo];
 	if (!dlTo) {
-		note?.('failed');
+		note?.('failed', `no translation into ${appTo}`);
 		return null; // target unsupported by DeepL (ar/hi/vi/th) → advance to Google
 	}
 	try {
@@ -250,7 +259,7 @@ const deeplOn = (host: string): Provider => async (text, appTo, env, note) => {
 			signal: AbortSignal.timeout(TIMEOUT_MS)
 		});
 		if (!res.ok) {
-			note?.(statusError(res.status));
+			note?.(statusError(res.status), await refusalWords(res, key));
 			return null; // non-2xx (incl. 456 quota / 429) → advance
 		}
 		// shape: { translations: [ { detected_source_language, text } ] }
@@ -258,8 +267,8 @@ const deeplOn = (host: string): Provider => async (text, appTo, env, note) => {
 		const out = data?.translations?.[0]?.text;
 		if (typeof out !== 'string') return null;
 		return { text: out, segments: out.split(SENTINEL_RE).length };
-	} catch {
-		note?.('failed');
+	} catch (e) {
+		note?.('failed', thrownWords(e, key));
 		return null;
 	}
 };
@@ -277,15 +286,15 @@ const googleTranslate: Provider = async (text, appTo, _env, note) => {
 		// Google Translate URL. apiFetch is the client seam and would prepend the /api base — wrong here.
 		const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
 		if (!res.ok) {
-			note?.('failed'); // keyless: a 429 is about our edge address, not a quota of the listener
+			note?.('failed', await refusalWords(res)); // keyless: a 429 is about our edge address, not a quota of the listener
 			return null;
 		}
 		// shape: [ [ [translatedChunk, originalChunk, ...], ... ], ... ]
 		const data = (await res.json()) as [Array<[string, string]>];
 		const segs = data?.[0] ?? [];
 		return { text: segs.map((seg) => seg?.[0] ?? '').join(''), segments: segs.length };
-	} catch {
-		note?.('failed');
+	} catch (e) {
+		note?.('failed', thrownWords(e));
 		return null;
 	}
 };
@@ -303,7 +312,6 @@ const googleTranslate: Provider = async (text, appTo, _env, note) => {
 //
 // NOTE: m2m100 outputs Simplified-leaning Chinese for target_lang "chinese". The CLIENT
 // normalizes to the requested script (s2t/t2s in translate.ts) — the server returns raw.
-const AI_MODEL = '@cf/meta/m2m100-1.2b';
 const MONTHLY_BUDGET_NEURONS = 450_000; // ≈ $4.95/mo — Hector's $5/month cap
 let aiNeuronsUsed = 0;
 let aiBudgetMonth = '';
@@ -315,6 +323,7 @@ function aiBudgetOk(): boolean {
 	}
 	return aiNeuronsUsed < MONTHLY_BUDGET_NEURONS;
 }
+const bill: Bill = { ok: aiBudgetOk, add: (n) => void (aiNeuronsUsed += n) };
 // m2m100 language names (the API takes English names, not codes).
 const AI_LANG_NAMES: Record<string, string> = {
 	'zh-Hant': 'chinese',
@@ -352,7 +361,7 @@ const workersAiTranslate: Provider = async (text, appTo, env, note) => {
 	else if (/[一-鿿]/.test(text)) source = 'chinese';
 	if (source === target) return null;
 	try {
-		const out = (await ai.run(AI_MODEL, {
+		const out = (await ai.run(M2M_MODEL, {
 			text,
 			source_lang: source,
 			target_lang: target
@@ -371,8 +380,8 @@ const workersAiTranslate: Provider = async (text, appTo, env, note) => {
 		const bySentinel = translated.split(SENTINEL_RE).length;
 		const byLine = translated.split('\n').filter((l) => l.trim()).length;
 		return { text: translated, segments: Math.max(bySentinel, byLine) };
-	} catch {
-		note?.('failed');
+	} catch (e) {
+		note?.('failed', thrownWords(e));
 		return null;
 	}
 };
@@ -391,7 +400,7 @@ async function cascade(text: string, appTo: string, route: Route): Promise<GResu
 	// single short line legitimately translates to ONE segment and must not be rejected as echo.
 	const multiSegment = /‹\d+›/.test(text);
 	for (const provider of route.providers) {
-		const r = await provider(text, appTo, route.env, (e) => (route.error ??= e));
+		const r = await provider(text, appTo, route.env, (e, detail) => fail(route, e, detail));
 		if (r == null) continue; // transport / non-2xx / absent key / unsupported → next provider
 		if (multiSegment && r.segments <= 1) continue; // echo-mode: multi-line collapsed to one segment
 		if (r.text === text) continue; // pure echo (output identical to input) → next provider
@@ -457,7 +466,7 @@ async function workersAiBatch(
 	// One ai.run for a small group of lines, newline-joined. Aligned parts or null.
 	const runGroup = async (group: string[]): Promise<string[] | null> => {
 		try {
-			const out = (await ai.run(AI_MODEL, {
+			const out = (await ai.run(M2M_MODEL, {
 				text: group.join('\n'),
 				source_lang: source,
 				target_lang: target
@@ -587,17 +596,12 @@ async function chatLines(ls: string[], appTo: string, route: Route, pick: AiPick
 	const done = await Promise.all(
 		chunks.map(async (chunk): Promise<LineResult[]> => {
 			try {
-				const onOurBill = !engineNeedsKey(pick.engine);
-				if (onOurBill && !aiBudgetOk()) {
-					route.error ??= 'limit';
-					return chunk.map((text) => ({ text, translated: false }));
-				}
-				const { out, neurons } = await llmTranslate(route.env, pick, chunk, appTo);
-				if (onOurBill) aiNeuronsUsed += neurons;
-				if (out.includes(null)) route.error ??= 'failed';
+				const out = await llmTranslate(route.env, pick, chunk, appTo, bill);
+				if (out.includes(null)) fail(route, 'failed', 'the answer left out some lines');
 				return chunk.map((l, i) => ({ text: out[i] ?? l, translated: out[i] !== null }));
 			} catch (e) {
-				route.error ??= errorCode(e);
+				const { code, detail } = engineError(e);
+				fail(route, code, detail);
 				return chunk.map((text) => ({ text, translated: false }));
 			}
 		})
@@ -624,6 +628,7 @@ function routeFor(pick: AiPick, env: Env | undefined): Route {
 		case 'auto':
 			return { env, providers: PROVIDERS };
 		case 'workers-ai':
+			if (pick.model) return { env, providers: [], chat: pick }; // a chat model of the live list, not m2m100
 			return { picked: true, env: own, providers: [workersAiTranslate] };
 		case 'google':
 			return { picked: true, env: own, providers: [googlePicked] };
@@ -703,7 +708,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 	// they are threaded through the cascade and injected into upstream headers only.
 	const env = platform?.env as Env | undefined;
 
-	let body: { lines?: unknown; to?: unknown; engine?: unknown; apiKey?: unknown };
+	let body: { lines?: unknown; to?: unknown; engine?: unknown; apiKey?: unknown; model?: unknown };
 	try {
 		body = await request.json();
 	} catch {
@@ -722,7 +727,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 	const route = routeFor(pick, env);
 	// Each engine has its own cache entries. An answer paid for with a listener's key is not shared
 	// at all: their own device caches it.
-	const enginePart = engineKeyPart(pick.engine);
+	const enginePart = engineKeyPart(pickTag(pick));
 	const shared = !engineNeedsKey(pick.engine);
 
 	// quick-261116-perf — PROVIDER-SIDE CACHE (standing KV-cache rule; the repo's edge
@@ -757,7 +762,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 		kvKey = `translate:${TRANSLATE_CACHE_VER}:${enginePart}${appTo}:${hash}`;
 		if (cache)
 			cacheReq = ownOriginCacheKey(
-				`https://openmusic.lol/api/translate/cache?v=${TRANSLATE_CACHE_VER}${enginePart && `&e=${pick.engine}`}&to=${appTo}&h=${hash}`
+				`https://openmusic.lol/api/translate/cache?v=${TRANSLATE_CACHE_VER}${enginePart && `&e=${encodeURIComponent(pickTag(pick))}`}&to=${appTo}&h=${hash}`
 			);
 	} catch {
 		kvKey = null; // cache is an optimization — a fault must never fail the request
@@ -821,7 +826,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 		}
 		// Auto never reports an error: its next tier is the answer to a failed one.
 		const failed = pick.engine !== 'auto' && lines.some((l, i) => l && !flags[i]);
-		return reply(translated, flags, failed ? route.error : undefined);
+		return reply(translated, flags, failed ? route.error : undefined, route.detail);
 	};
 
 	// quick-261116-lyrux (Task 4) — LINE-LEVEL KV RESOLUTION. On a batch L1/L2 miss,

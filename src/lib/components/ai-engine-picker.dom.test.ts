@@ -39,18 +39,30 @@ const tap = (label: string) => {
 	b.click();
 	flushSync();
 };
-const sent = (n: number) => JSON.parse(apiFetch.mock.calls[n][1].body);
+// Requests for the model list are kept apart: these tests count the answers a listener gets.
+let offer: object | Promise<Response>;
+const calls = (path: string) => apiFetch.mock.calls.filter((c) => c[0] === path).map((c) => JSON.parse(c[1].body));
+const sent = (n: number) => calls('/api/translate')[n];
+const serve = (answer: (body: { lines: string[]; engine?: string }) => object) =>
+	apiFetch.mockImplementation(async (u: string, init: { body: string }) => {
+		if (u === '/api/ai-models') return offer instanceof Promise ? offer : new Response(JSON.stringify(offer));
+		return new Response(JSON.stringify(answer(JSON.parse(init.body))));
+	});
+const settle = async () => {
+	await new Promise((ok) => setTimeout(ok));
+	flushSync();
+};
 const send = (lines: string[]) => translateLinesEx(lines, 'fr', { ai: aiEngine.pick('translate') });
 
 beforeEach(() => {
 	localStorage.clear();
 	for (const id of ['groq', 'openai', 'deepl'] as const) aiEngine.removeKey(id);
 	aiEngine.choose('auto');
+	settings.aiModels = {};
 	changed.mockReset();
-	apiFetch.mockReset().mockImplementation(async (_u: string, init: { body: string }) => {
-		const b = JSON.parse(init.body);
-		return new Response(JSON.stringify({ translated: b.lines.map((l: string) => `${l} ${b.engine ?? 'auto'}`), flags: b.lines.map(() => true) }));
-	});
+	apiFetch.mockReset();
+	offer = { models: ['v/one', 'v/std'], speech: [], default: 'v/std' };
+	serve((b) => ({ translated: b.lines.map((l) => `${l} ${b.engine ?? 'auto'}`), flags: b.lines.map(() => true) }));
 });
 afterEach(() => {
 	if (app) unmount(app);
@@ -124,10 +136,87 @@ describe('AI-ENGINE-GATE picker', () => {
 		aiEngine.choose('groq');
 		aiEngine.setKey('groq', KEY);
 		show('translate');
-		apiFetch.mockImplementation(async () => new Response(JSON.stringify({ translated: ['No'], flags: [false], error: 'key' })));
+		serve(() => ({ translated: ['No'], flags: [false], error: 'key', detail: 'Invalid API Key (HTTP 401)' }));
 		await send(['No']);
 		flushSync();
-		expect(apiFetch).toHaveBeenCalledTimes(1);
-		expect(document.querySelector('[role=alert]')?.textContent).toContain('Groq refused the API key');
+		expect(calls('/api/translate')).toHaveLength(1);
+		const alert = document.querySelector('[role=alert]')?.textContent;
+		expect(alert).toContain('Groq refused the API key');
+		expect(alert).toContain('Invalid API Key (HTTP 401)');
+	});
+});
+
+describe('PROVIDER-MODELS-GATE picker', () => {
+	const select = (job = 'chat') => document.querySelector<HTMLSelectElement>(`select[id$="-${job}"]`);
+	const options = (job?: string) => [...(select(job)?.options ?? [])].map((o) => o.value);
+	const choose = (value: string, job?: string) => {
+		select(job)!.value = value;
+		select(job)!.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+	};
+
+	it('shows a skeleton, then exactly what the provider offers, with the default first', async () => {
+		let answer!: (r: Response) => void;
+		offer = new Promise<Response>((ok) => (answer = ok));
+		aiEngine.choose('gpt-oss');
+		show('translate');
+		expect(document.querySelector('[role=status] .sk')).not.toBeNull();
+		expect(select()).toBeNull();
+		answer(new Response(JSON.stringify({ models: ['v/new-today', 'v/std'], speech: [], default: 'v/std' })));
+		await settle();
+		expect(document.querySelector('.sk')).toBeNull();
+		expect(options()).toEqual(['', 'v/new-today']);
+		expect(select()!.options[0].text).toBe('Default: v/std');
+		expect(calls('/api/ai-models')).toEqual([{ feature: 'translate', engine: 'gpt-oss' }]);
+	});
+
+	it('the picked model is what the next request carries, with its own cache; default sends none', async () => {
+		aiEngine.choose('gpt-oss');
+		show('translate');
+		await settle();
+		await send(['Model']);
+		expect(sent(0)).toEqual({ lines: ['Model'], to: 'fr', engine: 'gpt-oss' });
+		choose('v/one');
+		expect(changed).toHaveBeenCalledTimes(1);
+		await send(['Model']);
+		expect(sent(1)).toEqual({ lines: ['Model'], to: 'fr', engine: 'gpt-oss', model: 'v/one' });
+		choose('');
+		await send(['Model']);
+		expect(calls('/api/translate')).toHaveLength(2); // the default's own cached answer
+	});
+
+	it('a picked model the provider dropped is named, not swapped', async () => {
+		aiEngine.choose('gpt-oss');
+		aiEngine.chooseModel('gpt-oss', 'chat', 'v/gone');
+		show('translate');
+		await settle();
+		expect(select()!.value).toBe('v/gone');
+		expect(document.querySelector('[role=alert]')?.textContent).toContain('GPT-OSS no longer offers v/gone');
+	});
+
+	it("a list that failed shows the provider's own words and a retry", async () => {
+		aiEngine.choose('groq');
+		aiEngine.setKey('groq', KEY);
+		offer = { models: [], speech: [], error: 'key', detail: 'Invalid API Key (HTTP 401)' };
+		show('translate');
+		await settle();
+		expect(document.querySelector('[role=alert]')?.textContent).toContain('Invalid API Key (HTTP 401)');
+		expect(select()).toBeNull();
+		offer = { models: ['v/one'], speech: [], default: 'v/std' };
+		tap('Retry');
+		await settle();
+		expect(options()).toEqual(['', 'v/one']);
+	});
+
+	it('voice also offers the speech models; lyrics requests never carry one', async () => {
+		offer = { models: ['v/one'], speech: ['v/ear', 'v/std-ear'], default: 'v/std', speechDefault: 'v/std-ear' };
+		aiEngine.choose('gpt-oss');
+		show('voice');
+		await settle();
+		choose('v/ear', 'speech');
+		expect(aiEngine.pick('voice').speechModel).toBe('v/ear');
+		expect(changed).not.toHaveBeenCalled();
+		await send(['Ear']);
+		expect(sent(0)).toEqual({ lines: ['Ear'], to: 'fr', engine: 'gpt-oss' });
 	});
 });

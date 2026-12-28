@@ -3,7 +3,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { POST as intentPOST } from './intent/+server';
 import { POST as transcribePOST } from './transcribe/+server';
-import { __resetVoiceBudget, VOICE_MONTHLY_BUDGET_NEURONS, extractJson, toBase64 } from '$lib/proxy/voice-ai';
+import { GPT_OSS_MODEL } from '$lib/proxy/ai-engine';
+import { INTENT_MODEL, __resetVoiceBudget, VOICE_MONTHLY_BUDGET_NEURONS, extractJson, toBase64 } from '$lib/proxy/voice-ai';
 
 type Run = (model: string, input: Record<string, unknown>) => Promise<unknown>;
 
@@ -70,12 +71,12 @@ describe('/api/voice/intent', () => {
 		expect(out.intent.answer).toContain('唐滌生');
 	});
 
-	it('falls back to the 8B model, then to the rules, never throwing', async () => {
+	it('falls back to gpt-oss, then to the rules, never throwing', async () => {
 		const run = vi.fn<Run>(async () => {
 			throw new Error('JSON Mode couldn\'t be met');
 		});
 		const out = await callIntent({ text: '播張學友嘅歌', lang: 'yue' }, { AI: { run } });
-		expect(run).toHaveBeenCalledTimes(2);
+		expect(run.mock.calls.map((c) => c[0])).toEqual([INTENT_MODEL, GPT_OSS_MODEL]);
 		expect(out).toEqual({ intent: { kind: 'play_artist', query: '張學友', answer: '' }, via: 'rules' });
 	});
 

@@ -4,10 +4,13 @@
 // key never enters a backup file, account sync or the action log.
 import { browser } from '$app/environment';
 import { settings } from '$lib/stores/settings.svelte';
+import { apiFetch } from '$lib/services/api-base';
 import {
 	cleanKey,
 	engineNeedsKey,
 	engineOf,
+	pickBody,
+	pickTag,
 	type AiEngineId,
 	type AiError,
 	type AiFeature,
@@ -26,10 +29,29 @@ function loadKeys(): Record<string, string> {
 	}
 }
 
+/** What an engine offers now, or why its provider gave no list (`detail` = its own words). */
+export interface ModelList {
+	models: string[];
+	speech: string[];
+	default?: string;
+	speechDefault?: string;
+	error?: AiError;
+	detail?: string;
+}
+type ModelJob = 'chat' | 'speech';
+const modelSlot = (id: AiEngineId, job: ModelJob) => (job === 'speech' ? `${id}:speech` : id);
+
 class AiEngineStore {
 	private keys = $state<Record<string, string>>(loadKeys());
 	/** Why the last answer of each feature failed (named engines only; null = it worked). */
 	errors = $state<Record<AiFeature, AiError | null>>({ translate: null, voice: null });
+	/** The provider's own words for that error ('' = it said nothing). */
+	details = $state<Record<AiFeature, string>>({ translate: '', voice: '' });
+
+	private clearErrors(): void {
+		this.errors = { translate: null, voice: null };
+		this.details = { translate: '', voice: '' };
+	}
 
 	hasKey(id: AiEngineId): boolean {
 		return !!this.keys[id];
@@ -50,7 +72,7 @@ class AiEngineStore {
 
 	private writeKeys(next: Record<string, string>): void {
 		this.keys = next;
-		this.errors = { translate: null, voice: null };
+		this.clearErrors();
 		if (!browser) return;
 		try {
 			localStorage.setItem(KEYS_KEY, JSON.stringify(next));
@@ -62,7 +84,35 @@ class AiEngineStore {
 	choose(id: AiEngineId): void {
 		settings.aiEngine = id;
 		settings.save();
-		this.errors = { translate: null, voice: null };
+		this.clearErrors();
+	}
+
+	/** The model picked for an engine; '' = its default. */
+	model(id: AiEngineId, job: ModelJob = 'chat'): string {
+		return settings.aiModels[modelSlot(id, job)] ?? '';
+	}
+
+	chooseModel(id: AiEngineId, job: ModelJob, model: string): void {
+		const { [modelSlot(id, job)]: _old, ...rest } = settings.aiModels;
+		settings.aiModels = model ? { ...rest, [modelSlot(id, job)]: model } : rest;
+		settings.save();
+		this.clearErrors();
+	}
+
+	/** Ask the engine's provider for its models now. Never throws: the reason comes back in the list. */
+	async listModels(id: AiEngineId, feature: AiFeature): Promise<ModelList> {
+		const none = { models: [], speech: [] };
+		try {
+			const res = await apiFetch('/api/ai-models', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ feature, ...pickBody({ engine: id, apiKey: this.keys[id] }) })
+			});
+			if (!res.ok) return { ...none, error: 'failed', detail: `HTTP ${res.status}` };
+			return { ...none, ...((await res.json()) as Partial<ModelList>) };
+		} catch (e) {
+			return { ...none, error: 'failed', detail: (e as Error)?.message };
+		}
 	}
 
 	/**
@@ -79,10 +129,20 @@ class AiEngineStore {
 	pick(feature: AiFeature): AiPick {
 		const engine = this.active(feature);
 		if (engine === 'auto') return { engine };
-		const onError = (e: AiError | null) => {
-			if (this.active(feature) === engine && this.errors[feature] !== e) this.errors[feature] = e;
+		const tag = this.tag(feature);
+		const onError = (e: AiError | null, detail = '') => {
+			if (this.tag(feature) !== tag) return;
+			if (this.errors[feature] !== e) this.errors[feature] = e;
+			if (this.details[feature] !== detail) this.details[feature] = detail;
 		};
-		return { engine, apiKey: this.keys[engine], onError };
+		const speechModel = feature === 'voice' ? this.model(engine, 'speech') : '';
+		return { engine, apiKey: this.keys[engine], model: this.model(engine) || undefined, speechModel: speechModel || undefined, onError };
+	}
+
+	/** Who answers `feature` now, engine and picked model: caches and re-runs key on it. */
+	tag(feature: AiFeature): string {
+		const engine = this.active(feature);
+		return pickTag({ engine, model: this.model(engine) });
 	}
 }
 

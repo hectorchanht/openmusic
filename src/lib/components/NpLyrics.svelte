@@ -23,7 +23,7 @@
 	import { t } from '$lib/i18n';
 	import { untrack } from 'svelte';
 	import { aiEngine } from '$lib/stores/ai-engine.svelte';
-	import { engineOf } from '$lib/config/ai-engines';
+	import { AI_ERROR_KEY, engineOf } from '$lib/config/ai-engines';
 	import { translateLinesEx, peekLineTranslation, bustLyricsTranslation } from '$lib/services/translate';
 	// quick-261116-kvprog: pure chunk arithmetic for the progressive translation below.
 	// quick-261116-lyrux: + the per-line pending arithmetic (Fix 1) and skeleton widths.
@@ -641,7 +641,7 @@
 		trLang = lang;
 		const skip = settings.lyricsSkip;
 		// conv-685: the picked engine. In the key, so a new pick re-translates this song at once.
-		const engine = aiEngine.active('translate');
+		const engine = aiEngine.tag('translate');
 		const engineTag = engine === 'auto' ? '' : `:${engine}`;
 		// The file writer runs once per (song, tag): another engine's text is another tag.
 		const syncTag = engine === 'auto' ? lang : `${lang}@${engine}`;
@@ -1077,7 +1077,7 @@
 		<!-- quick-261121-trfix: the run settled with NO genuine line (whole-song
 		     echo) — say so plainly, and make the row itself the retry: one tap
 		     force-runs this song + target again. -->
-		<button type="button" class="tr-retry" onclick={forceRetranslate} use:tapBounce>{aiEngine.errors.translate ? t(aiEngine.errors.translate === 'key' ? 'ai.errKey' : aiEngine.errors.translate === 'limit' ? 'ai.errLimit' : 'ai.errFailed', { engine: engineOf(aiEngine.active('translate'))?.label ?? '' }) : t('nowplaying.translationUnavailable')}</button>
+		<button type="button" class="tr-retry" onclick={forceRetranslate} use:tapBounce>{aiEngine.errors.translate ? t(AI_ERROR_KEY[aiEngine.errors.translate], { engine: engineOf(aiEngine.active('translate'))?.label ?? '' }) : t('nowplaying.translationUnavailable')}{#if aiEngine.errors.translate && aiEngine.details.translate}<span class="tr-said" dir="auto">{aiEngine.details.translate}</span>{/if}</button>
 	{:else if showTr && trSent.some(Boolean)}
 		<!-- quick-261121-trfix (Hector 2026-11-21): force refresh AT THE POINT OF
 		     USE — while a translation is on screen, one tap busts this song +
@@ -1297,6 +1297,7 @@
 	   comfortable tap height). The retry row underlines: it is the one action. */
 	.tr-retry, .tr-refresh { display: block; margin: 0 auto 6px; background: none; border: none; padding: 4px 10px; min-height: 28px; font-size: 0.6875rem; color: var(--color-text-muted); text-align: center; cursor: pointer; }
 	.tr-retry { text-decoration: underline; text-underline-offset: 3px; }
+	.tr-said { display: block; overflow-wrap: anywhere; }
 	.empty { color: var(--color-text-muted); font-size: 0.875rem; text-align: center; padding: 24px; }
 	/* quick-261120-ugcb2: the No-lyrics state carries the Add-lyrics CTA under the line —
 	   a centred primary pill, the pane's one action. */

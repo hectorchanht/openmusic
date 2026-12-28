@@ -40,6 +40,7 @@ import { browser } from '$app/environment';
 import { settings, effectiveTarget } from '$lib/stores/settings.svelte';
 import { translateLinesEx } from '$lib/services/translate';
 import { aiEngine } from '$lib/stores/ai-engine.svelte';
+import { pickTag } from '$lib/config/ai-engines';
 import { shouldTranslate } from '$lib/i18n/detect';
 import { isChineseLine, s2tConvertLineSync, lockScriptSync, warmScript, type ZhScript } from '$lib/services/zh-convert';
 import { zhLockTarget } from '$lib/services/zh-ui-script';
@@ -53,8 +54,8 @@ const STORE_VER = 'v2';
 // conv-685: a cache slot is the target language, plus the engine when one is picked
 // ('en@google'), so two engines never share an entry. Auto keeps the plain-language slot.
 const slotFor = (target: string) => {
-	const engine = aiEngine.active('translate');
-	return engine === 'auto' ? target : `${target}@${engine}`;
+	const tag = aiEngine.tag('translate');
+	return tag === 'auto' ? target : `${target}@${tag}`;
 };
 const keyFor = (lang: string) => `openmusic:name-tr:${STORE_VER}:${lang}`;
 // Bounded per-session retries for a name that keeps coming back untranslated (genuinely
@@ -220,9 +221,9 @@ class Names {
 				if (!set || !set.size) return;
 				const items = [...set];
 				this.pending.set(lang, new Set());
-				const [target, engine = 'auto'] = lang.split('@');
+				const [target, tag = 'auto'] = lang.split('@');
 				const ai = aiEngine.pick('translate');
-				if (ai.engine !== engine) return; // the engine changed meanwhile; the re-render asks again
+				if (pickTag(ai) !== tag) return; // the engine changed meanwhile; the re-render asks again
 				// Mark these as in flight so a re-render during the round-trip doesn't re-queue
 				// them (and doesn't burn an attempt). Cleared in finally.
 				const flying = this.inflightSet(lang);

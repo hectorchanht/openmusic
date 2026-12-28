@@ -1,8 +1,8 @@
 {
  "note": "Generated: UPDATE_FETCH_INVENTORY=1 pnpm vitest --run src/lib/services/fetch-cache-gate.test.ts. Client code only. Rules: src/lib/services/fetch-cache.ts.",
- "total": 100,
+ "total": 101,
  "memoised": 49,
- "writes": 12,
+ "writes": 13,
  "optedOut": 39,
  "sites": [
   {
@@ -498,6 +498,11 @@
    "file": "src/lib/sources/ytmusic.ts",
    "call": "apiFetch('/api/ytmusic/lyrics?videoId=' + encodeURIComponent(track.songid), { s…)",
    "cache": "memoised"
+  },
+  {
+   "file": "src/lib/stores/ai-engine.svelte.ts",
+   "call": "apiFetch('/api/ai-models', { method: 'POST', headers: { 'content-type': 'applic…)",
+   "cache": "write"
   },
   {
    "file": "src/lib/stores/auth.svelte.ts",

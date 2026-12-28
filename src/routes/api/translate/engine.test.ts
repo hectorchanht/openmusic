@@ -89,7 +89,7 @@ describe('AI-ENGINE-GATE lyrics translation', () => {
 		for (const engine of ['openai', 'groq', 'deepl']) {
 			fetchMock.mockClear();
 			const { data, text, headers } = await translate({ engine, apiKey: KEY });
-			expect(data).toEqual({ translated: ['Hello moon', 'Good night'], flags: [false, false], error: code });
+			expect(data).toEqual({ translated: ['Hello moon', 'Good night'], flags: [false, false], error: code, detail: `bad key [key] (HTTP ${status})` });
 			expect(text).not.toContain(KEY);
 			expect(headers.get('cache-control')).toBe('no-store');
 			expect(new Set(hosts()).size).toBe(1);
@@ -147,7 +147,7 @@ describe('AI-ENGINE-GATE lyrics translation', () => {
 	it('a line the chat engine left out stays original and is flagged', async () => {
 		run.mockImplementation(async () => chat({ lines: [{ n: 2, text: 'Bonne nuit' }] }));
 		const { data } = await translate({ engine: 'gpt-oss' });
-		expect(data).toEqual({ translated: ['Hello moon', 'Bonne nuit'], flags: [false, true], error: 'failed' });
+		expect(data).toEqual({ translated: ['Hello moon', 'Bonne nuit'], flags: [false, true], error: 'failed', detail: 'the answer left out some lines' });
 	});
 });
 
@@ -166,9 +166,9 @@ describe('AI-ENGINE-GATE voice button', () => {
 	});
 
 	it('a failed pick is reported; the rules answer, no other AI does', async () => {
-		fetchMock.mockImplementation(async () => json({}, 401));
+		fetchMock.mockImplementation(async () => json({ error: { message: 'Invalid API Key' } }, 401));
 		const { data } = await ask({ text: 'play Yesterday', engine: 'groq', apiKey: KEY });
-		expect(data).toMatchObject({ intent: { kind: 'play_song' }, via: 'rules', error: 'key' });
+		expect(data).toMatchObject({ intent: { kind: 'play_song' }, via: 'rules', error: 'key', detail: 'Invalid API Key (HTTP 401)' });
 		expect(run).not.toHaveBeenCalled();
 	});
 

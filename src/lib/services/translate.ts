@@ -16,7 +16,7 @@
 import { browser } from '$app/environment';
 import { apiFetch } from './api-base';
 import { detectLang } from '$lib/i18n/detect';
-import { engineKeyPart, pickBody, type AiEngineId, type AiError, type AiPick } from '$lib/config/ai-engines';
+import { engineKeyPart, pickBody, pickTag, type AiError, type AiPick } from '$lib/config/ai-engines';
 import { splitLyricSegments, isMixedLyricLine } from './lyric-segments';
 
 // Bump to abandon all previously-cached (possibly poisoned) lyrics translations.
@@ -52,10 +52,10 @@ const mem = new Map<string, string[]>();
 // keys use SHA-256 because its batch keys already do). mem + localStorage, never-throw.
 const lineMem = new Map<string, string>();
 // conv-685: every engine has its own entries; Auto's keys carry no engine, as before.
-const lineKey = (line: string, to: string, engine?: AiEngineId) =>
+const lineKey = (line: string, to: string, engine?: string) =>
 	`openmusic:line-tr:${CACHE_VER}:${engineKeyPart(engine)}${to}:${hash(line)}`;
 
-function lineCacheGet(line: string, to: string, engine?: AiEngineId): string | null {
+function lineCacheGet(line: string, to: string, engine?: string): string | null {
 	const k = lineKey(line, to, engine);
 	const m = lineMem.get(k);
 	if (m) return m;
@@ -73,7 +73,7 @@ function lineCacheGet(line: string, to: string, engine?: AiEngineId): string | n
 	return null;
 }
 
-function lineCacheSet(line: string, to: string, translated: string, engine?: AiEngineId): void {
+function lineCacheSet(line: string, to: string, translated: string, engine?: string): void {
 	if (!translated) return; // a genuine translation of a non-blank line is never empty
 	const k = lineKey(line, to, engine);
 	lineMem.set(k, translated);
@@ -86,7 +86,7 @@ function lineCacheSet(line: string, to: string, translated: string, engine?: AiE
 	}
 }
 
-function lineCacheDelete(line: string, to: string, engine?: AiEngineId): void {
+function lineCacheDelete(line: string, to: string, engine?: string): void {
 	const k = lineKey(line, to, engine);
 	lineMem.delete(k);
 	if (browser) {
@@ -110,7 +110,7 @@ function lineCacheDelete(line: string, to: string, engine?: AiEngineId): void {
  * the standing zh-Hant asymmetry: Chinese lines are never line-cached (they
  * resolve offline), so they peek null and resolve through the chunk path.
  */
-export function peekLineTranslation(line: string, to: string, engine?: AiEngineId): string | null {
+export function peekLineTranslation(line: string, to: string, engine?: string): string | null {
 	if (!line || to === 'off') return null;
 	purgeStaleLyricsCache();
 	return lineCacheGet(line, to, engine);
@@ -123,7 +123,7 @@ function batchKey(lines: string[], to: string, opts?: TranslateOptions): string 
 	// it — the same lines under a different skip set must never serve each other's
 	// cached stitch. Non-segment keys are byte-identical to before.
 	const segKey = opts?.segments ? `:seg${hash((opts.skip ?? []).toSorted().join(','))}` : '';
-	return `openmusic:lyrics-tr:${CACHE_VER}:${engineKeyPart(opts?.ai?.engine)}${to}:${hash(lines.join('|'))}${segKey}`;
+	return `openmusic:lyrics-tr:${CACHE_VER}:${engineKeyPart(pickTag(opts?.ai))}${to}:${hash(lines.join('|'))}${segKey}`;
 }
 
 /**
@@ -153,11 +153,11 @@ export function bustLyricsTranslation(lines: string[], to: string, opts?: Transl
 	}
 	for (const line of lines) {
 		if (!line) continue;
-		lineCacheDelete(line, to, opts?.ai?.engine);
+		lineCacheDelete(line, to, pickTag(opts?.ai));
 		for (const seg of splitLyricSegments(line)) {
 			if (seg.kind !== 'mt') continue;
 			const core = seg.text.trim();
-			if (core && core !== line) lineCacheDelete(core, to, opts?.ai?.engine);
+			if (core && core !== line) lineCacheDelete(core, to, pickTag(opts?.ai));
 		}
 	}
 }
@@ -228,14 +228,14 @@ async function requestOnce(
 	lines: string[],
 	to: string,
 	ai?: AiPick
-): Promise<(TranslateResult & { error?: AiError }) | null> {
+): Promise<(TranslateResult & { error?: AiError; detail?: string }) | null> {
 	try {
 		const res = await apiFetch('/api/translate', {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
 			body: JSON.stringify({ lines, to, ...pickBody(ai) })
 		});
-		const data = (await res.json()) as { translated?: unknown; flags?: unknown; error?: AiError };
+		const data = (await res.json()) as { translated?: unknown; flags?: unknown; error?: AiError; detail?: string };
 		const aligned = Array.isArray(data.translated) && data.translated.length === lines.length;
 		const out = aligned ? (data.translated as unknown[]).map((x) => String(x)) : lines;
 		const flags = aligned
@@ -248,7 +248,7 @@ async function requestOnce(
 		// A blank line is trivially "complete" (nothing to translate). Persist only when every
 		// non-blank line was genuinely translated — otherwise an echo would poison the cache.
 		const complete = aligned && lines.every((line, i) => !line || flags[i]);
-		return { out, flags, complete, error: data.error };
+		return { out, flags, complete, error: data.error, detail: data.detail };
 	} catch {
 		return null;
 	}
@@ -269,7 +269,7 @@ async function runApiLoop(lines: string[], to: string, ai?: AiPick): Promise<Tra
 	const score = (r: TranslateResult) => r.flags.reduce((n, f) => n + (f ? 1 : 0), 0);
 	for (let attempt = 0; attempt <= MAX_TRANSIENT_RETRIES; attempt++) {
 		const r = await requestOnce(lines, to, ai);
-		ai?.onError?.(r ? (r.error ?? null) : 'failed');
+		ai?.onError?.(r ? (r.error ?? null) : 'failed', r?.detail);
 		if (r) {
 			if (r.complete) {
 				best = r;
@@ -460,7 +460,7 @@ async function resolveMixedSegments(
 				segDone[li][si] = true;
 				return;
 			}
-			const hit = lineCacheGet(core, 'zh-Hant', ai?.engine);
+			const hit = lineCacheGet(core, 'zh-Hant', pickTag(ai));
 			if (hit !== null) {
 				segOut[li][si] = lead + hit + trail;
 				segDone[li][si] = true;
@@ -488,7 +488,7 @@ async function resolveMixedSegments(
 			if (!api.flags[k]) return; // echo/failure: original segment stays, line incomplete
 			segOut[j.li][j.si] = j.lead + api.out[k] + j.trail;
 			segDone[j.li][j.si] = true;
-			lineCacheSet(j.core, 'zh-Hant', api.out[k], ai?.engine); // genuine only — an echo never enters
+			lineCacheSet(j.core, 'zh-Hant', api.out[k], pickTag(ai)); // genuine only — an echo never enters
 		});
 	}
 
@@ -533,7 +533,7 @@ async function resolveWithLineCache(lines: string[], to: string, opts?: Translat
 		const line = lines[i];
 		if (!line) continue; // blank: trivially complete, never sent, never cached
 		if (apiBound(line)) {
-			const hit = lineCacheGet(line, to, opts?.ai?.engine);
+			const hit = lineCacheGet(line, to, pickTag(opts?.ai));
 			if (hit !== null) {
 				out[i] = hit;
 				flags[i] = true;
@@ -550,7 +550,7 @@ async function resolveWithLineCache(lines: string[], to: string, opts?: Translat
 			flags[orig] = sub.flags[j];
 			// Persist ONLY genuinely-translated API-bound lines (see the zh-Hant caution
 			// above) — an echo never enters the line cache.
-			if (sub.flags[j] && apiBound(lines[orig])) lineCacheSet(lines[orig], to, sub.out[j], opts?.ai?.engine);
+			if (sub.flags[j] && apiBound(lines[orig])) lineCacheSet(lines[orig], to, sub.out[j], pickTag(opts?.ai));
 		});
 	}
 	// Completeness is layer-agnostic: every non-blank line genuine, from ANY layer.

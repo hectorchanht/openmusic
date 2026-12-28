@@ -2,7 +2,7 @@
 // Lines travel with their number, so a merged or dropped line costs only itself: the rest keep
 // their place, and a missing one comes back as null for the caller to show untranslated.
 import type { AiPick } from '$lib/config/ai-engines';
-import { chatJson } from './ai-engine';
+import { chatJson, type Bill } from './ai-engine';
 
 const LANG_NAMES: Record<string, string> = {
 	'zh-Hant': 'Traditional Chinese',
@@ -53,16 +53,17 @@ export async function llmTranslate(
 	env: unknown,
 	pick: AiPick,
 	lines: string[],
-	to: string
-): Promise<{ out: (string | null)[]; neurons: number }> {
+	to: string,
+	bill: Bill
+): Promise<(string | null)[]> {
 	const chars = lines.reduce((n, l) => n + l.length, 0);
-	const { json, neurons } = await chatJson(env, pick, {
+	const json = await chatJson(env, pick, {
 		system: translatePrompt(to),
 		user: JSON.stringify({ lines: lines.map((text, i) => ({ n: i + 1, text })) }),
 		schema: TRANSLATE_SCHEMA,
 		// Room for the answer (up to ~3 tokens a character), its JSON and a short reasoning pass.
 		maxTokens: 1500 + chars * 3 + lines.length * 15
-	});
+	}, bill);
 	const out: (string | null)[] = lines.map(() => null);
 	const got = (json as { lines?: unknown } | null)?.lines;
 	if (Array.isArray(got))
@@ -70,5 +71,5 @@ export async function llmTranslate(
 			const i = Number(row?.n) - 1;
 			if (i in out && typeof row.text === 'string' && row.text.trim()) out[i] = row.text.trim();
 		}
-	return { out, neurons };
+	return out;
 }

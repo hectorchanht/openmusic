@@ -18,16 +18,18 @@ export interface AiEngine {
 	features: readonly AiFeature[];
 	/** Set = the listener brings their own key; this is where they get one. */
 	keyUrl?: string;
+	/** Its provider offers more than one model: the picker asks for the list ($lib/proxy/ai-models). */
+	models?: true;
 }
 
 export const AI_ENGINES: readonly AiEngine[] = [
 	{ id: 'auto', label: '', features: ['translate', 'voice'] },
-	{ id: 'workers-ai', label: 'Cloudflare', features: ['translate', 'voice'] },
-	{ id: 'gpt-oss', label: 'GPT-OSS', features: ['translate', 'voice'] },
+	{ id: 'workers-ai', label: 'Cloudflare', features: ['translate', 'voice'], models: true },
+	{ id: 'gpt-oss', label: 'GPT-OSS', features: ['translate', 'voice'], models: true },
 	{ id: 'google', label: 'Google Translate', features: ['translate'] },
 	{ id: 'deepl', label: 'DeepL', features: ['translate'], keyUrl: 'https://www.deepl.com/your-account/keys' },
-	{ id: 'openai', label: 'OpenAI', features: ['translate', 'voice'], keyUrl: 'https://platform.openai.com/api-keys' },
-	{ id: 'groq', label: 'Groq', features: ['translate', 'voice'], keyUrl: 'https://console.groq.com/keys' }
+	{ id: 'openai', label: 'OpenAI', features: ['translate', 'voice'], keyUrl: 'https://platform.openai.com/api-keys', models: true },
+	{ id: 'groq', label: 'Groq', features: ['translate', 'voice'], keyUrl: 'https://console.groq.com/keys', models: true }
 ];
 
 export const DEFAULT_AI_ENGINE: AiEngineId = 'auto';
@@ -46,23 +48,42 @@ export function cleanKey(raw: unknown): string {
 	return /^[\x21-\x7e]{8,400}$/.test(k) ? k : '';
 }
 
+/** A model id as providers write them; '' for anything else. */
+export function cleanModel(raw: unknown): string {
+	return typeof raw === 'string' && /^[\w@~][\w@~./:+-]{0,199}$/.test(raw) ? raw : '';
+}
+
 /** What one request carries. The key goes in the JSON body only, never in a URL or header of ours. */
 export interface AiPick {
 	engine: AiEngineId;
 	apiKey?: string;
-	/** Client side: told after each answer why the engine failed, or null when it worked. */
-	onError?: (e: AiError | null) => void;
+	/** A model from the provider's live list; absent = the engine's default. */
+	model?: string;
+	/** The same for speech to text. */
+	speechModel?: string;
+	/** Client side: told after each answer why the engine failed (with the provider's own words), or null when it worked. */
+	onError?: (e: AiError | null, detail?: string) => void;
 }
 
 export const AUTO_PICK: AiPick = { engine: 'auto' };
 
 /** The request-body part of a pick. Auto sends nothing, so its requests stay as they were. */
-export function pickBody(ai: AiPick | undefined): { engine?: AiEngineId; apiKey?: string } {
+export function pickBody(ai: AiPick | undefined): Omit<AiPick, 'engine' | 'onError'> & { engine?: AiEngineId } {
 	if (!ai || ai.engine === 'auto') return {};
-	return ai.apiKey ? { engine: ai.engine, apiKey: ai.apiKey } : { engine: ai.engine };
+	const { engine, apiKey, model, speechModel } = ai;
+	return { engine, ...(apiKey && { apiKey }), ...(model && { model }), ...(speechModel && { speechModel }) };
 }
 
-/** Cache-key segment: '' for auto (its existing entries stay valid), '<engine>:' otherwise. */
-export function engineKeyPart(id: AiEngineId | undefined): string {
-	return !id || id === 'auto' ? '' : `${id}:`;
+/** Who wrote an answer: the engine, plus the model when it is not the default. No '@': cache slots split on it. */
+export function pickTag(ai: AiPick | undefined): string {
+	if (!ai) return 'auto';
+	return ai.model ? `${ai.engine}~${ai.model.replaceAll('@', '')}` : ai.engine;
 }
+
+/** Cache-key segment of a tag: '' for auto (its existing entries stay valid), '<tag>:' otherwise. */
+export function engineKeyPart(tag: string | undefined): string {
+	return !tag || tag === 'auto' ? '' : `${tag}:`;
+}
+
+/** The sentence that goes with each error code. */
+export const AI_ERROR_KEY = { key: 'ai.errKey', limit: 'ai.errLimit', failed: 'ai.errFailed' } as const;

@@ -43,8 +43,9 @@ export const POST: RequestHandler = async ({ request, url, platform }) => {
 		const maxChars = (MAX_AUDIO_BYTES * 4) / 3 + 4;
 		if (Number(request.headers.get('content-length') ?? '0') > maxChars + 2000) return reply('', 413);
 		let error: AiError | undefined;
-		const answer = (text: string) => jsonResponse(error ? { text, error } : { text }, origin, { cacheControl: 'no-store' });
-		let body: { audio?: unknown; mime?: unknown; engine?: unknown; apiKey?: unknown };
+		let detail: string | undefined;
+		const answer = (text: string) => jsonResponse(error ? { text, error, detail } : { text }, origin, { cacheControl: 'no-store' });
+		let body: { audio?: unknown; mime?: unknown; engine?: unknown; apiKey?: unknown; speechModel?: unknown };
 		let audio: Uint8Array;
 		try {
 			body = await request.json();
@@ -60,6 +61,6 @@ export const POST: RequestHandler = async ({ request, url, platform }) => {
 			return answer('');
 		}
 		const mime = typeof body.mime === 'string' && /^(audio|video)\/[\w.+-]+$/.test(body.mime) ? body.mime : 'audio/webm';
-		return answer(await aiTranscribe(platform?.env, audio, lang, pick, mime, (e) => (error = e)));
+		return answer(await aiTranscribe(platform?.env, audio, lang, pick, mime, (e, words) => ([error, detail] = [e, words])));
 	}
 };

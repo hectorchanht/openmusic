@@ -1,11 +1,12 @@
 <!-- conv-685: which AI answers here. One setting for lyrics translation and the voice button, shown
      at both places. A keyed engine asks for the listener's key in place; until then Auto answers,
-     and the text says so. -->
+     and the text says so. conv-697: under the engine, the models its provider offers right now; when the
+     provider gives no list, its own words say why. -->
 <script lang="ts">
 	import { t } from '$lib/i18n';
 	import { settings } from '$lib/stores/settings.svelte';
-	import { aiEngine } from '$lib/stores/ai-engine.svelte';
-	import { AI_ENGINES, engineNeedsKey, engineOf, type AiEngineId, type AiFeature } from '$lib/config/ai-engines';
+	import { aiEngine, type ModelList } from '$lib/stores/ai-engine.svelte';
+	import { AI_ENGINES, AI_ERROR_KEY, engineNeedsKey, engineOf, type AiEngineId, type AiFeature } from '$lib/config/ai-engines';
 	import SettingPicker from '$lib/components/SettingPicker.svelte';
 
 	let {
@@ -32,9 +33,9 @@
 	let badKey = $state(false);
 
 	function change(run: () => void) {
-		const before = aiEngine.active(feature);
+		const before = aiEngine.tag(feature);
 		run();
-		if (aiEngine.active(feature) !== before) onchange?.();
+		if (aiEngine.tag(feature) !== before) onchange?.();
 	}
 	function pickEngine(id: AiEngineId) {
 		draft = '';
@@ -46,6 +47,31 @@
 		change(() => (badKey = !aiEngine.setKey(picked.id, draft)));
 		if (!badKey) draft = '';
 	}
+
+	// The provider is asked each time the picker opens on an engine, and again after a key change or a retry.
+	const lister = $derived(usable && picked.models && (!keyed || hasKey) ? picked.id : null);
+	let list = $state<ModelList | null>(null);
+	let asked = $state(0);
+	$effect(() => {
+		void asked;
+		list = null;
+		if (!lister) return;
+		let live = true;
+		void aiEngine.listModels(lister, feature).then((l) => {
+			if (live) list = l;
+		});
+		return () => (live = false);
+	});
+	const jobs = $derived(
+		list && !list.error
+			? [
+					{ job: 'chat' as const, label: t('ai.model'), ids: list.models, std: list.default ?? '' },
+					...(feature === 'voice' ? [{ job: 'speech' as const, label: t('ai.speechModel'), ids: list.speech, std: list.speechDefault ?? '' }] : [])
+				]
+			: []
+	);
+	// Cloudflare ids start with '@cf/<maker>/'; the last part is the name people know.
+	const short = (id: string) => (id.startsWith('@') ? (id.split('/').pop() ?? id) : id);
 </script>
 
 <div class="ai-engine">
@@ -67,8 +93,31 @@
 	{:else if keyed}
 		<button type="button" class="remove btn-surface" onclick={() => change(() => aiEngine.removeKey(picked.id))}>{t('ai.keyRemove', name)}</button>
 	{/if}
-	{#if error && usable}
-		<p class="err" role="alert">{t(error === 'key' ? 'ai.errKey' : error === 'limit' ? 'ai.errLimit' : 'ai.errFailed', name)}</p>
+	{#if lister && !list}
+		<div class="model" role="status" aria-label={t('common.loading')}>
+			<span class="sk line"></span>
+			<span class="sk box"></span>
+		</div>
+	{/if}
+	{#each jobs as j (j.job)}
+		{@const model = aiEngine.model(picked.id, j.job)}
+		{@const gone = !!model && !j.ids.includes(model)}
+		<div class="model">
+			<label for="{uid}-{j.job}">{j.label}</label>
+			<select id="{uid}-{j.job}" value={model} aria-invalid={gone} onchange={(e) => { const m = e.currentTarget.value; change(() => aiEngine.chooseModel(picked.id, j.job, m)); }}>
+				<option value="">{t('ai.modelDefault', { model: short(j.std) })}</option>
+				{#each j.ids.filter((id) => id !== j.std) as id (id)}<option value={id}>{short(id)}</option>{/each}
+				{#if gone}<option value={model}>{short(model)}</option>{/if}
+			</select>
+			{#if gone}<p class="err" role="alert">{t('ai.modelGone', { engine: picked.label, model: short(model) })}</p>{/if}
+		</div>
+	{/each}
+	{#if list?.error}
+		<p class="err" role="alert">{t(list.error === 'key' ? 'ai.errKey' : 'ai.modelsFailed', name)}{#if list.detail}<span class="said" dir="auto">{list.detail}</span>{/if}</p>
+		<button type="button" class="remove btn-surface" onclick={() => asked++}>{t('video.retry')}</button>
+	{/if}
+	{#if error && usable && !(error === 'key' && list?.error === 'key')}
+		<p class="err" role="alert">{t(AI_ERROR_KEY[error], name)}{#if aiEngine.details[feature]}<span class="said" dir="auto">{aiEngine.details[feature]}</span>{/if}</p>
 	{/if}
 	<p class="note">{t('ai.shared')}</p>
 </div>
@@ -79,6 +128,13 @@
 	.note { color: var(--color-text-muted); font-size: 0.75rem; line-height: 1.4; margin: 0; }
 	.note a { color: var(--color-primary); text-decoration: underline; text-underline-offset: 2px; }
 	.err { color: var(--color-text); font-size: 0.8125rem; font-weight: 600; line-height: 1.4; margin: 0; }
+	.said { display: block; margin-top: 2px; font-weight: 400; color: var(--color-text-muted); overflow-wrap: anywhere; }
+	.model { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+	.model label { font-size: 0.8125rem; line-height: 1.4; color: var(--color-text); }
+	/* 1rem text: iOS zooms the page into a smaller field. */
+	.model select { width: 100%; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); font-size: 1rem; text-overflow: ellipsis; cursor: pointer; }
+	.model .line { width: 4.5rem; height: 0.8125rem; margin: 3px 0; }
+	.model .box { height: 44px; border-radius: 12px; }
 	.key { display: flex; flex-direction: column; gap: 8px; }
 	.key label { font-size: 0.8125rem; line-height: 1.4; color: var(--color-text); }
 	.key-row { display: flex; gap: 8px; }
