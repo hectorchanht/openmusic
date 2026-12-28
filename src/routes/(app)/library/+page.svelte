@@ -37,6 +37,7 @@
 	import RadioList from '$lib/components/RadioList.svelte';
 	import BooksList from '$lib/components/BooksList.svelte';
 	import ConfirmModal from '$lib/components/ConfirmModal.svelte';
+	import { UNDO_MS, undoToast } from '$lib/services/undo-toast';
 	// User 2026-10-06 (audit): replace native confirm() with in-app ConfirmModal.
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import type { Track } from '$lib/sources/types';
@@ -278,7 +279,6 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	 * when the window closes (removeDownload is idempotent on the list). The timer is not tied
 	 * to this page — leaving mid-window must still clean the file up.
 	 */
-	const UNDO_MS = 5000;
 	function removeWithUndo(track: Track, playlistId?: string) {
 		let undo: () => void;
 		if (tab === 'liked') {
@@ -297,14 +297,11 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 			library.removeFromPlaylist(playlistId, track.uid);
 			undo = () => library.restoreAt({ playlist: playlistId }, track, i);
 		} else return;
-		toast.show(t('toast.removed'), { action: { label: t('toast.undo'), run: undo }, duration: UNDO_MS });
+		undoToast(t('toast.removed'), undo);
 	}
 	function removeFavArtist(name: string) {
 		library.toggleFavArtist(name);
-		toast.show(t('toast.removed'), {
-			action: { label: t('toast.undo'), run: () => library.toggleFavArtist(name) },
-			duration: UNDO_MS
-		});
+		undoToast(t('toast.removed'), () => library.toggleFavArtist(name));
 	}
 	/** A bulk-editable tab is one where the Edit button + per-row remove make sense. */
 	const editableTabHasContent = $derived(

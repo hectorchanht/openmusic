@@ -43,6 +43,8 @@ import {
 
 /** localStorage key for the NATIVE bearer token. Web never writes it (cookie only). */
 const TOKEN_KEY = 'openmusic:auth-token:v1';
+/** Set while a sign-out has not reached the server yet. */
+const SIGN_OUT_KEY = 'openmusic:sign-out-pending:v1';
 
 /** requestLink outcomes — the Account page maps each to an `account.*` i18n key.
  *  quick-261020-sync: 'network' is its own member now (the 2026-10-20 APK report showed a
@@ -263,6 +265,8 @@ class Auth {
 					this.bearer = null;
 				}
 			}
+			await this.finishSignOut(); // the page closed before a sign-out reached the server
+			if (this.signOutMarked()) throw new Error('sign-out not confirmed yet');
 			const res = await this.authedFetch('/api/auth/session', { priorityLane: true });
 			const body = (await res.json().catch(() => null)) as {
 				user: AccountUser | null;
@@ -375,6 +379,7 @@ class Auth {
 		const failed: VerifyResult = { ok: false, scheme: null, token: null };
 		if (!browser) return failed;
 		try {
+			await this.finishSignOut();
 			const res = await this.authedFetch('/api/auth/verify', {
 				method: 'POST',
 				body: JSON.stringify({ token }),
@@ -402,6 +407,7 @@ class Auth {
 	 * hold the token), and run the first-sync review gate before the sync engine starts.
 	 */
 	private establishSession(user: AccountUser, bearer: string | null): void {
+		this.markSignOut(false); // the new session replaced whatever that mark was about
 		this.user = user;
 		this.ready = true;
 		// Native ONLY: persist the bearer (see header). On web the token in this body is
@@ -434,6 +440,7 @@ class Auth {
 		const failed: VerifyResult = { ok: false, scheme: null, token: null };
 		if (!browser || !idToken) return failed;
 		try {
+			await this.finishSignOut();
 			const res = await this.authedFetch('/api/auth/google', {
 				method: 'POST',
 				body: JSON.stringify({ idToken }),
@@ -464,6 +471,7 @@ class Auth {
 		const cleanEmail = email.trim().toLowerCase();
 		if (!isValidEmail(cleanEmail) || !/^[0-9]{6}$/.test(code.trim())) return 'invalid';
 		try {
+			await this.finishSignOut();
 			const res = await this.authedFetch('/api/auth/verify-code', {
 				method: 'POST',
 				body: JSON.stringify({ email: cleanEmail, code: code.trim() }),
@@ -502,6 +510,8 @@ class Auth {
 	async adoptNativeToken(token: string): Promise<boolean> {
 		if (!browser || !Capacitor.isNativePlatform()) return false;
 		if (!TOKEN_RE.test(token)) return false;
+		await this.finishSignOut();
+		this.markSignOut(false);
 		this.bearer = token;
 		try {
 			localStorage.setItem(TOKEN_KEY, JSON.stringify({ token }));
@@ -539,10 +549,15 @@ class Auth {
 	/** Sign out: stop the engine, delete the server session, drop every local credential.
 	 *  The server call is best-effort — local sign-out proceeds even when it fails. */
 	async logout(): Promise<void> {
+		this.dropPendingSignOut();
 		this.engine?.stop();
 		this.engine = null;
+		// The httpOnly cookie outlives a failed call, so the mark stays until the server has
+		// answered: the next boot (or sign-in) finishes the job instead of signing back in.
+		this.markSignOut(true);
 		try {
-			await this.authedFetch('/api/auth/logout', { method: 'POST', priorityLane: true });
+			const res = await this.authedFetch('/api/auth/logout', { method: 'POST', priorityLane: true, keepalive: true });
+			if (res.ok) this.markSignOut(false);
 		} catch {
 			/* unreachable server — the local sign-out below still applies */
 		}
@@ -570,6 +585,66 @@ class Auth {
 			} catch {
 				/* plugin missing or already signed out — nothing to release */
 			}
+		}
+	}
+
+	/**
+	 * Sign out with a way back: this device shows signed-out at once, the server session ends
+	 * after `undoMs`, and the returned function cancels it. Closing the page ends it right away.
+	 */
+	signOut(undoMs: number): () => void {
+		const before = { user: this.user, supporter: this.supporter };
+		if (!browser || !before.user) return () => {};
+		this.dropPendingSignOut();
+		this.engine?.stop();
+		this.engine = null;
+		this.user = null;
+		this.supporter = null;
+		this.syncStatus = 'idle';
+		this.markSignOut(true);
+		const finish = () => void this.finishSignOut();
+		const pending = { timer: setTimeout(finish, undoMs), finish };
+		this.pendingSignOut = pending;
+		globalThis.addEventListener?.('pagehide', finish);
+		return () => {
+			if (this.pendingSignOut !== pending) return; // already final
+			this.dropPendingSignOut();
+			this.markSignOut(false);
+			this.user = before.user;
+			this.supporter = before.supporter;
+			void this.beginSync();
+		};
+	}
+
+	/** End a sign-out that is still pending, here or from an earlier visit. Every sign-in runs it
+	 *  first: a late logout call would end the NEW session. */
+	private async finishSignOut(): Promise<void> {
+		if (this.pendingSignOut || this.signOutMarked()) await this.logout();
+	}
+
+	private pendingSignOut: { timer: ReturnType<typeof setTimeout>; finish: () => void } | null = null;
+
+	private dropPendingSignOut(): void {
+		if (!this.pendingSignOut) return;
+		clearTimeout(this.pendingSignOut.timer);
+		globalThis.removeEventListener?.('pagehide', this.pendingSignOut.finish);
+		this.pendingSignOut = null;
+	}
+
+	private signOutMarked(): boolean {
+		try {
+			return localStorage.getItem(SIGN_OUT_KEY) !== null;
+		} catch {
+			return false;
+		}
+	}
+
+	private markSignOut(on: boolean): void {
+		try {
+			if (on) localStorage.setItem(SIGN_OUT_KEY, '1');
+			else localStorage.removeItem(SIGN_OUT_KEY);
+		} catch {
+			/* storage blocked — the timer and pagehide still end the session */
 		}
 	}
 

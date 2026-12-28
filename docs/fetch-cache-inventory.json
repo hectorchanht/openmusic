@@ -1,9 +1,9 @@
 {
  "note": "Generated: UPDATE_FETCH_INVENTORY=1 pnpm vitest --run src/lib/services/fetch-cache-gate.test.ts. Client code only. Rules: src/lib/services/fetch-cache.ts.",
- "total": 101,
+ "total": 102,
  "memoised": 49,
  "writes": 13,
- "optedOut": 39,
+ "optedOut": 40,
  "sites": [
   {
    "file": "src/lib/analytics.ts",
@@ -521,6 +521,12 @@
    "call": "fetch(resolved.audioUrl, { signal: sig, referrerPolicy: 'no-referrer' })",
    "cache": "opt-out",
    "reason": "audio bytes, kept in the blob store"
+  },
+  {
+   "file": "src/lib/stores/swUpdate.svelte.ts",
+   "call": "fetch('/_app/version.json', { cache: 'no-store' })",
+   "cache": "opt-out",
+   "reason": "the answer must be the build the server has right now"
   },
   {
    "file": "src/lib/stores/voice.svelte.ts",

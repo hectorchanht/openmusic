@@ -32,13 +32,12 @@
     import NpPreviewEditor from "$lib/components/NpPreviewEditor.svelte";
     import { tapBounce } from "$lib/actions/tapBounce";
     import { t } from "$lib/i18n";
-    import ConfirmModal from "$lib/components/ConfirmModal.svelte";
+    import { resetWithUndo } from "$lib/services/undo-toast";
 
     onMount(() => settings.load());
 
     // User call 2026-10-06: the reset button opens an in-app confirm modal (not the
     // native window.confirm).
-    let resetOpen = $state(false);
 
     // D-12: each slider's demo reads "example {name}" from the actual current/last-played track —
     // title-type sliders show the song name, artist-type sliders the artist name. Static fallback
@@ -120,7 +119,7 @@
     {#snippet trailing()}
         <button
             class="reset btn-ghost btn-muted"
-            onclick={() => (resetOpen = true)}
+            onclick={() => resetWithUndo(() => settings.resetAppearance())}
             use:tapBounce
             aria-label={t("settings.resetGroup")}
             title={t("settings.resetGroup")}
@@ -128,16 +127,6 @@
         >
     {/snippet}
 </PageHeader>
-
-<ConfirmModal
-    open={resetOpen}
-    title={t("settings.resetGroup")}
-    body={t("settings.resetConfirm")}
-    confirmLabel={t("settings.resetGroup")}
-	confirmIcon={RotateCcw}
-    onconfirm={() => settings.resetAppearance()}
-    onclose={() => (resetOpen = false)}
-/>
 
 <!-- quick-261024-sets: the ONE global slider (App text size) MOVED to the top-level
      Settings page (quick-261103-stg: now inside its General card). The surface-specific editors below

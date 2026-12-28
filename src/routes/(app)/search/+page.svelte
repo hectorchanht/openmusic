@@ -51,8 +51,7 @@
 	import SwipeReveal from '$lib/components/SwipeReveal.svelte';
 	import TrackMenu from '$lib/components/TrackMenu.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
-	import ConfirmModal from '$lib/components/ConfirmModal.svelte';
-	// User 2026-10-06 (audit): replace native confirm() with in-app ConfirmModal for consistency.
+	import { undoToast } from '$lib/services/undo-toast';
 	import type { Track } from '$lib/sources/types';
 
 	// UX-04 / D-03/D-04 swipe-right = like (quick-261104-swipe), swipe-left = play next: the handlers moved INTO
@@ -303,21 +302,14 @@
 		queryInputEl?.focus();
 	}
 
-	// quick-260711-sm7 (req 3): remove a single recent keyword, gated by ConfirmModal —
-	// the app-wide destructive-action idiom (mirrors settings/data clearLibraryConfirm).
-	// User 2026-10-06 (audit): was native confirm(), now in-app ConfirmModal.
-	let removeRecentOpen = $state(false);
-	let removeRecentQuery = $state('');
-	function removeRecent(query: string) {
-		removeRecentQuery = query;
-		removeRecentOpen = true;
+	// quick-260711-sm7 (req 3): remove one recent keyword, or all of them. Both can be put back,
+	// so they act at once and the toast carries Undo.
+	function removeRecent(query?: string) {
+		const before = searchHistory.entries;
+		if (query === undefined) searchHistory.clear();
+		else searchHistory.remove(query);
+		undoToast(t('toast.removed'), () => searchHistory.restore(before));
 	}
-	function confirmRemoveRecent() {
-		searchHistory.remove(removeRecentQuery);
-		removeRecentOpen = false;
-	}
-
-	let clearAllOpen = $state(false);
 
 	// kyf + ljl-followup: artist tiles row above the song list. Every UNIQUE artist that
 	// appears in the result set becomes a tile (no count threshold, no name-match filter, no
@@ -819,11 +811,9 @@
 	<div class="suggest">
 		<div class="suggest-head">
 			<span class="suggest-title">{t('search.recent')}</span>
-			<!-- quick-260711-sm7 (req 4): clear-all now behind ConfirmModal (was native confirm).
-			     User 2026-10-06 (audit): consistency with settings pages. -->
 			<!-- quick-261006-ico: icon-only Clear history (icon-first UI pass) — Trash2, labelled
 			     via aria-label + title. -->
-			<button type="button" class="suggest-clear" onmousedown={(e) => e.preventDefault()} onclick={() => (clearAllOpen = true)} use:tapBounce aria-label={t('search.clear')} title={t('search.clear')}>
+			<button type="button" class="suggest-clear" onmousedown={(e) => e.preventDefault()} onclick={() => removeRecent()} use:tapBounce aria-label={t('search.clear')} title={t('search.clear')}>
 				<Trash2 size={16} />
 			</button>
 		</div>
@@ -1063,25 +1053,6 @@
 <TrackMenu track={menuTrack} open={menuOpen} onclose={() => (menuOpen = false)} />
 
 <!-- User 2026-10-06 (audit): in-app confirms replacing native confirm(). -->
-<ConfirmModal
-	open={removeRecentOpen}
-	title={t('search.confirmRemoveRecent', { q: removeRecentQuery })}
-	body={t('search.confirmRemoveRecent', { q: removeRecentQuery })}
-	confirmLabel={t('search.clear')}
-	confirmIcon={Trash2}
-	onconfirm={confirmRemoveRecent}
-	onclose={() => (removeRecentOpen = false)}
-/>
-<ConfirmModal
-	open={clearAllOpen}
-	title={t('search.clear')}
-	body={t('search.confirmClearAll')}
-	confirmLabel={t('search.clear')}
-	confirmIcon={Trash2}
-	onconfirm={() => { searchHistory.clear(); clearAllOpen = false; }}
-	onclose={() => (clearAllOpen = false)}
-/>
-
 <style>
 	/* quick-261006-gear: flex row so the settings gear sits at the top-right corner. The
 	   16px/12px vertical rhythm moves from the h1 to the row so the gear aligns with it. */

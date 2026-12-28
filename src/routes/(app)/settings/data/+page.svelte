@@ -21,7 +21,7 @@
 	import { HOME_CACHE_KEY, LEGACY_HOME_CACHE_KEYS } from '$lib/services/home-charts';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { t } from '$lib/i18n';
-	import ConfirmModal from '$lib/components/ConfirmModal.svelte';
+	import { resetWithUndo } from '$lib/services/undo-toast';
 	import { applyEnvelope, backupFilename, buildEnvelope, hasUndoSnapshot, serializeEnvelope, storageKeys, undoImport, validateEnvelope } from '$lib/backup/backup-logic';
 	import { exportBackup } from '$lib/services/backup-io';
 
@@ -124,17 +124,12 @@
 	function clearNameCache() { names.clearCache(); flash(t('settings.nameCacheCleared')); }
 	function clearCovers() { clearCoverCache(); flash(t('settings.coverCacheCleared')); }
 	function resetAppearance() {
-		// User call 2026-10-06: reset opens an in-app confirm modal (not the native
-		// window.confirm).
-		resetOpen = true;
-	}
-	let resetOpen = $state(false);
-	function doResetAppearance() {
 		// quick-261103-stg: theme/accent/motion/app text size left resetAppearance() for the
 		// General card; this row's copy still promises them, so reset the look too.
-		settings.resetAppearance();
-		settings.resetLook();
-		flash(t('settings.appearanceReset'));
+		resetWithUndo(() => {
+			settings.resetAppearance();
+			settings.resetLook();
+		}, t('settings.appearanceReset'));
 	}
 	function clearLibrary() {
 		if (confirm(t('settings.clearLibraryConfirm'))) {
@@ -148,16 +143,6 @@
 <svelte:head><title>{t('settings.title')}</title></svelte:head>
 
 <PageHeader title={t('settings.data')} backLabel={t('settings.backToSettings')} onback={() => goto('/settings')} />
-
-<ConfirmModal
-	open={resetOpen}
-	title={t('settings.resetAppearance')}
-	body={t('settings.resetAppearanceDesc')}
-	confirmLabel={t('settings.resetGroup')}
-	confirmIcon={RotateCcw}
-	onconfirm={doResetAppearance}
-	onclose={() => (resetOpen = false)}
-/>
 
 <section>
 	<p class="muted">{t('settings.dataCounts', { liked: counts.liked, playlists: counts.playlists, downloads: counts.downloads })}</p>

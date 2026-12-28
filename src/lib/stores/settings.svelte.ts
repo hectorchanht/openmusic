@@ -829,6 +829,31 @@ class Settings {
 		this.applyTheme();
 	}
 
+	/** Take a copy of every setting; the returned function puts it back (Undo after a reset).
+	 *  Null when storage is blocked: load() is the one reader of a saved blob, so there is no way back. */
+	snapshot(): (() => void) | null {
+		if (!browser) return null;
+		this.save(); // the blob now holds the live state, on a first visit too
+		let blob: string | null = null;
+		try {
+			blob = localStorage.getItem(KEY);
+		} catch {
+			/* storage blocked */
+		}
+		if (blob === null) return null;
+		const saved = blob;
+		return () => {
+			try {
+				localStorage.setItem(KEY, saved);
+			} catch {
+				return;
+			}
+			this.loaded = false;
+			this.load();
+			this.save();
+		};
+	}
+
 	/** Apply live-affecting settings to <html>. */
 	applyTheme() {
 		if (!browser) return;

@@ -98,8 +98,6 @@ const zhHans: Dict = {
 	"search.suggestions": "建议",
 	"search.clearInput": "清除搜寻",
 	"search.removeRecent": "移除",
-	"search.confirmRemoveRecent": "从最近搜寻中移除“{q}”？",
-	"search.confirmClearAll": "清除所有最近搜寻？",
 
 	// --- settings ---
 	"settings.title": "设定 · OpenMusic",
@@ -227,7 +225,7 @@ const zhHans: Dict = {
 	"account.syncSyncing": "同步中…",
 	"account.syncError": "同步失败 — 将自动重试",
 	"account.signOut": "登出",
-	"account.signOutConfirm": "在这台设备登出？你的同步数据会保留在帐户内。",
+	"account.signedOut": "已登出",
 	"account.verifyTitle": "正在登入…",
 	"account.verifySub": "正在验证你的登入连结，请稍候。",
 	"account.verifyFailedTitle": "连结无效",
@@ -351,7 +349,6 @@ const zhHans: Dict = {
 	"settings.clearCoverCacheHint": "删除已保存的封面，下次查看时会重新获取缺失或过时的封面。",
 	"settings.resetAppearance": "重置外观",
 	"settings.resetGroup": "恢复预设",
-	"settings.resetConfirm": "将此选项卡恢复为预设值？",
 	"settings.resetDone": "已恢复预设值。",
 	"settings.nameCacheCleared": "已清除名称翻译快取。",
 	"settings.coverCacheCleared": "已清除封面快取。",

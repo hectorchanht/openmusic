@@ -61,7 +61,8 @@ const settingsMock = vi.hoisted(() => ({
 	lastfmSkip: [] as string[],
 	// quick-260919-2jo: the script lock. 'off' is the D-1 default and a byte-for-byte no-op, so
 	// every PRE-EXISTING test in this file runs against exactly the old behaviour.
-	zhScript: 'off' as string
+	zhScript: 'off' as string,
+	aiModels: {} as Record<string, string> // no model picked: every engine uses its default
 }));
 vi.mock('$lib/stores/settings.svelte', () => ({
 	settings: settingsMock,

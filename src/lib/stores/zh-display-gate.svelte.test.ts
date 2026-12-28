@@ -9,7 +9,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'svelte/compiler';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, beforeAll } from 'vitest';
 import { findScriptLeaks, formatScriptLeaks } from '@dawn-studio/zh-convert';
 import { warmModuleGraph } from '$lib/testing/warm-imports';
 
@@ -226,8 +226,13 @@ describe('CJK-DISPLAY-GATE — every template prints source text through the dis
 		expect(sheet).toMatch(/case 'answer':\s*return names\.zhLock\(p\.text\);/);
 	});
 
+	// Parsing every template is CPU work that a loaded host stretches past the 5 s test budget.
+	let found: string[] = [];
+	beforeAll(() => {
+		found = templates().flatMap((f) => unlocked(readFileSync(f, 'utf8')).map((e) => `${f} ${e}`));
+	}, 60_000);
+
 	it('no template prints source text raw', () => {
-		const found = templates().flatMap((f) => unlocked(readFileSync(f, 'utf8')).map((e) => `${f} ${e}`));
 		expect([...new Set(found)].filter((x) => !(x in EXEMPT))).toEqual([]);
 		expect(Object.keys(EXEMPT).filter((x) => !found.includes(x)), 'stale exemptions').toEqual([]);
 	});

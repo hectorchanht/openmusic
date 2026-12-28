@@ -25,10 +25,12 @@ const npLyrics = readFileSync('src/lib/components/NpLyrics.svelte', 'utf-8');
 // Retired by Hector's own ruling, not lost: the active line pins at 50% (2026-11-23),
 // so lyricsAnchor has no slider — a control would be a silent no-op.
 const RETIRED = new Set(['lyricsAnchor']);
+// Set through another store's method, so its control names that call instead of the field.
+const VIA: Record<string, string> = { aiModels: 'aiEngine.chooseModel(' };
 
 describe('settings parity gate (no UI reform may swallow a function)', () => {
 	it('every settings field has a UI control somewhere', () => {
-		const missing = fields.filter((f) => !RETIRED.has(f) && !ui.includes(f));
+		const missing = fields.filter((f) => !RETIRED.has(f) && !ui.includes(VIA[f] ?? f));
 		expect(missing).toEqual([]);
 	});
 	it('every lyrics field is reachable from the lyrics sheet or lyrics tab', () => {

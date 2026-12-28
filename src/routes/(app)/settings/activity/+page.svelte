@@ -9,12 +9,14 @@
 	import { t } from '$lib/i18n';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import BusyIcon from '$lib/components/BusyIcon.svelte';
+	import InlineTextForm from '$lib/components/InlineTextForm.svelte';
 
 	/** Device-local upload token, namespaced like every other openmusic:<domain>:v<N> key. */
 	const DIAG_TOKEN_KEY = 'openmusic:diag:v1';
 
 	let msg = $state('');
 	let uploading = $state(false);
+	let askToken = $state(false);
 
 	onMount(() => actionLog.load());
 
@@ -57,7 +59,7 @@
 	// and STOPS. Three recorded fetch-flood freezes (api-fetch-flood-freeze) are why: uncapped
 	// /api/* traffic saturates the connection pool and wedges the whole app. One tap = at most
 	// one request.
-	async function uploadLog() {
+	async function uploadLog(typed = '') {
 		if (uploading) return; // double-tap re-entrancy guard, NOT a retry
 		const text = serializeActionLog(actionLog.entries);
 		if (!text || text === '[]') return flash(t('settings.activityUploadEmpty'));
@@ -66,19 +68,19 @@
 		// WRITE-ONLY half of the two-token split (T-33-07/T-33-11) — the read token never touches a
 		// device — and it is deliberately NOT a build-time env var: Vite inlines those into the
 		// public client bundle (D-03, T-33-03).
-		let token = '';
+		let token = typed;
 		try {
-			token = localStorage.getItem(DIAG_TOKEN_KEY) ?? '';
+			token ||= localStorage.getItem(DIAG_TOKEN_KEY) ?? '';
 		} catch {
-			/* storage unavailable — prompt instead */
+			/* storage unavailable — ask instead */
 		}
-		if (!token) {
-			token = (prompt(t('settings.activityUploadPrompt')) ?? '').trim();
-			if (!token) return;
+		askToken = !token;
+		if (askToken) return; // the field below the buttons calls back with the token
+		if (typed) {
 			try {
 				localStorage.setItem(DIAG_TOKEN_KEY, token);
 			} catch {
-				/* non-fatal — this upload still proceeds, the next one re-prompts */
+				/* non-fatal — this upload still proceeds, the next one asks again */
 			}
 		}
 
@@ -123,9 +125,12 @@
 	<!-- Workstream H batch 4 (Dawn-Design §8): icon-only action rows — Copy / Upload /
 	     Trash2 carry the labels; words survive as aria-label + title. -->
 	<button class="item" aria-label={t('settings.activityCopy')} title={t('settings.activityCopy')} onclick={copyLog /* design-lint: skip T28 — clipboard write: local and instant, no request; a flash confirms it */} use:tapBounce><Copy size={18} /></button>
-	<button class="item" aria-label={t('settings.activityUpload')} title={t('settings.activityUpload')} onclick={uploadLog} disabled={uploading} aria-busy={uploading || undefined} use:tapBounce><BusyIcon icon={Upload} busy={uploading} size={18} /></button>
+	<button class="item" aria-label={t('settings.activityUpload')} title={t('settings.activityUpload')} onclick={() => uploadLog()} disabled={uploading} aria-busy={uploading || undefined} use:tapBounce><BusyIcon icon={Upload} busy={uploading} size={18} /></button>
 	<button class="item danger" aria-label={t('settings.activityClear')} title={t('settings.activityClear')} onclick={clearLog} use:tapBounce><Trash2 size={18} /></button>
 </div>
+{#if askToken}
+	<InlineTextForm label={t('settings.activityUploadPrompt')} submitLabel={t('settings.activityUpload')} onsubmit={uploadLog} oncancel={() => (askToken = false)} />
+{/if}
 
 {#if rows.length === 0}
 	<p class="empty">{t('settings.activityEmpty')}</p>

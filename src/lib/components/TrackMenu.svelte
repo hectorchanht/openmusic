@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick, untrack, onDestroy } from 'svelte';
+	import InlineTextForm from '$lib/components/InlineTextForm.svelte';
 	import ModalScrim from '$lib/components/ModalScrim.svelte';
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
 	import { goto } from '$app/navigation';
@@ -1603,9 +1604,9 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		gated('remix', doRemix);
 	}
 	function addToPlaylist(id: string) { if (track) library.addToPlaylist(id, track); pickerOpen = false; toast.show(t('toast.addedToPlaylist')); }
-	function newPlaylist() {
-		const name = prompt(t('menu.newPlaylistPrompt'));
-		if (name && track) { const pl = library.createPlaylist(name); library.addToPlaylist(pl.id, track); toast.show(t('toast.playlistCreated')); }
+	let namingPlaylist = $state(false); // the picker shows the name field instead of its + button
+	function newPlaylist(name: string) {
+		if (track) { const pl = library.createPlaylist(name); library.addToPlaylist(pl.id, track); toast.show(t('toast.playlistCreated')); }
 		pickerOpen = false;
 	}
 
@@ -1912,7 +1913,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 			<button class="gi" aria-label={t('menu.editTags')} title={t('menu.editTags')} onclick={() => (tagsOpen = true)} use:tapBounce><Tags size={22} /><span class="gi-label">{t('menu.micro.editTags')}</span></button>
 		{/snippet}
 		{#snippet cellAddToPlaylist(tr: Track)}
-			<button class="gi" class:dim={!tr.uid} aria-disabled={!tr.uid} aria-label={t('menu.addToPlaylist')} title={t('menu.addToPlaylist')} onclick={() => { if (!tr.uid) notReadyTap(); else pickerOpen = true; }} use:tapBounce><ListPlus size={22} /><span class="gi-label">{t('menu.micro.addToPlaylist')}</span></button>
+			<button class="gi" class:dim={!tr.uid} aria-disabled={!tr.uid} aria-label={t('menu.addToPlaylist')} title={t('menu.addToPlaylist')} onclick={() => { if (!tr.uid) notReadyTap(); else { namingPlaylist = false; pickerOpen = true; } }} use:tapBounce><ListPlus size={22} /><span class="gi-label">{t('menu.micro.addToPlaylist')}</span></button>
 		{/snippet}
 		<!-- quick-261006-44r: the edit affordance is a GRID CELL now (user 2026-10-06 — it
 		     takes repeat's old slot; repeat moves to the back). The header pencil is retired,
@@ -2068,7 +2069,11 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		{#each library.playlists as pl (pl.id)}
 			<MenuActionButton icon={ListPlus} onclick={() => addToPlaylist(pl.id)}>{names.zhLock(pl.name)} <span class="count">{pl.tracks.length}</span></MenuActionButton>
 		{/each}
-		<button class="mi accent" aria-label={t('menu.newPlaylist')} title={t('menu.newPlaylist')} onclick={newPlaylist} use:tapBounce><Plus size={18} /></button>
+		{#if namingPlaylist}
+			<InlineTextForm label={t('menu.newPlaylistPrompt')} submitLabel={t('menu.newPlaylist')} onsubmit={newPlaylist} oncancel={() => (namingPlaylist = false)} />
+		{:else}
+			<button class="mi accent" aria-label={t('menu.newPlaylist')} title={t('menu.newPlaylist')} onclick={() => (namingPlaylist = true)} use:tapBounce><Plus size={18} /></button>
+		{/if}
 	</div>
 {/if}
 

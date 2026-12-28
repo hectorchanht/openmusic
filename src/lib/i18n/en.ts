@@ -142,8 +142,6 @@ const en = {
 	"search.suggestions": "Suggestions",
 	"search.clearInput": "Clear search",
 	"search.removeRecent": "Remove",
-	"search.confirmRemoveRecent": "Remove \"{q}\" from recent searches?",
-	"search.confirmClearAll": "Clear all recent searches?",
 
 	// --- settings ---
 	"settings.title": "Settings · OpenMusic",
@@ -271,7 +269,7 @@ const en = {
 	"account.syncSyncing": "Syncing…",
 	"account.syncError": "Sync failed — will retry automatically",
 	"account.signOut": "Sign out",
-	"account.signOutConfirm": "Sign out on this device? Your synced data stays in your account.",
+	"account.signedOut": "Signed out",
 	"account.verifyTitle": "Signing you in…",
 	"account.verifySub": "One moment while we verify your sign-in link.",
 	"account.verifyFailedTitle": "That link is not valid",
@@ -396,7 +394,6 @@ const en = {
 	"settings.clearCoverCacheHint": "Removes saved cover art so missing or outdated covers are fetched again next time.",
 	"settings.resetAppearance": "Reset appearance",
 	"settings.resetGroup": "Reset to default",
-	"settings.resetConfirm": "Reset this tab to defaults?",
 	"settings.resetDone": "Reset to defaults.",
 	"settings.nameCacheCleared": "Name translation cache cleared.",
 	"settings.coverCacheCleared": "Cover cache cleared.",
