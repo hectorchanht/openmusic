@@ -86,7 +86,7 @@
 						: 'voice.willPrevious'
 				);
 			case 'answer':
-				return p.text;
+				return names.zhLock(p.text);
 			case 'none':
 				return t(NONE_KEY[p.reason], { query: names.dnTitle(p.query, '') });
 		}
@@ -156,7 +156,7 @@
 				<span class="ring"></span>
 				<Mic size={56} strokeWidth={2} />
 			</button>
-			<p class="heard" aria-live="polite">{voice.transcript || t('voice.hint')}</p>
+			<p class="heard" aria-live="polite">{names.zhLock(voice.transcript) || t('voice.hint')}</p>
 			<button class="done btn-surface btn-strong" aria-label={t('voice.done')} title={t('voice.done')} onclick={() => voice.finishListening()} use:tapBounce><Check size={20} /></button>
 			<div class="langs" role="radiogroup" aria-label={t('settings.voiceLang')}>
 				{#each VOICE_LANGS as l (l)}
@@ -171,11 +171,11 @@
 				{/each}
 			</div>
 		{:else if voice.phase === 'thinking'}
-			{#if voice.transcript}<p class="said"><span>{t('voice.heard')}</span> “{voice.transcript}”</p>{/if}
+			{#if voice.transcript}<p class="said"><span>{t('voice.heard')}</span> “{names.zhLock(voice.transcript)}”</p>{/if}
 			<div class="spinner" aria-live="polite"><Loader size={48} class="spin" /> <span>{t('voice.thinking')}</span></div>
 		{:else if voice.phase === 'card' && voice.proposal}
 			{@const p = voice.proposal}
-			{#if voice.transcript}<p class="said"><span>{t('voice.heard')}</span> “{voice.transcript}”</p>{/if}
+			{#if voice.transcript}<p class="said"><span>{t('voice.heard')}</span> “{names.zhLock(voice.transcript)}”</p>{/if}
 			<div class="card" class:muted={!actionable}>
 				{#if p.kind === 'play-song'}
 					<div class="art"><CoverArt src={p.track.cover} fallback={coverGradient(p.track.uid)} heal={p.track} /></div>

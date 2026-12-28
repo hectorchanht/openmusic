@@ -113,7 +113,7 @@ describe('CJK-DISPLAY-GATE — the app labels follow the script too', () => {
 // ---- 2. the wiring ------------------------------------------------------------------------------
 
 /** Fields that carry text from a source, a user or a server. */
-const FIELDS = new Set(['title', 'artist', 'album', 'name', 'narrator', 'text', 'label', 'query', 'keyword', 'msg', 'version', 'body', 'bio', 'summary']);
+const FIELDS = new Set(['title', 'artist', 'album', 'name', 'narrator', 'text', 'label', 'query', 'keyword', 'msg', 'version', 'body', 'bio', 'summary', 'transcript']);
 /** Attributes and component props whose value a person reads or hears. */
 const READABLE = new Set(['title', 'subtitle', 'sub', 'label', 'body', 'text', 'placeholder', 'alt', 'aria-label', 'message', 'confirmLabel']);
 
@@ -217,6 +217,11 @@ describe('CJK-DISPLAY-GATE — every template prints source text through the dis
 	it('the page language is declared once, in the root layout, so every route has it (/tv included)', () => {
 		const setters = templates().filter((f) => /documentElement\.lang\s*=[^=]/.test(readFileSync(f, 'utf8')));
 		expect(setters).toEqual([join('src/routes', '+layout.svelte')]);
+	});
+
+	it('conv-690: the voice assistant\'s own answer is locked where the card sentence is built', () => {
+		const sheet = readFileSync('src/lib/components/VoiceSheet.svelte', 'utf8');
+		expect(sheet).toMatch(/case 'answer':\s*return names\.zhLock\(p\.text\);/);
 	});
 
 	it('no template prints source text raw', () => {
