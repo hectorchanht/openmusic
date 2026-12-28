@@ -257,3 +257,6 @@ plans/
 
 # APK device-test rig output (scripts/device-test/apk-cold-play.sh)
 device-test-out/
+
+# Verify evidence (screenshots/reports) — archived with the release record, never committed
+evidence/

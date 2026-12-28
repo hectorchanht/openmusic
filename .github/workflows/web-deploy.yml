@@ -27,6 +27,9 @@ jobs:
       # no silent no-op, no `disabled` dead cell, menu->sheet handoffs via overlays.replace().
       - name: Deploy gate (pnpm test:gate)
         run: pnpm test:gate
+      # VERIFY GATE (Hector 2026-12-28): real boot + break attempts + budgets;
+      # a red verify fails this workflow before anything deploys.
+      - run: pnpm verify
       - name: Set version
         run: echo "VITE_APP_VERSION=$(git rev-parse --short HEAD)" >> $GITHUB_ENV
       # Dawn Deploy Gate (shared, dawn-test-kit): the build fails when the output carries a
