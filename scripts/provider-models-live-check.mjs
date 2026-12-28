@@ -2,7 +2,8 @@
 // a refused key shows the provider's own words, never the key.
 //   API   /api/ai-models for Cloudflare = the chat models of Cloudflare's own catalog; a wrong OpenAI / Groq key
 //         comes back with that provider's sentence; a picked Cloudflare model answers a question
-//   page  at 320 px: voice button → AI engine → GPT-OSS / Cloudflare list, then a wrong Groq key
+//   page  at 320 px: voice button → AI engine → GPT-OSS / Cloudflare list, then a wrong Groq key; the same
+//         list and error in the lyrics settings of a playing song
 // Usage: node scripts/provider-models-live-check.mjs <origin> [screenshot folder]
 // Needs local Google Chrome. Exit 0 = PASS, 1 = FAIL.
 import { writeFileSync } from 'node:fs';
@@ -16,7 +17,7 @@ const out = { origin, checks: {} };
 const check = (name, ok, saw) => (out.checks[name] = { ok: !!ok, saw });
 const post = async (path, body) => (await fetch(origin + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
 
-const { send, ev, connectFirstPage, finish } = launchChrome('provider-models', { flags: ['--lang=en-US'] });
+const { send, ev, connectFirstPage, finish } = launchChrome('provider-models', { flags: ['--lang=en-US', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
 const until = async (expression, ms = 12_000) => {
 	for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) {
 		const v = await ev(expression);
@@ -32,6 +33,14 @@ const shot = async (name) => {
 	await ev(`document.querySelector('.ai-engine').scrollIntoView({ block: 'end' })`);
 	await sleep(300);
 	writeFileSync(`${shots}/${name}.png`, Buffer.from((await send('Page.captureScreenshot')).result.data, 'base64'));
+};
+
+const click = (find) => until(`(() => { const b = ${find}; b?.click(); return !!b; })()`, 20_000);
+const saveWrongKey = async () => {
+	await tap('Groq');
+	await until(`(() => { const i = document.querySelector('.ai-engine input'); if (!i) return false; i.value = ${JSON.stringify(WRONG)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+	await tap('Save key');
+	return until(`document.querySelector('.ai-engine [role=alert]')?.textContent`);
 };
 
 try {
@@ -69,13 +78,29 @@ try {
 	check('page: every model Cloudflare lists is offered', today.every((id) => shown.includes(id) || id === voice.default), `${shown.length} options`);
 	check('page: long list fits 320 px', await fits(), true);
 	await shot('list-320');
-	await tap('Groq');
-	await until(`(() => { const i = document.querySelector('.ai-engine input'); if (!i) return false; i.value = ${JSON.stringify(WRONG)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
-	await tap('Save key');
-	const alert = await until(`document.querySelector('.ai-engine [role=alert]')?.textContent`);
+	const alert = await saveWrongKey();
 	check('page: the wrong key shows the words of Groq', alert.includes(groq.detail) && !alert.includes(WRONG), alert);
 	check('page: error fits 320 px', await fits(), true);
 	await shot('error-320');
+
+	// Lyrics settings: a fresh visitor with translation on, inside a playing song.
+	await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.clear(); localStorage.setItem('openmusic:settings:v1', JSON.stringify({ appLang: 'en', lyricsLang: 'fr' }));` });
+	await send('Page.navigate', { url: origin + '/academy/chorus' });
+	await click(`document.querySelector('.lesson .hear')`);
+	await sleep(4000);
+	await click(`document.querySelector('.np-open')`);
+	await until(`document.querySelector('.np .lyrics p')`, 20_000);
+	await sleep(1000);
+	await click(`[...document.querySelectorAll('.lyr-set')].find((b) => b.offsetParent)`);
+	await tap('Cloudflare');
+	await until(`document.querySelector('.ai-engine select')?.options.length > 10`);
+	const forLyrics = await options();
+	check('lyrics: every model Cloudflare lists is offered', today.every((id) => forLyrics.includes(id)), `${forLyrics.length} options`);
+	check('lyrics: long list fits 320 px', await fits(), true);
+	await shot('lyrics-list-320');
+	const said2 = await saveWrongKey();
+	check('lyrics: the wrong key shows the words of Groq', said2.includes(groq.detail) && !said2.includes(WRONG), said2);
+	await shot('lyrics-error-320');
 	out.verdict = Object.values(out.checks).every((c) => c.ok) ? 'PASS' : 'FAIL';
 } catch (e) {
 	out.error = String(e);
