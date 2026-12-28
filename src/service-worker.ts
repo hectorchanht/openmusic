@@ -29,7 +29,18 @@ const CACHE = cacheNameFor(version); // `cache-${version}` — rotates per deplo
 // caches whichever locale the user actually loads, so offline keeps working after
 // first use.
 const LOCALE_CHUNK_RE = /\/chunks\/locale-(?:zh-Hant|zh-Hans|es|fr|de|pt|it|ru|tr|ar|hi|id|vi|th|shared)\.[^/]+\.js$/;
-const ASSETS = [...build, ...files].filter((p) => !p.endsWith('.wasm') && !LOCALE_CHUNK_RE.test(p));
+// Poteto slimming (2026-12-28): same lazy-only treatment for everything that is
+// NOT app shell — the tongwen/furigana dictionaries (`chunks/dict.<hash>.js`,
+// ~740 KB gz, dynamic-imported on demand), the /free showcase screenshots and
+// the og card images (crawlers / one marketing page, never the player), and the
+// 512px install icons (the browser fetches those itself for the install prompt).
+// Precaching them re-downloaded ~1.1 MB gz on every install and every deploy.
+// The runtime fetch branch below still caches each on first real use, so a user
+// who opens /free or loads a dictionary keeps it offline afterwards.
+const LAZY_ONLY_RE = /\/chunks\/dict\.[^/]+\.js$|^\/(?:show\/|og(?:-boost)?\.jpg$|icons\/icon(?:-maskable)?-512\.png$)/;
+const ASSETS = [...build, ...files].filter(
+	(p) => !p.endsWith('.wasm') && !LOCALE_CHUNK_RE.test(p) && !LAZY_ONLY_RE.test(p)
+);
 
 // install — precache the app shell into the version-keyed cache.
 sw.addEventListener('install', (event) => {

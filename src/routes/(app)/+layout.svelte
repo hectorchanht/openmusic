@@ -44,28 +44,51 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		seekTargetFraction,
 		SEEK_STEP_SECONDS
 	} from '$lib/services/transport-keys';
-	import NowPlaying from '$lib/components/NowPlaying.svelte';
 	import Nowbar from '$lib/components/Nowbar.svelte';
 	// quick-261116-carmode: the Car Mode takeover — the store's `active` flag swaps the
 	// whole shell (page / nav / Nowbar) for the CarMode panel below.
 	import { carMode } from '$lib/stores/car-mode.svelte';
-	import CarMode from '$lib/components/CarMode.svelte';
-	import SleepTimerSheet from '$lib/components/SleepTimerSheet.svelte';
+import { sleepTimer } from '$lib/stores/sleepTimer.svelte';
+import { promoShare } from '$lib/stores/promoShare.svelte';
+import { glossary } from '$lib/stores/glossary.svelte';
 	// openmusic-download-centre: the Download Conductor's face — monitor on the Nowbar edge + centre.
 	import DownloadMonitor from '$lib/components/DownloadMonitor.svelte';
-	import DownloadCentre from '$lib/components/DownloadCentre.svelte';
 	import ActionPipelineBar from '$lib/components/ActionPipelineBar.svelte';
 	import { actionPipeline } from '$lib/stores/action-pipeline.svelte';
 	import { downloads } from '$lib/stores/downloads.svelte';
 	// quick-261122-voice: the AI voice button (floating) + its sheet.
 	import VoiceButton from '$lib/components/VoiceButton.svelte';
-	import VoiceSheet from '$lib/components/VoiceSheet.svelte';
 	import { voice } from '$lib/stores/voice.svelte';
-	import SupporterSheet from '$lib/components/SupporterSheet.svelte';
 	// quick-261122-sharefeed: the ready-written share sheet (track ⋮ menu → Share).
-	import PromoShareSheet from '$lib/components/PromoShareSheet.svelte';
-	import GlossarySheet from '$lib/components/GlossarySheet.svelte';
 	import ToastHost from '$lib/components/ToastHost.svelte';
+
+	// Poteto slimming (2026-12-28): NowPlaying + the overlay sheets are NOT first
+	// paint — they open on demand — so they are dynamic-imported the first time
+	// their flag turns true and stay mounted afterwards (the old mount-once
+	// idiom, deferred). Playback itself never waits on this: the <audio> and the
+	// player store live in the root layout/store, untouched. NowPlaying also
+	// preloads on idle after mount so the first expand is still instant.
+	type LazyComp = Component<Record<string, never>>;
+	const lazy = $state<Record<string, LazyComp | null>>({});
+	function ensureLazy(key: string, load: () => Promise<{ default: LazyComp }>) {
+		if (lazy[key]) return;
+		lazy[key] = null;
+		load().then((m) => (lazy[key] = m.default)).catch(() => delete lazy[key]);
+	}
+	const loadNowPlaying = () => import('$lib/components/NowPlaying.svelte');
+	$effect(() => { if (player.expanded) ensureLazy('nowPlaying', loadNowPlaying); });
+	$effect(() => { if (carMode.active) ensureLazy('carMode', () => import('$lib/components/CarMode.svelte')); });
+	$effect(() => { if (sleepTimer.sheetOpen) ensureLazy('sleepTimer', () => import('$lib/components/SleepTimerSheet.svelte')); });
+	$effect(() => { if (downloads.centreOpen) ensureLazy('downloadCentre', () => import('$lib/components/DownloadCentre.svelte')); });
+	$effect(() => { if (voice.open) ensureLazy('voice', () => import('$lib/components/VoiceSheet.svelte')); });
+	$effect(() => { if (support.sheetOpen) ensureLazy('supporter', () => import('$lib/components/SupporterSheet.svelte')); });
+	$effect(() => { if (promoShare.sheetOpen) ensureLazy('promoShare', () => import('$lib/components/PromoShareSheet.svelte')); });
+	$effect(() => { if (glossary.openId) ensureLazy('glossary', () => import('$lib/components/GlossarySheet.svelte')); });
+	onMount(() => {
+		const idle = (cb: () => void) =>
+			'requestIdleCallback' in window ? requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 2500);
+		idle(() => ensureLazy('nowPlaying', loadNowPlaying));
+	});
 
 	let { children } = $props();
 
@@ -647,7 +670,8 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		<Nowbar />
 	{/if}
 
-	{#if player.expanded && !carMode.active}
+	{#if player.expanded && !carMode.active && lazy.nowPlaying}
+		{@const NowPlaying = lazy.nowPlaying}
 		<NowPlaying />
 	{/if}
 
@@ -658,36 +682,55 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	{#if downloads.visible && !carMode.active}
 		<DownloadMonitor placement={player.expanded ? 'top' : player.current ? 'nowbar' : 'tabbar'} />
 	{/if}
-	<DownloadCentre />
+	{#if lazy.downloadCentre}
+		{@const DownloadCentre = lazy.downloadCentre}
+		<DownloadCentre />
+	{/if}
 	{#if !carMode.active}<ActionPipelineBar />{/if}
 
 	<!-- quick-261116-carmode: the Car Mode panel — a fixed full-viewport takeover
 	     (z 60, above the shell; the toast host at z 90 still renders above it so the
 	     double-tap dive's genre toast stays visible). Mounted only while active. -->
-	{#if carMode.active}
+	{#if carMode.active && lazy.carMode}
+		{@const CarMode = lazy.carMode}
 		<CarMode />
 	{/if}
 
 	<!-- Sleep-timer sheet: mounted ONCE, UNGATED — reachable from the nowbar (collapsed) AND the
 	     expanded now-playing. Driven by the shared sleepTimer.sheetOpen flag (TIMER-01). -->
-	<SleepTimerSheet />
+	{#if lazy.sleepTimer}
+		{@const SleepTimerSheet = lazy.sleepTimer}
+		<SleepTimerSheet />
+	{/if}
 
 	<!-- quick-261122-voice: the AI voice sheet is mounted once, driven by voice.open. The button
 	     itself is DOCKED in the tab bar below (openmusic-pilot-fixes-2026-11-30 #2): a floating
 	     button over the page covered row kebabs, result rows and the text-size slider. -->
-	<VoiceSheet />
+	{#if lazy.voice}
+		{@const VoiceSheet = lazy.voice}
+		<VoiceSheet />
+	{/if}
 
 	<!-- Donor wall (2026-10-14 donor-wall-ui): mounted ONCE, UNGATED — opened from the
 	     album "Download all" gate and the Settings support card via support.sheetOpen. -->
-	<SupporterSheet />
+	{#if lazy.supporter}
+		{@const SupporterSheet = lazy.supporter}
+		<SupporterSheet />
+	{/if}
 
 	<!-- quick-261122-sharefeed ("feed it to their mouth"): mounted ONCE, UNGATED — the track ⋮
 	     menu's Share opens it via promoShare.open(track) after the menu closes. -->
-	<PromoShareSheet />
+	{#if lazy.promoShare}
+		{@const PromoShareSheet = lazy.promoShare}
+		<PromoShareSheet />
+	{/if}
 
 	<!-- Single global toast host (D-15): mounted ONCE here so every page shares it. Pages call
 	     toast.show(msg); this is the only place the message is rendered. -->
-	<GlossarySheet />
+	{#if lazy.glossary}
+		{@const GlossarySheet = lazy.glossary}
+		<GlossarySheet />
+	{/if}
 	<ToastHost />
 
 	<!-- quick-260919-npfix (Fix 1) — the nav is GATED on the overlay, not merely painted under it.

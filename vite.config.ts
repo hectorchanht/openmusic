@@ -19,6 +19,13 @@ import { resolve } from 'node:path';
 // `apply: 'build'` keeps it out of vitest.
 function localeChunkNames(): Plugin {
 	const LOCALE_RE = /src\/lib\/i18n\/(zh-Hant|zh-Hans|es|fr|de|pt|it|ru|tr|ar|hi|id|vi|th)\.ts$/;
+	// Poteto slimming (2026-12-28): the same naming trick for the other lazy-only
+	// dictionaries — tongwen zh-convert dicts (~600 KB gz) and the furigana reading
+	// tables (~140 KB gz) are dynamic-imported on demand, yet the SW precached them
+	// on every install/deploy because their hashed names looked like app code.
+	// `dict-<hash>.js` lets the SW skip precaching; runtime caching still stores
+	// whichever dictionary a user actually loads, so offline keeps working.
+	const DICT_RE = /(tongwen-dict\/dist\/.*\.json|opencc-js|src\/lib\/services\/furigana\/(words|kanji|variants)\.json)/;
 	return {
 		name: 'openmusic-locale-chunk-names',
 		apply: 'build',
@@ -36,6 +43,7 @@ function localeChunkNames(): Plugin {
 					if (!m) continue;
 					tag = tag === undefined ? m[1] : tag === m[1] ? tag : 'shared';
 				}
+				if (tag === undefined && ids.some((id) => DICT_RE.test(id))) tag = 'dict';
 				if (tag !== undefined) {
 					// Keep the `locale-<tag>.<hash>.js` shape: the service worker's
 					// LOCALE_CHUNK_RE matches on it to skip precaching. The prefix is
@@ -43,7 +51,7 @@ function localeChunkNames(): Plugin {
 					// are preserved (client: _app/immutable/chunks/[hash].js).
 					const prevName =
 						typeof prev === 'function' ? prev(chunkInfo) : (prev ?? 'chunks/[name]-[hash].js');
-					return prevName.replace(/([^/]+)$/, `locale-${tag}.$1`);
+					return prevName.replace(/([^/]+)$/, tag === 'dict' ? `dict.$1` : `locale-${tag}.$1`);
 				}
 				if (typeof prev === 'function') return prev(chunkInfo);
 				return prev ?? 'chunks/[name]-[hash].js';

@@ -62,7 +62,8 @@
 	// capture still showed the retired sponsored row with its referral pills; the new capture is
 	// a real headless-Chromium shot of a local production build's Home — header holds ONLY the
 	// gold ☕ Tip jar pill, no sponsored row — at the same 2560×1600 size.
-	// Settings first (the depth story), then the settings list, then Home. 2560×1600 sources; the
+	// Settings first (the depth story), then the settings list, then Home. 1280×800 sources
+	// (Poteto 2026-12-28: downscaled from 2560×1600 — the column is 680px, so 1280 is ~2x); the
 	// width/height attrs reserve the 16:10 box so nothing shifts while they lazy-load.
 	const SHOTS: { src: string; caption: TranslationKey; alt: TranslationKey }[] = [
 		{ src: '/show/shot-settings-top.webp', caption: 'free.shot.settingsCaption', alt: 'free.shot.settingsAlt' },
@@ -99,7 +100,7 @@
 		<h2>{t('free.showTitle')}</h2>
 		{#each SHOTS as s (s.src)}
 			<figure>
-				<img src={s.src} alt={t(s.alt)} width="2560" height="1600" loading="lazy" decoding="async" />
+				<img src={s.src} alt={t(s.alt)} width="1280" height="800" loading="lazy" decoding="async" />
 				<figcaption>{t(s.caption)}</figcaption>
 			</figure>
 		{/each}
