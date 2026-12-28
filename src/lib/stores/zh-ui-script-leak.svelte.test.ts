@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { findScriptLeaks, formatScriptLeaks } from '@dawn-studio/zh-convert';
 import { zhLockTarget } from '$lib/services/zh-ui-script';
-import { warmModuleGraph } from '$lib/testing/warm-imports';
+import { warmModuleGraph, warmZhDictionaries } from '$lib/testing/warm-imports';
 
 // Tests here import after vi.resetModules(); transform that graph once, outside the 5 s test budget.
 warmModuleGraph(
-	() => import('$lib/services/zh-convert'),
+	warmZhDictionaries,
 	() => import('$lib/stores/names.svelte'),
 	() => import('$lib/stores/settings.svelte')
 );

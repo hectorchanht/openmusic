@@ -16,5 +16,18 @@ import { beforeAll } from 'vitest';
 export function warmModuleGraph(...loaders: Array<() => Promise<unknown>>): void {
 	beforeAll(async () => {
 		for (const load of loaders) await load().catch(() => undefined);
-	}, 30_000);
+	}, WARM_BUDGET_MS);
+}
+
+/** All test files of a run share one Vite transform queue. At load 35 a warm-up waited past 30 s in it.
+ *  Nothing is asserted here, so the budget only has to stop a hang. */
+const WARM_BUDGET_MS = 120_000;
+
+/** Loader for warmModuleGraph: the script dictionaries and the leak lint are lazy chunks that importing
+ *  their module does not load; the first conversion does. */
+export async function warmZhDictionaries(): Promise<void> {
+	const zh = await import('$lib/services/zh-convert');
+	await Promise.all([zh.warmScript('zh-Hant'), zh.warmScript('zh-Hans')]);
+	const { findScriptLeaks } = await import('@dawn-studio/zh-convert');
+	await Promise.all([findScriptLeaks('说', 'zh-Hant'), findScriptLeaks('說', 'zh-Hans')]);
 }

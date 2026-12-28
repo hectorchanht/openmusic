@@ -11,10 +11,10 @@ import { join } from 'node:path';
 import { parse } from 'svelte/compiler';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { findScriptLeaks, formatScriptLeaks } from '@dawn-studio/zh-convert';
-import { warmModuleGraph } from '$lib/testing/warm-imports';
+import { warmModuleGraph, warmZhDictionaries } from '$lib/testing/warm-imports';
 
 warmModuleGraph(
-	() => import('$lib/services/zh-convert'),
+	warmZhDictionaries,
 	() => import('$lib/stores/names.svelte'),
 	() => import('$lib/stores/lyric-script.svelte'),
 	() => import('$lib/stores/settings.svelte'),

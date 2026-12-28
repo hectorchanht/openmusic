@@ -48,7 +48,9 @@ function track(i: number): Track {
 
 const settle = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-describe('UPNEXT-OPEN-GATE: Up Next opens from the in-memory queue, network held', () => {
+// The timeout only stops a hang: these tests mount the pane up to five times, 4.8 s of wall clock at
+// load 35. The speed limit is MOUNT_BUDGET_MS, in CPU time.
+describe('UPNEXT-OPEN-GATE: Up Next opens from the in-memory queue, network held', { timeout: 20_000 }, () => {
 	let host: HTMLElement;
 	let fetchSpy: ReturnType<typeof vi.fn>;
 	let app: ReturnType<typeof mount> | null = null;

@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
-import { warmModuleGraph } from '$lib/testing/warm-imports';
+import { warmModuleGraph, warmZhDictionaries } from '$lib/testing/warm-imports';
 
 // Tests here import after vi.resetModules(); transform that graph once, outside the 5 s test budget.
-warmModuleGraph(() => import('./names.svelte'));
+warmModuleGraph(() => import('./names.svelte'), warmZhDictionaries);
 
 // Retry backoff / stagger / schedule timers run on setTimeout; run them virtually so full-run load
 // cannot push a test past the 5 s budget. Tests that drive the clock by hand still do so themselves.
