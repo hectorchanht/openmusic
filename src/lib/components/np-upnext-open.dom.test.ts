@@ -19,14 +19,19 @@ import type { Track } from '$lib/sources/types';
 // the whole list arrives — while the fetch is still stalled.
 //
 // Failing-if-broken (checked against the pre-fix commit e0dc8bb5): the old pane mounted all 200
-// rows in the tap's frame — test 1 goes red ("expected 200 to be less than or equal to 24"; the
-// mount took 477 ms here, over MOUNT_BUDGET_MS too). The zero-network assert (test 2) is a PIN,
+// rows in the tap's frame — test 1 goes red ("expected 200 to be less than or equal to 24"; its
+// one timed mount took 477 ms). The zero-network assert (test 2) is a PIN,
 // not a red-on-old check: the old cover fill already reached fetch only after a task hop, and the
 // fix moved it explicitly behind the first paint — the pin keeps any future open-path fetch out.
 
 const N = 200;
 const CUR = 100;
 const MOUNT_BUDGET_MS = 350; // Screenshot-QA perf-budget default: first visible response
+// The budget is wall-clock, so one sample also times whatever else the host is running: a ~50 ms
+// mount read 352-535 ms on a busy Mac and turned the deploy gate red for nothing. Other load can
+// only ADD time, so the fastest of a few mounts is the closest reading of the mount itself. A mount
+// that is really over budget is over it on every try and stays red. The budget is unchanged.
+const MOUNT_TRIES = 5;
 
 function track(i: number): Track {
 	return {
@@ -68,18 +73,46 @@ describe('UPNEXT-OPEN-GATE: Up Next opens from the in-memory queue, network held
 		vi.unstubAllGlobals();
 	});
 
-	function open() {
+	/** Mounts the open pane; returns the wall-clock ms. `stallMs` blocks the thread inside the mount. */
+	function open(stallMs = 0) {
+		let stalled = false;
 		const t0 = performance.now();
 		app = mount(NpUpNext, {
 			target: host,
-			props: { rows, startIndex: 0, resolvedCovers: {}, open: true, onMenu: () => {}, onVersions: () => {} }
+			props: {
+				get rows() {
+					if (!stalled) {
+						stalled = true;
+						const until = performance.now() + stallMs;
+						while (performance.now() < until);
+					}
+					return rows;
+				},
+				startIndex: 0,
+				resolvedCovers: {},
+				open: true,
+				onMenu: () => {},
+				onVersions: () => {}
+			}
 		});
 		flushSync();
 		return performance.now() - t0;
 	}
 
+	/** Fastest mount, stopping at the first one within budget. `stall(i)` = ms to block on try i. */
+	async function fastestOpen(stall: (i: number) => number = () => 0) {
+		let best = Infinity;
+		for (let i = 0; i < MOUNT_TRIES && best >= MOUNT_BUDGET_MS; i++) {
+			if (app) unmount(app);
+			app = null;
+			if (i > 0) await settle(0);
+			best = Math.min(best, open(stall(i)));
+		}
+		return best;
+	}
+
 	it('the tap frame renders the playing row + the rows after it, bounded, with zero network', () => {
-		const ms = open();
+		open();
 		// Same synchronous turn as the tap: no microtask has run, so no fetch can have resolved.
 		const rendered = host.querySelectorAll('.q-row');
 		expect(rendered.length).toBeGreaterThan(0);
@@ -88,7 +121,18 @@ describe('UPNEXT-OPEN-GATE: Up Next opens from the in-memory queue, network held
 		expect(playing?.textContent).toContain(`Song ${CUR}`);
 		expect(rendered[rendered.length - 1].textContent).toContain(`Song ${CUR + UPNEXT_FIRST_PAINT_ROWS - 1}`);
 		expect(fetchSpy).not.toHaveBeenCalled();
-		expect(ms).toBeLessThan(MOUNT_BUDGET_MS);
+	});
+
+	it('the mount fits the budget', async () => {
+		expect(await fastestOpen()).toBeLessThan(MOUNT_BUDGET_MS);
+	});
+
+	it('a one-off host stall during a mount does not fail the budget', async () => {
+		expect(await fastestOpen((i) => (i === 0 ? MOUNT_BUDGET_MS + 50 : 0))).toBeLessThan(MOUNT_BUDGET_MS);
+	});
+
+	it('a mount that is slow every time still fails the budget', async () => {
+		expect(await fastestOpen(() => MOUNT_BUDGET_MS + 10)).toBeGreaterThanOrEqual(MOUNT_BUDGET_MS);
 	});
 
 	it('nothing reaches the network before the first paint (microtasks drained, no task yet)', async () => {
