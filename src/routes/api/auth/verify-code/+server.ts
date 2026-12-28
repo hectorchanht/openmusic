@@ -30,11 +30,11 @@ import {
 	buildSessionCookie,
 	clientIp,
 	isValidEmail,
-	issueSessionForEmail,
 	rateLimit,
 	sha256hex,
 	timingSafeEqual
 } from '$lib/auth/auth-core';
+import { issueSessionForEmail } from '$lib/server/session';
 
 const MAX_BODY_BYTES = 1024;
 

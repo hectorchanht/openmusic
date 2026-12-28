@@ -27,7 +27,7 @@ import { jsonResponse, isAllowedOrigin } from '$lib/proxy/http';
 import { edgeCache, ownOriginCacheKey } from '$lib/proxy/edge-cache';
 import { bearerMatches } from '$lib/proxy/diag-auth';
 import { verifyTurnstile, parseHostnames } from '$lib/proxy/turnstile';
-import { getUserFromRequest } from '$lib/auth/auth-core';
+import { getUserFromRequest } from '$lib/server/session';
 import { parseThrottle, checkThrottle, isCommentId } from '$lib/proxy/comments';
 import {
 	isThreadKey,

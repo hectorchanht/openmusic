@@ -9,19 +9,10 @@
 //     only SHA-256('magic:' + token) / SHA-256('session:' + token) are stored, so a database
 //     leak hands out no usable credential;
 //   - a magic token is single-use and expires 15 minutes after issue;
-//   - a session lasts 30 days and rides in an httpOnly `openmusic_session` cookie on web;
-//     sync-p0-gaps (2026-12-23): the session SLIDES — any authed request in the second
-//     half of its life extends expires_at to now+30d (at most one write per half-life),
-//     and /api/auth/session re-issues the cookie so its Max-Age slides too. An actively
-//     used device therefore never hits the 30-day wall and silently stops syncing;
+//   - a session lasts 30 days from its last use and 180 at most, and rides in an httpOnly
+//     `openmusic_session` cookie on web or a bearer token on native. Reading, extending,
+//     issuing and ending one is $lib/server/session.ts, through @dawn-studio/auth;
 //   - rate limits are a D1 fixed window (`rate_limits` table, key / count / window_start).
-//
-// quick-261020-acct (native seam): the Capacitor WebView (origin https://localhost) cannot
-// rely on a cookie set on the deployed origin, so getUserFromRequest ALSO accepts an
-// `Authorization: Bearer <token>` header — the SAME 64-hex session token the verify route
-// returns in its JSON body for the native client only. hooks.server.ts + corsHeaders already
-// advertise `Authorization` for allow-listed origins (T-33-06), and getUserFromRequest never
-// trusts a token that fails the 64-hex screen, whichever channel carried it.
 
 /** The account row every auth route works with. Never carries a token or a hash. */
 export interface AccountUser {
@@ -32,7 +23,7 @@ export interface AccountUser {
 /** Cookie name — `openmusic_session`, NOT Clipbin's `clipbin_session`. */
 export const SESSION_COOKIE_NAME = 'openmusic_session';
 
-/** 30 days, in seconds (cookie Max-Age) — the session lifetime. */
+/** 30 days, in seconds — the cookie Max-Age at sign-in. */
 export const SESSION_MAX_AGE_SECONDS = 30 * 24 * 3600;
 
 /** 15 minutes — the magic-link lifetime. Matches the copy in the email body. */
@@ -40,9 +31,6 @@ export const MAGIC_LINK_TTL_MS = 15 * 60 * 1000;
 
 /** 30 days, in ms — the `sessions.expires_at` horizon (epoch ms, matching the D1 schema). */
 export const SESSION_TTL_MS = 30 * 24 * 3600 * 1000;
-
-/** sync-p0-gaps: a session with less than this much life left is extended on use. */
-export const SESSION_REFRESH_WINDOW_MS = SESSION_TTL_MS / 2;
 
 /** The one shape every token (magic + session) must have before it is hashed or looked up. */
 export const TOKEN_RE = /^[0-9a-f]{64}$/;
@@ -276,39 +264,6 @@ export function isValidEmail(email: string): boolean {
 	return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
-/** Raw session token from the `openmusic_session` cookie, or null. NOT format-checked here —
- *  TOKEN_RE is applied by getAuthToken / getUserFromRequest, the single gate. */
-export function getSessionTokenFromCookie(request: Request): string | null {
-	const cookie = request.headers.get('cookie') || '';
-	const m = cookie.match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE_NAME}=([^;]+)`));
-	if (!m) return null;
-	try {
-		return decodeURIComponent(m[1]);
-	} catch {
-		return null; // a malformed %-escape in a cookie value is not a token
-	}
-}
-
-/** Raw session token from `Authorization: Bearer <token>`, or null (native seam — see header). */
-export function getBearerToken(request: Request): string | null {
-	const h = request.headers.get('authorization') || '';
-	const m = h.match(/^Bearer\s+(.+)$/i);
-	return m ? m[1].trim() : null;
-}
-
-/**
- * The request's session token, whichever channel carried it — cookie FIRST (the web client's
- * httpOnly cookie is the canonical credential), bearer second (native only). Returns null
- * when neither channel carries a well-formed token.
- */
-export function getAuthToken(request: Request): string | null {
-	const cookie = getSessionTokenFromCookie(request);
-	if (cookie && TOKEN_RE.test(cookie)) return cookie;
-	const bearer = getBearerToken(request);
-	if (bearer && TOKEN_RE.test(bearer)) return bearer;
-	return null;
-}
-
 /** `Set-Cookie` value establishing the session (30-day, httpOnly, Secure, SameSite=Lax). */
 export function buildSessionCookie(token: string): string {
 	return [
@@ -319,11 +274,6 @@ export function buildSessionCookie(token: string): string {
 		'SameSite=Lax',
 		`Max-Age=${SESSION_MAX_AGE_SECONDS}`
 	].join('; ');
-}
-
-/** `Set-Cookie` value clearing the session (logout). */
-export function clearSessionCookie(): string {
-	return `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
 }
 
 /** Best-effort client IP for rate-limit keys. Cloudflare sets CF-Connecting-IP on every
@@ -353,39 +303,6 @@ export async function rateLimit(db: D1Database, key: string, max: number, window
 	if (row.count >= max) return false;
 	await db.prepare('UPDATE rate_limits SET count = count + 1 WHERE key = ?').bind(key).run();
 	return true;
-}
-
-/**
- * Resolve the request's session (cookie OR bearer — see getAuthToken) to its user, or null
- * when there is no token, the token is malformed, the session is unknown, or it has expired.
- * The sessions ⨝ users join means a deleted user invalidates their sessions for free.
- */
-export async function getUserFromRequest(request: Request, db: D1Database): Promise<AccountUser | null> {
-	const token = getAuthToken(request);
-	if (!token) return null;
-	const hash = await sha256hex('session:' + token);
-	const now = Date.now();
-	const row = await db
-		.prepare(
-			'SELECT s.user_id AS id, u.email, s.expires_at AS expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?'
-		)
-		.bind(hash, now)
-		.first<{ id: string; email: string; expires_at?: number }>();
-	if (!row) return null;
-	// sync-p0-gaps: sliding refresh — extend a session in the second half of its life.
-	// Best-effort: a failed extension never denies an otherwise-valid request, and the
-	// half-life window bounds this to one write per session per 15 days.
-	if (typeof row.expires_at === 'number' && row.expires_at - now < SESSION_REFRESH_WINDOW_MS) {
-		try {
-			await db
-				.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ?')
-				.bind(now + SESSION_TTL_MS, hash)
-				.run();
-		} catch {
-			/* the session still has life left; the next request retries the extension */
-		}
-	}
-	return { id: row.id, email: row.email };
 }
 
 /** Typed result so the route can map each failure to its own status + delete the minted
@@ -429,35 +346,6 @@ export function timingSafeEqual(a: string, b: string): boolean {
 	let diff = 0;
 	for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
 	return diff === 0;
-}
-
-/**
- * quick-261020-code — issue the app's own session for an email: upsert the user row by
- * email (so Google + magic-link + code sign-ins for one address are ONE user), mint a
- * 30-day session token, store SHA-256('session:'+token). Shared by /api/auth/verify,
- * /api/auth/verify-code and /api/auth/google — the success contract is byte-identical
- * everywhere: { user, token, scheme } + the httpOnly cookie the route sets itself.
- */
-export async function issueSessionForEmail(
-	db: D1Database,
-	email: string
-): Promise<{ user: AccountUser; token: string }> {
-	let user = await db
-		.prepare('SELECT id, email FROM users WHERE email = ?')
-		.bind(email)
-		.first<{ id: string; email: string }>();
-	if (!user) {
-		const id = crypto.randomUUID();
-		await db.prepare('INSERT INTO users (id, email) VALUES (?, ?)').bind(id, email).run();
-		user = { id, email };
-	}
-	const token = randomToken(32);
-	const hash = await sha256hex('session:' + token);
-	await db
-		.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)')
-		.bind(hash, user.id, Date.now() + SESSION_TTL_MS)
-		.run();
-	return { user, token };
 }
 
 /** Minimal HTML-escape — the footer interpolates the recipient address (user input). */

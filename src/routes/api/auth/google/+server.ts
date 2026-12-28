@@ -18,10 +18,10 @@ import { corsHeaders, jsonResponse, guardJsonPost } from '$lib/proxy/http';
 import {
 	buildSessionCookie,
 	clientIp,
-	issueSessionForEmail,
 	rateLimit,
 	verifyGoogleIdToken
 } from '$lib/auth/auth-core';
+import { issueSessionForEmail } from '$lib/server/session';
 
 // An ID token is ~1–2KB; 8KB leaves headroom without inviting junk.
 const MAX_BODY_BYTES = 8 * 1024;

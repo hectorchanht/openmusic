@@ -43,7 +43,7 @@ import type { RequestHandler } from './$types';
 import { jsonResponse, isAllowedOrigin } from '$lib/proxy/http';
 import { GUMROAD_PRODUCT_PERMALINK, ADMIN_KEY_SHA256, type SupporterTier } from '$lib/config/sponsored';
 import type { Env } from '$lib/proxy/proxy-types';
-import { getUserFromRequest } from '$lib/auth/auth-core';
+import { getUserFromRequest } from '$lib/server/session';
 import { claimSupporter, revokeSupporterByKey } from '$lib/auth/supporter-core';
 
 const GUMROAD_VERIFY_URL = 'https://api.gumroad.com/v2/licenses/verify';
