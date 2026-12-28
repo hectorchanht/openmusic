@@ -32,7 +32,7 @@ const STEPS = [
 	[/ERR_PNPM|frozen-lockfile.*(fail|error)/i, 'pnpm install'],
 	[/error during build|\[vite[^\]]*\].*error/i, 'vite build']
 ];
-const ERROR_LINE = /^\s*(FAIL\s|×\s|AssertionError|\w*Error:|Test timed out|error during build)|deploy gate: FAIL|ERR_PNPM|ELIFECYCLE|^Failed:/;
+const ERROR_LINE = /^\s*(FAIL\s|❯ (src|scripts)\/\S+:\d+:\d+|×\s|AssertionError|\w*Error:|Test timed out|error during build)|deploy gate: FAIL|ERR_PNPM|ELIFECYCLE|^Failed:/;
 
 /** @param {{name:string,status:string}[]} stages @param {string[]} rawLines */
 export function failureReport(stages, rawLines) {

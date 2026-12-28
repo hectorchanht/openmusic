@@ -14,6 +14,7 @@ describe('PAGES-LOG-GATE', () => {
 			'Executing user command: pnpm build',
 			'\u001b[31m FAIL \u001b[39m src/lib/a.test.ts > A > plays',
 			'AssertionError: expected 1 to be 2',
+			' ❯ src/lib/a.test.ts:12:34',
 			' FAIL  src/lib/b.test.ts > B',
 			'deploy gate: FAIL - pnpm test:gate is red after 40s (exit 1); nothing deploys',
 			'Failed: build command exited with code: 1'
@@ -21,6 +22,7 @@ describe('PAGES-LOG-GATE', () => {
 		expect(r.step).toBe('pnpm test:gate');
 		expect(r.title).toBe('pnpm test:gate failed: src/lib/a.test.ts > A > plays (+1 more)');
 		expect(r.summary).toContain('AssertionError: expected 1 to be 2');
+		expect(r.summary).toContain('src/lib/a.test.ts:12:34');
 		expect(r.summary).not.toContain('Executing user command');
 	});
 
