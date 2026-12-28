@@ -17,7 +17,8 @@ warmModuleGraph(
 	() => import('$lib/services/zh-convert'),
 	() => import('$lib/stores/names.svelte'),
 	() => import('$lib/stores/lyric-script.svelte'),
-	() => import('$lib/stores/settings.svelte')
+	() => import('$lib/stores/settings.svelte'),
+	() => import('$lib/i18n').then((m) => m.loadAllLocales()) // 15 dictionaries, lazy chunks
 );
 vi.mock('$app/environment', () => ({ browser: true }));
 vi.mock('$lib/services/translate', () => ({ translateLinesEx: vi.fn() }));
@@ -226,9 +227,22 @@ describe('CJK-DISPLAY-GATE — every template prints source text through the dis
 		expect(sheet).toMatch(/case 'answer':\s*return names\.zhLock\(p\.text\);/);
 	});
 
-	it('no template prints source text raw', () => {
-		const found = templates().flatMap((f) => unlocked(readFileSync(f, 'utf8')).map((e) => `${f} ${e}`));
-		expect([...new Set(found)].filter((x) => !(x in EXEMPT))).toEqual([]);
-		expect(Object.keys(EXEMPT).filter((x) => !found.includes(x)), 'stale exemptions').toEqual([]);
+	// Svelte's compiler parses all 140 templates: 1.4 s of pure CPU when idle, past one test's 5 s
+	// budget on a loaded host. One test per template: each has its own budget, and a leak names its file.
+	const scanned = new Map<string, string[]>();
+	const scan = (f: string) => {
+		if (!scanned.has(f)) scanned.set(f, unlocked(readFileSync(f, 'utf8')).map((e) => `${f} ${e}`));
+		return scanned.get(f)!;
+	};
+	const files = templates();
+
+	it.each(files)('no template prints source text raw: %s', (f) => {
+		expect([...new Set(scan(f))].filter((x) => !(x in EXEMPT))).toEqual([]);
+	});
+
+	it('no exemption is stale', () => {
+		const exempt = Object.keys(EXEMPT);
+		const found = files.filter((f) => exempt.some((x) => x.startsWith(`${f} `))).flatMap(scan);
+		expect(exempt.filter((x) => !found.includes(x))).toEqual([]);
 	});
 });

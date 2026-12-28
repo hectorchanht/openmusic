@@ -2,7 +2,7 @@
 // with every same-song library entry (uid OR normalized {artist,title} identity match).
 // quick-261008-cov1: the shown cover OVERWRITES — entries carrying stale art are updated so
 // every place the song appears shows the same cover.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // DL-STATE-01: the `downloading` transient set test asserts it is NEVER persisted, which
 // needs a real save() path — so flip browser ON + back it with an in-memory localStorage
 // (mirrors player.svelte.test.ts). The cover-chain tests are unaffected (they never assert
@@ -17,6 +17,7 @@ vi.mock('$lib/services/blob-store', () => ({ blobStore: { del: blobDel } }));
 const { trackLikeMock } = vi.hoisted(() => ({ trackLikeMock: vi.fn() }));
 vi.mock('$lib/analytics', () => ({ trackLike: trackLikeMock }));
 import { library } from './library.svelte';
+import { actionPipeline } from './action-pipeline.svelte';
 import { warmScript } from '$lib/services/zh-convert';
 import { getCachedCover } from '$lib/services/cover-cache';
 import type { Track } from '$lib/sources/types';
@@ -33,6 +34,14 @@ const localStorageMock: Storage = {
 	setItem: (k: string, v: string) => void memStore.set(k, String(v))
 };
 vi.stubGlobal('localStorage', localStorageMock);
+
+// Every toggleLike arms a 350 ms ping timer. A test that ends sooner leaves it armed on the REAL
+// clock, and on a loaded host it fires inside a later test: advanceTimersByTimeAsync yields to the
+// real event loop, so a stale 'like' landed after the 'unlike' under test. No like outlives its test.
+afterEach(() => {
+	vi.useRealTimers(); // first, so the real timers are cleared even when a test failed mid-way
+	actionPipeline.resetForTest();
+});
 
 const mk = (over: Partial<Track>): Track =>
 	({
@@ -493,6 +502,17 @@ describe('like-state-wrong-track-menu: uid-less tracks cannot be liked or read a
 		expect(trackLikeMock).toHaveBeenCalledTimes(1);
 		expect(trackLikeMock.mock.calls[0][1]).toBe('unlike');
 		vi.useRealTimers();
+	});
+
+	it('a like ping still pending when its test ends…', () => {
+		trackLikeMock.mockClear();
+		library.toggleLike(mk({ uid: 'netease:pending', artist: 'A', title: 'Pending' }));
+		expect(library.isLiked('netease:pending')).toBe(true);
+	});
+
+	it('…never fires inside the next test', async () => {
+		await new Promise((r) => setTimeout(r, 400)); // past the 350 ms debounce, on the real clock
+		expect(trackLikeMock).not.toHaveBeenCalled();
 	});
 
 	it('toggleLike on a uid-less stub fires no ping', () => {

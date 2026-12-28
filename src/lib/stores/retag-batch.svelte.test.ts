@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RetagEntry } from '$lib/services/retag';
+import { warmModuleGraph } from '$lib/testing/warm-imports';
 
 vi.mock('$app/environment', () => ({ browser: true }));
 
@@ -71,6 +72,17 @@ vi.stubGlobal('localStorage', {
 	setItem: (k: string, v: string) => void disk.set(k, v),
 	removeItem: (k: string) => void disk.delete(k)
 });
+
+// The queue's module graph and the wasm tag codec load lazily. Cold, that was ~2 s of the first
+// test's 5 s budget, and past it on a loaded host. The timed-out run then kept writing into the
+// tests after it. Reading one file here loads the codec as well.
+warmModuleGraph(
+	() => import('./retag-queue.svelte'),
+	async () => {
+		const { readAudioTags } = await import('$lib/services/audio-tags');
+		await readAudioTags(new Uint8Array(readFileSync(new URL('../services/__fixtures__/tiny.mp3', import.meta.url))));
+	}
+);
 
 const EXT = ['mp3', 'm4a', 'flac'] as const;
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
