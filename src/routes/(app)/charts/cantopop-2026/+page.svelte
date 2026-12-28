@@ -18,9 +18,8 @@
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { Play, Shuffle, Download } from '@lucide/svelte';
 	import { downloadAlbum as downloadPackTracks } from '$lib/services/download-album';
-	// quick-261023-bulklock: bulk ZIP downloads are a supporter perk.
 	import { goto } from '$app/navigation';
-	// quick-261010-posthog: pack_download_started when the supporter bulk-download begins.
+	// quick-261010-posthog: pack_download_started when the bulk download begins.
 	import { track } from '$lib/posthog';
 	import type { Track } from '$lib/sources/types';
 
@@ -155,7 +154,7 @@
 	desc={t('pack.desc', { region: t('region.cantopop') })}
 >
 	<!-- quick-261010-soy2: Play / Shuffle action bar (album-page visual language). -->
-	<!-- quick-261010-soy4: Download button BEFORE Play (tip-jar supporters only). -->
+	<!-- quick-261010-soy4: Download button BEFORE Play (free for everyone, TIP-ONLY-GATE). -->
 	{#snippet actions()}
 		<button
 			type="button"
