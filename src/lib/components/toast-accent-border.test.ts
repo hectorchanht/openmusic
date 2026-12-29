@@ -1,6 +1,9 @@
 // Toast border = the app's accent (Hector 2026-11-23 03:05, Dawn-wide). NO SILENT BREAKAGE:
 // these pins FAIL if the shared `.toast-accent` rule stops drawing a visible border in the
 // live accent, if either toast surface stops wearing it, or if a toast draws its own edge.
+// Runs before every deploy: src/lib/deploy-gate-wiring.test.ts imports this file and `pnpm test:gate`
+// selects the DEPLOY-GATE names below. Keep both. (Until 2026-12-28 only the full suite ran it.)
+// The runtime half (applyTheme() writes --color-primary) is pinned in stores/settings-persist.svelte.test.ts.
 import { describe, it, expect } from 'vitest';
 import { globSync, readFileSync } from 'node:fs';
 
@@ -13,7 +16,7 @@ const rule = (src: string, sel: string) => {
 	return m ? m[1] : null;
 };
 
-describe('toast border is the accent colour, defined once', () => {
+describe('DEPLOY-GATE TOAST-ACCENT: toast border is the accent colour, defined once', () => {
 	it('app.css defines .toast-accent with a visible solid border in --color-primary', () => {
 		const body = rule(css, '.toast-accent');
 		expect(body).not.toBeNull();
@@ -47,7 +50,7 @@ const edges = (body: string) => body.match(/(?<![\w-])border(?!-radius|-[\w-]*-r
 const stylesToast = (sel: string) =>
 	sel.split(',').some((one) => /\.([\w-]+-)?toast(-accent)?(?![\w-])/.test(one.trim().split(/[\s>+~]+/).pop() ?? ''));
 
-describe('toast border cannot be undone another way', () => {
+describe('DEPLOY-GATE TOAST-ACCENT: toast border cannot be undone another way', () => {
 	const files = globSync('src/**/*.svelte').map((file) => ({ file, src: readFileSync(file, 'utf-8') }));
 
 	it('.toast-accent has one border declaration and nothing after it overrides it', () => {

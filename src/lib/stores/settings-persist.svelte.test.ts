@@ -1030,3 +1030,30 @@ describe('GLOSSARY-GATE: settings persistence — lyricsSectionLabels', () => {
 		expect(settings.lyricsSectionLabels).toBe(false);
 	});
 });
+
+// Hector's ruling 2026-11-23 03:05 (8f8cdeb6): the toast border is the LIVE accent. The CSS half is
+// pinned in components/toast-accent-border.test.ts; this is the runtime half. `.toast-accent` reads
+// --color-primary, so if applyTheme() stops writing it, every toast silently keeps the default colour.
+// `pnpm test:gate` lists this file and selects the DEPLOY-GATE name: keep it.
+describe('DEPLOY-GATE TOAST-ACCENT: --color-primary follows the accent at runtime', () => {
+	it('applyTheme() writes the picked accent, and a supporter theme writes its own primary', async () => {
+		const settings = await freshSettings();
+		const { THEME_PRIMARY } = await import('./settings.svelte');
+		const vars = new Map<string, string>();
+		const style = document.documentElement.style;
+		const spy = vi.spyOn(style, 'setProperty').mockImplementation((k, v) => void vars.set(k, String(v)));
+		try {
+			settings.theme = 'dark';
+			for (const accent of ['#1db954', '#e5484d']) {
+				settings.accent = accent;
+				settings.applyTheme();
+				expect(vars.get('--color-primary')).toBe(accent);
+			}
+			settings.theme = 'gold';
+			settings.applyTheme();
+			expect(vars.get('--color-primary')).toBe(THEME_PRIMARY.gold);
+		} finally {
+			spy.mockRestore();
+		}
+	});
+});
