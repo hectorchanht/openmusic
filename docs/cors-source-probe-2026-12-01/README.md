@@ -79,6 +79,10 @@ on location: they are headers. To measure the speed from HK, run the same script
   must never be reported as movable.
   The route check runs each adapter's real `search()` and compares the URL it requests with the probe row.
   (Until 2026-12-28 it only searched the file text, so a route named in a comment could hide a move.)
+  It also runs the real `probeSource()` on a fake network: Origin sent, preflight first when needed, ACAO read
+  off the upstream (not our proxy), a new query per sample and a cold proxy cache.
+- These tests run before every deploy: `src/lib/deploy-gate-wiring.test.ts` imports the file, and `pnpm test:gate`
+  selects its `DEPLOY-GATE` names. Keep both the import and the names. (Until 2026-12-28 only the full suite ran them.)
 - **Rule:** before moving a source between proxy and direct, rerun the probe, change the source's `today` value in
   `SOURCE_PROBES`, and record the new verdict and timing here. Do not move a source for speed alone:
   savings under about 150 ms are within noise.

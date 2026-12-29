@@ -1,0 +1,155 @@
+{
+	"filter": "COVER-HEAL-GATE|TUNNEL",
+	"tests": [
+		"src/lib/services/cover-heal.test.ts",
+		"src/lib/components/cover-heal-gate.dom.test.ts",
+		"src/lib/stores/player.svelte.test.ts"
+	],
+	"mutations": [
+		{
+			"name": "drop verify",
+			"file": "src/lib/services/cover-heal.ts",
+			"from": "verify: deps.verify, ",
+			"to": ""
+		},
+		{
+			"name": "default verify not the probe",
+			"file": "src/lib/services/cover-heal.ts",
+			"from": "verify: (u) => probeCoverImage(u)",
+			"to": "verify: async () => true"
+		},
+		{
+			"name": "no evict",
+			"file": "src/lib/services/cover-heal.ts",
+			"from": "removeCoverBoth(id.uid ?? '', id.artist, id.title); // bumps",
+			"to": ""
+		},
+		{
+			"name": "no dead mark",
+			"file": "src/lib/services/cover-heal.ts",
+			"from": "\tmarkCoverUrlDead(url);\n\tconst name",
+			"to": "\tconst name"
+		},
+		{
+			"name": "exact url only",
+			"file": "src/lib/services/cover-heal.ts",
+			"from": " || sizedCover(cached, ROW_COVER_PX) === failed || sizedCover(cached, TILE_COVER_PX) === failed",
+			"to": ""
+		},
+		{
+			"name": "no tile size",
+			"file": "src/lib/services/cover-heal.ts",
+			"from": " || sizedCover(cached, TILE_COVER_PX) === failed",
+			"to": ""
+		},
+		{
+			"name": "cached original not marked dead",
+			"file": "src/lib/services/cover-heal.ts",
+			"from": "if (name) markCoverUrlDead(name);",
+			"to": ""
+		},
+		{
+			"name": "no healedOnce",
+			"file": "src/lib/services/cover-heal.ts",
+			"from": "if (healedOnce.has(once)) return;",
+			"to": ""
+		},
+		{
+			"name": "hit does not repaint",
+			"file": "src/lib/services/cover-heal.ts",
+			"from": ", onResolved: () => bumpCoverVersion()",
+			"to": ""
+		},
+		{
+			"name": "dead mark does not repaint",
+			"file": "src/lib/services/cover-heal.ts",
+			"from": "\t\tbumpCoverVersion(); // the dead mark",
+			"to": "\t\t// the dead mark"
+		},
+		{
+			"name": "no retry on miss",
+			"file": "src/lib/services/cover-heal.ts",
+			"from": "if (watchers.has(key)) armRetry(key, at);",
+			"to": ""
+		},
+		{
+			"name": "late mount not armed",
+			"file": "src/lib/services/cover-heal.ts",
+			"from": "if (at !== null && !retryDue.has(key)) armRetry(key, at);",
+			"to": ""
+		},
+		{
+			"name": "no abort",
+			"file": "src/lib/services/cover-heal.ts",
+			"from": "if (currentPass?.retry && currentPass.keys.every((k) => !watchers.has(k))) currentPass.ac.abort();",
+			"to": ""
+		},
+		{
+			"name": "one tile leaving unwatches all",
+			"file": "src/lib/services/cover-heal.ts",
+			"from": "if (--cur.count > 0) return;",
+			"to": ""
+		},
+		{
+			"name": "retry only once ever",
+			"file": "src/lib/services/cover-heal.ts",
+			"from": "if (!pending.has(key)) pending.set(key, { need: w.need, retry: true });",
+			"to": "if (!pending.has(key) && !healedOnce.has(key)) { healedOnce.add(key); pending.set(key, { need: w.need, retry: true }); }"
+		},
+		{
+			"name": "retry ignores cached",
+			"file": "src/lib/services/cover-heal.ts",
+			"from": "if (!w || isCached(w.need)) continue;",
+			"to": "if (!w) continue;",
+			"equivalent": "drain() drops cached songs as well"
+		},
+		{
+			"name": "ttl 1h",
+			"file": "src/lib/services/cover-backfill.ts",
+			"from": "const MISS_TTL_MS = 5 * 60 * 1000",
+			"to": "const MISS_TTL_MS = 60 * 60 * 1000"
+		},
+		{
+			"name": "backfill commits dead",
+			"file": "src/lib/services/cover-backfill.ts",
+			"from": "let ok = hasHttpsScheme(cover) && !isCoverUrlDead(cover);",
+			"to": "let ok = hasHttpsScheme(cover);"
+		},
+		{
+			"name": "backfill ignores verify",
+			"file": "src/lib/services/cover-backfill.ts",
+			"from": "if (ok && verify) {",
+			"to": "if (false as boolean && verify) {"
+		},
+		{
+			"name": "no stall heal",
+			"file": "src/lib/components/CoverArt.svelte",
+			"from": " use:coverStall={{ src: shown, onstall: () => fail(new Event('error')) }}",
+			"to": ""
+		},
+		{
+			"name": "tunnel no write",
+			"file": "src/lib/stores/player.svelte.ts",
+			"from": "\t\twriteCoverBoth(track.uid, track.artist, track.title, url as string);\n\t}\n\n\tadoptCover",
+			"to": "\t}\n\n\tadoptCover"
+		},
+		{
+			"name": "tunnel no dead check",
+			"file": "src/lib/stores/player.svelte.ts",
+			"from": "if (!hasHttpsScheme(url) || isCoverUrlDead(url)) return;\n\t\tif (getPinnedCover(track.uid) ||",
+			"to": "if (!hasHttpsScheme(url)) return;\n\t\tif (getPinnedCover(track.uid) ||"
+		},
+		{
+			"name": "tunnel no pin check",
+			"file": "src/lib/stores/player.svelte.ts",
+			"from": "if (getPinnedCover(track.uid) || getCrowdCover(track.uid, track.artist, track.title)) return;\n\t\twriteCoverBoth",
+			"to": "if (getCrowdCover(track.uid, track.artist, track.title)) return;\n\t\twriteCoverBoth"
+		},
+		{
+			"name": "tunnel no crowd check",
+			"file": "src/lib/stores/player.svelte.ts",
+			"from": "if (getPinnedCover(track.uid) || getCrowdCover(track.uid, track.artist, track.title)) return;\n\t\twriteCoverBoth",
+			"to": "if (getPinnedCover(track.uid)) return;\n\t\twriteCoverBoth"
+		}
+	]
+}

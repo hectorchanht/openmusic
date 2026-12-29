@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 // so the verdict logic is pinned here, not only exercised against the live network.
 import {
 	SOURCE_PROBES,
+	probeSource,
 	classify,
 	needsPreflight,
 	acaoAllows,
@@ -17,8 +18,11 @@ import { SOURCES } from '$lib/sources/registry';
 // quick-261201-corsprobe (Hector 2026-10-20 "試晒 CORS 睇下仲有邊個搬得走"). The report is only
 // worth reading if (a) it covers every source and (b) its "today" column is true. Both are seams a
 // later change can silently break, so both fail here.
+//
+// Every describe is named DEPLOY-GATE because `pnpm test:gate` selects tests by name:
+// deploy-gate-wiring.test.ts imports this file, which is how it runs before each deploy.
 
-describe('cors-probe covers the registry', () => {
+describe('DEPLOY-GATE CORS-PROBE: cors-probe covers the registry', () => {
 	it('has exactly one probe row per registered source', () => {
 		const probed = SOURCE_PROBES.map((p) => p.id).sort();
 		expect(probed).toEqual(Object.keys(SOURCES).sort());
@@ -48,7 +52,7 @@ describe('cors-probe covers the registry', () => {
 // The source-text check above also matches a route named in a COMMENT (qq, joox, gdnetease, archive,
 // ccmixter and bandcamp all have one), so it stayed green when qq search was pointed at its upstream.
 // This one runs the real search() and reads the URL it requests, so prose cannot satisfy it.
-describe('each adapter really searches over the route its probe row names', () => {
+describe('DEPLOY-GATE CORS-PROBE: each adapter really searches over the route its probe row names', () => {
 	afterEach(() => vi.unstubAllGlobals());
 
 	it.each(SOURCE_PROBES.map((p) => [p.id, p] as const))('%s', async (id, p) => {
@@ -74,7 +78,7 @@ describe('each adapter really searches over the route its probe row names', () =
 	});
 });
 
-describe('classify — the browser rules, not wishful ones', () => {
+describe('DEPLOY-GATE CORS-PROBE: classify — the browser rules, not wishful ones', () => {
 	const base = { blocker: null, ok: true, acao: '*', preflight: null } as const;
 
 	it('direct-ok only with a 2xx body AND an ACAO that admits the origin', () => {
@@ -109,7 +113,7 @@ describe('classify — the browser rules, not wishful ones', () => {
 	});
 });
 
-describe('needsPreflight — Fetch-spec simple requests', () => {
+describe('DEPLOY-GATE CORS-PROBE: needsPreflight — Fetch-spec simple requests', () => {
 	it('plain GET needs none', () => expect(needsPreflight({ url: 'x' })).toBe(false));
 	it('JSON POST needs one', () =>
 		expect(needsPreflight({ method: 'POST', headers: { 'content-type': 'application/json' } })).toBe(true));
@@ -119,7 +123,7 @@ describe('needsPreflight — Fetch-spec simple requests', () => {
 		expect(needsPreflight({ headers: { 'x-youtube-client-name': '67' } })).toBe(true));
 });
 
-describe('report', () => {
+describe('DEPLOY-GATE CORS-PROBE: report', () => {
 	it('acaoAllows is exact, not a substring match', () => {
 		expect(acaoAllows('https://openmusic.lol.evil.com')).toBe(false);
 		expect(acaoAllows(' * ')).toBe(true);
@@ -137,5 +141,68 @@ describe('report', () => {
 		]);
 		expect(md.split('\n')).toHaveLength(3);
 		expect(md).toContain('100 ms (25%)');
+	});
+});
+
+// The verdict is only as true as the request behind it. These run the real probe on a fake network.
+describe('DEPLOY-GATE CORS-PROBE: probeSource asks what a browser would ask', () => {
+	type Call = { url: string; method: string; headers: Headers };
+	function network(answer: (c: Call) => { status?: number; acao?: string }) {
+		const calls: Call[] = [];
+		const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+			const call = { url: String(input), method: init?.method ?? 'GET', headers: new Headers(init?.headers) };
+			calls.push(call);
+			const { status = 200, acao } = answer(call);
+			return new Response(call.method === 'OPTIONS' ? null : 'body', {
+				status,
+				headers: acao ? { 'access-control-allow-origin': acao } : {}
+			});
+		}) as typeof fetch;
+		return { calls, fetchImpl };
+	}
+	const row = (id: string) => SOURCE_PROBES.find((p) => p.id === id)!;
+	const isProxy = (c: Call) => c.url.startsWith(`${ORIGIN}/api/`);
+
+	it('every upstream call carries our Origin, and a simple GET sends no preflight', async () => {
+		const { calls, fetchImpl } = network(() => ({ acao: '*' }));
+		const r = await probeSource(row('jamendo'), { samples: 3, fetchImpl });
+		const direct = calls.filter((c) => !isProxy(c));
+		expect(direct).toHaveLength(3);
+		for (const c of direct) expect(c.headers.get('origin')).toBe(ORIGIN);
+		expect(calls.some((c) => c.method === 'OPTIONS')).toBe(false);
+		expect(r.verdict).toBe('direct-ok');
+	});
+
+	it('the ACAO is read off the upstream, never off our own proxy', async () => {
+		const { fetchImpl } = network((c) => (isProxy(c) ? { acao: '*' } : {}));
+		expect((await probeSource(row('kuwo'), { samples: 1, fetchImpl })).verdict).toBe('no-cors');
+	});
+
+	it('a JSON POST is preflighted first, and a refused preflight decides the verdict', async () => {
+		const { calls, fetchImpl } = network((c) => (c.method === 'OPTIONS' ? { status: 404 } : { acao: '*' }));
+		const r = await probeSource(row('bandcamp'), { samples: 1, fetchImpl });
+		expect(calls[0].method).toBe('OPTIONS');
+		expect(calls[0].headers.get('origin')).toBe(ORIGIN);
+		expect(calls[0].headers.get('access-control-request-method')).toBe('POST');
+		expect(calls[0].headers.get('access-control-request-headers')).toBe('content-type');
+		expect(r.verdict).toBe('no-cors');
+	});
+
+	it('each sample is a new query, and the proxy URL is never one the edge cache already holds', async () => {
+		const { calls, fetchImpl } = network(() => ({ acao: '*' }));
+		await probeSource(row('audius'), { samples: 3, fetchImpl });
+		const proxied = calls.filter(isProxy);
+		expect(new Set(calls.filter((c) => !isProxy(c)).map((c) => c.url)).size).toBe(3);
+		expect(proxied).toHaveLength(3);
+		expect(new Set(proxied.map((c) => new URL(c.url).searchParams.get('query'))).size).toBe(3);
+		for (const c of proxied) expect(new URL(c.url).searchParams.get('_cb')).toBeTruthy();
+		expect(new Set(proxied.map((c) => new URL(c.url).searchParams.get('_cb'))).size).toBe(3);
+	});
+
+	it('an upstream answering errors is upstream-down with no direct time, whatever its ACAO', async () => {
+		const { fetchImpl } = network((c) => (isProxy(c) ? {} : { status: 500, acao: '*' }));
+		const r = await probeSource(row('jamendo'), { samples: 1, fetchImpl });
+		expect(r.verdict).toBe('upstream-down');
+		expect(r.directMs).toBeNull();
 	});
 });

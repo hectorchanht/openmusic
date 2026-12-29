@@ -6,6 +6,11 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
+// Runs the CORS probe guard (Hector's 49e4ea8c ruling) in `pnpm test:gate`, which selects this file
+// and the DEPLOY-GATE name. Without this import only the full suite runs it, and no deploy does.
+import './health/cors-probe.test';
+// Same for the toast border guard (Hector's ruling 2026-11-23 03:05, 8f8cdeb6).
+import './components/toast-accent-border.test';
 
 // These tests start real node processes (2.5 s at load 35); the limit only stops a hang.
 vi.setConfig({ testTimeout: 20_000 });
