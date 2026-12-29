@@ -1,11 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { GET } from './+server';
+import { GET, OPTIONS } from './+server';
+import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
 import type { DeezerArtistAlbumsResult } from './+server';
 
 // coverage-burn-261207 — /api/deezer/artist-albums had no endpoint test. It is the artist page's
 // discography source: a namesake-shell pick, a dropped page or a negative-cached rate-limit here
 // silently empties or truncates the shelf for a full day (TTL 86400). These tests stub fetch (no
 // live network) and, where caching matters, an in-memory caches.default.
+
+useAutoAdvancingTimers();
 
 const ORIGIN = 'https://openmusic.lol';
 const COVER = 'https://cdn-images.dzcdn.net/images/cover/abc/1000x1000-000000-80-0-0.jpg';
@@ -230,5 +233,43 @@ describe('/api/deezer/artist-albums — transient failures are never negative-ca
 		vi.stubGlobal('fetch', f);
 		expect(await call('Coldplay')).toEqual(first);
 		expect(f).not.toHaveBeenCalled();
+	});
+});
+
+// Kept from the 2026-12-14 burn: the cases the suite above did not have.
+describe('/api/deezer/artist-albums — retries, thrown fetch and CORS', () => {
+	it('search 503 (after retries) → empty, NO cache.put', async () => {
+		const cache = fakeCache();
+		vi.stubGlobal('fetch', vi.fn(async () => json({}, 503)));
+		expect(await call('Coldplay')).toEqual({ data: [] });
+		expect(cache.put).not.toHaveBeenCalled();
+	});
+
+	it('albums page 1 throws → empty, NO cache.put', async () => {
+		const cache = fakeCache();
+		stubDeezer({ data: [{ id: 892, name: 'Coldplay' }] }, () => {
+			throw new TypeError('reset');
+		});
+		expect(await call('Coldplay')).toEqual({ data: [] });
+		expect(cache.put).not.toHaveBeenCalled();
+	});
+
+	it("a cache hit carries THIS caller's CORS header", async () => {
+		fakeCache();
+		stubDeezer({ data: [{ id: 892, name: 'Coldplay' }] }, () => json({ data: [album(1)] }));
+		await call('Coldplay');
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		const hit = (await GET(fakeEvent('Coldplay') as any)) as Response;
+		expect(hit.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+	});
+
+	it('the preflight is scoped to the own origin (never *)', async () => {
+		const request = new Request('https://openmusic.lol/api/deezer/artist-albums', {
+			method: 'OPTIONS',
+			headers: { origin: ORIGIN }
+		});
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		const res = (await OPTIONS({ request } as any)) as Response;
+		expect(res.headers.get('access-control-allow-origin')).toBe(ORIGIN);
 	});
 });
