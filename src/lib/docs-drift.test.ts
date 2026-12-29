@@ -14,6 +14,7 @@ import { COVER_RACE_TIERS, PLAYBACK_ORDER } from './sources/source-order';
 //
 // Second sweep: 2026-12-29 at a86626c1. Duplicate-code count then: 577 clones, 9043 duplicated lines
 // (592 clones at the first sweep, 986a8883). The next sweep compares with these.
+// Dead-code candidates for the next sweep: `node scripts/drift-scan.mjs`.
 const read = (p: string) => readFileSync(p, 'utf-8');
 /** Tracked files, not files on disk: an ignored local copy must not hide a link dead for everyone else. */
 const tracked = (...paths: string[]) =>
