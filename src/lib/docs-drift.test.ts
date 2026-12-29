@@ -81,6 +81,27 @@ describe('DOCS-DRIFT: shared primitives and gates', () => {
 		]);
 	});
 
+	// combinedSignal() keeps the timeout where AbortSignal.any is missing; the description and voice
+	// copies drop it there, so an old WebView waits for ever. A new hand-rolled copy is red.
+	it('a caller signal joined to a timeout goes through abort-signal.ts (bar three known copies)', () => {
+		const copies = sources().filter((f) => !f.includes('.test.') && f !== 'src/lib/services/abort-signal.ts' && read(f).includes('AbortSignal.any('));
+		expect(copies.sort()).toEqual([
+			'src/lib/services/description.ts',
+			'src/lib/sources/joox.ts',
+			'src/lib/stores/voice.svelte.ts'
+		]);
+	});
+
+	// Fixed once (dc8f57c3), back since 65cd94e6 flipped the defaults: a comment that repeats the value rots.
+	it('no adapter comment states the opposite enabledByDefault (bar two known ones)', () => {
+		const wrong = PLAYBACK_ORDER.filter((id) => {
+			const text = read(`src/lib/sources/${id}.ts`);
+			const value = text.match(/^\tenabledByDefault: (true|false)/m)![1];
+			return [...text.matchAll(/^\s*(?:\/\/|\*).*enabledByDefault: (true|false)/gm)].some((m) => m[1] !== value);
+		});
+		expect([...wrong].sort()).toEqual(['fivesing', 'jamendo']);
+	});
+
 	it('every test suite named *-GATE runs in the deploy gate (test:gate), bar the known gaps', () => {
 		const manifest: string = JSON.parse(read('package.json')).scripts['test:gate'];
 		const names = manifest.match(/-t '([^']+)'/)![1].split('|');
