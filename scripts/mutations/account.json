@@ -1,0 +1,94 @@
+{
+	"filter": "",
+	"tests": [
+		"src/lib/services/sync-engine.test.ts",
+		"src/lib/services/sync-two-device.test.ts",
+		"src/routes/api/me/sync/sync-incsync.test.ts",
+		"src/routes/api/me/sync/sync-endpoint.test.ts",
+		"src/routes/api/auth/verify-code-endpoint.test.ts",
+		"src/routes/api/auth/auth-endpoint.test.ts",
+		"src/routes/api/auth/session-renewal.test.ts",
+		"src/lib/auth/auth-core.test.ts",
+		"src/lib/stores/community-lyrics-votes.svelte.test.ts"
+	],
+	"mutations": [
+		{
+			"name": "sync conflict merges",
+			"file": "src/lib/services/sync.ts",
+			"from": "if (res.status === 409) return 'conflict';",
+			"to": ""
+		},
+		{
+			"name": "sync keeps the server clock",
+			"file": "src/lib/services/sync.ts",
+			"from": "meta.updatedAt = body?.updatedAt ?? Date.now();",
+			"to": ""
+		},
+		{
+			"name": "server checks each key",
+			"file": "src/routes/api/me/sync/+server.ts",
+			"from": "if (!validateSyncKey(k, v)) {",
+			"to": "if (false) {"
+		},
+		{
+			"name": "wrong code is refused",
+			"file": "src/routes/api/auth/verify-code/+server.ts",
+			"from": "if (!timingSafeEqual(guessHash, row.code_hash)) {",
+			"to": "if (false) {"
+		},
+		{
+			"name": "code attempts are limited",
+			"file": "src/routes/api/auth/verify-code/+server.ts",
+			"from": "if (row.code_attempts >= MAX_CODE_ATTEMPTS) {",
+			"to": "if (false) {"
+		},
+		{
+			"name": "code works once",
+			"file": "src/routes/api/auth/verify-code/+server.ts",
+			"from": "SET used = 1",
+			"to": "SET used = 0"
+		},
+		{
+			"name": "code rate limit",
+			"file": "src/routes/api/auth/verify-code/+server.ts",
+			"from": "if (!okEmail || !okIp) {",
+			"to": "if (false) {"
+		},
+		{
+			"name": "renewed cookie is sent",
+			"file": "src/routes/api/auth/session/+server.ts",
+			"from": "if (setCookie) {",
+			"to": "if (false) {"
+		},
+		{
+			"name": "sign-out clears the cookie",
+			"file": "src/routes/api/auth/logout/+server.ts",
+			"from": "'Set-Cookie': clearCookie",
+			"to": ""
+		},
+		{
+			"name": "Google issuer",
+			"file": "src/lib/auth/auth-core.ts",
+			"from": "!GOOGLE_ALLOWED_ISSUERS.includes(payload.iss)",
+			"to": "false"
+		},
+		{
+			"name": "Google audience",
+			"file": "src/lib/auth/auth-core.ts",
+			"from": "payload.aud !== GOOGLE_WEB_CLIENT_ID",
+			"to": "false"
+		},
+		{
+			"name": "vote changes the list",
+			"file": "src/lib/stores/community-lyrics.svelte.ts",
+			"from": "if (v) this.set(uid, { k, versions: v, loading: false });",
+			"to": ""
+		},
+		{
+			"name": "report hides at once",
+			"file": "src/lib/stores/community-lyrics.svelte.ts",
+			"from": "if (e) this.set(uid, { ...e, versions: e.versions.filter((x) => x.id !== id) });",
+			"to": ""
+		}
+	]
+}

@@ -1,0 +1,98 @@
+{
+	"filter": "",
+	"tests": [
+		"src/lib/stores/player-media-key.svelte.test.ts",
+		"src/lib/services/songbeat-audio-load.test.ts",
+		"src/lib/services/embed-cover-downscale.test.ts",
+		"src/lib/services/offline-shelves.test.ts",
+		"src/routes/api/ytmusic/stream/[videoId]/stream-guards.test.ts",
+		"src/lib/services/canon-migration.test.ts"
+	],
+	"mutations": [
+		{
+			"name": "play key is wired",
+			"file": "src/lib/stores/player.svelte.ts",
+			"from": "ms.setActionHandler('play', () => this.resumeAudio());",
+			"to": ""
+		},
+		{
+			"name": "stuck song revives",
+			"file": "src/lib/stores/player.svelte.ts",
+			"from": "if (this.isStuckUnpaused()) this.kickStuck();",
+			"to": ""
+		},
+		{
+			"name": "better cover than Netease",
+			"file": "src/lib/stores/player.svelte.ts",
+			"from": "void this.preferItunesOverNetease(resolved, myGen);",
+			"to": ";"
+		},
+		{
+			"name": "error page is not audio",
+			"file": "src/lib/services/songbeat-audio-source.ts",
+			"from": "if (!r.ok) continue;",
+			"to": ""
+		},
+		{
+			"name": "analysis time limit",
+			"file": "src/lib/services/songbeat-audio-source.ts",
+			"from": "new Promise<null>((r) => ctl.signal.addEventListener('abort', () => r(null)))",
+			"to": "new Promise<null>(() => {})"
+		},
+		{
+			"name": "analysis failure is retried",
+			"file": "src/lib/services/songbeat-audio-source.ts",
+			"from": "if (!f) cache.delete(key);",
+			"to": ""
+		},
+		{
+			"name": "cover is drawn",
+			"file": "src/lib/services/embed-cover.ts",
+			"from": "ctx.drawImage((bmp ?? img) as CanvasImageSource, 0, 0, w, h);",
+			"to": ""
+		},
+		{
+			"name": "cover size is bounded",
+			"file": "src/lib/services/embed-cover.ts",
+			"from": "containSize(sw, sh, maxPx)",
+			"to": "containSize(sw, sh, 9999)"
+		},
+		{
+			"name": "empty encoder result",
+			"file": "src/lib/services/embed-cover.ts",
+			"from": "if (!out || !out.size) return null;",
+			"to": "",
+			"equivalent": "the byte-length check after it, and the catch, give the same null"
+		},
+		{
+			"name": "books shelf offline",
+			"file": "src/lib/services/books-shelf.ts",
+			"from": "return readCachedBookShelf(genre.id);",
+			"to": "return [];"
+		},
+		{
+			"name": "fans chart offline",
+			"file": "src/lib/services/fans-chart.ts",
+			"from": "\n\treturn readCachedFansChart();",
+			"to": "\n\treturn [];"
+		},
+		{
+			"name": "cut-short song is not cached",
+			"file": "src/routes/api/ytmusic/stream/[videoId]/+server.ts",
+			"from": "if (total !== null && buf.byteLength !== total) return;",
+			"to": ""
+		},
+		{
+			"name": "502 and 504 become 503",
+			"file": "src/routes/api/ytmusic/stream/[videoId]/+server.ts",
+			"from": "const status = res.status === 502 || res.status === 504 ? 503 : res.status;",
+			"to": "const status = res.status;"
+		},
+		{
+			"name": "old download is put back",
+			"file": "src/lib/services/canon-migration.ts",
+			"from": "await deps.putBlob(uid, snapshot).catch(() => {});",
+			"to": ""
+		}
+	]
+}

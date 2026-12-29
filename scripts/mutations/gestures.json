@@ -1,0 +1,93 @@
+{
+	"filter": "",
+	"tests": [
+		"src/lib/actions/pointer-actions.dom.test.ts",
+		"src/lib/components/swipe-act.test.ts"
+	],
+	"mutations": [
+		{
+			"name": "shelf drag pans",
+			"file": "src/lib/actions/dragScroll.ts",
+			"from": "node.scrollLeft = startScrollLeft - dx;",
+			"to": ""
+		},
+		{
+			"name": "a drag is not a tap",
+			"file": "src/lib/actions/dragScroll.ts",
+			"from": "suppressNextClick = true;",
+			"to": ""
+		},
+		{
+			"name": "snapping comes back",
+			"file": "src/lib/actions/dragScroll.ts",
+			"from": "node.style.scrollSnapType = prevSnap;",
+			"to": ""
+		},
+		{
+			"name": "touch keeps native scroll",
+			"file": "src/lib/actions/dragScroll.ts",
+			"from": "if (e.pointerType === 'touch') return;",
+			"to": ""
+		},
+		{
+			"name": "sheet closes past the threshold",
+			"file": "src/lib/actions/dragClose.ts",
+			"from": "if (shouldCommitOnEnd(dy, v, threshold, released)) {",
+			"to": "if (false) {"
+		},
+		{
+			"name": "a scrolled sheet does not pull",
+			"file": "src/lib/actions/dragClose.ts",
+			"from": "node.scrollTop <= 0",
+			"to": "true"
+		},
+		{
+			"name": "Tab wraps back",
+			"file": "src/lib/actions/focusTrap.ts",
+			"from": "last.focus();",
+			"to": ""
+		},
+		{
+			"name": "focus returns to the opener",
+			"file": "src/lib/actions/focusTrap.ts",
+			"from": "returnTarget.focus();",
+			"to": ""
+		},
+		{
+			"name": "one observer per real change",
+			"file": "src/lib/actions/growOnScroll.ts",
+			"from": "if (next.enabled === current.enabled && next.onGrow === current.onGrow) return;",
+			"to": ""
+		},
+		{
+			"name": "list grows only when near",
+			"file": "src/lib/actions/growOnScroll.ts",
+			"from": "e.isIntersecting",
+			"to": "true"
+		},
+		{
+			"name": "a second swipe waits",
+			"file": "src/lib/components/swipe-act.ts",
+			"from": "if (inFlight.has(k)) return;",
+			"to": ""
+		},
+		{
+			"name": "the row unlocks",
+			"file": "src/lib/components/swipe-act.ts",
+			"from": "if (k) inFlight.delete(k);",
+			"to": ""
+		},
+		{
+			"name": "swipe adds to the queue",
+			"file": "src/lib/components/swipe-act.ts",
+			"from": "player.addToQueue(tr);",
+			"to": ""
+		},
+		{
+			"name": "first song has no previous",
+			"file": "src/lib/components/swipe-act.ts",
+			"from": "hasPrev: !!right && (map.right !== 'prev' || hasPrevNeighbor)",
+			"to": "hasPrev: !!right"
+		}
+	]
+}
