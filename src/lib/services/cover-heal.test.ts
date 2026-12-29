@@ -87,7 +87,7 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-describe('dead cover → shared verified heal (a)', () => {
+describe('COVER-HEAL-GATE: dead cover → shared verified heal (a)', () => {
 	it('an erroring row cover triggers exactly ONE capped resubmission and repaints on a verified hit', async () => {
 		setCachedCover(SONG.artist, SONG.title, DEAD);
 		chainResult = LIVE;
@@ -139,7 +139,7 @@ describe('dead cover → shared verified heal (a)', () => {
 	});
 });
 
-describe('miss retry after the negative-miss TTL (b)', () => {
+describe('COVER-HEAL-GATE: miss retry after the negative-miss TTL (b)', () => {
 	it('a still-coverless watched row is retried after TTL expiry without a queue change — and NOT before', async () => {
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
 		chainResult = null;
@@ -180,7 +180,7 @@ describe('miss retry after the negative-miss TTL (b)', () => {
 	});
 });
 
-describe('the heal lives in the tunnel — surfaces only pass identity (scope correction 07:05)', () => {
+describe('COVER-HEAL-GATE: the heal lives in the tunnel — surfaces only pass identity (scope correction 07:05)', () => {
 	const src = (p: string) => readFileSync(resolve(process.cwd(), p), 'utf8');
 
 	it('CoverArt reports failures and watches gradients through the shared heal', () => {
