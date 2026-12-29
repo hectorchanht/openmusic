@@ -11257,6 +11257,65 @@ describe('NO-STOP-EVER: the four old STOP paths divert to interlude / retrying (
 	});
 });
 
+// The ruling's wiring (commit 537a8108): the fault-injection tests above prove the four KNOWN stop
+// paths divert; these pin the source so a NEW stop path, or a dropped gate tag, is red too. The lists
+// are exact: a new entry needs a ruling from Hector, a stale one is deleted.
+describe('NO-STOP-EVER source guard: no new way to stop, one play/pause truth (Hector 2026-11-30)', () => {
+	const code = readFileSync(resolve(__dirname, 'player.svelte.ts'), 'utf8')
+		.split('\n')
+		.filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l))
+		.map((l) => l.replace(/\s\/\/.*$/, ''));
+	/** `<enclosing class member>: <line>` for every code line matching `re`. */
+	const sites = (re: RegExp) => {
+		let member = '';
+		const out: string[] = [];
+		for (const l of code) {
+			const m = l.match(/^\t(?:(?:private|public|static|async|get|set)\s+)*(\w+)\s*(?:<[^>]*>)?\(/);
+			if (m) member = m[1];
+			if (re.test(l)) out.push(`${member}: ${l.trim()}`);
+		}
+		return out.sort();
+	};
+
+	it('the only sticky "stopped" notice is offline with nothing downloaded', () => {
+		expect(sites(/kind:\s*['"]stopped['"](?!\s*;)/)).toEqual([
+			"handleOffline: this.notice = { kind: 'stopped', reason: 'offline', msg: 'toast.offlineNoDownloads' };"
+		]);
+	});
+
+	it('only a deliberate stop pauses the element: user, OS, sleep timer, route loss, offline (plus the self-resuming rebuffer hold)', () => {
+		expect(sites(/\bpauseAudio\(\)(?!\s*\{)|\.pause\(\)/)).toEqual([
+			"attach: ms.setActionHandler('pause', () => this.pauseAudio());",
+			"attach: ms.setActionHandler('stop', () => this.pauseAudio());",
+			'finishExpiry: this.pauseAudio();', // sleep timer
+			'handleOffline: this.pauseAudio();',
+			'holdForRebuffer: el.pause();', // resumes itself once the buffer refills
+			'pauseAudio: this.audio?.pause();',
+			'pauseForRouteLoss: this.pauseAudio();',
+			'probePlayable: a.pause();', // a throwaway probe element, not the player's
+			'toggle: this.pauseAudio();'
+		]);
+	});
+
+	it('Media Session playbackState comes from the play/pause truth (plus two known early writes)', () => {
+		// KNOWN GAP: play() writes a raw 'playing' before the new src has sounded, once per branch
+		// (offline blob, stream). Remove an entry when that write goes through playbackStateFor.
+		expect(sites(/playbackState\s*=(?!=)/).filter((s) => !s.includes('playbackStateFor('))).toEqual([
+			"clearMedia: ms.playbackState = 'none';",
+			"play: ms.playbackState = 'playing';",
+			"play: ms.playbackState = 'playing';"
+		]);
+	});
+
+	it('these tests run in the deploy gate (package.json test:gate)', () => {
+		const gate: string = JSON.parse(readFileSync('package.json', 'utf8')).scripts['test:gate'];
+		expect(gate.match(/-t '([^']+)'/)![1].split('|')).toEqual(
+			expect.arrayContaining(['NO-STOP-EVER', 'PLAYSTATE-ICON'])
+		);
+		expect(gate).toContain('src/lib/stores/player.svelte.test.ts');
+	});
+});
+
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 // PLAY-TRUTH (Hector 2026-11-30 20:51): "the play/pause button have to be real to status".
 // ⏸ only while sound is really coming out; NowPlaying/Nowbar (player.playing) and the Media
