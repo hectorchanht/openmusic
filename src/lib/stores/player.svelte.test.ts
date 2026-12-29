@@ -9314,6 +9314,16 @@ describe('cover pin (quick-260915-w4f)', () => {
 		expect(rawCover(coverCacheKey('Gareth.T', '玻璃'))).toBeNull();
 	});
 
+	it('TUNNEL: armTrack() never writes a CROWD-PICKED seed into the auto layers', () => {
+		const CROWD = 'https://src/crowd.jpg';
+		const t = { ...stub('netease', 'TA3', 'Crowd Artist', 'Crowd Song'), cover: 'https://src/glass.jpg' };
+		setCrowdCoverByUid(t.uid, CROWD);
+		mockEnsure.mockReturnValue(new Promise(() => {}));
+		void player.armTrack(t);
+		expect(rc()).toBe(CROWD);
+		expect(rawCover(coverCacheKey('Crowd Artist', 'Crowd Song'))).toBeNull();
+	});
+
 	it('TUNNEL: a seed already proven DEAD is never committed to the shared cache', () => {
 		markCoverUrlDead('https://src/dead.jpg');
 		const t = { ...stub('netease', 'TD1', 'Artist', 'Song'), cover: 'https://src/dead.jpg' };

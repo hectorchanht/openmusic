@@ -17,6 +17,7 @@ vi.mock('$lib/services/cover-first-paint', () => ({
 }));
 
 import CoverArt from './CoverArt.svelte';
+import { COVER_STALL_MS } from '$lib/services/cover-probe';
 
 const SONG = { uid: 'netease:1', artist: 'Gareth.T', title: '玻璃' };
 const URL_ = 'https://img.example.com/glass.jpg';
@@ -55,6 +56,21 @@ describe('COVER-HEAL-GATE: CoverArt hands dead and missing covers to the shared 
 		expect(h.report.mock.calls).toEqual([[SONG, URL_]]);
 		expect(host.querySelector('img')).toBeNull();
 		expect(h.watch.mock.calls).toEqual([[SONG]]);
+	});
+
+	it('a cover that never finishes loading (stall) is reported like a dead one', () => {
+		vi.useFakeTimers();
+		vi.stubGlobal('IntersectionObserver', undefined); // the watchdog then arms at once
+		try {
+			render({ src: URL_, heal: SONG });
+			vi.advanceTimersByTime(COVER_STALL_MS - 1);
+			expect(h.report).not.toHaveBeenCalled();
+			vi.advanceTimersByTime(1);
+			expect(h.report.mock.calls).toEqual([[SONG, URL_]]);
+		} finally {
+			vi.unstubAllGlobals();
+			vi.useRealTimers();
+		}
 	});
 
 	it('a missing cover is watched while on screen and unwatched when the tile leaves', () => {

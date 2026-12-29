@@ -26,7 +26,9 @@ import * as deezer from './deezer';
 import * as itunes from './itunes-cover';
 import { getCachedCover, setCachedCover, getCachedCoverByUid } from './cover-cache';
 import { isCoverUrlDead, __resetDeadCoverUrls, markCoverUrlDead } from './dead-cover-urls';
-import { sizedCover, ROW_COVER_PX } from './cover-size';
+import { sizedCover, ROW_COVER_PX, TILE_COVER_PX } from './cover-size';
+import * as probe from './cover-probe';
+import { coverVersion } from '$lib/stores/cover-version.svelte';
 import { pickRowCover } from './row-cover';
 
 class MemStorage {
@@ -213,6 +215,102 @@ describe('COVER-HEAL-GATE: the heal lives in the tunnel — surfaces only pass i
 		expect(s).toMatch(/if \(!open\) return;\s*const list = rows;/);
 		expect(s).toMatch(/const needs = upNextCoverNeeds\(list\)/);
 		expect(s).toMatch(/max: UPNEXT_COVER_MAX/);
+	});
+});
+
+// Each test below kills a mutation of cover-heal.ts that the pins above let through (2026-12-29).
+describe('COVER-HEAL-GATE: parts of the ruling that could be dropped with the pins above still green', () => {
+	const BIG = 'https://is1-ssl.mzstatic.com/image/thumb/glass/1000x1000bb.jpg';
+	const fakeTimers = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+	const nextWindow = () => vi.advanceTimersByTimeAsync(COVER_MISS_TTL_MS + 100);
+
+	it.each([
+		['row', ROW_COVER_PX],
+		['tile', TILE_COVER_PX]
+	])('a dead %s-size rendering evicts the cached original and marks it dead too', (_n, px) => {
+		const shown = sizedCover(BIG, px) as string;
+		expect(shown).not.toBe(BIG);
+		setCachedCover(SONG.artist, SONG.title, BIG);
+		reportCoverFailure(SONG, shown);
+		expect(getCachedCover(SONG.artist, SONG.title)).toBeNull();
+		expect(isCoverUrlDead(BIG)).toBe(true);
+	});
+
+	it('the same dead url is submitted once per song, also after its pass has finished', async () => {
+		reportCoverFailure(SONG, DEAD);
+		await __flushCoverHeal();
+		__resetCoverMissCache();
+		reportCoverFailure(SONG, DEAD);
+		await __flushCoverHeal();
+		expect(passes).toHaveLength(1);
+	});
+
+	it('a dead url repaints the rows at once, and the healed cover repaints them again', async () => {
+		const start = coverVersion();
+		reportCoverFailure(SONG, DEAD); // not in the shared cache: only the dead mark changes the row
+		const marked = coverVersion();
+		expect(marked).toBeGreaterThan(start);
+		chainResult = LIVE;
+		await __flushCoverHeal();
+		expect(getCachedCover(SONG.artist, SONG.title)).toBe(LIVE);
+		expect(coverVersion()).toBeGreaterThan(marked);
+	});
+
+	it('the verifier it ships with is the real image probe', async () => {
+		restoreDeps(); // back to the production deps
+		const spy = vi.spyOn(probe, 'probeCoverImage').mockResolvedValue(false);
+		chainResult = LIVE;
+		reportCoverFailure(SONG, DEAD);
+		await __flushCoverHeal();
+		expect(spy).toHaveBeenCalledWith(LIVE);
+		expect(getCachedCover(SONG.artist, SONG.title)).toBeNull();
+	});
+
+	it('the retry window is 5 minutes', () => {
+		expect(COVER_MISS_TTL_MS).toBe(5 * 60 * 1000);
+	});
+
+	it('a tile that mounts after the miss is retried too, once in every window', async () => {
+		fakeTimers();
+		await backfillCovers([SONG as CoverNeed]); // missed before anything watched it
+		const unwatch = watchCoverMiss(SONG);
+		await nextWindow();
+		expect(passes).toHaveLength(1);
+		await nextWindow(); // the retry missed as well: the next window tries again
+		expect(passes).toHaveLength(2);
+		unwatch();
+	});
+
+	it('one of two tiles leaving does not cancel the retry for the other', async () => {
+		fakeTimers();
+		const first = watchCoverMiss(SONG);
+		const second = watchCoverMiss(SONG);
+		await backfillCovers([SONG as CoverNeed]);
+		first();
+		await nextWindow();
+		expect(passes).toHaveLength(1);
+		second();
+	});
+
+	it('a running retry is aborted when its last tile leaves the screen', async () => {
+		fakeTimers();
+		let signal: AbortSignal | undefined;
+		let finish = () => {};
+		const restore = __setCoverHealDeps({
+			backfill: (_items, opts) => {
+				signal = opts?.signal;
+				return new Promise<void>((r) => (finish = r));
+			}
+		});
+		const unwatch = watchCoverMiss(SONG);
+		await backfillCovers([SONG as CoverNeed]);
+		await nextWindow();
+		expect(signal?.aborted).toBe(false);
+		unwatch();
+		expect(signal?.aborted).toBe(true);
+		finish();
+		await vi.advanceTimersByTimeAsync(0);
+		restore();
 	});
 });
 
