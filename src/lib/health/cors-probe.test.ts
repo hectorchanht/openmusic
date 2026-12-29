@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 // The runner lives in scripts/ (plain .mjs, like upstream-health.mjs); its pure pieces are exported
@@ -42,6 +42,35 @@ describe('cors-probe covers the registry', () => {
 			if (p.proxy) expect(p.proxy('x')).toMatch(new RegExp(`^/api/${p.id}/`));
 			if (p.today === 'proxy') expect(p.proxy, `${p.id} is proxied today`).not.toBeNull();
 		}
+	});
+});
+
+// The source-text check above also matches a route named in a COMMENT (qq, joox, gdnetease, archive,
+// ccmixter and bandcamp all have one), so it stayed green when qq search was pointed at its upstream.
+// This one runs the real search() and reads the URL it requests, so prose cannot satisfy it.
+describe('each adapter really searches over the route its probe row names', () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	it.each(SOURCE_PROBES.map((p) => [p.id, p] as const))('%s', async (id, p) => {
+		const urls: string[] = [];
+		vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+			urls.push(input instanceof Request ? input.url : String(input));
+			return new Response('{}', { headers: { 'content-type': 'application/json' } });
+		});
+		// '{}' is not a valid body for most adapters: they throw contract-drift AFTER the request.
+		await SOURCES[id as keyof typeof SOURCES]
+			.search('cors-route', 1, new AbortController().signal)
+			.catch(() => {});
+
+		expect(urls.length, `${id}: search() sent no request`).toBeGreaterThan(0);
+		const own = 'https://own.invalid';
+		const route = (u: string) => {
+			const { origin, pathname } = new URL(u, own);
+			return origin + pathname;
+		};
+		const want = p.today === 'proxy' ? p.proxy!('x') : p.direct('x').url;
+		// Every request, not just the first: a direct call beside the proxied one is a move too.
+		for (const u of urls) expect(route(u), `${id}: today is '${p.today}'`).toBe(route(want));
 	});
 });
 
