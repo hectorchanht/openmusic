@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { COVER_RACE_TIERS, PLAYBACK_ORDER } from './sources/source-order';
 
 // DOCS-DRIFT — the claims and shared-code rules that had silently rotted when the first drift
@@ -124,6 +125,9 @@ describe('DOCS-DRIFT: shared primitives and gates', () => {
 		const manifest: string = JSON.parse(read('package.json')).scripts['test:gate'];
 		const names = manifest.match(/-t '([^']+)'/)![1].split('|');
 		const listed = manifest.split(/\s+/);
+		// a listed file may pull a suite in with `import './x.test'`; that suite runs in the gate too
+		for (const f of listed.filter((f) => f.endsWith('.test.ts')))
+			for (const m of read(f).matchAll(/^import '(\.[^']+\.test)';/gm)) listed.push(join(dirname(f), `${m[1]}.ts`));
 		const missing = sources().filter(
 			(f) =>
 				f.endsWith('.test.ts') &&
