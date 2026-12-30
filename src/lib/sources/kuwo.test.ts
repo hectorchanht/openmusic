@@ -323,6 +323,14 @@ describe('kuwo health gate', () => {
 		expect(kuwoHealth.isGated()).toBe(true);
 	});
 
+	it('a 404 (kuwo has no licence for this song) throws but never gates a live upstream', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => new Response('{"code":404}', { status: 404 })));
+		for (let i = 0; i < DEFAULT_THRESHOLD + 1; i++) {
+			await expect(kuwo.resolve(stubTrack(), ac.signal)).rejects.toThrow(/404/);
+		}
+		expect(kuwoHealth.isGated()).toBe(false);
+	});
+
 	it('a caller abort is a supersede, not an outage — never counted', async () => {
 		const aborted = new AbortController();
 		aborted.abort();

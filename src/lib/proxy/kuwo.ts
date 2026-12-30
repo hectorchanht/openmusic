@@ -194,27 +194,50 @@ export function isAllowedKuwoAudioUrl(raw: unknown): raw is string {
 }
 
 /**
+ * For a song kuwo has no licence to serve, the resolvers answer 200 with a signed url of kuwo's own
+ * spoken notice (a 6 s mp3 or a 12 s aac, one shared file for every such song) instead of failing.
+ * It is a valid *.kuwo.cn audio url, so only the file name tells. 14 of 150 chart rows, 2026-12-30.
+ * A NEW notice file is caught by agent-board tools/media-playable (length floor): add its name here.
+ */
+const NOTICE_CLIP = /\/(?:939056485\.mp3|212477113\.aac)$/;
+const isNoticeClip = (url: string): boolean => NOTICE_CLIP.test(new URL(url).pathname);
+
+/**
  * Walk KUWO_AUDIO_RESOLVERS SEQUENTIALLY — the second is a fallback, not a race (be polite to free
  * resolvers). Any throw / timeout / non-ok / non-JSON / code≠200 / url failing the gate = THAT
- * resolver failed → try the next. null when the list is exhausted.
+ * resolver failed → try the next, and so does a notice clip. `hit` is null when the list is
+ * exhausted; `unlicensed` = a resolver answered with the notice, so the song is refused, not the
+ * upstream down.
  */
-export async function resolveAudioUrl(
+async function walkResolvers(
 	rid: string,
 	level: KuwoLevel,
-	fetchImpl: typeof fetch = fetch
-): Promise<{ url: string; resolver: string } | null> {
+	fetchImpl: typeof fetch
+): Promise<{ hit: { url: string; resolver: string } | null; unlicensed: boolean }> {
+	let unlicensed = false;
 	for (const r of KUWO_AUDIO_RESOLVERS) {
 		try {
 			const res = await fetchImpl(r.build(rid, level), { signal: AbortSignal.timeout(UPSTREAM_MS) });
 			if (!res.ok) continue;
 			const j = (await res.json()) as { code?: unknown; data?: { url?: unknown } | null } | null;
 			const url = j?.data?.url;
-			if (Number(j?.code) === 200 && isAllowedKuwoAudioUrl(url)) return { url, resolver: r.id };
+			if (Number(j?.code) !== 200 || !isAllowedKuwoAudioUrl(url)) continue;
+			if (!isNoticeClip(url)) return { hit: { url, resolver: r.id }, unlicensed: false };
+			unlicensed = true;
 		} catch {
 			// this resolver failed — walk on
 		}
 	}
-	return null;
+	return { hit: null, unlicensed };
+}
+
+/** The first full-song url of the chain, or null. */
+export async function resolveAudioUrl(
+	rid: string,
+	level: KuwoLevel,
+	fetchImpl: typeof fetch = fetch
+): Promise<{ url: string; resolver: string } | null> {
+	return (await walkResolvers(rid, level, fetchImpl)).hit;
 }
 
 interface KuwoSonginfo {
@@ -278,17 +301,19 @@ export async function fetchKuwoSearch(
 /**
  * /api/kuwo/detail body: audio chain ∥ songinfo. A lyric/metadata miss never fails the detail; an
  * exhausted audio chain is a 502 ON PURPOSE — the client kuwoJson seam counts a non-200 against the
- * kuwo health gate, exactly as it counted the old 526.
+ * kuwo health gate, exactly as it counted the old 526. A song kuwo refuses (notice clip only) is a
+ * 404: the client moves to the next source without counting an outage.
  */
 export async function fetchKuwoDetail(
 	rid: string,
 	levelToken: string | null,
 	fetchImpl: typeof fetch = fetch
 ): Promise<{ status: number; body: unknown }> {
-	const [audio, info] = await Promise.all([
-		resolveAudioUrl(rid, levelFor(levelToken), fetchImpl),
+	const [{ hit: audio, unlicensed }, info] = await Promise.all([
+		walkResolvers(rid, levelFor(levelToken), fetchImpl),
 		fetchKuwoSonginfo(rid, fetchImpl)
 	]);
+	if (!audio && unlicensed) return { status: 404, body: { code: 404, msg: 'kuwo: song not licensed' } };
 	if (!audio) return { status: 502, body: { code: 502, msg: 'kuwo: no playable url from any resolver' } };
 	return {
 		status: 200,

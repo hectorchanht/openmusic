@@ -1,7 +1,7 @@
 // kuwo detail edge route (quick-261004-n1i) — full-length audio through the resolver chain ∥ lyrics,
 // answered in the legacy `{ code: 200, data: { name, artist, album, pic, url, lyric } }` shape.
 // A 502 when no resolver yields a valid *.kuwo.cn url, ON PURPOSE: the client's kuwoJson seam counts
-// a non-200 against the kuwo health gate. NEVER cached — resolver urls are signed and expiring.
+// a non-200 against the kuwo health gate, except 404 = kuwo has no licence for this song. NEVER cached — resolver urls are signed and expiring.
 // `type` / `format` are accepted and ignored (the legacy client still sends them). Verb exports only.
 import type { RequestHandler } from './$types';
 import { jsonResponse, corsPreflight } from '$lib/proxy/http';

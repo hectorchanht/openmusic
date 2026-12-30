@@ -64,18 +64,22 @@ interface KuwoDetailResponse {
  * so `recordFail()` was unreachable for the real prod failure and the gate never tripped in three
  * weeks of a dead upstream (dev hid it: node rejects the cert, so the local proxy returns a JSON 500
  * that DID reach the drift branch). A caller abort is a supersede, not an outage — rethrown
- * uncounted. The contract checks + `recordOk()` stay at the call sites: only a WELL-FORMED body
+ * uncounted. So is a 404: the edge answers it when kuwo has no licence for this ONE song, which
+ * proves the upstream is alive. The contract checks + `recordOk()` stay at the call sites: only a WELL-FORMED body
  * proves the upstream is alive.
  */
 async function kuwoJson<T>(path: string, signal: AbortSignal, signed = false): Promise<T> {
+	let refused = false;
 	try {
 		const res = signed
 			? await apiFetch(path, { signal, noCache: 'signed audio url, expires' })
 			: await apiFetch(path, { signal });
+		refused = res.status === 404;
 		if (!res.ok) throw new Error(`kuwo: HTTP ${res.status}`);
 		return (await res.json()) as T;
 	} catch (err) {
-		if (!signal.aborted) kuwoHealth.recordFail();
+		if (refused) kuwoHealth.recordOk();
+		else if (!signal.aborted) kuwoHealth.recordFail();
 		throw err;
 	}
 }

@@ -16,6 +16,11 @@ import {
 // vi.stubGlobal — the edge helpers are pure so the resolver walk can be asserted call by call.
 
 const GOOD_URL = 'https://car-er.kuwo.cn/sig/ts/resource/x/M800.mp3';
+// The two "not licensed" clips (6 s / 12 s) as the resolvers really signed them, 2026-12-30.
+const NOTICE_URLS = [
+	'https://car-bj.kuwo.cn/8a1c40f1523ebdae24b6df4e0eea5e14/6b3535f5/lx/resource/n1/31/97/939056485.mp3',
+	'https://car-bj.kuwo.cn/cd86f72c8bf3a100003a592c07bb88d9/6b353618/lx/resource/a1/81/62/212477113.aac'
+];
 const json = (body: unknown, status = 200) =>
 	new Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
 
@@ -239,6 +244,12 @@ describe('resolveAudioUrl — sequential resolver chain', () => {
 		expect(calls).toHaveLength(2);
 	});
 
+	it.each(NOTICE_URLS)('a notice clip counts as that resolver failing: %s', async (notice) => {
+		const { impl, calls } = fakeFetch({ [PRIMARY]: () => json({ code: 200, data: { url: notice } }), [SECOND]: ok });
+		expect(await resolveAudioUrl('1', 'exhigh', impl)).toEqual({ url: GOOD_URL, resolver: 'nxinxz' });
+		expect(calls).toHaveLength(2);
+	});
+
 	it('accepts a numeric-string code', async () => {
 		const { impl } = fakeFetch({ [PRIMARY]: () => json({ code: '200', data: { url: GOOD_URL } }) });
 		expect((await resolveAudioUrl('1', 'standard', impl))?.url).toBe(GOOD_URL);
@@ -317,6 +328,18 @@ describe('fetchKuwoDetail', () => {
 		expect(out.body).toMatchObject({ code: 502 });
 		expect(out.body).not.toHaveProperty('data');
 		expect(JSON.stringify(out.body)).not.toContain('"url"');
+	});
+
+	it('only notice clips → 404, never the clip and never the outage 502', async () => {
+		const { impl } = fakeFetch({
+			'musicapi.haitangw.net': () => json({ code: 200, data: { url: NOTICE_URLS[0] } }),
+			'music.nxinxz.com': () => json({ code: 200, data: { url: NOTICE_URLS[1] } }),
+			[LYRIC_HOST]: () => json({ data: { songinfo: { songName: 'x' } } })
+		});
+		const out = await fetchKuwoDetail('664583004', '128k', impl);
+		expect(out.status).toBe(404);
+		expect(out.body).toMatchObject({ code: 404 });
+		expect(JSON.stringify(out.body)).not.toContain('kuwo.cn');
 	});
 });
 
