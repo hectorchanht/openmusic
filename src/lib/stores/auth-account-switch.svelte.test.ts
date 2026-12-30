@@ -1,6 +1,7 @@
 // Two accounts, one device (coverage-261228) — the real auth store over the real sync engine.
 // A signs out, B signs in on the same phone: B's cloud library must survive.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { memStorage } from '$lib/testing/mem-storage';
 
 vi.mock('$app/environment', () => ({ browser: true }));
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => false } }));
@@ -43,17 +44,8 @@ vi.mock('$lib/services/api-base', () => ({
 }));
 
 beforeEach(() => {
-	const m = new Map<string, string>();
-	const storage = {
-		get length() {
-			return m.size;
-		},
-		key: (i: number) => [...m.keys()][i] ?? null,
-		getItem: (k: string) => m.get(k) ?? null,
-		setItem: (k: string, v: string) => void m.set(k, String(v)),
-		removeItem: (k: string) => void m.delete(k),
-		clear: () => m.clear()
-	};
+	const { storage } = memStorage();
+
 	vi.stubGlobal('localStorage', storage);
 	vi.stubGlobal('sessionStorage', { ...storage, clear: () => {} });
 	vi.stubGlobal('location', { reload: () => {} });

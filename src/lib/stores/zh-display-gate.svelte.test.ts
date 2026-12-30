@@ -10,6 +10,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'svelte/compiler';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { memStorage } from '$lib/testing/mem-storage';
 import { findScriptLeaks, formatScriptLeaks } from '@dawn-studio/zh-convert';
 import { warmModuleGraph, warmZhDictionaries } from '$lib/testing/warm-imports';
 
@@ -23,15 +24,8 @@ warmModuleGraph(
 vi.mock('$app/environment', () => ({ browser: true }));
 vi.mock('$lib/services/translate', () => ({ translateLinesEx: vi.fn() }));
 
-const mem = new Map<string, string>();
-vi.stubGlobal('localStorage', {
-	get length() { return mem.size; },
-	clear: () => mem.clear(),
-	getItem: (k: string) => mem.get(k) ?? null,
-	key: (i: number) => [...mem.keys()][i] ?? null,
-	removeItem: (k: string) => void mem.delete(k),
-	setItem: (k: string, v: string) => void mem.set(k, String(v))
-} satisfies Storage);
+const { mem, storage } = memStorage();
+vi.stubGlobal('localStorage', storage);
 beforeEach(() => mem.clear());
 
 // ---- 1. the conversion --------------------------------------------------------------------------

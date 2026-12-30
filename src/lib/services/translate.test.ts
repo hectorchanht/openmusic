@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { memStorage } from '$lib/testing/mem-storage';
 import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
 import { warmModuleGraph } from '$lib/testing/warm-imports';
 
@@ -25,17 +26,7 @@ vi.mock('$app/environment', () => ({ browser: true }));
 const fetchMock = vi.fn();
 vi.mock('./api-base', () => ({ apiFetch: (...a: unknown[]) => fetchMock(...a) }));
 
-const memStore = new Map<string, string>();
-const localStorageMock: Storage = {
-	get length() {
-		return memStore.size;
-	},
-	clear: () => memStore.clear(),
-	getItem: (k: string) => (memStore.has(k) ? (memStore.get(k) as string) : null),
-	key: (i: number) => Array.from(memStore.keys())[i] ?? null,
-	removeItem: (k: string) => void memStore.delete(k),
-	setItem: (k: string, v: string) => void memStore.set(k, String(v))
-};
+const { mem: memStore, storage: localStorageMock } = memStorage();
 vi.stubGlobal('localStorage', localStorageMock);
 
 function jsonRes(body: unknown) {

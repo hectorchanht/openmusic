@@ -3,6 +3,7 @@
 // what is under test HERE is the wiring: permission mapping, paging, the generation guard,
 // re-entrancy, and that the plan reaches library/blobStore in the right order.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { memStorage } from '$lib/testing/mem-storage';
 
 // The store is browser-guarded (localStorage) — flip browser ON and back it with an in-memory
 // Storage, the same shape library.svelte.test.ts uses.
@@ -44,17 +45,7 @@ import { deviceUid, type ScanRow } from '$lib/services/device-track';
 import { excludeUid, unexcludeUid } from '$lib/services/import-exclusions';
 import type { Track } from '$lib/sources/types';
 
-const memStore = new Map<string, string>();
-const localStorageMock: Storage = {
-	get length() {
-		return memStore.size;
-	},
-	clear: () => memStore.clear(),
-	getItem: (k: string) => (memStore.has(k) ? (memStore.get(k) as string) : null),
-	key: (i: number) => Array.from(memStore.keys())[i] ?? null,
-	removeItem: (k: string) => void memStore.delete(k),
-	setItem: (k: string, v: string) => void memStore.set(k, String(v))
-};
+const { mem: memStore, storage: localStorageMock } = memStorage();
 vi.stubGlobal('localStorage', localStorageMock);
 
 const row = (over: Partial<ScanRow> = {}): ScanRow => ({

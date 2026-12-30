@@ -8,6 +8,7 @@
 // idiom), and it carries the `.svelte.test.ts` suffix because the runes singletons it imports must
 // go through the Svelte transform under the single node Vitest project.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { memStorage } from '$lib/testing/mem-storage';
 import { warmModuleGraph } from '$lib/testing/warm-imports';
 
 // Tests here import after vi.resetModules(); transform that graph once, outside the 5 s test budget.
@@ -24,33 +25,13 @@ import { HISTORY_KEY } from '$lib/history/history-logic';
 import { SEARCH_HISTORY_KEY } from '$lib/search/search-history-logic';
 import { LIBRARY_KEY, SETTINGS_KEY, UNDO_KEY, applyEnvelope, buildEnvelope, serializeEnvelope, storageKeys, undoImport, validateEnvelope } from './backup-logic';
 
-const memStore = new Map<string, string>();
-const localStorageMock: Storage = {
-	get length() {
-		return memStore.size;
-	},
-	clear: () => memStore.clear(),
-	getItem: (k: string) => (memStore.has(k) ? (memStore.get(k) as string) : null),
-	key: (i: number) => Array.from(memStore.keys())[i] ?? null,
-	removeItem: (k: string) => void memStore.delete(k),
-	setItem: (k: string, v: string) => void memStore.set(k, String(v))
-};
+const { mem: memStore, storage: localStorageMock } = memStorage();
 vi.stubGlobal('localStorage', localStorageMock);
 
 // FIRST sessionStorage use in the repo — the rollback snapshot lives here (35-D-09) so it cannot
 // compete with the live keys for the persistent-store quota. Same `Storage` interface, so the stub
 // above copies verbatim over a second Map.
-const sessionMem = new Map<string, string>();
-const sessionStorageMock: Storage = {
-	get length() {
-		return sessionMem.size;
-	},
-	clear: () => sessionMem.clear(),
-	getItem: (k: string) => (sessionMem.has(k) ? (sessionMem.get(k) as string) : null),
-	key: (i: number) => Array.from(sessionMem.keys())[i] ?? null,
-	removeItem: (k: string) => void sessionMem.delete(k),
-	setItem: (k: string, v: string) => void sessionMem.set(k, String(v))
-};
+const { mem: sessionMem, storage: sessionStorageMock } = memStorage();
 vi.stubGlobal('sessionStorage', sessionStorageMock);
 
 // The settings store needs both: load()'s first-visit branch reads `navigator.language`, and both

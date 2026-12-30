@@ -15,6 +15,7 @@
 // is covered elsewhere); global fetch routes the two endpoints in play.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { memStorage } from '$lib/testing/mem-storage';
 
 vi.mock('$app/environment', () => ({ browser: true }));
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => false } }));
@@ -25,17 +26,7 @@ vi.mock('$lib/services/sync', () => ({
 	startSyncEngine: vi.fn(() => ({ stop: () => {}, syncNow: async () => {} }))
 }));
 
-const memStore = new Map<string, string>();
-const localStorageMock: Storage = {
-	get length() {
-		return memStore.size;
-	},
-	clear: () => memStore.clear(),
-	getItem: (k: string) => (memStore.has(k) ? (memStore.get(k) as string) : null),
-	key: (i: number) => Array.from(memStore.keys())[i] ?? null,
-	removeItem: (k: string) => void memStore.delete(k),
-	setItem: (k: string, v: string) => void memStore.set(k, String(v))
-};
+const { mem: memStore, storage: localStorageMock } = memStorage();
 vi.stubGlobal('localStorage', localStorageMock);
 
 const USER = { id: 'user-1', email: 'a@b.co' };

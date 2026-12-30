@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { memStorage } from '$lib/testing/mem-storage';
 
 // quick-260704-45c (optimization backlog #5): bumpCoverVersion() coalesces a burst of
 // cover-land signal bumps within one animation frame into a SINGLE _v.n increment, with a
@@ -18,17 +19,7 @@ afterEach(() => {
 
 // minimal in-memory localStorage so the cover-cache setters (writeCoverBoth/removeCoverBoth)
 // have a backing store; they already guard in try/catch, but stubbing keeps them silent.
-const memStore = new Map<string, string>();
-const localStorageMock: Storage = {
-	get length() {
-		return memStore.size;
-	},
-	clear: () => memStore.clear(),
-	getItem: (k: string) => (memStore.has(k) ? (memStore.get(k) as string) : null),
-	key: (i: number) => Array.from(memStore.keys())[i] ?? null,
-	removeItem: (k: string) => void memStore.delete(k),
-	setItem: (k: string, v: string) => void memStore.set(k, String(v))
-};
+const { mem: memStore, storage: localStorageMock } = memStorage();
 
 describe('bumpCoverVersion coalescing (quick-260704-45c)', () => {
 	it('Test A — rAF present: N bumps in one frame collapse to ONE increment', async () => {

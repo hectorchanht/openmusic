@@ -3,6 +3,7 @@
 // quick-261008-cov1: the shown cover OVERWRITES — entries carrying stale art are updated so
 // every place the song appears shows the same cover.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { memStorage } from '$lib/testing/mem-storage';
 // DL-STATE-01: the `downloading` transient set test asserts it is NEVER persisted, which
 // needs a real save() path — so flip browser ON + back it with an in-memory localStorage
 // (mirrors player.svelte.test.ts). The cover-chain tests are unaffected (they never assert
@@ -22,17 +23,7 @@ import { warmScript } from '$lib/services/zh-convert';
 import { getCachedCover } from '$lib/services/cover-cache';
 import type { Track } from '$lib/sources/types';
 
-const memStore = new Map<string, string>();
-const localStorageMock: Storage = {
-	get length() {
-		return memStore.size;
-	},
-	clear: () => memStore.clear(),
-	getItem: (k: string) => (memStore.has(k) ? (memStore.get(k) as string) : null),
-	key: (i: number) => Array.from(memStore.keys())[i] ?? null,
-	removeItem: (k: string) => void memStore.delete(k),
-	setItem: (k: string, v: string) => void memStore.set(k, String(v))
-};
+const { mem: memStore, storage: localStorageMock } = memStorage();
 vi.stubGlobal('localStorage', localStorageMock);
 
 // Every toggleLike arms a 350 ms ping timer. A test that ends sooner leaves it armed on the REAL

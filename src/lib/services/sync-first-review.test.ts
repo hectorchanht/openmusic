@@ -4,6 +4,7 @@
 // device with its own data meets an account with other data. Nothing executed either function
 // before this file. Drives the real engine over in-memory Web Storage and a tiny fake cloud.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { memStorage } from '$lib/testing/mem-storage';
 
 vi.mock('$app/environment', () => ({ browser: true }));
 vi.mock('$lib/services/zh-convert', () => ({
@@ -23,20 +24,6 @@ import {
 	type SyncHooks,
 	type SyncStatus
 } from './sync';
-
-function memStorage(): Storage {
-	const m = new Map<string, string>();
-	return {
-		get length() {
-			return m.size;
-		},
-		key: (i: number) => [...m.keys()][i] ?? null,
-		getItem: (k: string) => m.get(k) ?? null,
-		setItem: (k: string, v: string) => void m.set(k, String(v)),
-		removeItem: (k: string) => void m.delete(k),
-		clear: () => m.clear()
-	};
-}
 
 const library = (...uids: string[]) => ({
 	liked: uids.map((uid) => ({ uid, title: uid, artist: 'a' })),
@@ -93,9 +80,9 @@ const cloudLiked = () => likedIn(cloud?.keys[LIBRARY_KEY]);
 const puts = () => calls.filter((c) => c.method === 'PUT');
 
 beforeEach(async () => {
-	local = memStorage();
+	local = memStorage().storage;
 	vi.stubGlobal('localStorage', local);
-	vi.stubGlobal('sessionStorage', memStorage());
+	vi.stubGlobal('sessionStorage', memStorage().storage);
 	vi.stubGlobal('location', { reload });
 	reload.mockReset();
 	calls = [];

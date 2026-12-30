@@ -13,6 +13,7 @@
 //   4. `online` / focus wake the engine immediately instead of waiting for the tick.
 // Device-local downloads never reach the cloud copy and survive every apply.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { memStorage } from '$lib/testing/mem-storage';
 
 vi.mock('$app/environment', () => ({ browser: true }));
 vi.mock('$lib/services/zh-convert', () => ({
@@ -97,26 +98,11 @@ function fakeDb() {
 }
 
 // --- one device profile ------------------------------------------------------------------
-function memStorage() {
-	const m = new Map<string, string>();
-	const store = {
-		get length() {
-			return m.size;
-		},
-		key: (i: number) => [...m.keys()][i] ?? null,
-		getItem: (k: string) => m.get(k) ?? null,
-		setItem: (k: string, v: string) => void m.set(k, String(v)),
-		removeItem: (k: string) => void m.delete(k),
-		clear: () => m.clear()
-	};
-	return store as unknown as Storage;
-}
-
 const tr = (uid: string) => ({ uid, title: uid, artist: 'a' });
 
 class Device {
-	local = memStorage();
-	session = memStorage();
+	local = memStorage().storage;
+	session = memStorage().storage;
 	reloads = 0;
 	/** Test seam: runs before this device's PUT reaches the server (race injection). */
 	beforePut: (() => Promise<void>) | null = null;

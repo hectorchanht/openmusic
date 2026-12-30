@@ -6,22 +6,13 @@
 // those cases (the mock is module-scoped, one value per test file). So the persistence path gets
 // its own file with the browser-true harness (the library.svelte.test.ts:10-25 idiom).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { memStorage } from '$lib/testing/mem-storage';
 import { HOME_DEFAULTS } from '$lib/config/defaults';
 import { CHART_SECTIONS, CLASSIC_SECTIONS, V2_DEFAULT_SECTION_ORDER, V3_DEFAULT_SECTION_ORDER } from '$lib/services/home-layout';
 import { warmModuleGraph } from '$lib/testing/warm-imports';
 vi.mock('$app/environment', () => ({ browser: true }));
 
-const memStore = new Map<string, string>();
-const localStorageMock: Storage = {
-	get length() {
-		return memStore.size;
-	},
-	clear: () => memStore.clear(),
-	getItem: (k: string) => (memStore.has(k) ? (memStore.get(k) as string) : null),
-	key: (i: number) => Array.from(memStore.keys())[i] ?? null,
-	removeItem: (k: string) => void memStore.delete(k),
-	setItem: (k: string, v: string) => void memStore.set(k, String(v))
-};
+const { mem: memStore, storage: localStorageMock } = memStorage();
 vi.stubGlobal('localStorage', localStorageMock);
 // Settings-specific globals the library harness does not need: load()'s first-visit branch reads
 // `navigator.language` (detectAppLang), and BOTH load() and save() end in applyTheme(), which

@@ -6,6 +6,7 @@
 // no applyEnvelope write, no meta anchor, no reload — while SyncHooks.isPlaying() is true, and
 // must apply (and reload) when idle or when the probe is absent.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { memStorage } from '$lib/testing/mem-storage';
 
 vi.mock('$app/environment', () => ({ browser: true }));
 // The fold dictionary is irrelevant here (no favourite artists) — keep the node test offline.
@@ -27,21 +28,6 @@ import {
 	type SyncStatus
 } from './sync';
 
-function memStorage() {
-	const m = new Map<string, string>();
-	const store = {
-		get length() {
-			return m.size;
-		},
-		key: (i: number) => [...m.keys()][i] ?? null,
-		getItem: (k: string) => m.get(k) ?? null,
-		setItem: (k: string, v: string) => void m.set(k, String(v)),
-		removeItem: (k: string) => void m.delete(k),
-		clear: () => m.clear()
-	};
-	return { m, store: store as unknown as Storage };
-}
-
 const player = (uid: string, updatedAt: number) => ({
 	v: 1,
 	current: { uid },
@@ -59,14 +45,14 @@ const reload = vi.fn();
 
 /** Seed this device as fully synced (meta hashes == the current filtered envelope) at server t=1. */
 function seedSyncedDevice(localPlayer: unknown) {
-	local.store.setItem(SETTINGS_KEY, JSON.stringify({ theme: 'dark' }));
-	local.store.setItem(PLAYER_KEY, JSON.stringify(localPlayer));
-	const read = (k: string) => local.store.getItem(k);
+	local.storage.setItem(SETTINGS_KEY, JSON.stringify({ theme: 'dark' }));
+	local.storage.setItem(PLAYER_KEY, JSON.stringify(localPlayer));
+	const read = (k: string) => local.storage.getItem(k);
 	const env = filterEnvelopeKeys(
-		buildEnvelope(read, storageKeys(local.store), new Date(), { stripDeviceLocal: true }),
+		buildEnvelope(read, storageKeys(local.storage), new Date(), { stripDeviceLocal: true }),
 		readSyncItems(read)
 	);
-	local.store.setItem(SYNC_META_KEY, JSON.stringify({ updatedAt: 1, hashes: hashEachKey(env.keys as Record<string, unknown>) }));
+	local.storage.setItem(SYNC_META_KEY, JSON.stringify({ updatedAt: 1, hashes: hashEachKey(env.keys as Record<string, unknown>) }));
 }
 
 function hooks(remotePlayer: unknown, isPlaying?: () => boolean): SyncHooks & { statuses: SyncStatus[] } {
@@ -98,8 +84,8 @@ beforeEach(() => {
 	local = memStorage();
 	session = memStorage();
 	reload.mockReset();
-	vi.stubGlobal('localStorage', local.store);
-	vi.stubGlobal('sessionStorage', session.store);
+	vi.stubGlobal('localStorage', local.storage);
+	vi.stubGlobal('sessionStorage', session.storage);
 	vi.stubGlobal('location', { reload });
 });
 
@@ -110,16 +96,16 @@ afterEach(() => {
 describe('syncOnce idle-only player application (quick-261118-xdresume)', () => {
 	it('DEFERS the whole pull while playing when the player differs: no apply, no meta anchor, no reload', async () => {
 		seedSyncedDevice(player('kuwo:local', 100));
-		const before = local.store.getItem(PLAYER_KEY);
-		const metaBefore = local.store.getItem(SYNC_META_KEY);
+		const before = local.storage.getItem(PLAYER_KEY);
+		const metaBefore = local.storage.getItem(SYNC_META_KEY);
 		const h = hooks(player('kuwo:remote', 200), () => true);
 		await syncOnce(h);
 		expect(reload).not.toHaveBeenCalled();
-		expect(local.store.getItem(PLAYER_KEY)).toBe(before);
-		expect(local.store.getItem(SYNC_META_KEY)).toBe(metaBefore);
+		expect(local.storage.getItem(PLAYER_KEY)).toBe(before);
+		expect(local.storage.getItem(SYNC_META_KEY)).toBe(metaBefore);
 		expect(h.statuses.at(-1)).toBe('synced');
 		// Nothing was snapshotted either — applyEnvelope never ran.
-		expect(session.m.size).toBe(0);
+		expect(session.mem.size).toBe(0);
 	});
 
 	it('APPLIES when idle: the newer remote player lands, the meta anchors, the page reloads', async () => {
@@ -127,22 +113,22 @@ describe('syncOnce idle-only player application (quick-261118-xdresume)', () => 
 		const h = hooks(player('kuwo:remote', 200), () => false);
 		await syncOnce(h);
 		expect(reload).toHaveBeenCalledTimes(1);
-		expect(JSON.parse(local.store.getItem(PLAYER_KEY)!).current.uid).toBe('kuwo:remote');
-		expect(readSyncMeta(local.store)?.updatedAt).toBe(5);
+		expect(JSON.parse(local.storage.getItem(PLAYER_KEY)!).current.uid).toBe('kuwo:remote');
+		expect(readSyncMeta(local.storage)?.updatedAt).toBe(5);
 	});
 
 	it('an absent isPlaying probe counts as idle and applies', async () => {
 		seedSyncedDevice(player('kuwo:local', 100));
 		await syncOnce(hooks(player('kuwo:remote', 200)));
 		expect(reload).toHaveBeenCalledTimes(1);
-		expect(JSON.parse(local.store.getItem(PLAYER_KEY)!).current.uid).toBe('kuwo:remote');
+		expect(JSON.parse(local.storage.getItem(PLAYER_KEY)!).current.uid).toBe('kuwo:remote');
 	});
 
 	it('playing but the LWW keeps local (older remote) → nothing player-wise differs → the pull applies', async () => {
 		seedSyncedDevice(player('kuwo:local', 300));
 		await syncOnce(hooks(player('kuwo:remote', 200), () => true));
 		expect(reload).toHaveBeenCalledTimes(1);
-		expect(JSON.parse(local.store.getItem(PLAYER_KEY)!).current.uid).toBe('kuwo:local');
+		expect(JSON.parse(local.storage.getItem(PLAYER_KEY)!).current.uid).toBe('kuwo:local');
 	});
 });
 

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { memStorage } from '$lib/testing/mem-storage';
 import { makeUid, type SourceId, type Track } from '$lib/sources/types';
 import { matchKey } from '$lib/services/dedupe';
 import { __resetAllForeverStoresForTest } from '$lib/services/record-persist';
@@ -134,17 +135,7 @@ vi.mock('$lib/stores/actionLog.svelte', async (importOriginal) => {
 	return { ...actual, logAction: vi.fn(actual.logAction) };
 });
 
-const memStore = new Map<string, string>();
-const localStorageMock: Storage = {
-	get length() {
-		return memStore.size;
-	},
-	clear: () => memStore.clear(),
-	getItem: (k: string) => (memStore.has(k) ? (memStore.get(k) as string) : null),
-	key: (i: number) => Array.from(memStore.keys())[i] ?? null,
-	removeItem: (k: string) => void memStore.delete(k),
-	setItem: (k: string, v: string) => void memStore.set(k, String(v))
-};
+const { mem: memStore, storage: localStorageMock } = memStorage();
 vi.stubGlobal('localStorage', localStorageMock);
 
 // URL-STUB-GATE (claim-gate-design-lint-t28-slow-buttons-openmusic-2026-12-18): stub ONLY the blob
