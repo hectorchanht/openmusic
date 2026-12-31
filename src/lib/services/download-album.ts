@@ -182,6 +182,9 @@ export async function downloadAlbum(
 					onSaved: native
 						? undefined
 						: (uid: string, filename: string, blob: Blob) => (got = { uid, filename, blob }),
+					// Still here with a library record = its file is gone or empty: fetch it for real, or the
+					// store answers 'saved' from the list alone (conv-747).
+					...(held ? { replace: true } : {}),
 					priority: 'bulk'
 				});
 				if (res !== 'saved') return;

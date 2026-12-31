@@ -274,9 +274,9 @@ describe('a download asked for offline', () => {
 	});
 });
 
-// KNOWN BUG, same rule as above: enqueue() mirrors the song into the pipeline before its
-// already-downloaded early return, and nothing settles that mirror.
-it.fails('asking for a song that is already downloaded leaves no active pipeline job', async () => {
+// Same rule as above (conv-747): enqueue() used to mirror the song into the pipeline before its
+// already-downloaded early return, and nothing settled that mirror ("Working…" for ever).
+it('asking for a song that is already downloaded leaves no active pipeline job', async () => {
 	m.downloaded.add('a');
 	const { downloads, pipe } = await boot();
 	await downloads.enqueue(song('a'));

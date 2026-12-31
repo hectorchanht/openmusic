@@ -219,8 +219,9 @@ class Downloads {
 			});
 			return Promise.resolve('cancelled');
 		}
-		actionPipeline.mirrorDownload(track.uid, names.dnTitle(track.title, track.artist), names.dnArtist(track.artist));
+		// Before the mirror: a song that needs no job must not leave one that nothing settles.
 		if (!o.audioFrom && !o.replace && this.stateFor(track) === 'downloaded') return Promise.resolve('saved');
+		actionPipeline.mirrorDownload(track.uid, names.dnTitle(track.title, track.artist), names.dnArtist(track.artist));
 		// An explicit "Download from…" pick REPLACES an in-flight job for the song (force); any other
 		// request for a busy song joins the existing job and must not swap its track record.
 		const force = !!o.audioFrom;

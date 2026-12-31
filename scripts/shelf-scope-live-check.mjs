@@ -15,7 +15,10 @@ const check = (name, ok, detail) => { out.checks[name] = ok ? true : (detail ?? 
 const go = (path) => send('Page.navigate', { url: `${origin}${path}` });
 const press = (label) => ev(`document.querySelector('main button[aria-label="${label}"]').click()`);
 const count = () => ev(`document.querySelector('[data-pack-progress]')?.textContent ?? null`);
-const queue = async () => JSON.parse(await ev(`JSON.stringify(JSON.parse(localStorage.getItem('openmusic:player:v1')).queue.map((t) => ({ title: t.title, artist: t.artist })))`));
+// Up Next = from the playing song on; what was played before the press stays in front of it as history.
+const queue = async () => JSON.parse(await ev(`(() => { const p = JSON.parse(localStorage.getItem('openmusic:player:v1')); const at = p.queue.findIndex((t) => t.uid === p.current?.uid); return JSON.stringify(p.queue.slice(Math.max(0, at)).map((t) => ({ title: t.title, artist: t.artist }))); })()`));
+/** From now until the next full page load, a request that would fetch a song gets no answer, so a download stays under way. */
+const hold = () => ev(`(() => { const real = fetch; window.fetch = (u, o) => { const x = new URL(String(u?.url ?? u), location.href); return x.origin === location.origin && !x.pathname.startsWith('/api/') ? real(u, o) : new Promise(() => {}); }; })()`);
 const seen = (s) => waitFor(`"${s}"`, `!!document.body?.innerText.includes(${JSON.stringify(s)})`, 25_000);
 const total = JPOP_2026.length;
 
@@ -33,7 +36,7 @@ try {
 		r.onerror = () => fail(r.error);
 		r.onsuccess = () => {
 			const t = r.result.transaction('tracks', 'readwrite');
-			for (const s of pack.slice(1)) t.objectStore('tracks').put(new Blob([new Uint8Array(1000)], { type: 'audio/mpeg' }), s.uid);
+			for (const s of pack.slice(1)) t.objectStore('tracks').put(new Blob([new Uint8Array(9000)], { type: 'audio/mpeg' }), s.uid);
 			t.oncomplete = () => { r.result.close(); done(true); };
 		};
 	})`);
@@ -50,6 +53,8 @@ try {
 
 	await go('/charts/jpop-2026');
 	await waitFor('the pack', `!!document.querySelector('main button[aria-label="Download all"]')`, 25_000);
+	await sleep(2000);
+	await hold();
 	await press('Download all');
 	const want = `${total - 1}/${total}`;
 	await waitFor(want, `document.querySelector('[data-pack-progress]')?.textContent === '${want}'`, 25_000).catch(() => {});
@@ -64,7 +69,7 @@ try {
 	await shot('pack-returned');
 
 	// Put the last file in place and start again on a fresh page: a run with nothing to fetch.
-	await ev(`new Promise((done) => { const r = indexedDB.open('openmusic-blobs', 1); r.onsuccess = () => { const t = r.result.transaction('tracks', 'readwrite'); t.objectStore('tracks').put(new Blob([new Uint8Array(1000)], { type: 'audio/mpeg' }), 'kuwo:100'); t.oncomplete = () => { r.result.close(); done(true); }; }; })`);
+	await ev(`new Promise((done) => { const r = indexedDB.open('openmusic-blobs', 1); r.onsuccess = () => { const t = r.result.transaction('tracks', 'readwrite'); t.objectStore('tracks').put(new Blob([new Uint8Array(9000)], { type: 'audio/mpeg' }), 'kuwo:100'); t.oncomplete = () => { r.result.close(); done(true); }; }; })`);
 	await go('/charts/jpop-2026?again');
 	await waitFor('the pack', `location.search === '?again' && document.readyState === 'complete' && !!document.querySelector('main button[aria-label="Download all"]')`, 25_000);
 	await sleep(3000);
