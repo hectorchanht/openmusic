@@ -13,21 +13,16 @@
 // play was only ever the in-memory track object surviving, never the browser cache.
 //
 // THE FIX. Persist the resolved url per (uid, quality tier) in localStorage and let the adapter
-// serve it inside a conservative TTL instead of re-resolving. A replay — even after a full page
-// reload — then attaches the identical url, so the browser media cache and ETag revalidation
-// can finally do their job, and the ~2.5 s resolver leg is skipped entirely.
+// serve it until it dies instead of re-resolving. A replay — even after a full page reload — then
+// attaches the identical url, so the browser media cache and ETag revalidation can finally do
+// their job, and the ~2.5 s resolver leg is skipped entirely.
 //
-// TTL EVIDENCE (measured 2026-11-19/20, see ~/workspace/openmusic-mediacache/audit.md): the
-// token's hex segment is the ISSUE time (== resolve time + ~3 s), not an expiry — lifetime
-// cannot be parsed out of the url, so it was probed empirically: a url resolved at 03:19:07Z was
-// range-probed every 10 min and stayed 206-alive for the full probe window recorded in the
-// audit. AUDIO_URL_TTL_MS sits well inside that proven floor with margin, and the two safety
-// nets below cover the tail:
-//   - reportDeadAudioUrl(url) — SELF-GATING like reportDeadUrl / reportDeadDirectUrl: the
-//     player calls it unconditionally on every audio.error; only urls THIS cache served are
-//     evicted, so a stale entry self-heals on first failure and is never re-served.
-//   - The player's own re-resolve path is untouched: an eviction just means the next play
-//     resolves fresh, exactly the pre-cache behaviour.
+// NO TTL (Hector 2026-11-19: "as long till it dies … same data never change after init"). The
+// bytes behind a (uid, tier) never change, and death is a clean HTTP error: measured 2026-12-31, a
+// url 19 h old answers 410 and one 72 days old 403 (the 410 has no CORS header, so fetch() throws).
+// Whoever meets that error calls reportDeadAudioUrl(url) and, when it says the url was an old one,
+// asks for a new url for the SAME song before calling the song itself dead: the player's error
+// handler, its probe of the next song, and the download.
 //
 // SCOPE. Kuwo is wired today (the measured rotating case). The cache is deliberately generic —
 // keyed by uid + tier, source-agnostic — so another rotating-url adapter can adopt it with a
@@ -36,16 +31,12 @@
 // must NOT be added: a second cache over a working one is how TTLs start disagreeing.
 //
 // House shape (mirrors cover-cache.ts): one JSON record in localStorage, {u,t} entries,
-// read-side TTL, write-side oldest-first cap eviction, every storage touch try/catch — a
+// write-side oldest-first cap eviction, every storage touch try/catch — a
 // storage failure degrades to "no cache", never a throw into the resolve path.
 import { hasHttpsScheme } from './url-safety';
 
-/**
- * 45 minutes — inside the empirically probed kuwo signed-url lifetime floor (audit.md) with
- * margin; deliberately NOT longer: the cost of a too-short TTL is one re-resolve, the cost of a
- * too-long one is a dead url served to <audio> (mitigated, but not free — see header).
- */
-export const AUDIO_URL_TTL_MS = 45 * 60 * 1000;
+/** A url that fails sooner than this after its resolve was bad from the start: a new one would be too. */
+const AGED_MS = 60_000;
 
 const CACHE_KEY = 'openmusic:audio-url-cache:v1';
 
@@ -87,28 +78,17 @@ function keyOf(uid: string, quality: string): string {
 	return `${uid}|${quality}`;
 }
 
-/**
- * The persisted url for (uid, quality tier), or null on miss/expiry. Expired entries are
- * evicted on read (and the eviction persisted) so a later reportDeadAudioUrl scan never trips
- * over them. Tier is part of the key: a lossless url must never serve a 128k caller.
- */
+/** The persisted url for (uid, quality tier), or null. Tier is part of the key: a lossless url must
+ *  never serve a 128k caller. */
 export function getCachedAudioUrl(uid: string, quality: string): string | null {
-	const record = load();
-	const key = keyOf(uid, quality);
-	const entry = record[key];
-	if (!entry || typeof entry.u !== 'string' || typeof entry.t !== 'number') return null;
-	if (Date.now() - entry.t >= AUDIO_URL_TTL_MS) {
-		delete record[key];
-		persist();
-		return null;
-	}
-	return entry.u;
+	const entry = load()[keyOf(uid, quality)];
+	return typeof entry?.u === 'string' && typeof entry.t === 'number' ? entry.u : null;
 }
 
 /**
  * Persist a SUCCESSFUL resolve. Only https urls are stored (the url-safety house rule — a
  * mixed-content url must never be replayed from cache later). Re-writing a key refreshes its
- * TTL and its eviction recency; beyond the cap the oldest-written entries go first.
+ * eviction recency; beyond the cap the oldest-written entries go first.
  */
 export function setCachedAudioUrl(uid: string, quality: string, url: string): void {
 	if (!url || !hasHttpsScheme(url)) return;
@@ -129,19 +109,23 @@ export function setCachedAudioUrl(uid: string, quality: string, url: string): vo
 /**
  * URL-based invalidation for the player's audio.error handler. SELF-GATING: a url this cache
  * never served is a silent no-op, so the caller needs no provenance check (the reportDeadUrl /
- * reportDeadDirectUrl contract). Removes every tier entry serving the url.
+ * reportDeadDirectUrl contract). Removes every tier entry serving the url. True = it was an old url,
+ * so the song is probably fine and one fresh resolve is worth it.
  */
-export function reportDeadAudioUrl(url: string): void {
-	if (!url) return;
+export function reportDeadAudioUrl(url: string): boolean {
+	if (!url) return false;
 	const record = load();
 	let changed = false;
+	let aged = false;
 	for (const key of Object.keys(record)) {
 		if (record[key]?.u === url) {
+			aged ||= Date.now() - record[key].t > AGED_MS;
 			delete record[key];
 			changed = true;
 		}
 	}
 	if (changed) persist();
+	return aged;
 }
 
 /** TEST-ONLY: drop ONLY the in-memory mirror (storage kept) — simulates a page reload. */

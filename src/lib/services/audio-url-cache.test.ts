@@ -1,9 +1,9 @@
 // Tests for the persisted resolved-audio-url cache (quick-261119-mcache).
 //
-// Contract: a successful resolve is persisted per (uid, quality tier) and served inside the
-// 45-min TTL — across a "reload" (mirror reset, storage kept) — so a replay attaches the SAME
-// url and the browser media cache can hit. Past the TTL it is never served. A dead url is
-// evicted via reportDeadAudioUrl (self-gating — unknown urls are a no-op). Tiers never leak
+// Contract (URL-DEATH-GATE, canon H1): a successful resolve is persisted per (uid, quality tier) and
+// served until it dies, across a "reload" (mirror reset, storage kept), so a replay attaches the SAME
+// url and the browser media cache can hit. A dead url is evicted via reportDeadAudioUrl
+// (self-gating — unknown urls are a no-op), which says whether it was an old one. Tiers never leak
 // into each other; non-https urls are never stored; the record is bounded.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
@@ -11,8 +11,7 @@ import {
 	setCachedAudioUrl,
 	reportDeadAudioUrl,
 	__resetAudioUrlCache,
-	__dropAudioUrlMirrorForTest,
-	AUDIO_URL_TTL_MS
+	__dropAudioUrlMirrorForTest
 } from './audio-url-cache';
 
 const KUWO_URL_A = 'https://car-er.kuwo.cn/aaaa1111/6affbba9/resource/30106/trackmedia/M800002D6AwU0KgO4w.mp3';
@@ -57,7 +56,7 @@ describe('audio-url-cache', () => {
 		expect(getCachedAudioUrl('kuwo:493469900', '320k')).toBeNull();
 	});
 
-	it('serves the persisted url within the TTL (the replay hit)', () => {
+	it('serves the persisted url (the replay hit)', () => {
 		setCachedAudioUrl('kuwo:493469900', '320k', KUWO_URL_A);
 		expect(getCachedAudioUrl('kuwo:493469900', '320k')).toBe(KUWO_URL_A);
 	});
@@ -71,16 +70,19 @@ describe('audio-url-cache', () => {
 		expect(getCachedAudioUrl('kuwo:493469900', '320k')).toBe(KUWO_URL_A);
 	});
 
-	it('never serves a url past the TTL', () => {
+	it('URL-DEATH-GATE serves a week-old url: age alone never drops it', () => {
 		setCachedAudioUrl('kuwo:493469900', '320k', KUWO_URL_A);
-		vi.setSystemTime(1_700_000_000_000 + AUDIO_URL_TTL_MS + 1);
-		expect(getCachedAudioUrl('kuwo:493469900', '320k')).toBeNull();
+		vi.setSystemTime(1_700_000_000_000 + 7 * 86_400_000);
+		expect(getCachedAudioUrl('kuwo:493469900', '320k')).toBe(KUWO_URL_A);
 	});
 
-	it('serves a url one ms inside the TTL', () => {
-		setCachedAudioUrl('kuwo:493469900', '320k', KUWO_URL_A);
-		vi.setSystemTime(1_700_000_000_000 + AUDIO_URL_TTL_MS - 1);
-		expect(getCachedAudioUrl('kuwo:493469900', '320k')).toBe(KUWO_URL_A);
+	it('URL-DEATH-GATE a dead report says whether the url was old: only then is a fresh resolve worth it', () => {
+		setCachedAudioUrl('kuwo:1', '320k', KUWO_URL_A);
+		expect(reportDeadAudioUrl(KUWO_URL_A)).toBe(false); // just resolved: the song itself is bad
+		setCachedAudioUrl('kuwo:1', '320k', KUWO_URL_A);
+		vi.setSystemTime(1_700_000_000_000 + 3_600_000);
+		expect(reportDeadAudioUrl(KUWO_URL_A)).toBe(true);
+		expect(reportDeadAudioUrl(KUWO_URL_A)).toBe(false); // gone already
 	});
 
 	it('tiers never leak: a lossless url does not serve a 320k caller', () => {
@@ -116,11 +118,9 @@ describe('audio-url-cache', () => {
 		expect(getCachedAudioUrl('kuwo:493469900', '320k')).toBeNull();
 	});
 
-	it('a re-resolve overwrites the old url and refreshes the TTL', () => {
+	it('a re-resolve overwrites the old url', () => {
 		setCachedAudioUrl('kuwo:493469900', '320k', KUWO_URL_A);
-		vi.setSystemTime(1_700_000_000_000 + AUDIO_URL_TTL_MS - 1000);
 		setCachedAudioUrl('kuwo:493469900', '320k', KUWO_URL_B);
-		vi.setSystemTime(1_700_000_000_000 + AUDIO_URL_TTL_MS + 1000);
 		expect(getCachedAudioUrl('kuwo:493469900', '320k')).toBe(KUWO_URL_B);
 	});
 

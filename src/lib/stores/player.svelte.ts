@@ -3817,7 +3817,7 @@ class Player {
 			// quick-261119-mcache: same repair for the PERSISTED audio-url cache (audio-url-cache.ts).
 			// Also unconditional and self-gating — a src that cache never served is a no-op — so a
 			// dead persisted kuwo url is evicted here and the re-resolve below mints a fresh one.
-			reportDeadAudioUrl(this.audio?.src ?? '');
+			const urlAgedOut = reportDeadAudioUrl(this.audio?.src ?? '');
 
 			// lw9-followup: if the error fires WITHIN the seek window, the user just clicked the
 			// progress bar — but the audio element may not be able to honor the seek because the
@@ -3905,11 +3905,12 @@ class Player {
 			// play() / the ceilings, and the ~1 s gated round trip keeps it clear of the rapid-fire brake;
 			// the errorBurst FAILURE_CAP above still backstops it. FOREGROUND ONLY, for the BG-SKIP-FIRST
 			// reason: a hidden WebView freezes reresolveCurrent's network re-resolve.
+			// A kept url that aged out gets one too, whatever its source: the song is fine, its signature died.
 			if (
 				!this.hasPlayedSinceSrc &&
 				this.current &&
 				!(typeof document !== 'undefined' && document.hidden) &&
-				this.loadRetryBurst < loadRetriesFor(this.current.source)
+				this.loadRetryBurst < Math.max(loadRetriesFor(this.current.source), urlAgedOut ? 1 : 0)
 			) {
 				this.loadRetryBurst++;
 				logAction('load.retry', { uid: this.current.uid, n: this.loadRetryBurst });
@@ -4565,8 +4566,18 @@ class Player {
 				}
 
 				// Silent probe — the ~1s muted load-only probe that proactively detects un-playability.
-				const probe = await this.probePlayable(resolved.audioUrl);
+				let probe = await this.probePlayable(resolved.audioUrl);
 				if (sig.aborted || this.current?.uid !== seedUid) return; // current changed — discard
+				// A kept url that aged out says nothing about the song: ask once for a new one.
+				if (probe.errored && reportDeadAudioUrl(resolved.audioUrl)) {
+					const stale: Track = { ...resolved, detailsLoaded: false, audioUrl: null };
+					const fresh = await ensureTrackDetails(stale, sig).catch(() => stale);
+					if (fresh.audioUrl && !sig.aborted) {
+						resolved = fresh;
+						probe = await this.probePlayable(fresh.audioUrl);
+					}
+					if (sig.aborted || this.current?.uid !== seedUid) return; // current changed — discard
+				}
 				if (!probe.ok) {
 					// A hard probe `error` is definitive — but the probe element is a SEPARATE fetch from
 					// the live <audio> byte fetch, so a single error can be a transient signed-URL refresh /

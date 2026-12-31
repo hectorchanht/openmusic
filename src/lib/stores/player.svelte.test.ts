@@ -203,6 +203,7 @@ import {
 	__resetResolveCacheClient
 } from '$lib/services/resolve-cache-client';
 import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
+import { setCachedAudioUrl } from '$lib/services/audio-url-cache';
 
 const mockResolve = vi.mocked(resolveStub);
 const mockEnsure = vi.mocked(ensureTrackDetails);
@@ -2668,6 +2669,28 @@ describe('player.prefetchNext — never-stop (timeout retry + walk-exhaustion gr
 		mockEnsure.mockReset();
 		mockSimilar.mockReset();
 		mockPicks.mockReset();
+	});
+
+	it('URL-DEATH-GATE a next song whose kept url aged out is asked for again, not struck as dead', async () => {
+		vi.useFakeTimers();
+		const [OLD, NEW] = ['https://cdn/old.mp3', 'https://cdn/new.mp3'];
+		setCachedAudioUrl('kuwo:1', '320k', OLD);
+		vi.advanceTimersByTime(20 * 3_600_000);
+		const probeSpy = vi.spyOn(probe(), 'probePlayable').mockImplementation(async (url) => ({ ok: url === NEW, errored: url === OLD }));
+		try {
+			const next = stub('kuwo', '1', 'B', 'Kept');
+			player.current = mk('netease', '0', 'A', 'Now');
+			player.queue = [player.current, next];
+			mockEnsure
+				.mockResolvedValueOnce({ ...next, detailsLoaded: true, audioUrl: OLD })
+				.mockResolvedValue({ ...next, detailsLoaded: true, audioUrl: NEW });
+			await prefetch();
+			expect(player.queue[1].audioUrl).toBe(NEW);
+			expect(unplayable().has(next.uid)).toBe(false);
+		} finally {
+			probeSpy.mockRestore();
+			vi.useRealTimers();
+		}
 	});
 
 	it('(2a) a probe TIMEOUT on a Next-up candidate arms a delayed re-resolve and does NOT mark it dead', async () => {
@@ -8048,6 +8071,18 @@ describe('player resilience — load-retry for flaky-edge sources (loadRetries)'
 		fireSpaced(el, 1);
 		expect(re).not.toHaveBeenCalled();
 		expect(fb).toHaveBeenCalledTimes(1);
+		re.mockRestore();
+		fb.mockRestore();
+	});
+
+	it('URL-DEATH-GATE a kept kuwo url that aged out gets the same song once more, then fails over', () => {
+		const { el, re, fb } = attachLoadErroring('kuwo');
+		setCachedAudioUrl('kuwo:lr0', '320k', el.src);
+		vi.advanceTimersByTime(20 * 3_600_000);
+		fireSpaced(el, 1);
+		expect([re.mock.calls.length, fb.mock.calls.length]).toEqual([1, 0]);
+		fireSpaced(el, 1);
+		expect([re.mock.calls.length, fb.mock.calls.length]).toEqual([1, 1]);
 		re.mockRestore();
 		fb.mockRestore();
 	});

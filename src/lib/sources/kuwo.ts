@@ -164,11 +164,11 @@ export const kuwo: SourceAdapter = {
 		// must never reach a tier pick, or a metered connection silently gets the top rung.
 		const level = levelFor(quality ?? settings.defaultQuality);
 
-		// quick-261119-mcache: serve a still-fresh PERSISTED url instead of re-resolving. Kuwo's
+		// quick-261119-mcache: serve the PERSISTED url instead of re-resolving. Kuwo's
 		// resolver mints a fresh signed url on EVERY detail call, and the browser media cache is
 		// keyed by url — so an un-cached re-resolve can never hit it, and every replay re-downloads
 		// the whole file from the China CDN (the first-play-stutter asymmetry). The persisted url
-		// (audio-url-cache, TTL inside the probed signed-url lifetime) makes a replay attach the
+		// (audio-url-cache, kept until it dies) makes a replay attach the
 		// IDENTICAL url, so the media cache + ETag revalidation finally apply and the ~2.5 s
 		// resolver leg is skipped. The trade is the detail body's lyric/metadata, handled exactly
 		// as catalog's 32-D-20 url-hit handles it: lrcUnresolved marks the lyric for the player's

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { setCachedAudioUrl } from '$lib/services/audio-url-cache';
 import type { Track } from '$lib/sources/types';
 
 // download-track.ts is the ONE shared, node-testable single-song download orchestration extracted
@@ -1259,6 +1260,26 @@ describe('Phase 40 album opts (D-04)', () => {
 // The two ytmusic specifics key off the URL: on native a direct googlevideo url is fetched on the
 // phone over CapacitorHttp (nativeFetchStreamBlob — WebView fetch() would CORS-fail); the stream
 // proxy url is retried up to 3 attempts (YouTube bot-gates Cloudflare egress IPs per invocation).
+describe('URL-DEATH-GATE downloadTrack: a kept url that aged out', () => {
+	const [OLD, NEW] = ['https://er.kuwo.cn/old.mp3', 'https://er.kuwo.cn/new.mp3'];
+	const kw = (audioUrl: string | null) => mk({ uid: 'kuwo:1', source: 'kuwo', songid: '1', audioUrl, proxyUrl: null, detailsLoaded: !!audioUrl });
+	afterEach(() => vi.useRealTimers());
+
+	// kuwo answers 410 without a CORS header, so the browser's fetch rejects.
+	it.each([20 * 3_600_000, 0])('saves through a new url when it was old, and does not ask twice when it was not (age %i ms)', async (age) => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		setCachedAudioUrl('kuwo:1', '320k', OLD);
+		vi.setSystemTime(Date.now() + age);
+		mocks.ensureTrackDetails.mockResolvedValueOnce(kw(OLD)).mockResolvedValue(kw(NEW));
+		vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+			if (url === OLD) throw new TypeError('Failed to fetch');
+			return { ok: true, blob: async () => new Blob(['a']) };
+		}));
+		expect(await downloadTrack(kw(null))).toBe(age ? 'saved' : 'failed');
+		expect(mocks.ensureTrackDetails).toHaveBeenCalledTimes(age ? 2 : 1);
+	});
+});
+
 describe('downloadTrack — YT Music downloads its own audio (quick-261004-o9t)', () => {
 	const PROXY_URL = 'https://openmusic.lol/api/ytmusic/stream/abc';
 	const DIRECT_URL = 'https://rr1---sn-x.googlevideo.com/videoplayback?itag=140&sparams=ip';

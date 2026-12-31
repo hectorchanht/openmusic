@@ -48,6 +48,7 @@ import { albumTag, tagAudioBlob } from '$lib/services/audio-tags';
 import { resolveArtworkDataUrl } from '$lib/services/media-artwork';
 import { logAction } from '$lib/stores/actionLog.svelte';
 import { reportDeadDirectUrl } from '$lib/services/direct-url-cache';
+import { reportDeadAudioUrl } from '$lib/services/audio-url-cache';
 import { fetchVariants, versionsIncludingOwn } from '$lib/services/variants';
 import { probeDownload, type DownloadProbe } from '$lib/services/download-probe';
 import { nativeFetchStreamBlob } from '$lib/services/ytmusic-native';
@@ -426,12 +427,21 @@ async function runDownload(track: Track, opts?: DownloadOpts): Promise<DownloadR
 					// unchanged.
 					if (directUrl) reportDeadDirectUrl(directUrl);
 					if (opts?.signal?.aborted) return 'failed';
-					const resp = await fetchRetrying(dlUrl, ytKind ? YTMUSIC_FETCH_ATTEMPTS : 1, opts?.signal);
+					let resp = await fetchRetrying(dlUrl, ytKind ? YTMUSIC_FETCH_ATTEMPTS : 1, opts?.signal).catch(() => null);
+					// A kept url that aged out: one new url for the same song and tier.
+					if (!resp?.ok && !opts?.signal?.aborted && reportDeadAudioUrl(dlUrl)) {
+						const again = await ensureTrackDetails(
+							{ ...r, detailsLoaded: false, audioUrl: null },
+							opts?.signal,
+							settings.downloadQuality
+						);
+						if (again.audioUrl) resp = await fetchRetrying(again.audioUrl, 1, opts?.signal);
+					}
 					// 40-03 (album E2E): fetch() does not reject on an HTTP error, and the ytmusic stream proxy's
 					// googlevideo 403 has an EMPTY body typed audio/mp4 — so this used to persist + save a 0-byte
 					// file and report 'saved' (an album showed "Saved 10 of 10" with five empty entries). A non-2xx
 					// is a failed download; an empty body is checked after the read below.
-					if (!resp.ok) return 'failed';
+					if (!resp?.ok) return 'failed';
 					// quick-260913-omi: read the body through a reader instead of `resp.blob()` so the Download
 					// row can show REAL progress. Same one fetch, same one pass over the bytes — progress is a
 					// side effect of the read we were already doing. Without a Content-Length the helper falls
