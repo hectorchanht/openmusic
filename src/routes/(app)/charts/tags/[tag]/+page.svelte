@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import VirtualList from '$lib/components/VirtualList.svelte';
-	import { getTagTopTracks, type DiscoveryTrack } from '$lib/services/lastfm';
+	import type { DiscoveryTrack } from '$lib/services/lastfm';
+	import { tagSongs } from '$lib/services/shelf-source';
 	import { resolveStub } from '$lib/services/discovery';
 	import { player } from '$lib/stores/player.svelte';
 	import { toast } from '$lib/stores/toast.svelte';
@@ -89,7 +90,7 @@
 			void minDwell(startedAt).then(() => { if (gen === fetchGen) showSkeleton = false; });
 			return;
 		}
-		void getTagTopTracks(myTag, CHART_LIMIT)
+		void tagSongs(myTag, CHART_LIMIT)
 			.then((rows) => {
 				if (gen !== fetchGen) return; // superseded by a newer param
 				tracks = rows;

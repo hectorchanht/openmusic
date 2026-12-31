@@ -20,11 +20,10 @@
 	import {
 		getChartTopTracks,
 		getChartTopArtists,
-		getTagTopTracks,
-		getGeoTopTracks,
 		type DiscoveryTrack,
 		type DiscoveryArtist
 	} from '$lib/services/lastfm';
+	import { countrySongs, tagSongs } from '$lib/services/shelf-source';
 	import {
 		mapWithConcurrency,
 		shuffle,
@@ -870,16 +869,16 @@ import { markCoverUrlDead } from '$lib/services/dead-cover-urls';
 				// TOP-HITS + TOP-ARTISTS source from the Deezer /chart: covers + artist pictures are
 				// EMBEDDED, so ONE request yields a fully-covered shelf and the per-tile cover backfill
 				// is demoted to a rare backup (user: "less requests, backfill as backup not norm").
-				// Tag/country shelves stay Last.fm (their imageless tiles are the backup backfill's job).
+				// Tag/country shelves read free charts too, Last.fm last (shelf-source.ts).
 				const dzChart =
 					hitsVisible || artistsVisible ? await deezerChart(perShelf) : { tracks: [], artists: [] };
 				if (gen !== refreshGen) return;
 				const [tagRows, countryRows] = await Promise.all([
 					mapWithConcurrency(tagPool, FANOUT_CAP, (tag) =>
-						getTagTopTracks(tag, perShelf, pg())
+						tagSongs(tag, perShelf, pg())
 					),
 					mapWithConcurrency(countryPool, FANOUT_CAP, (c) =>
-						getGeoTopTracks(c, perShelf, pg())
+						countrySongs(c, perShelf, pg())
 					)
 				]);
 				if (gen !== refreshGen) return; // superseded by a newer refresh (WR-04)

@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import VirtualList from '$lib/components/VirtualList.svelte';
-	import { getGeoTopTracks, type DiscoveryTrack } from '$lib/services/lastfm';
+	import type { DiscoveryTrack } from '$lib/services/lastfm';
+	import { countrySongs } from '$lib/services/shelf-source';
 	import { resolveStub } from '$lib/services/discovery';
 	import { player } from '$lib/stores/player.svelte';
 	import { toast } from '$lib/stores/toast.svelte';
@@ -14,7 +15,7 @@
 
 	const CHART_LIMIT = 100; // D-12: deep list (~100 rows)
 
-	// Defensive param decode (T-23-13). NOTE: getGeoTopTracks expects the ISO 3166-1 NAME
+	// Defensive param decode (T-23-13). NOTE: countrySongs expects the ISO 3166-1 NAME
 	// (e.g. "United States"), which is exactly what the [country] segment carries. An
 	// undefined/garbage param → '' → empty fetch → hidden list (never crash).
 	const country = $derived.by(() => {
@@ -88,7 +89,7 @@
 			void minDwell(startedAt).then(() => { if (gen === fetchGen) showSkeleton = false; });
 			return;
 		}
-		void getGeoTopTracks(myCountry, CHART_LIMIT)
+		void countrySongs(myCountry, CHART_LIMIT)
 			.then((rows) => {
 				if (gen !== fetchGen) return;
 				tracks = rows;

@@ -605,8 +605,8 @@ describe('CHART_GENRES / resolveChartGenres (39-D-10)', () => {
 		expect(Object.keys(CHART_GENRES)).toHaveLength(11);
 	});
 
-	it('DEEZER_GENRE_IDS is the Deezer ids in pool order', () => {
-		expect(DEEZER_GENRE_IDS).toEqual([116, 152, 113, 165, 106, 85, 16]);
+	it('DEEZER_GENRE_IDS is the Deezer ids of the genre pool, then of the tag shelves', () => {
+		expect(DEEZER_GENRE_IDS).toEqual([116, 152, 113, 165, 106, 85, 16, 132, 197, 98, 129, 464, 84, 144, 169, 466, 2]);
 	});
 
 	it('DEFAULT_CHART_GENRES is every pool genre in pool order (quick-260925-vtg)', () => {

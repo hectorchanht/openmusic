@@ -173,20 +173,22 @@ describe('payload assertions actually discriminate', () => {
 });
 
 // 2026-12-31: Last.fm refused the key, all tag / country shelves were gone, and this job stayed green.
-describe('a refused Last.fm key turns the job red', () => {
-	const probe = (
-		PAYLOAD_CHECKS as { id: string; severity: string; path: string; assert: (b: string) => boolean; why?: (h: Headers) => string }[]
-	).find((p) => p.id === 'lastfm/chart (via origin)');
+describe('empty shelves turn the job red', () => {
+	const probes = PAYLOAD_CHECKS as { id: string; severity: 'critical' | 'degraded'; assert: (b: string) => boolean; why?: (h: Headers) => string }[];
+	const probe = (id: string) => probes.find((p) => p.id === `${id} (via origin)`)!;
+	const exitFor = (id: string, body: string) => exitCodeFor([{ severity: probe(id).severity, ok: probe(id).assert(body) }]);
 
-	it('is critical, and an empty chart fails it', () => {
-		expect(probe?.path).toContain('method=chart.gettoptracks');
-		const ok = probe!.assert('{"items":[]}');
-		expect(ok).toBe(false);
-		expect(exitCodeFor([{ severity: probe!.severity as 'critical', ok }])).toBe(1);
-		expect(probe!.assert('{"items":[{"artist":"Adele","title":"Hello"}]}')).toBe(true);
+	it('fails on an empty country or tag chart, passes on a filled one', () => {
+		expect(exitFor('shelves/country', '{"items":[]}')).toBe(1);
+		expect(exitFor('shelves/country', '{"items":[{"title":"Hello"}]}')).toBe(0);
+		expect(exitFor('shelves/tag', '{"tracks":[],"artists":[]}')).toBe(1);
+		// An id off the allowlist is answered with the overall chart, which carries artists.
+		expect(exitFor('shelves/tag', '{"tracks":[{"title":"Hello"}],"artists":[{"name":"Adele"}]}')).toBe(1);
+		expect(exitFor('shelves/tag', '{"tracks":[{"title":"Hello"}],"artists":[]}')).toBe(0);
 	});
 
-	it('prints the cause the route reports', () => {
-		expect(probe!.why!(new Headers({ 'x-lastfm-error': '26' }))).toContain('26');
+	it('an empty Last.fm chart is reported with the cause the route gives', () => {
+		expect(probe('lastfm/chart').assert('{"items":[]}')).toBe(false);
+		expect(probe('lastfm/chart').why!(new Headers({ 'x-lastfm-error': '33' }))).toContain('x-lastfm-error: 33');
 	});
 });
