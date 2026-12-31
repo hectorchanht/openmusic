@@ -46,6 +46,22 @@ describe('sessions', () => {
 		expect((await probe(as(token))).email).toBeNull();
 	});
 
+	// The live table: created_at is TEXT. The schema above lacks the column, which hid that every sign-in from
+	// 2026-12-28 to 12-31 was refused one moment later.
+	it.each([['web', web], ['native', native]])('%s: a sign-in on the live table shape still counts a second later, and on day 170', async (_, as) => {
+		h = sqliteD1([
+			"CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), deleted_at INTEGER)",
+			"CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')))"
+		]);
+		const { token } = await issueSessionForEmail(h.db, 'a@b.co');
+		for (const d of [1 / 86_400, 20, 45, 70, 95, 120, 145, 170]) {
+			day(d);
+			expect((await probe(as(token))).email, `day ${d}`).toBe('a@b.co');
+		}
+		day(180);
+		expect((await probe(as(token))).email).toBeNull();
+	});
+
 	it('an unused session ends on day 30', async () => {
 		const { token } = await issueSessionForEmail(h.db, 'a@b.co');
 		day(30);

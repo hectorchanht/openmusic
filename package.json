@@ -63,7 +63,7 @@
 		"@codetrix-studio/capacitor-google-auth": "3.3.6",
 		"@dawn-studio/ai-cache": "github:hectorchanht/dawn-ai-cache#v0.7.0",
 		"@dawn-studio/astryx-svelte": "0.2.1",
-		"@dawn-studio/auth": "github:hectorchanht/dawn-auth#f55f2c3a0570c4223b03a75b42b37f682905ba96",
+		"@dawn-studio/auth": "github:hectorchanht/dawn-auth#a96e7c08bc55690e4f96cf52cef76e70d2c88d1f",
 		"@dawn-studio/zh-convert": "github:hectorchanht/dawn-zh-convert#v0.8.2",
 		"@floating-ui/dom": "^1.8.1",
 		"@jofr/capacitor-media-session": "4.0.0",
