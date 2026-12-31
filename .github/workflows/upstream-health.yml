@@ -54,6 +54,9 @@ jobs:
       # job fast and immune to a broken lockfile in an unrelated PR.
       - name: Probe upstreams
         id: probe
+        # `shell: bash` turns on pipefail. Without it the step takes tee's exit code, so a critical
+        # failure (exit 1 from the script) still ended green.
+        shell: bash
         run: |
           node scripts/upstream-health.mjs \
             --origin "${{ github.event.inputs.origin || 'https://openmusic.lol' }}" \

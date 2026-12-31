@@ -458,3 +458,33 @@ describe('/api/lastfm/discovery — CORS preflight', () => {
 		expect(res.headers.get('Access-Control-Allow-Origin')).not.toBe('*');
 	});
 });
+
+// 2026-12-31: every list came back 200 + empty on live and nothing said why. The body stays empty
+// (the client falls back), the header names the cause so the health probe can print it.
+describe('/api/lastfm/discovery — x-lastfm-error names why a list is empty', () => {
+	const call = async (upstream: (() => Promise<Response>) | null) => {
+		if (upstream) vi.stubGlobal('fetch', vi.fn(upstream));
+		const env = upstream ? ({ JOOX_TOKEN: 'x', LASTFM_KEY: FAKE_KEY } as Env) : undefined;
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		const res = await GET(fakeEvent({ method: 'chart.gettoptracks' }, env) as any);
+		return { items: ((await res.json()) as List).items.length, why: res.headers.get('x-lastfm-error') };
+	};
+
+	it('no-key when LASTFM_KEY is absent', async () => {
+		expect(await call(null)).toEqual({ items: 0, why: 'no-key' });
+	});
+	it("Last.fm's own code when it refuses the call", async () => {
+		const refused = async () => new Response('{"error":26,"message":"x"}', { status: 403 });
+		expect(await call(refused)).toEqual({ items: 0, why: '26' });
+	});
+	it('never copies upstream text into the header', async () => {
+		const odd = async () => new Response(JSON.stringify({ error: `api_key=${FAKE_KEY}` }));
+		expect(await call(odd)).toEqual({ items: 0, why: 'unknown' });
+	});
+	it('unreachable when the body is not JSON', async () => {
+		expect(await call(async () => new Response('<html>'))).toEqual({ items: 0, why: 'unreachable' });
+	});
+	it('absent on a good list', async () => {
+		expect(await call(async () => new Response(CHART_TRACKS_PAYLOAD))).toEqual({ items: 2, why: null });
+	});
+});

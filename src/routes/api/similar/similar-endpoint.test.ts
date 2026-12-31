@@ -188,4 +188,20 @@ describe('/api/similar — edge cache (own-origin key, success only)', () => {
 		await GET(mk() as any);
 		expect(fetchSpy).toHaveBeenCalledTimes(2); // nothing cached → upstream hit again
 	});
+
+	// 2026-12-31: Last.fm answers a refused key with a JSON body { error, message } and no artists.
+	// That parsed as "no similar artists" and was cached for 24h, so the fallback outlived the fault.
+	it('does NOT cache a Last.fm error body (refused key / rate limit)', async () => {
+		const fetchSpy = vi.fn(async () => new Response('{"error":26,"message":"suspended"}', { status: 403 }));
+		vi.stubGlobal('fetch', fetchSpy);
+		const cacheStub = inMemoryCacheStub();
+		vi.stubGlobal('caches', { default: cacheStub });
+
+		const event = fakeEvent({ artist: 'Radiohead' }, { JOOX_TOKEN: 'x', LASTFM_KEY: FAKE_KEY });
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		const res = await GET(event as any);
+		expect(await res.json()).toEqual({ artists: [] });
+		expect(res.headers.get('Cache-Control')).toBeNull();
+		expect(cacheStub.put).not.toHaveBeenCalled();
+	});
 });

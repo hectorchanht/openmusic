@@ -83,8 +83,12 @@ export const GET: RequestHandler = async ({ url, platform, request }) => {
 		// Bounded retry + native timeout (T-5ug-03). NEVER log the key or upstream URL (V7 / T-5ug-01).
 		const res = await fetchWithRetry(upstream, { signal: AbortSignal.timeout(8000) }, 2);
 		const data = (await res.json()) as {
+			error?: number;
 			similarartists?: { artist?: Array<{ name?: string }> };
 		};
+		// Last.fm error body (refused key, rate limit) → empty, and NO cache write: caching it kept
+		// the fallback alive for 24h after the fault was gone.
+		if (data?.error) return jsonArtists([], origin);
 		const raw = data?.similarartists?.artist ?? [];
 		const seen = new Set<string>();
 		const artists: string[] = [];

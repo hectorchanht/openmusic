@@ -201,11 +201,59 @@ export const CHART_GENRES: Record<ChartGenre, ChartGenreSource> = {
 	asian: { src: 'deezer', id: 16 }
 };
 
-/** The Deezer genre ids in pool order — the edge route's allowlist. */
-export const DEEZER_GENRE_IDS: readonly number[] = CHART_GENRE_IDS.flatMap((g) => {
-	const s = CHART_GENRES[g];
-	return s.src === 'deezer' ? [s.id] : [];
-});
+/** The chart behind each DISCOVERY_TAGS shelf (shelf-source.ts). Deezer has no lo-fi or workout genre. */
+export const TAG_CHART: Record<string, ChartGenreSource> = {
+	cantopop: CHART_GENRES.cantopop,
+	mandopop: CHART_GENRES.mandopop,
+	'k-pop': CHART_GENRES.kpop,
+	'j-pop': CHART_GENRES.jpop,
+	'hip-hop': CHART_GENRES.hiphop,
+	rock: CHART_GENRES.rock,
+	dance: CHART_GENRES.dance,
+	rnb: CHART_GENRES.rnb,
+	electronic: CHART_GENRES.electronic,
+	indie: CHART_GENRES.alternative,
+	pop: { src: 'deezer', id: 132 },
+	latin: { src: 'deezer', id: 197 },
+	classical: { src: 'deezer', id: 98 },
+	jazz: { src: 'deezer', id: 129 },
+	metal: { src: 'deezer', id: 464 },
+	country: { src: 'deezer', id: 84 },
+	reggae: { src: 'deezer', id: 144 },
+	soul: { src: 'deezer', id: 169 },
+	folk: { src: 'deezer', id: 466 },
+	afrobeats: { src: 'deezer', id: 2 }
+};
+
+/** DISCOVERY_COUNTRIES name → Chart region. China is absent for the reason given at LANG_REGION. */
+export const COUNTRY_REGION: Record<string, ChartRegion> = {
+	Taiwan: 'tw',
+	'Hong Kong': 'hk',
+	Japan: 'jp',
+	'South Korea': 'kr',
+	'United States': 'us',
+	'United Kingdom': 'gb',
+	Canada: 'ca',
+	Brazil: 'br',
+	Mexico: 'mx',
+	Germany: 'de',
+	France: 'fr',
+	Spain: 'es',
+	Italy: 'it',
+	India: 'in',
+	Indonesia: 'id',
+	Philippines: 'ph',
+	Australia: 'au',
+	Russia: 'ru',
+	Turkey: 'tr'
+};
+
+/** Every Deezer genre id a shelf reads — the edge route's allowlist. */
+export const DEEZER_GENRE_IDS: readonly number[] = [
+	...new Set(
+		[...Object.values(CHART_GENRES), ...Object.values(TAG_CHART)].flatMap((s) => (s.src === 'deezer' ? [s.id] : []))
+	)
+];
 
 /** quick-260925-vtg — every pool genre, in pool order (the user's own exported settings adopted
  *  as the defaults; supersedes the 39-D-10 8-genre lock). Kept as an explicit literal, not
