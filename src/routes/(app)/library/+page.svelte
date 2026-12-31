@@ -24,8 +24,6 @@
 	import { overlays } from '$lib/stores/overlays.svelte';
 	import { toast } from '$lib/stores/toast.svelte';
 	import { healDownloads, missingDownloads } from '$lib/stores/heal.svelte';
-	import { findMissing } from '$lib/backup/sweep';
-	import { blobStore } from '$lib/services/blob-store';
 	import { canonMigration } from '$lib/stores/canon-migration.svelte';
 	import { estimateSizeBytes } from '$lib/services/canon-migration';
 	import { formatBytes } from '$lib/services/download-probe';
@@ -329,7 +327,11 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	// (the red-glyph rows in the list below). Derived from the store list, not the deduped
 	// view: healing acts on records, and a failed record hidden behind a downloaded twin still
 	// needs its own repair decision by the sweep's blob re-probe.
-	const failedDownloads = $derived(library.downloads.filter((tr) => downloads.stateFor(tr) === 'unavailable'));
+	// A record whose file is only missing has its own card below; a failed attempt moves it here.
+	const isMissing = (tr: Track) => library.missing.has(tr.uid) && !library.unavailable.has(tr.uid);
+	const failedDownloads = $derived(
+		library.downloads.filter((tr) => downloads.stateFor(tr) === 'unavailable' && !isMissing(tr))
+	);
 
 	// quick-261105-heal: one-click Heal all — the run itself lives in the heal store (it
 	// survives leaving this page); this handler only kicks it off with the current failed
@@ -340,26 +342,13 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 	}
 
 	// quick-261224-pou35 (F2): downloads the library calls saved whose bytes are not on this device.
-	// Failed ones belong to the Heal card and in-flight ones are not missing, so only 'downloaded'
-	// records are probed; only with this tab open, never during a run, and debounced so a bulk
-	// download does not re-probe the whole list per song.
-	const claimedDownloads = $derived(
-		tab === 'downloads' ? library.downloads.filter((tr) => downloads.stateFor(tr) === 'downloaded') : []
-	);
-	let missing = $state<Track[]>([]);
+	// The app shell probes once at launch; this tab probes again when it opens and when the list changes,
+	// never during a run, and debounced so a bulk download does not re-probe the whole list per song.
+	const missing = $derived(library.downloads.filter((tr) => isMissing(tr) && downloads.stateFor(tr) !== 'busy'));
 	$effect(() => {
-		const list = claimedDownloads;
-		if (missingDownloads.job) return;
-		let live = true;
-		const timer = setTimeout(() => {
-			void findMissing(list, (uid) => blobStore.has(uid)).then((m) => {
-				if (live) missing = m;
-			});
-		}, 300);
-		return () => {
-			live = false;
-			clearTimeout(timer);
-		};
+		if (tab !== 'downloads' || !library.downloads.length || missingDownloads.job) return;
+		const timer = setTimeout(() => void library.reconcileDownloads(), 300);
+		return () => clearTimeout(timer);
 	});
 	async function redownloadMissing() {
 		const r = await missingDownloads.run(missing);

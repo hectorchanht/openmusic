@@ -5,6 +5,7 @@ import { browser } from '$app/environment';
 import { trackLike } from '$lib/analytics';
 import { actionPipeline } from '$lib/stores/action-pipeline.svelte';
 import { blobStore } from '$lib/services/blob-store';
+import { findMissing } from '$lib/backup/sweep';
 import { writeCoverBoth } from '$lib/stores/cover-version.svelte';
 import { hasHttpsScheme } from '$lib/services/url-safety';
 import { matchKey, dedupeShelfList, isSameShelfSong, sameSongStrings, songKey } from '$lib/services/dedupe';
@@ -82,6 +83,29 @@ class Library {
 	 *  this IS persisted (see LibShape) — a file the OS lost is still lost after a relaunch. Reassigned
 	 *  copy-on-write (the beginDownload idiom) so the runes graph re-renders. */
 	unavailable = $state<Set<string>>(new Set());
+	/** Downloads whose bytes are not on this device: deleted outside the app, evicted, or listed by an
+	 *  imported backup. Found by reconcileDownloads() and never stored (35-D-07), so a wrong answer lasts
+	 *  one session at most. isUnavailable() reads it too: no surface may show a tick for a file that is gone. */
+	missing = $state<Set<string>>(new Set());
+	/** The pass in flight, and the files that landed while it ran (its answer for those is out of date). */
+	private reconciling: Promise<void> | null = null;
+	private landed = new Set<string>();
+
+	/** Ask the device which downloads really have their file. Overlapping calls share one pass. Never throws. */
+	reconcileDownloads(): Promise<void> {
+		return (this.reconciling ??= this.probeDownloads().finally(() => (this.reconciling = null)));
+	}
+
+	private async probeDownloads() {
+		this.landed.clear();
+		const gone: Track[] = [];
+		// In batches: on a phone each probe opens a file, and this runs while the first song is starting.
+		const all = this.downloads;
+		for (let i = 0; i < all.length; i += 20)
+			gone.push(...(await findMissing(all.slice(i, i + 20), (uid) => blobStore.has(uid))));
+		const next = new Set(gone.map((t) => t.uid).filter((uid) => !this.landed.has(uid)));
+		if (next.size || this.missing.size) this.missing = next;
+	}
 	/** quick-260926-hze: bumped once when the t2s fold dict lands. Read by isFavArtist so the
 	 *  landing repaints every heart and favourites list (the first render ran on a cold fold). */
 	private foldRev = $state(0);
@@ -709,7 +733,7 @@ class Library {
 
 	// ---- unavailable (34-D-06, persisted per-uid "its file would not read") -----------------
 	isUnavailable(uid: string): boolean {
-		return this.unavailable.has(uid);
+		return this.unavailable.has(uid) || this.missing.has(uid);
 	}
 	markUnavailable(uid: string) {
 		if (!uid) return;
@@ -718,6 +742,9 @@ class Library {
 	}
 	/** Clear ONE uid's mark, or every mark when called with no argument (the import's reset). */
 	clearUnavailable(uid?: string) {
+		if (uid !== undefined) this.landed.add(uid);
+		if (uid === undefined) this.missing = new Set();
+		else if (this.missing.has(uid)) this.missing = new Set([...this.missing].filter((u) => u !== uid));
 		if (uid === undefined) {
 			this.unavailable = new Set();
 		} else {

@@ -316,8 +316,14 @@ import { glossary } from '$lib/stores/glossary.svelte';
 		const preloadTabs = () => {
 			for (const p of ['/', '/search', '/library']) void preloadCode(p).catch(() => {});
 		};
-		if ('requestIdleCallback' in window) requestIdleCallback(preloadTabs, { timeout: 3000 });
-		else setTimeout(preloadTabs, 1500);
+		// Files can go while the app is closed (OS cleanup, a file manager): ask once per launch, so no tick
+		// anywhere stands for a download that is no longer there.
+		const whenIdle = () => {
+			preloadTabs();
+			void library.reconcileDownloads();
+		};
+		if ('requestIdleCallback' in window) requestIdleCallback(whenIdle, { timeout: 3000 });
+		else setTimeout(whenIdle, 1500);
 
 		// quick-261021-zh1 (user): backend matching ALWAYS normalizes to Simplified (zhs).
 		// Warm the T2S/S2T dicts at startup so foldScript() never hits the cold-dict
