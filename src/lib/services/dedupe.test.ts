@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest';
-import { dedupeBest, groupVariants, collapseVariants, variantTag, sameSongKey, sameSongStrings, rankByArtistExactness, dedupeShelfList, isSameShelfSong, cjkTitleOf, cjkSearchQuery } from './dedupe';
+import { dedupeBest, groupVariants, collapseVariants, variantTag, sameSongKey, sameSongStrings, rankByArtistExactness, dedupeShelfList, dedupeNameShelf, isSameShelfSong, cjkTitleOf, cjkSearchQuery } from './dedupe';
 import { warmScript } from './zh-convert';
 import { makeUid, type SourceId, type Track } from '$lib/sources/types';
 
@@ -580,5 +580,18 @@ describe('canon P20 — dedupeBest seats the proven row', () => {
 
 	it('PLAYBACK_ORDER decides only an exact tie', () => {
 		expect(seat(unknown('joox'), mk('netease', 'n2', 'Hello', 'Adele'))).toBe('joox:u');
+	});
+});
+
+describe('dedupeNameShelf — a shelf of names lists a song once (conv-744)', () => {
+	it('keeps the first row and the order; another version and another artist stay', () => {
+		const rows = [
+			{ artist: 'Adele', title: 'Hello', image: 'a' },
+			{ artist: 'Lionel Richie', title: 'Hello', image: 'b' },
+			{ artist: 'adele', title: 'Hello ', image: 'c' },
+			{ artist: 'Adele', title: 'Hello (Live)', image: 'd' }
+		];
+		expect(dedupeNameShelf(rows).map((r) => r.image)).toEqual(['a', 'b', 'd']);
+		expect(dedupeNameShelf([])).toEqual([]);
 	});
 });

@@ -688,6 +688,17 @@ export function dedupeShelfList<T extends ShelfItem>(tracks: T[], preferred?: So
 }
 
 /**
+ * conv-744: the same rule for a shelf of {artist, title} names with no uid yet (charts, tag and country
+ * shelves, year lists). The first row wins, so a ranked list keeps its order. The rows also key their
+ * {#each} on artist + title, where a repeated song is a crash, not only a double row.
+ */
+export function dedupeNameShelf<T extends { artist: string; title: string }>(rows: readonly T[]): T[] {
+	return dedupeShelfList(rows.map((r, i) => ({ uid: `name:${i}`, source: 'netease' as const, artist: r.artist, title: r.title }))).map(
+		(r) => rows[Number(r.uid.slice(5))]
+	);
+}
+
+/**
  * quick-261006-aex — rank an artist page's hit songs by ARTIST-NAME EXACTNESS against the
  * page's artist. searchAll(artistName) returns relevance-ranked cross-source hits, so a fuzzy
  * upstream can outrank the artist's own songs ("Hara Kiri" on Kiri T's page, or a same-title

@@ -55,13 +55,14 @@ describe('TIP-ONLY-GATE', () => {
 	it('chart packs are free: no supporter state, tip sheet or gate copy on a chart page', () => {
 		const files = chartFiles();
 		expect(files.filter((f) => f.startsWith(CHARTS)).length).toBeGreaterThan(8);
+		expect(files).toContain('src/lib/services/download-pack.ts');
 		expect(files).toContain('src/lib/services/download-album.ts');
 		expect(files.filter((f) => SUPPORTER_GATE.test(code(f)))).toEqual([]);
 	});
 
 	it('every chart pack still offers its download', () => {
 		const packs = ['cantopop-2026', 'jpop-2026', 'kpop-2026', 'mandopop-2026', 'western-2026', 'songs-of-year/[year]/[country]'];
-		for (const p of packs) expect(code(`${CHARTS}/${p}/+page.svelte`), p).toContain('onclick={downloadAll}');
+		for (const p of packs) expect(code(`${CHARTS}/${p}/+page.svelte`), p).toMatch(/<PackDownloadButton\s/);
 	});
 
 	it('no locale sells supporter perks, a chart-pack gate or a monthly plan', () => {

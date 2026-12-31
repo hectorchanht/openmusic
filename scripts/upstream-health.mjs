@@ -159,18 +159,37 @@ export const PAYLOAD_CHECKS = /** @type {PayloadCheck[]} */ ([
 		assert: (b) => b.length > 1000
 	},
 	{
-		// Critical: the tag / country / chart shelves are built from this route alone. When Last.fm
-		// refused the key they all vanished while every route kept answering 200 (2026-12-31).
-		id: 'lastfm/chart (via origin)',
+		// The country shelves (shelf-source.ts), through the route a visitor uses.
+		id: 'shelves/country (via origin)',
 		severity: 'critical',
+		path: '/api/charts?src=apple&kind=songs&cc=hk',
+		expects: 'a non-empty items array — the country shelves on home are gone without it',
+		assert: (b) => json(b)?.items?.length > 0
+	},
+	{
+		// The tag shelves. Pop is only on the allowlist for them, so this also proves the allowlist.
+		id: 'shelves/tag (via origin)',
+		severity: 'critical',
+		path: '/api/deezer/chart?genre=132&limit=5',
+		expects: 'tracks and NO artists (artists = the genre id was ignored) — the tag shelves are gone without it',
+		assert: (b) => {
+			const d = json(b);
+			return d?.tracks?.length > 0 && d.artists?.length === 0;
+		}
+	},
+	{
+		// Degraded: Last.fm refuses every read since 2026-12-01 unless the key owner has Pro (error 33),
+		// and the shelves no longer read it first. The two probes above are what goes red for them.
+		id: 'lastfm/chart (via origin)',
+		severity: 'degraded',
 		path: '/api/lastfm/discovery?method=chart.gettoptracks&limit=5',
-		expects: 'a non-empty items array — the Last.fm shelves on home and /charts are gone without it',
+		expects: 'a non-empty items array — Last.fm answers reads again (artist bios, listener counts, similar songs)',
 		assert: (b) => {
 			const d = json(b);
 			return Array.isArray(d?.items) && d.items.length > 0;
 		},
 		why: (h) =>
-			`x-lastfm-error: ${h.get('x-lastfm-error') ?? 'none'} (no-key = LASTFM_KEY missing in Pages, 10 = invalid key, 26 = suspended key, 29 = rate limit)`
+			`x-lastfm-error: ${h.get('x-lastfm-error') ?? 'none'} (no-key = LASTFM_KEY missing in Pages, 10 = invalid key, 26 = suspended key, 29 = rate limit, 33 = key owner needs Last.fm Pro)`
 	},
 	{
 		id: 'lastfm/similar (via origin)',

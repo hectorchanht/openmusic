@@ -395,3 +395,21 @@ describe('downloadAlbum — every song goes through THE Download Conductor (open
 		expect(mocks.downloadFromDonor).not.toHaveBeenCalled();
 	});
 });
+
+// conv-747: the library lists the song but its file is gone. Without `replace` the downloads store answers
+// 'saved' from the list alone, so the song was never fetched again (and native counted it as saved).
+describe('downloadAlbum — a listed song whose file is gone', () => {
+	it.each([false, true])('asks for a real fetch, and only for that song (native: %s)', async (native) => {
+		mocks.native = native;
+		mocks.library.downloads = [mk(1), mk(2)];
+		mocks.blob.has.mockImplementation(async (uid) => uid === 'qq:1');
+		mocks.blob.get.mockImplementation(async (uid) => (uid === 'qq:1' ? new Blob(['one']) : null));
+		const res = await downloadAlbum([mk(1), mk(2)], META);
+		expect(res).toEqual({ saved: 2, total: 2 });
+		expect(mocks.enqueue.mock.calls.map(([t, o]) => [t.uid, o.replace])).toEqual([['qq:2', true]]);
+	});
+	it('a song the library does not list is an ordinary request', async () => {
+		await downloadAlbum([mk(3)], META);
+		expect(mocks.enqueue.mock.calls[0][1]).not.toHaveProperty('replace');
+	});
+});

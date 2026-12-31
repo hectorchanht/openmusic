@@ -909,27 +909,30 @@ describe('library pack jobs (quick-261031-dlpersist)', () => {
 		memStore.clear();
 	});
 
-	it('beginPackJob claims an artist once; progress + per-album writes land; endPackJob releases', () => {
+	it('beginPackJob claims a key once; the count lands; endPackJob releases', () => {
 		expect(library.beginPackJob('農夫', 13)).toBe(true);
 		expect(library.beginPackJob('農夫', 13)).toBe(false); // re-click while running = no-op
-		expect(library.beginPackJob('陳奕迅', 3)).toBe(true); // another artist is independent
-		library.bumpPackProgress('農夫');
-		library.bumpPackProgress('農夫');
-		library.setPackAlbumProgress('農夫', '鏗鏘集|農夫||', { done: 4, total: 10 });
-		expect(library.packJobs['農夫'].done).toBe(2);
-		expect(library.packJobs['農夫'].total).toBe(13);
-		expect(library.packJobs['農夫'].albums['鏗鏘集|農夫||']).toEqual({ done: 4, total: 10 });
-		library.setPackAlbumProgress('農夫', '鏗鏘集|農夫||', null);
-		expect(library.packJobs['農夫'].albums['鏗鏘集|農夫||']).toBeUndefined();
+		expect(library.beginPackJob('cantopop-2026', 62)).toBe(true); // another run is independent
+		library.setPackProgress('農夫', 2, 13);
+		expect(library.packJobs).toEqual({ 農夫: { done: 2, total: 13 }, 'cantopop-2026': { done: 0, total: 62 } });
 		library.endPackJob('農夫');
 		expect(library.packJobs['農夫']).toBeUndefined();
 		expect(library.beginPackJob('農夫', 13)).toBe(true); // claimable again after release
 	});
 
+	it('an album count lives as long as its job', () => {
+		library.beginAlbumJob('鏗鏘集|農夫||');
+		library.setAlbumProgress('鏗鏘集|農夫||', 4, 10);
+		expect(library.albumProgress['鏗鏘集|農夫||']).toEqual({ done: 4, total: 10 });
+		library.endAlbumJob('鏗鏘集|農夫||');
+		library.setAlbumProgress('鏗鏘集|農夫||', 5, 10); // a late callback
+		expect(library.albumProgress).toEqual({});
+	});
+
 	it('progress writes to an absent job are no-ops, never throws', () => {
 		expect(() => {
-			library.bumpPackProgress('nobody');
-			library.setPackAlbumProgress('nobody', 'k', { done: 1, total: 2 });
+			library.setPackProgress('nobody', 1, 2);
+			library.setAlbumProgress('nobody', 1, 2);
 			library.endPackJob('nobody');
 		}).not.toThrow();
 	});

@@ -4,6 +4,8 @@
 	// search on tap (the charts/top stub pattern), so the pack ships no audio of its own.
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import PackHero from '$lib/components/PackHero.svelte';
+	import PackDownloadButton from '$lib/components/PackDownloadButton.svelte';
+	import PackPlayButtons from '$lib/components/PackPlayButtons.svelte';
 	import VirtualList from '$lib/components/VirtualList.svelte';
 	import SongRow from '$lib/components/SongRow.svelte';
 	import TrackMenu from '$lib/components/TrackMenu.svelte';
@@ -16,12 +18,7 @@
 	import { player } from '$lib/stores/player.svelte';
 	import { toast } from '$lib/stores/toast.svelte';
 	import { t } from '$lib/i18n';
-	import { tapBounce } from '$lib/actions/tapBounce';
-	import { Play, Shuffle, Download } from '@lucide/svelte';
-	import { downloadAlbum as downloadPackTracks } from '$lib/services/download-album';
 	import { goto } from '$app/navigation';
-	// quick-261010-posthog: pack_download_started when the bulk download begins.
-	import { track } from '$lib/posthog';
 	import type { Track } from '$lib/sources/types';
 
 	function stubTrack(s: PackSong): Track {
@@ -87,39 +84,6 @@
 		if (hit) player.setListQueue(packQueue(shuffled.slice(hit.index), 0, hit.track), 'mandopop-2026');
 		else if (player.pendingTrack == null) toast.show(t('home.unplayable'));
 	}
-	// Download all — free for everyone (quick-261020-nogate: Hector cancelled the tip gate).
-	let downloading = $state(false);
-	async function downloadAll() {
-		if (downloading) return;
-		downloading = true;
-		// quick-261010-posthog: a real bulk download is starting.
-		track('pack_download_started', { pack: 'mandopop-2026' });
-		try {
-			const stubs = MANDOPOP_2026.map((s) => ({ artist: s.artist, title: s.title }));
-			const out: (Track | null)[] = new Array(stubs.length).fill(null);
-			let next = 0;
-			async function worker() {
-				while (next < stubs.length) {
-					const i = next++;
-					try {
-						out[i] = await resolveStub(stubs[i].artist, stubs[i].title);
-					} catch {
-						out[i] = null;
-					}
-				}
-			}
-			await Promise.all([worker(), worker(), worker(), worker()]);
-			const resolved = out.filter((tr): tr is Track => tr !== null);
-			if (!resolved.length) {
-				toast.show(t('home.unplayable'));
-				return;
-			}
-			await downloadPackTracks(resolved, { artist: 'OpenMusic', album: t('pack.title.mandopop') });
-		} finally {
-			downloading = false;
-		}
-	}
-
 	let menuTrack = $state<Track | null>(null);
 	let menuOpen = $state(false);
 	let menuLoading = $state(false);
@@ -155,37 +119,9 @@
 	<!-- quick-261010-soy2: Play / Shuffle action bar (album-page visual language). -->
 	<!-- quick-261010-soy4: Download button BEFORE Play (free for everyone, TIP-ONLY-GATE). -->
 	{#snippet actions()}
-		<button
-			type="button"
-			class="act download btn-surface btn-accent"
-			aria-label="Download all"
-			title="Download all"
-			onclick={downloadAll}
-			disabled={downloading}
-			use:tapBounce
-		>
-			<Download size={20} />
-		</button>
-		<button
-			type="button"
-			class="act play btn-primary"
-			aria-label={t('pack.play')}
-			title={t('pack.play')}
-			onclick={playAll}
-			use:tapBounce
-		>
-			<Play size={22} fill="currentColor" />
-		</button>
-		<button
-			type="button"
-			class="act btn-surface"
-			aria-label={t('pack.shuffle')}
-			title={t('pack.shuffle')}
-			onclick={shufflePlay}
-			use:tapBounce
-		>
-			<Shuffle size={20} />
-		</button>
+		<!-- quick-261023-chartfree: chart packs stay free for everyone (Hector). -->
+		<PackDownloadButton pack="mandopop-2026" songs={MANDOPOP_2026} album={t('pack.title.mandopop')} />
+		<PackPlayButtons onplay={playAll} onshuffle={shufflePlay} />
 	{/snippet}
 </PackHero>
 
@@ -207,23 +143,6 @@
 
 <TrackMenu track={menuTrack} open={menuOpen} loading={menuLoading} onclose={() => (menuOpen = false)} />
 <style>
-	.act {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 44px;
-		height: 44px;
-		border-radius: 50%;
-		cursor: pointer;
-	}
-	.act.play {
-		width: 56px;
-		height: 56px;
-	}
-	.act.download:disabled {
-		opacity: 0.5;
-		cursor: wait;
-	}
 	.list {
 		list-style: none;
 		margin: 12px 0 0;

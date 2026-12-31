@@ -18,7 +18,7 @@ import { apiFetch } from './api-base';
 import { combinedSignal as combineWithTimeout } from './abort-signal';
 import { parseItunesGenreFeed, fuseCharts, type ChartAlbum } from './chart-parse';
 import { safeImageUrl, APPLE_IMAGE_HOSTS } from '$lib/proxy/safe-image-url';
-import { CHART_GENRES, type ChartGenre, type ChartRegion } from './home-layout';
+import { CHART_GENRES, type ChartGenre, type ChartGenreSource, type ChartRegion } from './home-layout';
 import { deezerGenreChart } from './deezer';
 import type { DiscoveryTrack, DiscoveryArtist } from './lastfm';
 // home-charts is PURE and never imports this module, so this direction creates no cycle.
@@ -121,7 +121,11 @@ export function itunesGenreChart(
  * genres read /api/deezer/chart?genre= (CHART_GENRES is the single source of that split).
  */
 export function genreChart(genre: ChartGenre, signal?: AbortSignal): Promise<DiscoveryTrack[]> {
-	const spec = CHART_GENRES[genre];
+	return sourceChart(CHART_GENRES[genre], signal);
+}
+
+/** The tracks of one genre source, whichever feed it names. */
+export function sourceChart(spec: ChartGenreSource, signal?: AbortSignal): Promise<DiscoveryTrack[]> {
 	return spec.src === 'itunes'
 		? itunesGenreChart(spec.cc, spec.id, signal)
 		: deezerGenreChart(spec.id, signal);

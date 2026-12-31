@@ -6,6 +6,7 @@ import { resolveStub } from '$lib/services/discovery';
 import { getAlbumTracklist } from '$lib/services/lastfm';
 import { deezerAlbumTracks } from '$lib/services/deezer';
 import { mbTracks } from '$lib/services/musicbrainz';
+import { library } from '$lib/stores/library.svelte';
 import type { Track } from '$lib/sources/types';
 
 /** Fetch the tracklist for one album (MusicBrainz → Deezer id → Last.fm, like the album page). */
@@ -37,22 +38,27 @@ export async function fetchAlbumTracklist(
 	return [];
 }
 
-/** Resolve stubs to playable Tracks (max 4 concurrent, like the album page's resolveAll). */
+/**
+ * Resolve stubs to playable Tracks, in order, max 4 at once. THE one bulk resolver (album, discography and
+ * chart packs). debug download-state-lost-on-page-return: every hit goes to `library.rememberStub`, the
+ * memory the rows read, and a song the store already knows is not looked up again, so a second
+ * "Download all" costs no request for songs that are on the device (conv-747).
+ */
 export async function resolvePackTracks(
-	stubs: { artist: string; title: string }[],
+	stubs: readonly { artist: string; title: string }[],
 	onProgress?: (done: number, total: number) => void
 ): Promise<Track[]> {
-	const out: (Track | null)[] = new Array(stubs.length).fill(null);
+	const out: (Track | null)[] = stubs.map((s) => library.stubTrack(s.artist, s.title));
 	let next = 0;
 	let done = 0;
 	async function worker() {
 		while (next < stubs.length) {
 			const i = next++;
 			const s = stubs[i];
-			try {
-				out[i] = await resolveStub(s.artist, s.title);
-			} catch {
-				out[i] = null;
+			if (!out[i]) {
+				const tr = await resolveStub(s.artist, s.title).catch(() => null);
+				out[i] = tr;
+				if (tr) library.rememberStub(s.artist, s.title, tr);
 			}
 			done++;
 			onProgress?.(done, stubs.length);
