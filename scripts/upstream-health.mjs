@@ -169,7 +169,9 @@ export const PAYLOAD_CHECKS = /** @type {PayloadCheck[]} */ ([
 		// An album opened by artist + title: the page reads its songs by this id (album-tracklist.ts).
 		id: 'album/by-name (via origin)',
 		severity: 'critical',
-		path: '/api/deezer/album?title=Parachutes&artist=Coldplay',
+		// The CDN in front of pages.dev keeps a visitor's answer for a day, also across a deploy that
+		// changes it. `probe` makes this its own entry.
+		path: '/api/deezer/album?title=Parachutes&artist=Coldplay&probe=id',
 		expects: 'a Deezer album id — chart albums open empty without it',
 		assert: (b) => json(b)?.id > 0
 	},
