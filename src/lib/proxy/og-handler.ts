@@ -8,21 +8,26 @@
 // og:image URLs already rendered into pages and chats (live compat); it is simply no longer
 // emitted (ogImageUrl in $lib/services/share builds the path form).
 //
-// RESOLUTION ORDER (both spellings): bytes cache → legacy `ci` carrier (query form only) →
-// THE SEAM (resolveCoverViaSeam in $lib/proxy/og-cover — the system's single song-resolver
-// seam, driven edge-side; song cards only) → keyword-keyed resolve cache → the text tier
-// chain (fallback-only since quick-261120-mediacard) → the branded card.
+// RESOLUTION ORDER (both spellings): bytes cache → legacy `ci` carrier (query form only) → one
+// priorityRace over three legs → the branded card. The legs, best first:
+//   memo  the cover this song resolved to before (edge cache, then the global KV copy)
+//   seam  resolveCoverViaSeam in $lib/proxy/og-cover — the system's single song-resolver seam,
+//         driven edge-side; song cards only
+//   text  the tier chain, for album/artist cards and for songs the seam cannot place
+// media-card-flagship (2026-12-31): a leg only counts once it holds the IMAGE BYTES. Before, the
+// first leg to name a URL won, and one slow cover CDN then turned a resolved song into the branded
+// card. A stalled leg is hedged by the next one (RFC 8305 / "The Tail at Scale").
 //
 // A social crawler is what fetches this, which sets every constraint below:
 //
 //  - NEVER 500, never 30x. Every fault — a tier miss, malformed upstream JSON, a CDN error
 //    page, a broken Cache API — degrades to a 200 + the branded 1200×630 card. A crawler
 //    that gets a non-200 shows no card at all.
-//  - STREAM, do not redirect: `new Response(upstream.body, { headers })` is ~0 CPU on
-//    workerd (the body is never buffered) and sidesteps per-crawler redirect-follow
-//    variance — WhatsApp and iMessage are the fussy ones and do not reliably follow an
-//    og:image redirect.
-//  - BOUNDED: the seam gets SEAM_MS, the tier chain one OG_RESOLVE_MS deadline, retries=0.
+//  - NO REDIRECT: serve the bytes from our own origin — WhatsApp and iMessage are the fussy
+//    ones and do not reliably follow an og:image redirect. The body is read whole (≤ 3 MB)
+//    first, so a cover CDN that dies mid-transfer costs a hedge, never a truncated card.
+//  - BOUNDED: the seam gets SEAM_MS, the tier chain one OG_RESOLVE_MS deadline, the whole
+//    race CARD_MS, retries=0.
 //
 // This core is the deezer/search SHELL (own-origin CORS, OPTIONS 204, caches.default keyed
 // own-origin, cache-write on SUCCESS only) wrapped around the ytmusic/stream BODY (a FRESH
@@ -60,6 +65,7 @@ import { edgeCache, ownOriginCacheKey } from '$lib/proxy/edge-cache';
 import type { EdgeCache } from '$lib/proxy/edge-cache';
 import {
 	OG_RESOLVE_MS,
+	cardSizeUrl,
 	coverUrlFromToken,
 	isOgType,
 	resolveCoverTiered,
@@ -69,6 +75,8 @@ import type { OgType } from '$lib/proxy/og-cover';
 import { OG_FALLBACK_BYTES, OG_FALLBACK_TYPE } from '$lib/proxy/og-fallback';
 import { matchKey } from '$lib/services/dedupe';
 import { ensureFoldReady } from '$lib/services/zh-convert';
+import { combinedSignal } from '$lib/services/abort-signal';
+import { priorityRace } from '$lib/services/priority-race';
 
 /** 24 h, `immutable` (a client hint, RFC 8246) — a cover for a given song does not change. */
 const TTL = 86400;
@@ -85,18 +93,29 @@ const CACHE_CONTROL = `public, max-age=${TTL}, immutable`;
 const IMAGE_MS = 4000;
 
 /**
- * quick-261120-mediacard: the seam stage's own budget — a crowd-pick read plus a 3-source
- * search fan-out (plus at most one qq detail hop / one Meting-redirector deref), all
- * parallel where the seam parallelises. Sized from LIVE measurements (2026-11-20): the
- * CN upstreams answer in ~1.5–2.6 s EACH from the edge and the fan-out's slowest leg sets
- * the stage — the first cut (4000) aborted the fan-out mid-flight and every seam-resolved
- * song fell back to the branded card, so the budget is 8000. A hit is bytes-cached for the
- * TTL and written to the resolve layer, so the cost is paid once per song per PoP.
+ * The seam leg's own budget: a 3.5 s source search plus the one qq detail hop, all inside the race.
+ * A leg answers as soon as it can (og-cover.ts), so this is a ceiling, not a cost.
  */
-const SEAM_MS = 8000;
+const SEAM_MS = 6000;
 
-/** T-og-02: clone() BUFFERS the whole body (Cloudflare docs), so never buffer an unbounded one. */
-const CACHE_BYTES_CAP = 3_000_000;
+/** Hard cap on the whole resolve + image race. Past this a crawler has left. */
+const CARD_MS = 9000;
+
+/** Head start each leg gets before the next one starts beside it. */
+const HEDGE_MS = 500;
+
+/**
+ * How long a ready image waits for a better leg still in flight. Long enough for the seam's usual
+ * 1.5–2.5 s, because the seam's cover is the right one (MEDIA CARD RESOLVING = SONG RESOLVING);
+ * short enough that a hanging source cannot cost the card.
+ */
+const PREFER_MS = 2500;
+
+/** Global memo lifetimes. A text-chain cover is kept shorter, so the seam gets another chance. */
+const KV_TTL = { seam: 90 * TTL, text: 7 * TTL } as const;
+
+/** T-og-02: the body is buffered, so never buffer an unbounded one. Bigger is not a card image. */
+const IMAGE_BYTES_CAP = 3_000_000;
 
 /** Pathological-input guard: a hostile query must not build a giant upstream URL. */
 const MAX_TERM_CHARS = 200;
@@ -213,98 +232,120 @@ async function writeResolveCache(
 	}
 }
 
-/**
- * Fetch the resolved cover and STREAM it. `coverUrl` has already passed its own tier's host
- * allow-list, so this is never a client-supplied URL (no open relay, T-wv8-05).
- */
-async function streamImage(
-	coverUrl: string,
-	cache: EdgeCache | null,
-	bytesKey: Request,
-	origin: string | null,
-	ownOrigin: string
-): Promise<Response> {
-	// SELF-REFERENCE GUARD (quick-261120-mediacard live fix): a cover URL on our OWN origin
-	// can only be this endpoint itself — a self-referential crowd/resolve entry whose
-	// "image" is another card, possibly the branded fallback. Covers live on external
-	// CDNs; an own-origin cover is never genuine. Refuse it WITHOUT fetching: fetching
-	// it once let the fallback's bytes be stored as a song's cover (see the put guard).
-	try {
-		if (new URL(coverUrl).origin !== ownOrigin) {
-			// external — the normal case, fall through to the fetch
-		} else {
-			return ogFallback(origin);
+/** Read a body whole, or null once it passes `cap` (a missing Content-Length is no way around it). */
+async function readCapped(
+	body: ReadableStream<Uint8Array>,
+	cap: number
+): Promise<Uint8Array<ArrayBuffer> | null> {
+	const reader = body.getReader();
+	const chunks: Uint8Array[] = [];
+	let size = 0;
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		size += value.byteLength;
+		if (size > cap) {
+			await reader.cancel().catch(() => {});
+			return null;
 		}
-	} catch {
-		return ogFallback(origin);
+		chunks.push(value);
 	}
+	const out = new Uint8Array(size);
+	let at = 0;
+	for (const c of chunks) {
+		out.set(c, at);
+		at += c.byteLength;
+	}
+	return out;
+}
+
+/** The branded card's own bytes, arriving as somebody's "cover" (quick-261120-mediacard). */
+function isFallbackBytes(b: Uint8Array): boolean {
+	return b.length === OG_FALLBACK_BYTES.length && b.every((x, i) => x === OG_FALLBACK_BYTES[i]);
+}
+
+/** A cover whose bytes are in hand — the only thing that may win the race. */
+interface CardImage {
+	cover: string;
+	bytes: Uint8Array<ArrayBuffer>;
+	contentType: string;
+}
+
+/**
+ * Fetch a resolved cover's bytes, or null. `coverUrl` has already passed its own tier's host
+ * allow-list, so this is never a client-supplied URL (no open relay, T-wv8-05). Never throws.
+ */
+async function fetchCardImage(
+	coverUrl: string,
+	ownOrigin: string,
+	signal?: AbortSignal
+): Promise<CardImage | null> {
 	try {
+		// SELF-REFERENCE GUARD (quick-261120-mediacard live fix): a cover URL on our OWN origin can
+		// only be this endpoint itself — another card, possibly the branded fallback. Refuse it
+		// WITHOUT fetching.
+		if (new URL(coverUrl).origin === ownOrigin) return null;
 		// RAW fetch (not apiFetch — fetch→apiFetch audit): SERVER-SIDE (Cloudflare edge) fetch of an
 		// absolute upstream CDN URL. apiFetch is the CLIENT seam and must not run edge-side. retries=0
-		// — a crawler is waiting and backoff does not fit the budget.
+		// — a crawler is waiting, and the next leg is a better use of the time than a retry.
 		const upstream = await fetchWithRetry(
 			coverUrl,
-			{ signal: AbortSignal.timeout(IMAGE_MS) },
+			{ signal: combinedSignal(IMAGE_MS, signal) },
 			0
 		);
-		if (!upstream.ok || !upstream.body) return ogFallback(origin);
+		if (!upstream.ok || !upstream.body) return null;
+		// Not an image (a CDN html error page) → never relayed as the card image (T-30-04).
 		const contentType = normalizeImageType(upstream.headers.get('content-type'));
 		if (!contentType) {
-			// Not an image (a CDN html error page) — drain so the connection can be reused, then serve
-			// the branded card rather than relaying a non-image body as the card image (T-30-04).
 			await upstream.body.cancel().catch(() => {});
-			return ogFallback(origin);
+			return null;
 		}
-
-		// FRESH header object with an explicit allow-list (the ytmusic/stream posture) — never a copy
-		// of upstream headers, so Set-Cookie cannot reach the client OR the cached copy.
-		const headers: Record<string, string> = {
-			...corsHeaders(origin),
-			'content-type': contentType,
-			'Cache-Control': CACHE_CONTROL
-		};
-		const len = Number(upstream.headers.get('content-length') ?? NaN);
-		const sized = Number.isFinite(len) && len > 0;
-		// Only pass through a Content-Length we actually received — a mismatch truncates the image.
-		if (sized) headers['Content-Length'] = String(len);
-
-		const streamed = new Response(upstream.body, { status: 200, headers });
-
-		if (cache && sized && len <= CACHE_BYTES_CAP) {
-			// FALLBACK-BYTES GUARD (quick-261120-mediacard live fix): the branded card's own
-			// bytes must never enter the bytes layer AS a cover — live 2026-11-20, a fetched
-			// body identical to OG_FALLBACK_BYTES was stored under song URLs and the bytes
-			// layer then served the placeholder as the cover for its whole TTL, ahead of the
-			// resolver seam. Length-equal bodies are byte-compared; a match skips the put
-			// (the response itself still streams — only the caching is refused).
-			if (len === OG_FALLBACK_BYTES.length) {
-				const buf = new Uint8Array(await streamed.clone().arrayBuffer());
-				let identical = buf.length === OG_FALLBACK_BYTES.length;
-				for (let i = 0; identical && i < buf.length; i++) {
-					if (buf[i] !== OG_FALLBACK_BYTES[i]) identical = false;
-				}
-				if (identical) return streamed;
-			}
-			// clone() buffers `len` bytes (bounded above, T-og-02); the CLONE goes to the cache and the
-			// ORIGINAL streams to the crawler. The cached copy is CORS-FREE (WR-01) — withCors()
-			// re-applies the requesting origin on a hit.
-			const forCache = new Response(streamed.clone().body, {
-				status: 200,
-				headers: {
-					'content-type': contentType,
-					'Cache-Control': CACHE_CONTROL,
-					'Content-Length': String(len)
-				}
-			});
-			try {
-				await cache.put(bytesKey, forCache);
-			} catch {
-				// Best-effort: a failed cache write must not cost the crawler its card.
-			}
-		}
-		return streamed;
+		const bytes = await readCapped(upstream.body, IMAGE_BYTES_CAP);
+		if (!bytes?.length || isFallbackBytes(bytes)) return null;
+		return { cover: coverUrl, bytes, contentType };
 	} catch {
-		return ogFallback(origin);
+		return null;
+	}
+}
+
+/** Answer with the image and store it in the bytes layer. */
+async function serveImage(
+	image: CardImage,
+	cache: EdgeCache | null,
+	bytesKey: Request,
+	origin: string | null
+): Promise<Response> {
+	// FRESH header object with an explicit allow-list (the ytmusic/stream posture) — never a copy of
+	// upstream headers, so Set-Cookie cannot reach the client OR the cached copy.
+	const headers = {
+		'content-type': image.contentType,
+		'Cache-Control': CACHE_CONTROL,
+		'Content-Length': String(image.bytes.length)
+	};
+	if (cache) {
+		try {
+			// The cached copy is CORS-FREE (WR-01) — withCors() re-applies the requesting origin on a hit.
+			await cache.put(bytesKey, new Response(image.bytes, { status: 200, headers }));
+		} catch {
+			// Best-effort: a failed cache write must not cost the crawler its card.
+		}
+	}
+	return new Response(image.bytes, { status: 200, headers: { ...corsHeaders(origin), ...headers } });
+}
+
+type Kv = NonNullable<Env['TRANSLATE_CACHE']>;
+
+/**
+ * The GLOBAL memo (media-card-flagship): song → cover URL, positives only. caches.default is
+ * per-PoP and evictable, so every new region resolved the same song from zero — and a crawler's
+ * single fetch is usually exactly that first one. It shares the TRANSLATE_CACHE namespace under its
+ * own prefix, as /api/voice/intent does. Absent binding or any KV fault = no memo.
+ */
+async function readKvCover(kv: Kv | undefined, key: string): Promise<string | null> {
+	try {
+		return (await kv?.get(key)) || null;
+	} catch {
+		return null;
 	}
 }
 
@@ -329,7 +370,6 @@ export interface OgImageInput {
 export async function handleOgImage(input: OgImageInput): Promise<Response> {
 	const { url, request, platform } = input;
 	const origin = request.headers.get('origin');
-	const done = (res: Response): Response => res;
 	try {
 		// Closed-set `type`, COERCED rather than rejected — this route never fails (a 404 here means
 		// no card at all).
@@ -357,13 +397,13 @@ export async function handleOgImage(input: OgImageInput): Promise<Response> {
 		const cache = edgeCache();
 
 		// LAYER 2 (bytes) — keyed on this own-origin /api/og URL as-is, under a VERSIONED
-		// synthetic path: v2 (quick-261120-mediacard) orphans every v1 entry, because v1
+		// synthetic path (v3, media-card-flagship: v2 entries are not the declared 500x500): v2 (quick-261120-mediacard) orphans every v1 entry, because v1
 		// entries written before the fallback-bytes put guard can hold the branded card's
 		// bytes AS a cover (live 2026-11-20) and the bytes layer sits AHEAD of the seam —
 		// a poisoned entry would shadow resolution for its whole TTL. Orphaned entries
 		// are simply never read again; they age out on their own TTL.
 		const bytesKey = ownOriginCacheKey(
-			`${url.origin}/api/og/_bytes/v2${url.pathname}${url.search}`
+			`${url.origin}/api/og/_bytes/v3${url.pathname}${url.search}`
 		);
 		if (cache) {
 			try {
@@ -391,60 +431,68 @@ export async function handleOgImage(input: OgImageInput): Promise<Response> {
 		// image fetch (4000) ≈ 13 s, past the 3–10 s crawler budget 30-RESEARCH §D records — trading a
 		// rare better card for a routinely-timed-out one.
 		const carried = await coverUrlFromToken(ci);
-		if (carried) return await streamImage(carried, cache, bytesKey, origin, url.origin);
+		if (carried) {
+			const image = await fetchCardImage(carried, url.origin);
+			return image ? await serveImage(image, cache, bytesKey, origin) : ogFallback(origin);
+		}
 
 		// LAYER 1 (resolve) KEY — NORMALIZED synthetic own-origin key: matchKey() strips case, spaces
 		// and punctuation, so query-order variants, both URL spellings AND the hyphen-for-space share
-		// loss share one entry.
+		// loss share one entry. v=2 orphans entries written before the image had to be in hand.
 		await ensureFoldReady(); // quick-261102-sjg: matchKey folds script — never key cold
+		const songKey = matchKey(artist, title);
 		const resolveKey = ownOriginCacheKey(
-			`${url.origin}/api/og/_resolve?k=${encodeURIComponent(matchKey(artist, title))}&t=${type}`
+			`${url.origin}/api/og/_resolve?v=2&k=${encodeURIComponent(songKey)}&t=${type}`
 		);
+		const { env, ctx } = (platform ?? {}) as { env?: Env; ctx?: ExecutionContext };
+		const kv = env?.TRANSLATE_CACHE;
+		const kvKey = `og-cover:v1:${type}:${songKey}`;
+		const known = await readResolveCache(cache, resolveKey);
 
-		// quick-261120-mediacard — THE SEAM STAGE. Resolving a media card is resolving a song:
-		// a SONG card's cover comes from the system's single resolver seam FIRST (crowd pick →
-		// resolveStub-shaped fan-out → the cover chain's qq detail hop), driven edge-side by
-		// resolveCoverViaSeam (see $lib/proxy/og-cover for why the seam is driven, not
-		// imported). It sits AFTER the bytes + carrier paths and BEFORE the resolve-cache read
-		// on purpose: a negative entry the old text chain wrote must not shadow the seam for
-		// its whole TTL — the seam IS the resolution now, the cache is its memo. A HIT writes
-		// the resolve layer (keyword-keyed, like any tier hit) and streams; a MISS falls
-		// through to the resolve layer + tier chain unchanged. Album/artist cards have no
-		// song seam — they keep the tier chain as their primary path.
-		if (type === 'song') {
-			const seamCover = await resolveCoverViaSeam(
-				url.origin,
-				artist,
-				title,
-				AbortSignal.timeout(SEAM_MS)
-			);
-			if (seamCover) {
-				await writeResolveCache(cache, resolveKey, seamCover);
-				const res = await streamImage(seamCover, cache, bytesKey, origin, url.origin);
-				return done(res);
+		type Leg = 'memo' | 'seam' | 'text';
+		/** Each leg's cover URL. A negative memo never shadows the seam: only `text` reads it. */
+		const resolve: Record<Leg, (signal: AbortSignal) => Promise<string | null>> = {
+			memo: async () => known ?? (await readKvCover(kv, kvKey)),
+			// quick-261120-mediacard — THE SEAM. Resolving a media card is resolving a song: crowd pick
+			// → resolveStub-shaped fan-out → the cover chain's qq detail hop (see $lib/proxy/og-cover for
+			// why the seam is driven, not imported). Album/artist cards have no song seam.
+			seam: (signal) =>
+				resolveCoverViaSeam(url.origin, artist, title, combinedSignal(SEAM_MS, signal)),
+			text: async (signal) => {
+				if (known === null) return null; // a cached clean miss costs zero subrequests
+				const resolved = await resolveCoverTiered(
+					type,
+					artist,
+					title,
+					combinedSignal(OG_RESOLVE_MS, signal),
+					env?.LASTFM_KEY
+				);
+				if (resolved === 'ERROR') return null; // write NOTHING — the next request retries
+				if (resolved === null) await writeResolveCache(cache, resolveKey, null);
+				return resolved;
 			}
-		}
-
-		let cover = await readResolveCache(cache, resolveKey);
-		if (cover === undefined) {
-			const resolved = await resolveCoverTiered(
-				type,
-				artist,
-				title,
-				AbortSignal.timeout(OG_RESOLVE_MS),
-				(platform as { env?: Env } | undefined)?.env?.LASTFM_KEY
-			);
-			if (resolved === 'ERROR') {
-				cover = null; // fall back now, but write NOTHING — the next request retries.
-			} else {
-				cover = resolved;
-				await writeResolveCache(cache, resolveKey, resolved);
+		};
+		const { winner } = await priorityRace<Leg, CardImage>({
+			order: type === 'song' ? ['memo', 'seam', 'text'] : ['memo', 'text'],
+			staggerMs: HEDGE_MS,
+			windowMs: PREFER_MS,
+			boundMs: CARD_MS,
+			run: async (leg, signal) => {
+				const cover = await resolve[leg](signal);
+				const image = cover && (await fetchCardImage(cardSizeUrl(cover), url.origin, signal));
+				return image ? { value: image } : null;
 			}
-		}
-		if (!cover) return done(ogFallback(origin));
+		});
+		if (!winner) return ogFallback(origin);
 
-		const res2 = await streamImage(cover, cache, bytesKey, origin, url.origin);
-		return done(res2);
+		const { key: leg, value: image } = winner;
+		if (known !== image.cover) await writeResolveCache(cache, resolveKey, image.cover);
+		if (kv && leg !== 'memo') {
+			const put = kv.put(kvKey, image.cover, { expirationTtl: KV_TTL[leg] }).catch(() => {});
+			if (ctx?.waitUntil) ctx.waitUntil(put);
+			else await put;
+		}
+		return await serveImage(image, cache, bytesKey, origin);
 	} catch {
 		// Outermost never-500 guard: whatever happened, the crawler still gets a card.
 		return ogFallback(origin);

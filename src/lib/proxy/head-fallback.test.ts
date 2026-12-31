@@ -9,10 +9,12 @@ const PAGE_OG =
 	'<meta property="og:type" content="music.song"/><meta property="og:url" content="https://openmusic.pages.dev/song/A/B"/><title>B • A</title>';
 
 describe('rewriteSiteFallback (quick-261122-pageog)', () => {
-	it('app.html carries exactly one marked fallback block after the head placeholder', () => {
+	it('app.html carries exactly one marked fallback block, ahead of the head placeholder', () => {
 		expect(appHtml.split(FALLBACK_START)).toHaveLength(2);
 		expect(appHtml.split(FALLBACK_END)).toHaveLength(2);
-		expect(appHtml.indexOf('%sveltekit.head%')).toBeLessThan(appHtml.indexOf(FALLBACK_START));
+		// media-card-flagship: ~200 KB of inlined CSS lands at the placeholder; behind it, a crawler
+		// stops reading before it reaches the homepage's og tags.
+		expect(appHtml.indexOf(FALLBACK_END)).toBeLessThan(appHtml.indexOf('%sveltekit.head%'));
 	});
 
 	it('drops the whole static block on an SSR entity page that emitted per-page OG', () => {

@@ -202,8 +202,15 @@ export function reshapeDeezerSearch(
  * Build the upstream Deezer search URL. Passthrough-only: `q` is encodeURIComponent'd into a
  * FIXED template — no command/template construction (T-wv8-01).
  */
-export function deezerSearchUrl(q: string, limit = 1): string {
-	return `${DEEZER_SEARCH}?q=${encodeURIComponent(q)}&limit=${limit}`;
+export function deezerSearchUrl(q: string, limit = 1, kind: 'track' | 'album' = 'track'): string {
+	return `${DEEZER_SEARCH}${kind === 'album' ? '/album' : ''}?q=${encodeURIComponent(q)}&limit=${limit}`;
+}
+
+/** An album row IS the album (title + cover_* at its top level); nest it where a track row has it. */
+function albumRowsAsHits(data: unknown): unknown {
+	const rows = (data as { data?: unknown } | null)?.data;
+	if (!Array.isArray(rows)) return data;
+	return { data: (rows as (DzAlbum & DzResult)[]).map((r) => ({ ...r, album: r.album ?? r })) };
 }
 
 /**
@@ -226,7 +233,10 @@ export async function fetchDeezerCover(
 	signal: AbortSignal,
 	retries = 2,
 	prefer: 'xl' | 'big' = 'xl',
-	limit = 1
+	limit = 1,
+	// media-card-flagship: 'album' asks /search/album. An album card used to search TRACKS, and no
+	// track of "BIGBANG MADE" ranks in the top 5 on an album called MADE.
+	kind: 'track' | 'album' = 'track'
 ): Promise<DeezerCover | null> {
 	if (signal.aborted) return null;
 	try {
@@ -234,10 +244,10 @@ export async function fetchDeezerCover(
 		// (Cloudflare edge) fetch of the UPSTREAM api.deezer.com URL. apiFetch is the CLIENT
 		// seam — it prepends the /api base and must not run edge-side. Bounded retry + the
 		// caller's native AbortSignal.timeout (T-wv8-04, 429/5xx backoff is free).
-		const res = await fetchWithRetry(deezerSearchUrl(q, limit), { signal }, retries);
+		const res = await fetchWithRetry(deezerSearchUrl(q, limit, kind), { signal }, retries);
 		if (!res.ok) return null;
 		const data = (await res.json()) as unknown;
-		return reshapeDeezerSearch(data, limit, prefer);
+		return reshapeDeezerSearch(kind === 'album' ? albumRowsAsHits(data) : data, limit, prefer);
 	} catch {
 		// Non-ok / abort / timeout / malformed JSON / network failure → fault sentinel (null).
 		return null;

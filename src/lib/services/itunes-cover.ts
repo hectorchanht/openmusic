@@ -144,7 +144,7 @@ async function fetchTopArtwork(
  * ("Faye Wong" for 王菲), so the identity gate refuses the right song. The TW / JP stores answer in
  * the artist's own script. Null = the default store.
  */
-function storeFor(term: string): 'TW' | 'JP' | null {
+export function storeFor(term: string): 'TW' | 'JP' | null {
 	if (/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(term)) return 'JP';
 	return /\p{Script=Han}/u.test(term) ? 'TW' : null;
 }

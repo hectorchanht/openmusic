@@ -76,6 +76,7 @@
 // against its OWN host allow-list, so one upstream's JSON can never smuggle another's host
 // (T-wv8-05). retries=0 + per-tier timeouts under one OG_RESOLVE_MS deadline bound the
 // self/upstream DoS surface (T-wv8-04).
+import { createHash } from 'node:crypto';
 import { fetchDeezerCover, safeDeezerImageUrl } from '$lib/proxy/deezer-cover';
 import { fetchWithRetry } from '$lib/proxy/http';
 import {
@@ -89,12 +90,14 @@ import {
 } from '$lib/proxy/safe-image-url';
 import { buildKuwoSearchUrl, mapSearch } from '$lib/proxy/kuwo';
 import { qqProxy } from '$lib/proxy/qq';
-import { buildItunesSearchUrl, upgradeArtwork } from '$lib/services/itunes-cover';
+import { buildItunesSearchUrl, storeFor, upgradeArtwork } from '$lib/services/itunes-cover';
 import { ensureFoldReady, isChineseLine, foldScriptReady } from '$lib/services/zh-convert';
 import { isCoverOf } from '$lib/services/song-variant';
-import { COVER_ORDER } from '$lib/sources/source-order';
+import { COVER_ORDER, PRIORITY_WINDOW_MS } from '$lib/sources/source-order';
+import { priorityRace } from '$lib/services/priority-race';
 import { coverPickKeys } from '$lib/services/cover-pick-shared';
 import { scoreMatch } from '$lib/services/score-match';
+import { OG_CARD_PX } from '$lib/services/share';
 
 /** The closed set of card kinds /api/og understands. */
 export const OG_TYPES = ['song', 'album', 'artist'] as const;
@@ -486,35 +489,51 @@ function safeMetingPicUrl(raw: string | null | undefined): string | null {
 	return isMetingPicUrl(raw) ? (raw as string) : null;
 }
 
+/** Netease's public path key (the constant every open Netease client carries). Not a secret. */
+const NETEASE_PIC_KEY = '3go8&$8*3*3h0k(2)2';
+
 /**
- * quick-261120-mediacard (live-fix): dereference a Meting pic redirector to the DIRECT
- * netease CDN URL it 302s to. The app's netease cover IS the redirector (gdnetease.ts) and
- * a browser follows it happily — but the card's image fetch has a 2.5 s budget and the
- * redirector hop alone measured 1.5–2.6 s live (2026-11-20), so a redirector cover reached
- * the branded fallback even when the seam resolved the song. Dereferencing ONCE here means
- * the resolve cache stores the direct URL and every later fetch is a single CDN hop. The
- * redirector's default size is param=300y300; the same asset serves at card grade by
- * changing only the param — 600y600 (~390 KB live-measured 2026-11-20; 1200y1200 is
- * 1.67 MB and its transfer alone blows the image budget from overseas PoPs). The Location is validated
- * against the netease allow-list like any other seam cover (T-wv8-05). Never throws.
+ * media-card-flagship (2026-12-31): a Meting pic redirector → the DIRECT netease CDN URL, computed
+ * instead of fetched. The path segment is base64(md5(picId XOR key)) with `/`→`_` and `+`→`-`;
+ * verified live on 4 covers. This replaces the redirect hop (1.5–2.6 s, and one more upstream that
+ * could fail between a resolved song and its card). Any other cover passes through unchanged.
  */
-async function derefMetingPic(
-	url: string,
-	signal: AbortSignal,
-): Promise<string | null> {
+function directNeteaseCover(url: string): string | null {
+	if (!isMetingPicUrl(url)) return url;
+	const id = new URL(url).searchParams.get('id') ?? '';
+	const mixed = Uint8Array.from(id, (c, i) =>
+		c.charCodeAt(0) ^ NETEASE_PIC_KEY.charCodeAt(i % NETEASE_PIC_KEY.length)
+	);
+	const seg = createHash('md5').update(mixed).digest('base64').replace(/\//g, '_').replace(/\+/g, '-');
+	return safeNeteaseImageUrl(`https://p2.music.126.net/${seg}/${id}.jpg`);
+}
+
+/** The size every card image is asked for, and the size PageOg declares (share.ts ogImageMeta). */
+const CARD_PX = OG_CARD_PX;
+
+/**
+ * media-card-flagship: one size for every provider. 500 is the only square all of them serve, it
+ * keeps a card under WhatsApp's 300 KB, and one size is what lets the page declare
+ * og:image:width/height before the cover is resolved. An unknown host passes through unchanged.
+ */
+export function cardSizeUrl(cover: string): string {
+	const sq = `${CARD_PX}x${CARD_PX}`;
 	try {
-		const res = await fetchWithRetry(url, { signal, redirect: 'manual' }, 0);
-		if (res.status < 300 || res.status >= 400) {
-			return null;
-		}
-		const loc = res.headers.get('location');
-		await res.body?.cancel().catch(() => {});
-		if (!loc) return null;
-		const direct = safeNeteaseImageUrl(loc.replace(/([?&]param=)[0-9]+y[0-9]+/, '$1600y600'));
-		return direct;
-	} catch (e) {
-		return null;
+		const host = new URL(cover).hostname;
+		if (host.endsWith('.dzcdn.net')) return cover.replace(/\/[0-9]+x[0-9]+-/, `/${sq}-`);
+		if (host.endsWith('.mzstatic.com'))
+			return cover.replace(/\/[0-9]+x[0-9]+bb\.[a-z]+$/, `/${sq}bb.jpg`);
+		if (host.endsWith('.music.126.net'))
+			return `${cover.split('?')[0]}?param=${CARD_PX}y${CARD_PX}`;
+		if (host === 'y.gtimg.cn') return cover.replace(/T002R[0-9]+x[0-9]+M/, `T002R${sq}M`);
+		if (host.endsWith('.kuwo.cn'))
+			return cover.replace(/\/star\/albumcover\/[0-9]+\//, `/star/albumcover/${CARD_PX}/`);
+		if (host.endsWith('.fastly.net') || host.endsWith('.last.fm'))
+			return cover.replace(/\/i\/u\/[^/]+\/([0-9a-f]{32})\.[a-z]+$/, `/i/u/${sq}/$1.jpg`);
+	} catch {
+		// Not a URL — the caller's own guards refuse it.
 	}
+	return cover;
 }
 
 /**
@@ -695,6 +714,15 @@ async function qqDetailByMid(
 	}
 }
 
+/** The seam's legs: the crowd layer, then the CN sources a name alone can get a cover from. */
+type SeamLeg = 'crowd' | SeamCandidate['source'];
+const SEAM_ORDER: readonly SeamLeg[] = [
+	'crowd',
+	...COVER_ORDER.filter((s): s is SeamCandidate['source'] => ['qq', 'netease', 'kuwo'].includes(s))
+];
+/** One source search inside the seam. */
+const SEAM_SEARCH_MS = 3500;
+
 /**
  * Resolve a share card's cover through the system's single song-resolver seam
  * (quick-261120-mediacard — see the section header for why it is driven, not imported).
@@ -713,82 +741,67 @@ export async function resolveCoverViaSeam(
 		// isCoverOf compares script-folded identity keys — never gate cold.
 		await ensureFoldReady();
 
-		// Stages 1+2 run CONCURRENTLY (the cover chain's own race posture): the crowd layer
-		// (stage 1) and resolveStub's search fan-out (stage 2) start together and the stage
-		// costs max(legs), not sum(legs). They used to run serially — crowd, then fan-out,
-		// then the deref/detail hop — and live 2026-11-20 the serial sum (2.5 + 3.5 + 3 s
-		// of per-leg caps) overran the 8 s stage ceiling even when every leg answered, so
-		// resolved songs still fell back. The crowd pick keeps its PREFERENCE (a hit wins
-		// over any fan-out cover); it just no longer blocks the fan-out from starting.
-		// PER-LEG budgets under the stage deadline (tierSignal, the tier chain's own shape):
-		// one hanging upstream fails ALONE — its siblings' results survive (the earlier
-		// single-signal Promise.all discarded every fast leg when the stage signal fired).
-		// Worst-case arithmetic: max(crowd 2.0 + its deref 1.5, fan-out 3.5) + one hop 2.5
-		// = 6.0 s, inside the handler's 8 s stage ceiling with slack for the gate itself.
-		// A crowd cover can be a Meting redirector (the app's netease cover form) — it is
-		// dereferenced inside its own leg (see derefMetingPic).
-		const crowdP = (async (): Promise<string | null> => {
-			const c = await crowdPickCover(origin, artist, title, tierSignal(2000, signal));
-			if (!c) return null;
-			if (!isMetingPicUrl(c)) return c;
-			return derefMetingPic(c, tierSignal(1500, signal));
-		})();
-		// The fan-out replays resolveStub's search through the dispatch builders on the
-		// cover chain's folded search terms (coverSearchTerms: the CN catalogs index the
-		// Simplified fold, so the seam searches folded while identity stays the caller's).
+		// media-card-flagship (2026-12-31): the legs run through THE shared priorityRace. They used to
+		// sit under one Promise.all, so a card cost the SLOWEST upstream: when the QQ host started to
+		// hang, a netease hit at 1.3 s still waited out the 3.5 s cap, the image fetch then ran out
+		// of budget, and the crawler got the branded card. Now each leg goes all the way to a cover
+		// URL on its own, a hit waits PRIORITY_WINDOW_MS for a better source and no longer, and a
+		// dead upstream costs nothing. Preference is unchanged: the crowd pick, then COVER_ORDER.
+		//
+		// The search terms are the cover chain's folded ones (coverSearchTerms: the CN catalogs index
+		// the Simplified fold, so the seam searches folded while identity stays the caller's).
 		const qArtist = await foldScriptReady(artist);
 		const qTitle = await foldScriptReady(title);
 		const keyword = `${qArtist} ${qTitle}`.trim();
 		if (!keyword) return null;
-		const [crowd, rows] = await Promise.all([
-			crowdP,
-			Promise.all([
-				neteaseSeamRows(keyword, tierSignal(3500, signal)),
-				qqSeamRows(keyword, tierSignal(3500, signal)),
-				kuwoSeamRows(keyword, tierSignal(3500, signal))
-			]).then((legs) => legs.flat())
-		]);
-		if (crowd) return crowd;
-		if (signal.aborted) return null;
 
-		// THE seam's own identity gate — the same predicate every in-app cover rung asks.
+		// THE seam's own identity gate — the same predicate every in-app cover rung asks — then
+		// resolveStub's re-rank inside the source's gated pool.
 		const wants: readonly OgIdentity[] = [{ artist, title }];
-		const gated = rows.filter((r) => ogIdentityMatches(wants, r.artist, r.title));
-		// resolveStub's re-rank, applied within a source's gated pool.
 		const query = { artist, title };
-		const best = (list: SeamCandidate[]): SeamCandidate | null =>
-			list.reduce<SeamCandidate | null>(
-				(acc, r) => (acc === null || scoreMatch(query, r) > scoreMatch(query, acc) ? r : acc),
-				null
-			);
+		const best = (
+			rows: SeamCandidate[],
+			usable: (r: SeamCandidate) => boolean
+		): SeamCandidate | null =>
+			rows
+				.filter((r) => usable(r) && ogIdentityMatches(wants, r.artist, r.title))
+				.reduce<SeamCandidate | null>(
+					(acc, r) => (acc === null || scoreMatch(query, r) > scoreMatch(query, acc) ? r : acc),
+					null
+				);
 
-		// Stage 3a — a cover the resolved song already carries, in the cover chain's CN
-		// source order (COVER_ORDER; joox/migu carry none at search, so netease precedes kuwo).
-		// A netease hit can carry the Meting redirector form — dereference it to the direct
-		// CDN URL before returning (see derefMetingPic); a failed deref moves on to the
-		// next source / the qq detail hop instead of returning an unaffordable URL.
-		for (const src of COVER_ORDER) {
-			const hit = best(gated.filter((r) => r.source === src && r.cover));
-			if (!hit?.cover) continue;
-			if (!isMetingPicUrl(hit.cover)) return hit.cover;
-			const direct = await derefMetingPic(hit.cover, tierSignal(2500, signal));
-			if (direct) return direct;
-			if (signal.aborted) return null;
-		}
-
-		// Stage 3b — the cover chain's qq tier: the gated qq winner's detail album_pic,
-		// itself identity-gated (a detail naming NEITHER field is drift, not a candidate).
-		const qqRow = best(gated.filter((r) => r.source === 'qq' && r.mid));
-		if (qqRow?.mid) {
-			const detail = await qqDetailByMid(qqRow.mid, tierSignal(2500, signal));
-			if (
-				detail?.cover &&
-				(detail.title || detail.artist) &&
-				ogIdentityMatches(wants, detail.artist, detail.title)
-			)
-				return detail.cover;
-		}
-		return null;
+		const legs: Record<SeamLeg, (s: AbortSignal) => Promise<string | null>> = {
+			crowd: (s) => crowdPickCover(origin, artist, title, tierSignal(2000, s)),
+			netease: async (s) =>
+				best(await neteaseSeamRows(keyword, tierSignal(SEAM_SEARCH_MS, s)), (r) => !!r.cover)
+					?.cover ?? null,
+			kuwo: async (s) =>
+				best(await kuwoSeamRows(keyword, tierSignal(SEAM_SEARCH_MS, s)), (r) => !!r.cover)
+					?.cover ?? null,
+			// The cover chain's qq tier: the gated qq winner's detail album_pic, itself
+			// identity-gated (a detail naming NEITHER field is drift, not a candidate).
+			qq: async (s) => {
+				const row = best(await qqSeamRows(keyword, tierSignal(SEAM_SEARCH_MS, s)), (r) => !!r.mid);
+				if (!row?.mid) return null;
+				const detail = await qqDetailByMid(row.mid, tierSignal(2500, s));
+				return detail?.cover &&
+					(detail.title || detail.artist) &&
+					ogIdentityMatches(wants, detail.artist, detail.title)
+					? detail.cover
+					: null;
+			}
+		};
+		const { winner } = await priorityRace<SeamLeg, string>({
+			order: SEAM_ORDER,
+			windowMs: PRIORITY_WINDOW_MS,
+			signal,
+			run: async (leg, s) => {
+				const cover = await legs[leg](s);
+				const direct = cover && directNeteaseCover(cover);
+				return direct ? { value: direct } : null;
+			}
+		});
+		return winner?.value ?? null;
 	} catch {
 		return null;
 	}
@@ -938,7 +951,7 @@ function tierTerm(type: OgType, artist: string, title: string): string {
 const deezerTier: Tier = async (type, artist, title, deadline, wants) => {
 	const term = tierTerm(type, artist, title);
 	if (!term) return { kind: 'miss' };
-	const dz = await fetchDeezerCover(term, tierSignal(TIER_MS.deezer, deadline), 0, 'big', 5);
+	const dz = await fetchDeezerCover(term, tierSignal(TIER_MS.deezer, deadline), 0, 'big', 5, type === 'album' ? 'album' : 'track');
 	// null = fault (non-ok / malformed / abort / network) — never negative-cacheable.
 	if (!dz) return { kind: 'error' };
 	// Re-apply the Deezer allow-list at the tier boundary: reshapeDeezerSearch already filtered,
@@ -971,10 +984,14 @@ const deezerTier: Tier = async (type, artist, title, deadline, wants) => {
 const itunesTier: Tier = async (type, artist, title, deadline, wants) => {
 	const term = tierTerm(type, artist, title);
 	if (!term) return { kind: 'miss' };
+	// media-card-flagship: ask the storefront that credits the artist in the request's own script (the
+	// conv-670 rule itunesSongCover already follows) — the US store names 茉ひる "Mahiru", which the
+	// identity gate rightly refuses.
+	const store = storeFor(term);
 	const upstream =
-		type === 'artist'
+		(type === 'artist'
 			? buildItunesSearchUrl(term, 'album', 'artistTerm', 5)
-			: buildItunesSearchUrl(term, type, undefined, 5);
+			: buildItunesSearchUrl(term, type, undefined, 5)) + (store ? `&country=${store}` : '');
 	try {
 		// RAW fetch (not apiFetch — fetch→apiFetch audit): this is the SERVER-SIDE (Cloudflare edge)
 		// fetch of an ABSOLUTE itunes.apple.com URL. apiFetch is the CLIENT seam — it prepends the

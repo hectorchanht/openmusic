@@ -9,7 +9,7 @@
 	// static branded RASTER so the card always has an image (quick-260807-vl1: /og.jpg, not /og.svg
 	// — no major platform renders an SVG og:image, 30-RESEARCH §C.11/§D.15).
 	import { page } from "$app/state";
-	import type { OgType } from '$lib/services/share';
+	import { ogImageMeta, type OgType } from '$lib/services/share';
 
 	let {
 		og,
@@ -28,6 +28,8 @@
 	const origin = $derived(page.url.origin || SITE_FALLBACK);
 	const url = $derived(`${origin}${page.url.pathname}`);
 	const image = $derived(og.image ?? `${origin}/og.jpg`);
+	// media-card-flagship: declared only when we know it (ogImageMeta).
+	const meta = $derived(ogImageMeta(image));
 </script>
 
 <svelte:head>
@@ -48,8 +50,15 @@
 	<meta property="og:description" content={og.description} />
 	<meta property="og:url" content={url} />
 	<meta property="og:image" content={image} />
+	{#if meta}
+		<meta property="og:image:type" content={meta.type} />
+		<meta property="og:image:width" content={String(meta.width)} />
+		<meta property="og:image:height" content={String(meta.height)} />
+	{/if}
+	<meta property="og:image:alt" content={og.title} />
 	<meta name="twitter:card" content="summary_large_image" />
 	<meta name="twitter:title" content={og.title} />
 	<meta name="twitter:description" content={og.description} />
 	<meta name="twitter:image" content={image} />
+	<meta name="twitter:image:alt" content={og.title} />
 </svelte:head>

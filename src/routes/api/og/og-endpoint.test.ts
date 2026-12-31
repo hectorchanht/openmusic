@@ -1021,13 +1021,13 @@ describe('/api/og — two caches.default layers, both keyed own-origin', () => {
 
 	it('an own-origin cover URL in the RESOLVE layer is REFUSED, never fetched (self-reference guard)', async () => {
 		// A resolve entry pointing back at this very endpoint: its "image" would be another
-		// card, possibly the branded fallback. streamImage must refuse it outright — the
+		// card, possibly the branded fallback. fetchCardImage must refuse it outright — the
 		// crowd layer's host allow-list cannot be the only line of defence, because the
 		// resolve layer is fed by upstream-shaped data too.
 		const SELF = 'https://openmusic.lol/api/og?type=song&artist=Loop&title=Loop';
 		const { calls, seamCalls } = stubRoute({ dz: DZ_HIT });
 		const { store } = stubCache();
-		const key = `https://openmusic.lol/api/og/_resolve?k=${encodeURIComponent(matchKey(SONG.artist, SONG.title))}&t=song`;
+		const key = `https://openmusic.lol/api/og/_resolve?v=2&k=${encodeURIComponent(matchKey(SONG.artist, SONG.title))}&t=song`;
 		store.set(
 			new Request(key).url,
 			new Response(JSON.stringify({ cover: SELF }), {
@@ -1036,8 +1036,8 @@ describe('/api/og — two caches.default layers, both keyed own-origin', () => {
 			})
 		);
 		const res = await callGET(fakeEvent(SONG));
-		expect(res.headers.get('x-og-fallback')).toBe('1');
-		expect(res.headers.get('Cache-Control')).toBe('no-store');
+		// media-card-flagship: a refused memo is a missed LEG, so the next one still finds the cover.
+		expect(await res.text()).toBe(JPEG_BODY);
 		expect([...calls, ...seamCalls].some((c) => c === SELF)).toBe(false);
 	});
 
@@ -1091,12 +1091,13 @@ describe('/api/og — two caches.default layers, both keyed own-origin', () => {
 		expect(cacheStub.put).not.toHaveBeenCalled();
 	});
 
-	it('an image with no Content-Length still streams, but is NOT buffered into the cache (T-og-02)', async () => {
+	it('an image with no Content-Length is read whole (capped), so it is served sized and cached (T-og-02)', async () => {
 		stubRoute({ dz: DZ_HIT, image: 'nolength' });
 		const { putKeys } = stubCache();
 		const res = await callGET(fakeEvent(SONG));
 		expect(await res.text()).toBe(JPEG_BODY);
-		expect(putKeys).toHaveLength(1); // resolve layer only
+		expect(res.headers.get('content-length')).toBe(String(JPEG_BODY.length));
+		expect(putKeys).toHaveLength(2); // resolve + bytes
 	});
 });
 
@@ -1582,6 +1583,9 @@ const SEAM_QQ_DETAIL_WRONG = JSON.stringify({
 	album_pic: 'http://y.gtimg.cn/music/photo_new/T002R500x500M000000i3NSP2L4How_1.jpg'
 });
 const SEAM_QQ_COVER = 'https://y.gtimg.cn/music/photo_new/T002R800x800M000000i3NSP2L4How.jpg';
+/** What /api/og actually fetches: the same covers at the declared card size (cardSizeUrl). */
+const CARD_NE = `${SEAM_NE_PIC}?param=500y500`;
+const CARD_QQ = SEAM_QQ_COVER.replace('800x800', '500x500');
 const SEAM_KW_HIT = JSON.stringify({
 	abslist: [
 		{
@@ -1603,13 +1607,12 @@ describe('og-cover — resolveCoverViaSeam, the single seam driven edge-side (qu
 		expect(meting).toContain(encodeURIComponent('茉ひる/Billy Choi ロストライン'));
 	});
 
-	it('netease: a Meting pic REDIRECTOR cover (the gdnetease shape) is DEREFERENCED to the direct CDN URL at card size', async () => {
+	it('netease: a Meting pic REDIRECTOR cover (the gdnetease shape) becomes the direct CDN URL with no extra hop', async () => {
 		const { seamCalls } = stubRoute({ seamNe: SEAM_NE_HIT_REDIRECTOR });
 		const out = await resolveCoverViaSeam('https://openmusic.lol', '茉ひる/Billy Choi', 'ロストライン', fresh());
-		// The redirector itself is never returned: its hop blows the card's image budget
-		// (live-measured 2026-11-20). The seam returns the 302 target, sized 600y600.
-		expect(out).toBe(`${SEAM_NE_PIC}?param=600y600`);
-		expect(seamCalls.some((c) => c.includes('type=pic'))).toBe(true);
+		// media-card-flagship: the path is computed from the pic id. The 1.5–2.6 s redirect hop is gone.
+		expect(out).toBe(SEAM_NE_PIC);
+		expect(seamCalls.some((c) => c.includes('type=pic'))).toBe(false);
 	});
 
 	it('the crowd pick WINS over the fan-out (preference kept; the legs race concurrently)', async () => {
@@ -1666,15 +1669,15 @@ describe('/api/og — the seam stage serves the card before the tier chain (quic
 		expect(res.headers.get('x-og-fallback')).toBeNull();
 		expect(await res.text()).toBe(JPEG_BODY);
 		// The ONLY tier-side call is the image-bytes fetch of the seam's cover.
-		expect(calls).toEqual([SEAM_NE_PIC]);
+		expect(calls).toEqual([CARD_NE]);
 	});
 
-	it('a qq seam hit streams the re-templated 800x800 album cover end-to-end', async () => {
+	it('a qq seam hit serves the album cover at card size end-to-end', async () => {
 		const { calls } = stubRoute({ seamQq: SEAM_QQ_SEARCH, seamQqDetail: SEAM_QQ_DETAIL });
 		const res = await callGET(fakeEvent({ type: 'song', artist: 'BIGBANG', title: 'LOSER' }));
 		expect(res.status).toBe(200);
 		expect(await res.text()).toBe(JPEG_BODY);
-		expect(calls).toEqual([SEAM_QQ_COVER]);
+		expect(calls).toEqual([CARD_QQ]);
 	});
 
 	it('a seam MISS falls through to the tier chain unchanged', async () => {
@@ -1702,7 +1705,7 @@ describe('/api/og — the seam stage serves the card before the tier chain (quic
 			fakeEvent({ type: 'song', artist: 'BIGBANG', title: 'LOSER', u: 'netease3396263335' })
 		);
 		expect(res.status).toBe(200);
-		expect(calls).toEqual([SEAM_QQ_COVER]);
+		expect(calls).toEqual([CARD_QQ]);
 	});
 
 	it('album cards do NOT run the song seam — the tier chain stays their primary path', async () => {
@@ -1744,7 +1747,7 @@ describe('/api/og path form — one handler, two spellings (quick-261120-mediaca
 		expect(res.headers.get('content-type')).toBe('image/jpeg');
 		expect(res.headers.get('Cache-Control')).toBe('public, max-age=86400, immutable');
 		expect(await res.text()).toBe(JPEG_BODY);
-		expect(calls).toEqual([SEAM_QQ_COVER]);
+		expect(calls).toEqual([CARD_QQ]);
 	});
 
 	it('path and query spellings answer IDENTICALLY for the same keywords', async () => {

@@ -1,0 +1,26 @@
+# Daily check that a shared openmusic.lol link still shows its card (MEDIA-CARD-GATE, live half).
+# The covers come from third-party music hosts, so a card can break with no change on our side.
+# What is checked and why: scripts/media-card-live-check.mjs. A red run emails the repo owner.
+name: Media card
+
+on:
+  schedule:
+    # 06:40 UTC daily, after upstream-health.yml.
+    - cron: '40 6 * * *'
+  workflow_dispatch:
+
+# Read-only: this job never touches the repo.
+permissions:
+  contents: read
+
+jobs:
+  media-card:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # No install step: the script has no dependencies.
+      - run: node scripts/media-card-live-check.mjs

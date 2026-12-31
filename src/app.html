@@ -12,29 +12,19 @@
 	<meta name="color-scheme" content="dark" />
 	<meta name="apple-mobile-web-app-capable" content="yes" />
 	<meta name="apple-mobile-web-app-title" content="OpenMusic" />
-	<!-- Cloudflare Web Analytics (privacy-friendly, no cookies) -->
-	<script defer src="https://static.cloudflareinsights.com/beacon.min.js"
-		data-cf-beacon='{"token": "758971ffd0b4482290351f9ed8612049"}'></script>
-	<!-- End Cloudflare Web Analytics -->
-	%sveltekit.head%
-	<!-- D-11 / Pitfall 6: under the root ssr=false shell the +layout.svelte head block is
-		     client-only, so non-JS crawlers see no title/description on the shell pages (search,
-		     library, settings, charts). This static site-default is the FALLBACK so every shell
-		     page carries baseline SEO without flipping any of them to SSR (preserves D-01). It sits
-		     AFTER the head-injection placeholder on purpose: per the HTML spec the FIRST <title> in
-		     tree order wins, so an SSR entity route (song/album/artist) whose <svelte:head> injects a
-		     per-entity <title>/description at the placeholder above out-ranks this fallback for
-		     crawlers; shell pages (no SSR head) fall through to it. MUST match +layout.svelte's
-		     TITLE/DESC verbatim.
-		     NOTE: never write the literal SvelteKit head token (percent + sveltekit.head + percent)
-		     anywhere in this file except the single real placeholder above — the head is substituted
-		     with a first-occurrence string replace, so a stray token (even in a comment) above the
-		     real one steals the head payload and leaks the real placeholder as visible text.
-		     quick-261122-pageog: the block between the om:site-fallback markers is rewritten by
-		     src/hooks.server.ts (src/lib/proxy/head-fallback.ts). It is DROPPED on an SSR entity
-		     route that already emitted per-page OG above (no duplicate <title>/canonical/og:*), and on
-		     shell pages its og:url/og:image are rebased onto the request origin. Keep both markers
-		     byte-exact. -->
+	<!-- D-11 / Pitfall 6: under the root ssr=false shell the +layout.svelte head block is client-only,
+	     so non-JS crawlers see no title or description on the shell pages (home, search, library,
+	     settings). This static site-default gives them one. MUST match +layout.svelte's TITLE/DESC
+	     verbatim.
+	     media-card-flagship (2026-12-31): it sits BEFORE the head-injection placeholder. SvelteKit
+	     inlines ~200 KB of CSS there, which put the homepage's og tags at byte 205,813, past what a
+	     link-preview crawler reads. An SSR entity route (song/album/artist) that emits its own OG has
+	     this whole block DROPPED by src/hooks.server.ts (src/lib/proxy/head-fallback.ts), so its own
+	     title is still the first one; on a shell page the hook rebases og:url/og:image onto the
+	     request origin. Keep both markers byte-exact.
+	     NOTE: never write the literal SvelteKit head token (percent + sveltekit.head + percent)
+	     anywhere in this file except the single real placeholder below: the head is substituted with
+	     a first-occurrence string replace, so a stray token above the real one steals the payload. -->
 	<!--om:site-fallback-->
 	<title>OpenMusic — music streaming for earth</title>
 	<meta name="description"
@@ -48,15 +38,25 @@
 		content="Search and stream music for world. Synced lyrics, translation, playlists, library — a fast mobile-first web player." />
 	<meta property="og:url" content="https://openmusic.lol/" />
 	<meta property="og:image" content="https://openmusic.lol/og.jpg" />
+	<meta property="og:image:type" content="image/jpeg" />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta property="og:image:alt" content="OpenMusic — music streaming for earth" />
 	<meta name="twitter:card" content="summary_large_image" />
 	<meta name="twitter:title" content="OpenMusic — music streaming for earth" />
 	<meta name="twitter:description"
 		content="Search and stream music for world. Synced lyrics, translation, playlists, library — a fast mobile-first web player." />
 	<meta name="twitter:image" content="https://openmusic.lol/og.jpg" />
+	<meta name="twitter:image:alt" content="OpenMusic — music streaming for earth" />
 	<script type="application/ld+json">
 	{"@context":"https://schema.org","@type":"WebApplication","name":"OpenMusic","url":"https://openmusic.lol/","applicationCategory":"MultimediaApplication","operatingSystem":"Web","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Search and stream music for world. Synced lyrics, translation, playlists, library — a fast mobile-first web player."}
 	</script>
 	<!--/om:site-fallback-->
+	<!-- Cloudflare Web Analytics (privacy-friendly, no cookies) -->
+	<script defer src="https://static.cloudflareinsights.com/beacon.min.js"
+		data-cf-beacon='{"token": "758971ffd0b4482290351f9ed8612049"}'></script>
+	<!-- End Cloudflare Web Analytics -->
+	%sveltekit.head%
 </head>
 
 <body data-sveltekit-preload-data="hover">

@@ -495,6 +495,26 @@ export function buildOg(input: {
 	return { title, description, image, type: input.type ?? 'music.song' };
 }
 
+/** Side of the square cover /api/og serves for every provider (og-cover.ts cardSizeUrl). */
+export const OG_CARD_PX = 500;
+
+/**
+ * media-card-flagship: the size a card image can truthfully declare, or null when we cannot know it
+ * (a legacy `?c=` cover somebody else hosts). Declared sizes let a messenger lay the card out before
+ * it has the bytes; a wrong one is worse than none.
+ */
+export function ogImageMeta(image: string): { width: number; height: number; type: string } | null {
+	let path: string;
+	try {
+		path = new URL(image).pathname;
+	} catch {
+		return null;
+	}
+	if (path.startsWith('/api/og/')) return { width: OG_CARD_PX, height: OG_CARD_PX, type: 'image/jpeg' };
+	if (path === '/og.jpg' || path === '/og-boost.jpg') return { width: 1200, height: 630, type: 'image/jpeg' };
+	return null;
+}
+
 /** True only for an absolute https:// URL (the only cover shape we surface to crawlers). */
 export function isHttpsUrl(url: string | null | undefined): boolean {
 	return typeof url === 'string' && /^https:\/\/\S+$/.test(url);
