@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 const confirm = readFileSync('src/lib/components/ConfirmModal.svelte', 'utf-8');
 const menuBtn = readFileSync('src/lib/components/MenuActionButton.svelte', 'utf-8');
 const trackMenu = readFileSync('src/lib/components/TrackMenu.svelte', 'utf-8');
+const removeSheet = readFileSync('src/lib/components/RemoveDownloadSheet.svelte', 'utf-8');
 const libraryPage = readFileSync('src/routes/(app)/library/+page.svelte', 'utf-8');
 const layout = readFileSync('src/routes/(app)/+layout.svelte', 'utf-8');
 const charts = readFileSync('src/routes/(app)/charts/top/+page.svelte', 'utf-8');
@@ -44,8 +45,8 @@ describe('H batch 5 — sheet + menu action buttons are icon-only', () => {
 	});
 	it('TrackMenu sub-sheets: new playlist, remove-download, cover/lyrics actions icon-only', () => {
 		expect(trackMenu).toContain("aria-label={t('menu.newPlaylist')}");
-		expect(trackMenu).toContain("aria-label={t('menu.removeDownloadAction')}");
-		expect(trackMenu).toContain("label={t('tags.cancel')}");
+		expect(removeSheet).toContain("aria-label={t('menu.removeDownloadAction')}");
+		expect(removeSheet).toContain("label={t('tags.cancel')}");
 		expect(trackMenu).toContain("label={t('menu.refreshCover')}");
 		expect(trackMenu).toContain("label={t('menu.lyricsRetry')}");
 		expect(trackMenu).toContain("label={t('menu.useTheseLyrics')}");

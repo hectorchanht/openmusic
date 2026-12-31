@@ -39,15 +39,11 @@
 	import { prewarmTrack } from '$lib/services/prewarm';
 	// Gap 4 (26-10): the LAZY on-demand cross-source variant fetch (26-08) fed to the Play-from-source
 	// picker — fired ONLY on the row tap, never on menu open (T-26-10-02).
-	// quick-260916-0d9: the SAME fan-out feeds the Download-from picker (Q1 — no second copy of
-	// song-identity matching), with `versionsIncludingOwn` assembling its rows.
-	import { fetchVariants, peekVariants, versionsIncludingOwn } from '$lib/services/variants';
-	import { mapWithConcurrency } from '$lib/services/discovery';
+	import { fetchVariants, peekVariants } from '$lib/services/variants';
 	import { SOURCES } from '$lib/sources/registry';
 	import VersionPicker from '$lib/components/VersionPicker.svelte';
 	import DownloadRing from '$lib/components/DownloadRing.svelte';
 	import LyricsTimingToggle from '$lib/components/LyricsTimingToggle.svelte';
-	import QualityPicker from '$lib/components/QualityPicker.svelte';
 	import MenuActionButton from '$lib/components/MenuActionButton.svelte';
 import CoverArt from '$lib/components/CoverArt.svelte';
 	// quick-260919-1eh: the tag-edit sheet. Same co-mount arrangement as VersionPicker above — it
@@ -55,11 +51,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	import MetadataEditor from '$lib/components/MetadataEditor.svelte';
 	import LyricsEditor from '$lib/components/LyricsEditor.svelte';
 	import CommunityLyricsList from '$lib/components/CommunityLyricsList.svelte';
-	// quick-260919-vrq: the app's ONLY boolean-control idiom (a real <button role="switch"
-	// aria-checked>). No `type="checkbox"` exists anywhere in src, so the Remove-download confirm
-	// borrows this rather than hand-rolling one.
-	import SettingToggle from '$lib/components/SettingToggle.svelte';
-	import { pickedFileAlreadyOnDisk } from '$lib/services/download-track';
+	import { downloadSheets } from '$lib/stores/download-sheets.svelte';
 	import { downloads } from '$lib/stores/downloads.svelte';
 	import { downloadLabel } from '$lib/services/download-label';
 	// quick-261102-qtruth: the Detail sheet's quality merge + label read through the ONE
@@ -71,7 +63,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	// quick-260919-3j1 (F2): `localFileMeta` is the SIBLING of probeDownload — same module, same
 	// formatter, opposite question. probeDownload asks the CDN "what WOULD I get"; localFileMeta
 	// reads the bytes on the device and answers "what DO I have", with no network at all.
-	import { probeDownload, probeForPicker, localFileMeta, formatDownloadMeta, isLosslessContainer, type DownloadProbe } from '$lib/services/download-probe';
+	import { probeDownload, localFileMeta, formatDownloadMeta, type DownloadProbe } from '$lib/services/download-probe';
 	// quick-260913-jq4: the Check state is backed by the offline copy, not the downloads list.
 	import { blobStore } from '$lib/services/blob-store';
 	// quick-260919-3j1: the app-wide SERIALIZER in front of retagOne — the ONE tag-write path
@@ -115,15 +107,6 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	let { track, open, loading = false, onclose, onremove }: { track: Track | null; open: boolean; loading?: boolean; onclose: () => void; onremove?: () => void } = $props();
 
 	let pickerOpen = $state(false);
-	// quick-260919-vrq — the Remove-download CONFIRM, and why it is a SHEET rather than window.confirm.
-	// The confirm carries a toggle whose position changes what the removal actually does (files die vs
-	// files stay), and confirm() cannot hold a control. So it mirrors the playlist picker above
-	// exactly: same scrim / .menu / fly / dragClose / focusTrap, its own overlay id, reset in close().
-	// `rmDeleteFile` defaults ON — that is today's removeDownload behaviour (999.1-D-11: both copies),
-	// so the row keeps meaning what its label says — and is re-armed on every open so an untick made
-	// for one song never silently carries over to the next.
-	let rmOpen = $state(false);
-	let rmDeleteFile = $state(true);
 	let detailTrack = $state<Track | null>(null);
 	// quick-260919-1eh: the metadata editor sheet's open flag. No lazy fan-out to guard — the sheet
 	// seeds itself from the track already in hand and saves offline, so there is no gen/abort pair.
@@ -700,22 +683,6 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	let lyricGen = 0;
 	let lyricAc: AbortController | null = null;
 
-	// quick-260916-0d9 — the "Download from…" picker. Same shape as the two pickers above and opened
-	// the same opt-in way (T-26-10-02 posture), except the trigger is a LONG-PRESS on the Download row
-	// rather than a row of its own: one tap must keep doing exactly what it does today.
-	// `dlPickProbes` is uid → probe; ABSENT means still probing (skeleton), a probe whose `track` is
-	// null means that source refused (disabled "Unavailable" row). `dlPickExtra` is the sibling map
-	// for the quick-261020-dl320 second row: uid → the 320k-tier probe of a source whose main probe
-	// landed lossless, rendered as its own row under the source's row. dlPickGen / dlPickAc are PLAIN
-	// fields — supersedence guards the UI never reads reactively (house convention).
-	let dlPickOpen = $state(false);
-	let dlPickLoading = $state(false);
-	let dlPickList = $state<Track[]>([]);
-	let dlPickProbes = $state<Record<string, DownloadProbe | undefined>>({});
-	let dlPickExtra = $state<Record<string, DownloadProbe | undefined>>({});
-	let dlPickGen = 0;
-	let dlPickAc: AbortController | null = null;
-
 	// The cover the user is CURRENTLY looking at for this track. Hoisted out of doShare (it needed the
 	// identical expression) so the picker can tick the active tile and the share card can carry it —
 	// one precedence chain, two consumers. Widest authority first: the user's pin (or, Phase 40 D-14, the
@@ -797,9 +764,8 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		mDragging = false;
 		pickerOpen = false;
 		tagsOpen = false; // quick-260919-1eh: reset alongside the other sheet flags
-		rmOpen = false; // quick-260919-vrq: same — a confirm must never outlive the menu that raised it
+		downloadSheets.removing = null; // quick-260919-vrq: same — a confirm must never outlive the menu that raised it
 		coverAc?.abort(); // quick-260915-w4f: never leave a candidate fan-out running behind a closed menu
-		dlPickAc?.abort(); // quick-260916-0d9: same rule for the download-picker probe pool
 		lyricAc?.abort(); // quick-260919-1we: same rule for the lyric-candidate walk
 		onclose();
 	}
@@ -1208,40 +1174,10 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		close();
 	}
 
-	// quick-260919-vrq — "Remove download" for an APP-DOWNLOADED song, behind a confirm sheet.
-	//
-	// (a) TOGGLE ON (the default) = delete + exclude, which is what the user asked for verbatim
-	//     ("checkbox on remove file on disk and auto added to exclude list"). The exclusion mark is
-	//     belt-and-braces rather than dead state: `deleteFromMusic` never throws, so a MediaStore
-	//     delete that fails SILENTLY leaves a Music/OpenMusic copy behind that a later scan could
-	//     find — the mark records the user's intent against exactly that case.
-	// (b) TOGGLE OFF = the library row only. `blobStore.del` is never reached, so the app-private
-	//     file and the Music/OpenMusic entry (native) or the IndexedDB copy (web) all survive. NO
-	//     exclusion mark is written: the user chose to KEEP the file, and a mark keyed on the APP uid
-	//     would not block a rescan anyway — a rescan imports that surviving file under a NEW
-	//     `device:` uid. So neither the toast nor the body copy promises it cannot come back.
-	// (c) APP DOWNLOADS ONLY. `blobStore.del` REFUSES a `device:` uid as its first statement (34
-	//     Pitfall 1), so "delete the offline copy" is something the app literally cannot do for an
-	//     import — offering the toggle there would be a UI lie. `device:` keeps noImport.
-	// (d) ON THE WEB the toggle is SHOWN, not hidden or disabled: the browser build's `blobStore.del`
-	//     deletes the IndexedDB offline copy, which is real reachable bytes. Only a file saved through
-	//     the browser's own download folder is out of reach, and `menu.removeDownloadBody` says so —
-	//     the same truth `settings.retagDownloadsDesc` already tells.
+	// "Remove download" for an APP-DOWNLOADED song. `device:` imports keep noImport above: `blobStore.del`
+	// refuses them, so "delete the offline copy" is something the app cannot do there.
 	function openRemoveDownload() {
-		if (!track?.uid) return;
-		rmDeleteFile = true;
-		rmOpen = true;
-	}
-	function confirmRemoveDownload() {
-		if (!track?.uid) return;
-		// Same label expression as noImport — `names.dn*` so the recovery list reads in the user's
-		// display script.
-		if (rmDeleteFile)
-			excludeUid(track.uid, `${names.dnArtist(track.artist)} - ${names.dnTitle(track.title, track.artist)}`.trim());
-		library.removeDownload(track.uid, { deleteFile: rmDeleteFile });
-		toast.show(t('toast.downloadRemoved'));
-		rmOpen = false;
-		close();
+		if (track?.uid) downloadSheets.openRemove(track, close);
 	}
 
 	// quick-260913-jq4 — WHAT "DOWNLOADED" MEANS. `library.isDownloaded(uid)` is membership in the
@@ -1362,126 +1298,14 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	const localMeta = $derived(localProbe ? formatDownloadMeta(localProbe) : null);
 	const dlLabel = $derived(dlMeta ? `${t('menu.download')} \u00b7 ${dlMeta}` : t('menu.download'));
 
-	// quick-260916-0d9 \u2014 OPEN THE "Download from\u2026" SHEET (long-press only; one tap is unchanged).
-	//
-	// Q2 PROBE COST. The sheet opens on the SAME tick with the own-source row already labelled: the
-	// main Download row's `dlProbe` was measured under the exact `uid|downloadQuality` memo key
-	// `probeDownload` would use, so seeding it costs zero network AND guarantees that row is never a
-	// skeleton (the service would answer instantly anyway \u2014 seeding skips even the microtask).
-	// `fetchVariants` then runs behind a spinner line (its searchAll is D-04 TTL-memoised, so a
-	// re-open is free), and every OTHER candidate is probed through `mapWithConcurrency(\u2026, 2, \u2026)`.
-	//
-	// WHY 2, AND DO NOT RAISE IT. Each probe is one governed `ensureTrackDetails` + one raw HEAD/Range,
-	// so 2 in flight can hold at most 2 of `apiFetch`'s MAX_CONCURRENT_REQUESTS=8 slots, leaving >=6
-	// for playback. An uncapped `/api/*` fan-out is precisely what froze this app (api-fetch-flood-freeze).
-	async function openDownloadPicker() {
+	// The "Download from…" sheet (long-press, caret, or its own cell). `dlProbe` is this song's own probe,
+	// so that row is labelled at once and costs no request.
+	function openDownloadPicker() {
 		if (!track) return;
 		// quick-261201-sharegate: was a silent return. The downloadSource cell is hidden for
 		// device imports (canShow), so in practice only a not-yet-resolved stub reaches this.
 		if (!track.uid || isDevice) { notReadyTap(); return; }
-		const gen = ++dlPickGen;
-		dlPickAc?.abort();
-		const ac = new AbortController();
-		dlPickAc = ac;
-		const target = track;
-		// quick-261004-o9t: `dlProbe` is the song's OWN probe for every source now (ytmusic included), so
-		// this seeds the song's own row by its uid.
-		dlPickProbes = dlProbe?.track ? { [dlProbe.track.uid]: dlProbe } : {};
-		dlPickExtra = {};
-		// quick-261004-o9t: the YouTube Music row is offered again (own track or donor) — the
-		// quick-260930-uia filter left with the rule it enforced.
-		const kept = peekVariants(target);
-		dlPickList = versionsIncludingOwn(target, kept ?? []);
-		dlPickLoading = !kept;
-		dlPickOpen = true;
-		const found = await fetchVariants(target, ac.signal);
-		if (gen !== dlPickGen || ac.signal.aborted) return; // superseded / cancelled
-		dlPickList = versionsIncludingOwn(target, found);
-		dlPickLoading = false;
-		// Per-item write INSIDE fn so each row fills the instant its own probe lands, rather than the
-		// whole sheet unblanking at the end. untrack: probeDownload reads settings/player internally
-		// and this runs inside a user handler, not an effect \u2014 the guard matches the dlProbe effect's.
-		await mapWithConcurrency(
-			dlPickList,
-			2,
-			async (v) => {
-				// The own-source row arrives pre-seeded (the zero-network seed above); every other row
-				// probes at the download tier first. Sequential per item, so the 2-in-flight cap the
-				// api-fetch-flood-freeze rule demands still holds.
-				let p = dlPickProbes[v.uid];
-				if (!p) {
-					p = await untrack(() => probeForPicker(v, ac.signal));
-					if (gen !== dlPickGen || ac.signal.aborted) return;
-					dlPickProbes = { ...dlPickProbes, [v.uid]: p };
-				}
-				// quick-261020-dl320: a lossless probe proves this source HAS a full quality ladder —
-				// FLAC sits at its top, so the 320k rung below is near-certainly present too. Probe it
-				// as a second, cheaper row for the same source. Only stored when the probe lands a REAL
-				// 320k file: a ladder that falls through to its own FLAC at the 320 tier must not
-				// produce a duplicate row.
-				if (p?.track?.audioUrl && isLosslessContainer(p.container) && !(v.uid in dlPickExtra)) {
-					const p320 = await untrack(() => probeForPicker(v, ac.signal, '320'));
-					if (gen !== dlPickGen || ac.signal.aborted) return;
-					if (p320?.track?.audioUrl && !isLosslessContainer(p320.container)) {
-						dlPickExtra = { ...dlPickExtra, [v.uid]: p320 };
-					}
-				}
-			}
-		);
-	}
-	// quick-261224-pou35 (B2): the default tier changed from inside this sheet. Every measured row (and
-	// the menu's own Download probe) was resolved at the OLD tier, and a tap saves exactly what was
-	// measured, so drop them all and probe again.
-	function onDownloadQualityPicked() {
-		dlProbe = null;
-		void openDownloadPicker();
-	}
-	function closeDownloadPicker() {
-		dlPickOpen = false;
-		dlPickAc?.abort(); // closing the sheet cancels every probe still in flight (T-0d9-01)
-	}
-	// quick-260916-0d9 \u2014 Q5 IDENTITY. `track` (the ORIGINAL the menu opened on) carries the identity;
-	// `audioFrom` carries the row's MEASURED audio. downloadTrack spreads the original, so
-	// library.addDownload and blobStore.put both key by the original uid \u2014 which is what makes
-	// `library.isDownloaded(track.uid)` true and `player.play(track)` take the offline-blob branch and
-	// play the source the user actually chose. It also skips the re-resolve, so the bytes saved are the
-	// bytes the row promised (never a larger re-resolved file \u2014 the 52 MB-FLAC-on-cellular incident).
-	// quick-261020-dl320: the sheet's second (320k) row passes its own probe — the tapped row's
-	// MEASURED audio is what downloadTrack saves, so the label and the bytes always agree.
-	async function pickDownload(v: Track, probe?: DownloadProbe) {
-		if (!track) return;
-		const p = probe ?? dlPickProbes[v.uid];
-		if (!p?.track?.audioUrl) return; // the row is disabled in that state anyway
-		// quick-261201-sharegate: a second tap while busy used to be a SILENT return ("disable-don't-warn") — a
-		// dead tap. It still starts nothing (one job per song; the conductor dedupes too), but now says why.
-		if (downloads.isBusy(track)) { downloadBusyTap(); return; }
-		// quick-261001-grb: label by the ORIGINAL track (the identity, quick-260916-0d9), display-language.
-		const label = downloadLabel(names.dnArtist(track.artist), names.dnTitle(track.title, track.artist));
-		// quick-261007-abq2: the picked source's file may ALREADY be the on-disk file — a replace done
-		// before the auto quality-refresh (quick-261007-abq) left the bytes right but the record's
-		// quality label stale ("std" with the 320k file size). Same byte count = same file: skip the
-		// re-download and just repair the record's quality metadata from the probe. A null byte count
-		// (CDN with no content-length) falls through to the normal replace path — never a wrong skip.
-		if (library.isDownloaded(track.uid)) {
-			const st = await blobStore.stat(track.uid).catch(() => null);
-			if (pickedFileAlreadyOnDisk(p.bytes, st?.bytes ?? null)) {
-				library.updateDownloadQuality(track.uid, {
-					quality: p.track.quality,
-					qualityLabel: p.track.qualityLabel
-				});
-				closeDownloadPicker();
-				toast.show(t('toast.downloadAlreadyThisQuality', { label }));
-				// D-12: the menu itself stays open — the Download row reflects the repaired label inline.
-				await probeBlob();
-				return;
-			}
-		}
-		closeDownloadPicker();
-		// openmusic-download-centre: a "Download from…" pick is a PINNED conductor job — the user chose
-		// THIS file, so it runs on its source with no substitute ladder; background-only, no toast.
-		const res = await downloads.enqueue(track, { audioFrom: p.track });
-		// D-12: the menu itself stays open \u2014 the Download row reflects downloading/downloaded inline.
-		if (res === 'saved') await probeBlob();
+		downloadSheets.openPicker(track, { seed: dlProbe, onsaved: probeBlob });
 	}
 
 	async function doShare() {
@@ -1640,14 +1464,6 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 			return () => untrack(() => overlays.dismiss("trackmenu-picker"));
 		}
 	});
-	// quick-260919-vrq: the remove-download confirm's own balanced entry — same shape + untrack guard,
-	// distinct id so Back pops exactly this sheet, and Back is a DISMISS, so it removes nothing.
-	$effect(() => {
-		if (rmOpen && track) {
-			untrack(() => overlays.open("trackmenu-rmdl", () => (rmOpen = false)));
-			return () => untrack(() => overlays.dismiss("trackmenu-rmdl"));
-		}
-	});
 	$effect(() => {
 		if (detailTrack) {
 			untrack(() => overlays.open("trackmenu-detail", () => (detailTrack = null)));
@@ -1660,14 +1476,6 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		if (coverOpen && track) {
 			untrack(() => overlays.open("trackmenu-cover", () => closeCoverPicker()));
 			return () => untrack(() => overlays.dismiss("trackmenu-cover"));
-		}
-	});
-	// quick-260916-0d9: the download picker's own balanced overlay entry — distinct id so Back pops
-	// exactly this sheet, and its close handler aborts the probe pool on every dismiss route.
-	$effect(() => {
-		if (dlPickOpen && track) {
-			untrack(() => overlays.open("trackmenu-dlpick", () => closeDownloadPicker()));
-			return () => untrack(() => overlays.dismiss("trackmenu-dlpick"));
 		}
 	});
 </script>
@@ -2077,26 +1885,6 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	</div>
 {/if}
 
-<!-- quick-260919-vrq: the Remove-download CONFIRM. Mounted OUTSIDE the {#if open && track} block for
-     the same reason as the playlist picker above — it has to survive the parent menu closing. The
-     boolean is a SettingToggle because that is the app's only boolean-control idiom (a real
-     <button role="switch" aria-checked>, so the state is exposed to assistive tech) and no
-     `type="checkbox"` exists anywhere in src. Cancel, the scrim, a drag-down and the Back gesture all
-     converge on `rmOpen = false` through the overlay's close handler: NOTHING is removed on any
-     dismiss route, only the explicit Remove button acts. -->
-{#if rmOpen && track}
-	<ModalScrim label={t('menu.close')} onclose={() => (rmOpen = false)} />
-	<div class="menu" role="dialog" aria-modal="true" aria-label={t('menu.removeDownload')} transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: () => (rmOpen = false) }} use:focusTrap>
-		<div class="menu-head">{t('menu.removeDownload')}</div>
-		<p class="hint">{t('menu.removeDownloadBody')}</p>
-		<SettingToggle label={t('menu.removeDownloadDeleteFile')} checked={rmDeleteFile} onchange={() => (rmDeleteFile = !rmDeleteFile)} />
-		<div class="actions">
-			<MenuActionButton icon={X} label={t('tags.cancel')} onclick={() => (rmOpen = false)} />
-			<button class="mi danger" aria-label={t('menu.removeDownloadAction')} title={t('menu.removeDownloadAction')} onclick={confirmRemoveDownload} use:tapBounce><Trash2 size={18} /></button>
-		</div>
-	</div>
-{/if}
-
 {#if detailTrack}
 	<ModalScrim label={t('menu.close')} onclose={() => (detailTrack = null)} />
 	<div class="modal" role="dialog" aria-modal="true" aria-label={t('menu.trackDetail')} transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: () => (detailTrack = null) }} use:focusTrap>
@@ -2238,50 +2026,6 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		     dry walk and with candidates alike, because a user's own lyric can be better than
 		     every upstream one, not only a fallback. Opens the ONE shared LyricsEditor. -->
 		<MenuActionButton icon={Pencil} label={t('menu.writeOwnLyrics')} onclick={openLyricsEditor} />
-	</div>
-{/if}
-
-<!-- quick-260916-0d9 — the "Download from…" sheet. Mounted OUTSIDE the {#if open && track} block (like
-     the other sub-sheets) so it survives the menu closing on a pick. One row per SOURCE: the own
-     source first (already labelled from the main row's probe), then whatever the single fan-out
-     found, each filling in as its own capped probe lands. A source whose probe came back empty is a
-     DISABLED "Unavailable" row — a blocked upstream degrades one row, never the sheet. -->
-{#if dlPickOpen && track}
-	<ModalScrim label={t('menu.close')} onclose={closeDownloadPicker} />
-	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: closeDownloadPicker }} use:focusTrap>
-		<div class="menu-head row"><span>{t('menu.downloadFrom')}</span><button class="x" aria-label={t('menu.close')} onclick={closeDownloadPicker} use:tapBounce><X size={18} /></button></div>
-		<!-- quick-261224-pou35 (B2): the default tier, beside the downloads it decides. On top, so rows
-		     arriving below never move it under a finger. -->
-		<div class="dl-default">
-			<span class="dl-default-label">{t('settings.downloadQuality')}</span>
-			<QualityPicker field="downloadQuality" onpicked={onDownloadQualityPicked} />
-			<span class="dl-default-note">{t('settings.downloadQualityNote')}</span>
-		</div>
-		{#each dlPickList as v (v.uid)}
-			{@const p = dlPickProbes[v.uid]}
-			{@const meta = p ? formatDownloadMeta(p) : null}
-			{@const unavailable = p !== undefined && !p.track?.audioUrl}
-			<MenuActionButton icon={Download} disabled={unavailable} onclick={() => pickDownload(v)}>
-				<!-- quick-261006-zh: source labels ride the tongwentang script lock like all page content. -->
-				<span class="dl-src">{names.zhLock(SOURCES[v.source]?.label ?? v.source)}</span>
-				{#if p === undefined}<span class="count skel" aria-hidden="true"></span>
-				{:else if unavailable}<span class="count">{t('menu.downloadUnavailable')}</span>
-				{:else if meta}<span class="count">{meta}</span>{/if}
-			</MenuActionButton>
-			<!-- quick-261020-dl320: the cheaper second row — this source's real 320k file, probed only
-			     because the main row proved the ladder exists. Tapping it downloads the 320k file. -->
-			{@const p320 = dlPickExtra[v.uid]}
-			{#if p320?.track?.audioUrl}
-				{@const meta320 = formatDownloadMeta(p320)}
-				<MenuActionButton icon={Download} onclick={() => pickDownload(v, p320)}>
-					<span class="dl-src">{names.zhLock(SOURCES[v.source]?.label ?? v.source)}</span>
-					{#if meta320}<span class="count">{meta320}</span>{/if}
-				</MenuActionButton>
-			{/if}
-		{/each}
-		{#if dlPickLoading}
-			<p class="dl-wait" aria-busy="true"><span class="row-spinner motion-always"></span>{t('versions.loading')}</p>
-		{/if}
 	</div>
 {/if}
 
@@ -2520,21 +2264,6 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	/* The busy cell is disabled-but-working: keep it undimmed like the list row's `.dl-busy`
 	   (at 0.4 the bar and percentage are hard to read). */
 	.gi.dl-busy:disabled { opacity: 1; }
-	/* quick-260919-vrq — the remove-download confirm's body copy + button pair. `.hint` and `.actions`
-	   are taken VERBATIM from MetadataEditor.svelte (its footer is the same shape: a paragraph of
-	   explanation over a Cancel/commit pair), so the two sheets read identically; noted here because
-	   that makes two files carrying the declaration. The danger tint is var(--color-danger-text) (was the #ff7a90 literal), the value already
-	   in system use by SettingRow's `.danger` and RowBadges' `.unavailable` — app.css defines no
-	   --color-danger token and this task does not invent one. */
-	.hint { color: var(--color-text-muted); font-size: 0.75rem; line-height: 1.4; padding: 10px 12px 4px; margin: 0; }
-	.actions { display: flex; gap: 8px; padding: 4px; }
-	.mi.danger { color: var(--color-danger-text); }
-	/* tabular-nums: the download percentage climbs digit by digit and would otherwise jitter the
-	   row's right edge on every repaint (quick-260913-omi). Harmless for the playlist counts. */
-	.mi .count { margin-inline-start: auto; font-size: 0.75rem; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
-	/* quick-260915-26g: placeholder for the in-flight download probe. Static, not animated — the row
-	   spinner two states over already owns the "working" signal and two of them would compete. */
-	.mi .count.skel { display: inline-block; width: 64px; height: 11px; border-radius: var(--radius-full); background: var(--color-surface); }
 	/* quick-260916-0d9 — download picker. The source label takes the row's free space and ellipsises
 	   (CJK source labels plus a `FLAC · 38.2 MB` count still fit one line at 375px; a long count
 	   ellipsises the label, which is the right thing to lose). */
@@ -2547,10 +2276,6 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	.lyr-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 2px; font-size: 0.8125rem; color: var(--color-text-muted); }
 	.lyr-cur { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--color-primary); font-size: 0.75rem; white-space: nowrap; }
 	.lyr-body { max-height: 12rem; overflow-y: auto; overscroll-behavior: contain; padding: 4px 12px 8px; font-size: 0.875rem; line-height: 1.5; white-space: pre-line; color: var(--color-text); }
-	.dl-default { display: flex; flex-direction: column; gap: 6px; padding: 4px 12px 12px; }
-	.dl-default-label { font-size: 0.875rem; font-weight: 600; }
-	.dl-default-note { font-size: 0.75rem; line-height: 1.4; color: var(--color-text-muted); }
-	.dl-wait { display: flex; align-items: center; gap: 10px; color: var(--color-text-muted); font-size: 0.8125rem; padding: 10px 12px; margin: 0; }
 	/* quick-260919-vrq: the Download row's TWO-sibling-buttons shape — DELETED by
 	   quick-261006-grd, which moved it to the grid cell's `.gi-split` corner caret (declared with
 	   the grid styles above). */

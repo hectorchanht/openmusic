@@ -59,6 +59,7 @@ import { glossary } from '$lib/stores/glossary.svelte';
 	// quick-261122-voice: the AI voice button (floating) + its sheet.
 	import VoiceButton from '$lib/components/VoiceButton.svelte';
 	import { voice } from '$lib/stores/voice.svelte';
+	import { downloadSheets } from '$lib/stores/download-sheets.svelte';
 	// quick-261122-sharefeed: the ready-written share sheet (track ⋮ menu → Share).
 	import ToastHost from '$lib/components/ToastHost.svelte';
 
@@ -80,6 +81,8 @@ import { glossary } from '$lib/stores/glossary.svelte';
 	$effect(() => { if (carMode.active) ensureLazy('carMode', () => import('$lib/components/CarMode.svelte')); });
 	$effect(() => { if (sleepTimer.sheetOpen) ensureLazy('sleepTimer', () => import('$lib/components/SleepTimerSheet.svelte')); });
 	$effect(() => { if (downloads.centreOpen) ensureLazy('downloadCentre', () => import('$lib/components/DownloadCentre.svelte')); });
+	$effect(() => { if (downloadSheets.removing) ensureLazy('removeDownload', () => import('$lib/components/RemoveDownloadSheet.svelte')); });
+	$effect(() => { if (downloadSheets.picking) ensureLazy('downloadPicker', () => import('$lib/components/DownloadPickerSheet.svelte')); });
 	$effect(() => { if (voice.open) ensureLazy('voice', () => import('$lib/components/VoiceSheet.svelte')); });
 	$effect(() => { if (support.sheetOpen) ensureLazy('supporter', () => import('$lib/components/SupporterSheet.svelte')); });
 	$effect(() => { if (promoShare.sheetOpen) ensureLazy('promoShare', () => import('$lib/components/PromoShareSheet.svelte')); });
@@ -685,6 +688,14 @@ import { glossary } from '$lib/stores/glossary.svelte';
 	{#if lazy.downloadCentre}
 		{@const DownloadCentre = lazy.downloadCentre}
 		<DownloadCentre />
+	{/if}
+	{#if lazy.removeDownload}
+		{@const RemoveDownloadSheet = lazy.removeDownload}
+		<RemoveDownloadSheet />
+	{/if}
+	{#if lazy.downloadPicker}
+		{@const DownloadPickerSheet = lazy.downloadPicker}
+		<DownloadPickerSheet />
 	{/if}
 	{#if !carMode.active}<ActionPipelineBar />{/if}
 

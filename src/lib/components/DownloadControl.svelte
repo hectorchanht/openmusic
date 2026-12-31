@@ -17,7 +17,8 @@
 	//                 when its OUTERMOST bracket ends (refcounted) — an album song stays busy through
 	//                 the qq backoff sleeps and the donor walk — and a non-saved outcome lands in
 	//                 `unavailable`, so the tick means "the file is really saved".
-	//   downloaded  → Check icon, greyed, disabled           (library.isDownloaded(uid))
+	//   downloaded  → Check icon, greyed: tap opens the shared "Remove download" confirm
+	// A HOLD on idle or downloaded opens the shared "Download from…" sheet, as on TrackMenu's cell.
 	//   unavailable → CircleAlert, #ff7a90, non-interactive (library.isUnavailable — 34-D-06; re-import
 	//                 is the fix, one tap away in Settings → Downloads; the badge does not try to be
 	//                 a button)
@@ -40,12 +41,15 @@
 	// exists so the default-off contract is enforced by the component itself.
 	import { untrack } from 'svelte';
 	import { Download, Check, CircleAlert } from '@lucide/svelte';
+	import { longpress } from '$lib/actions/longpress';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { t } from '$lib/i18n';
 	// openmusic-download-centre (Phase A): the tap ENQUEUES on THE Download Conductor and every
 	// state below is read from it (downloads.stateFor / progressFor) — no localBusy mirror, no
 	// library in-flight set, no toast. The monitor on the Nowbar is where progress and failures live.
 	import { downloads } from '$lib/stores/downloads.svelte';
+	import { downloadSheets } from '$lib/stores/download-sheets.svelte';
+	import { isDeviceUid } from '$lib/services/device-track';
 	import DownloadRing from '$lib/components/DownloadRing.svelte';
 	import { formatDownloadMeta, probeDownload, type DownloadProbe } from '$lib/services/download-probe';
 	import type { Track } from '$lib/sources/types';
@@ -122,18 +126,27 @@
 	const meta = $derived(probed ? formatDownloadMeta(probed) : null);
 	const dlLabel = $derived(meta ? `${t('menu.download')} · ${meta}` : t('menu.download'));
 
+	/** The real Track: an album stub is looked up on the first tap or hold. */
+	async function theTrack(): Promise<Track | null> {
+		if (dlTrack || !resolve) return dlTrack;
+		resolving = true;
+		try {
+			return (resolved = await resolve());
+		} finally {
+			resolving = false;
+		}
+	}
+	// A device file is the user's own: the app can neither delete it nor fetch another in its place.
+	const isDevice = $derived(isDeviceUid(uid));
+	async function pickSource() {
+		if (isDevice) return;
+		const target = await theTrack();
+		if (target) downloadSheets.openPicker(target);
+	}
+
 	async function run() {
 		if (dlState !== 'idle') return; // disable-don't-warn: busy / downloaded / unavailable never re-enqueue
-		let target: Track | null = resolved ?? track ?? null;
-		if (resolve && !target) {
-			resolving = true;
-			try {
-				target = await resolve();
-				if (target) resolved = target;
-			} finally {
-				resolving = false;
-			}
-		}
+		const target = await theTrack();
 		if (!target) return; // no match: nothing to download (the row stays idle, nothing navigates)
 		// quick-260915-26g: hand back the PROBED Track when it is this same song — its url was resolved
 		// at the download tier, so the saved file is the one the label promised.
@@ -152,8 +165,12 @@
 	<span class="dc unavailable" aria-label={t('menu.unavailable')} title={t('menu.unavailable')}>
 		<CircleAlert size={size} />
 	</span>
+{:else if dlState === 'downloaded' && dlTrack && !isDevice}
+	{@const label = `${t('menu.downloaded')} · ${t('menu.removeDownload')}`}
+	<button class="dc downloaded" aria-label={label} title={label} onclick={() => downloadSheets.openRemove(dlTrack)} onlongpress={pickSource} use:longpress use:tapBounce>
+		<Check size={size} />
+	</button>
 {:else if dlState === 'downloaded'}
-	<!-- Downloaded: a non-interactive span (greyed, disabled-by-absence-of-onclick) — D-11 label. -->
 	<span class="dc downloaded" aria-label={t('menu.downloaded')} title={t('menu.downloaded')}>
 		<Check size={size} />
 	</span>
@@ -161,13 +178,13 @@
 	<!-- quick-260915-26g: the probing branch is SEPARATE so the default (probe off) markup below stays
 	     exactly what every list row renders today — one 40×40 button, no wrapper, no extra node. -->
 	<span class="dc-wrap">
-		<button class="dc" aria-label={dlLabel} title={dlLabel} onclick={run} use:tapBounce>
+		<button class="dc" aria-label={dlLabel} title={dlLabel} onclick={run} onlongpress={pickSource} use:longpress use:tapBounce>
 			<Download size={size} />
 		</button>
 		{#if probing}<span class="dc-meta skel" aria-hidden="true"></span>{:else if meta}<span class="dc-meta">{meta}</span>{/if}
 	</span>
 {:else}
-	<button class="dc" aria-label={t('menu.download')} title={t('menu.download')} onclick={run} use:tapBounce>
+	<button class="dc" aria-label={t('menu.download')} title={t('menu.downloadHoldHint')} onclick={run} onlongpress={pickSource} use:longpress use:tapBounce>
 		<Download size={size} />
 	</button>
 {/if}
@@ -214,10 +231,15 @@
 		border-radius: var(--radius-full);
 		background: var(--color-surface);
 	}
-	/* Downloaded + busy are non-interactive; greyed to read as "done"/"working". */
+	/* Greyed to read as "done"; the button form lifts on hover like any other. */
 	.dc.downloaded {
 		opacity: 0.4;
+	}
+	span.dc.downloaded {
 		cursor: default;
+	}
+	button.dc.downloaded:hover {
+		opacity: 1;
 	}
 	.dc.busy {
 		cursor: default;

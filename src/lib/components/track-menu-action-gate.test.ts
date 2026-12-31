@@ -77,7 +77,7 @@ function buttonTags(markup: string): string[] {
 
 // Observable feedback a handler may produce.
 const FEEDBACK =
-	/toast\.show|(?<![\w.])close\(\)|notReadyTap\(\)|downloadBusyTap\(\)|navigateAway|requestNpTab|promoShare\.open|[A-Za-z]+Open = true|editing = true|gated\(|doRemix\(|doDetail\(|detailTrack = |player\.|library\.(toggleLike|removeDownload|addToQueue)/;
+	/toast\.show|(?<![\w.])close\(\)|notReadyTap\(\)|downloadBusyTap\(\)|navigateAway|requestNpTab|promoShare\.open|downloadSheets\.open|[A-Za-z]+Open = true|editing = true|gated\(|doRemix\(|doDetail\(|detailTrack = |player\.|library\.(toggleLike|removeDownload|addToQueue)/;
 // Early returns that are NOT dead taps: the menu only renders with a track (`{#if open && track}`),
 // and a superseded async run means a newer tap already owns the feedback.
 const IMPOSSIBLE_OR_SUPERSEDED = /if \(!track\) return;|if \(!track\?\.uid\) return;|[gG]en !==|\.aborted|return void run\(/;

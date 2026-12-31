@@ -22,6 +22,7 @@ const npEditor = read('src/lib/components/NpPreviewEditor.svelte');
 const upNextSheet = read('src/lib/components/UpNextSettingsSheet.svelte');
 const qualityPicker = read('src/lib/components/QualityPicker.svelte');
 const trackMenu = read('src/lib/components/TrackMenu.svelte');
+const downloadPicker = read('src/lib/components/DownloadPickerSheet.svelte');
 const video = read('src/lib/components/VideoStage.svelte');
 const search = read('src/routes/(app)/search/+page.svelte');
 
@@ -86,7 +87,7 @@ describe('POU-GATE — moved rows have ONE home, at the point of use (quick-2612
 		expect(qualityPicker).toMatch(/settings\[field\]\s*=/);
 		expect(read('src/lib/components/StreamQualitySheet.svelte')).toContain('<QualityPicker field="defaultQuality"');
 		expect(np).toContain('<StreamQualitySheet open={qualitySheetOpen}');
-		expect(trackMenu).toContain('<QualityPicker field="downloadQuality" onpicked={onDownloadQualityPicked}');
+		expect(downloadPicker).toContain('<QualityPicker field="downloadQuality" onpicked={onDownloadQualityPicked}');
 		for (const [p, src] of allSettings) {
 			expect(src, p).not.toContain('settings.defaultQuality =');
 			expect(src, p).not.toContain('settings.downloadQuality =');
@@ -105,8 +106,9 @@ describe('POU-GATE — moved rows have ONE home, at the point of use (quick-2612
 	});
 
 	it('POU-GATE B2 a new download tier drops every measurement taken at the old one', () => {
-		const fn = trackMenu.slice(trackMenu.indexOf('function onDownloadQualityPicked()'));
-		expect(fn.slice(0, 160)).toMatch(/dlProbe = null;\s*void openDownloadPicker\(\);/);
+		// The rows load again without the caller's seed, which was measured at the old tier as well.
+		const fn = downloadPicker.slice(downloadPicker.indexOf('function onDownloadQualityPicked()'));
+		expect(fn.slice(0, 160)).toContain('void load(job.track);');
 	});
 
 	// quick-261224-pou35, batch 5 (D1-D12 + F2).

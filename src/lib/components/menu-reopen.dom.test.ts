@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import TrackMenu from './TrackMenu.svelte';
+import DownloadPickerSheet from './DownloadPickerSheet.svelte';
 import { t } from '$lib/i18n';
 import { __resetGovernor } from '$lib/services/api-base';
 import { clearFetchMemo, MENU_TTL_MS } from '$lib/services/fetch-cache';
@@ -67,12 +68,13 @@ const ACTIONS = [
 	{ name: 'Play from source', label: 'menu.versions', rows: '.ver-row' },
 	{ name: 'Change cover', label: 'menu.changeCover', rows: '.cover-grid .cand' },
 	{ name: 'Fix lyrics', label: 'menu.fixLyrics', rows: '.lyr-card' },
-	{ name: 'Download from…', label: 'menu.downloadFromSource', rows: '.dl-src' }
+	{ name: 'Download from…', label: 'menu.downloadFromSource', rows: '.row > .src' }
 ] as const;
 
 describe('MENU-REOPEN-GATE a menu action reopens from cache', { timeout: 6_000 }, () => {
 	let host: HTMLElement;
 	let app: ReturnType<typeof mount> | null = null;
+	let picker: ReturnType<typeof mount> | null = null; // the app layout mounts this one
 
 	// The script converter's dictionary is a lazy import; load it once so no case waits for it.
 	beforeAll(async () => {
@@ -113,12 +115,14 @@ describe('MENU-REOPEN-GATE a menu action reopens from cache', { timeout: 6_000 }
 		host = document.createElement('div');
 		document.body.appendChild(host);
 		app = mount(TrackMenu, { target: host, props: { track: song, open: true, onclose: () => {} } });
+		picker = mount(DownloadPickerSheet, { target: host });
 		flushSync();
 		await idle();
 	});
 	afterEach(() => {
 		if (app) unmount(app);
-		app = null;
+		if (picker) unmount(picker);
+		app = picker = null;
 		host.remove();
 		vi.unstubAllGlobals();
 		vi.restoreAllMocks();
@@ -217,7 +221,7 @@ describe('MENU-REOPEN-GATE a menu action reopens from cache', { timeout: 6_000 }
 		calls = [];
 		tap(t('menu.downloadFromSource'));
 		await idle();
-		expect(rowCount('.dl-src')).toBeGreaterThan(1);
+		expect(rowCount('.row > .src')).toBeGreaterThan(1);
 		expect(calls).toEqual([]);
 	});
 

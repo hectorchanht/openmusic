@@ -666,6 +666,17 @@ class Library {
 	downloadUidForCurrentSource(track: Track | null | undefined): string | null {
 		return currentSourceUid(this.downloads, track ?? null);
 	}
+	/**
+	 * Every offline copy of the SONG, this track's own first: a live or acoustic cut is another file the user
+	 * may want gone. Deliberately wider than downloadUidFor, which must never play a live cut for the studio
+	 * one. Device imports are the user's own files, not copies.
+	 */
+	downloadedCopiesOf(track: Track): Track[] {
+		const same = this.downloads.filter(
+			(d) => !isDeviceUid(d.uid) && (d.uid === track.uid || (!!track.artist && sameSongStrings(track.artist, track.title, d.artist, d.title)))
+		);
+		return same.sort((a, b) => Number(b.uid === track.uid) - Number(a.uid === track.uid));
+	}
 	/** Boolean form of downloadUidForCurrentSource — the status surfaces' one read. */
 	isDownloadedForCurrentSource(track: Track | null | undefined): boolean {
 		return currentSourceDownloaded(this.downloads, track ?? null);
@@ -677,11 +688,9 @@ class Library {
 	 * device refusal (Plan 34-01), and the player's SILENT eviction site is guarded in player.svelte.ts
 	 * instead.
 	 *
-	 * quick-260919-vrq: `deleteFile: false` is the TrackMenu "Remove download" sheet's UNTICKED path
-	 * — the user chose to keep the files. The row still goes (and its unavailable mark with it), but
-	 * the bytes stay: on native the app-private copy AND the public Music/OpenMusic entry, on the web
-	 * the IndexedDB copy. Recording an import EXCLUSION is deliberately NOT this method's business —
-	 * the caller decides that (see TrackMenu `confirmRemoveDownload`). Omitting the argument is
+	 * quick-260919-vrq: `deleteFile: false` drops the row and keeps the bytes. No surface offers that to the
+	 * user any more (the mark must match the device); a replace that reuses the file still needs it.
+	 * Omitting the argument is
 	 * byte-for-byte the old behaviour, so every existing call site is untouched.
 	 */
 	removeDownload(uid: string, opts: { deleteFile?: boolean } = {}) {
