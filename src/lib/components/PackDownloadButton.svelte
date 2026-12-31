@@ -6,7 +6,7 @@
 	import DownloadRing from '$lib/components/DownloadRing.svelte';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { t } from '$lib/i18n';
-	import { downloadPack } from '$lib/services/pack-download';
+	import { downloadPack } from '$lib/services/download-pack';
 	import { library } from '$lib/stores/library.svelte';
 	import { toast } from '$lib/stores/toast.svelte';
 

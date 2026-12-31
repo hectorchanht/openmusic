@@ -1,4 +1,4 @@
-// pack-download.ts — "Download all" of a chart pack as ONE job the library store owns (Hector conv-747).
+// download-pack.ts — "Download all" of a chart pack as ONE job the library store owns (Hector conv-747).
 // The six pack pages each kept `downloading` in component $state, so leaving the page lost the busy
 // state and a second press started the whole run again. The page only mirrors `library.packJobs[key]`.
 import { downloadAlbum } from '$lib/services/download-album';
