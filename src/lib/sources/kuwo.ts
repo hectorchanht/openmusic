@@ -14,7 +14,7 @@
 import type { SourceAdapter, Track } from './types';
 import { makeUid } from './types';
 import { inferQualityFromUrl } from '../services/lrc';
-import { apiFetch } from '../services/api-base';
+import { apiFetch, apiUrl } from '../services/api-base';
 import { kuwoHealth } from '../services/kuwo-health';
 import { getCachedAudioUrl, setCachedAudioUrl } from '../services/audio-url-cache';
 import { settings, type DefaultQuality } from '$lib/stores/settings.svelte';
@@ -85,6 +85,17 @@ async function kuwoJson<T>(path: string, signal: AbortSignal, signed = false): P
 	}
 }
 
+function levelFor(quality: DefaultQuality): '128k' | '320k' | 'zp' {
+	const eq = effectiveQuality(quality);
+	return eq === '128' ? '128k' : eq === '320' ? '320k' : 'zp';
+}
+
+/** The song through our own edge, for when the listener's path to kuwo's CDN stalls. Null for another source. */
+export function kuwoRelayUrl(track: Track): string | null {
+	if (track.source !== 'kuwo' || !/^\d{1,12}$/.test(track.songid)) return null;
+	return apiUrl(`/api/kuwo/stream/${track.songid}?level=${levelFor(settings.defaultQuality)}`);
+}
+
 export const kuwo: SourceAdapter = {
 	id: 'kuwo',
 	// quick-261122-wsp: page = limit multiplier (rows 1…10×page) — see SourceAdapter.pagination.
@@ -151,8 +162,7 @@ export const kuwo: SourceAdapter = {
 		// WR-07: an explicit per-call quality (download path) wins over the streaming pref.
 		// 32-D-02: resolve the pref through the ONE 'auto' seam FIRST — the literal 'auto'
 		// must never reach a tier pick, or a metered connection silently gets the top rung.
-		const eq = effectiveQuality(quality ?? settings.defaultQuality);
-		const level = eq === '128' ? '128k' : eq === '320' ? '320k' : 'zp';
+		const level = levelFor(quality ?? settings.defaultQuality);
 
 		// quick-261119-mcache: serve a still-fresh PERSISTED url instead of re-resolving. Kuwo's
 		// resolver mints a fresh signed url on EVERY detail call, and the browser media cache is

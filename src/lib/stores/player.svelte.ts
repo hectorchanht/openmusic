@@ -150,6 +150,7 @@ import { names } from '$lib/stores/names.svelte';
 // playback, NEVER on the timeupdate firehose.
 import { logAction } from '$lib/stores/actionLog.svelte';
 import type { SourceId, Track } from '$lib/sources/types';
+import { kuwoRelayUrl } from '$lib/sources/kuwo';
 import { loadRetriesFor } from '$lib/sources/registry';
 // ANALYTICS: anonymous play-count ping on first real audio output — fire-and-forget,
 // no PII, no IP stored server-side.
@@ -2722,6 +2723,31 @@ class Player {
 	 *  hold that gained data / real `playing`). HOLD_DEAD_CAP of them = a dead stream. */
 	private holdDeadStreak = 0;
 	private static HOLD_DEAD_CAP = 2;
+	/** EDGE RELAY (canon H5, Hector 2026-11-19): holds counted for one play of one song, and whether it
+	 *  already moved to the relay. Another play or song has another key, so it starts direct again. */
+	private holds = { key: '', count: 0, relayed: false };
+
+	/**
+	 * Move the current song to our edge's copy at the same position, once per play. Only for a song whose
+	 * direct path has proven too slow: a hold that timed out, or its second hold. One recovered hold is a
+	 * wobble and stays direct. A dead relay errors, and the normal error chain takes over.
+	 */
+	private moveToRelay(uid: string): boolean {
+		const el = this.audio;
+		const url = this.current?.uid === uid ? kuwoRelayUrl(this.current) : null;
+		if (!el || !url || this.holds.relayed) return false;
+		const at = el.currentTime || 0;
+		// A new src starts at 0; loadedmetadata applies this, as in reresolveCurrent.
+		this.pendingSeek = at > 0 ? at : null;
+		this.pendingSeekUid = at > 0 ? uid : null;
+		if (!this.driveSrc(uid, url)) {
+			this.pendingSeek = this.pendingSeekUid = null;
+			return false;
+		}
+		this.holds.relayed = true;
+		logAction('proxy.rescue', { uid, at: Math.round(at), holds: this.holds.count });
+		return true;
+	}
 
 	private onMidSongStall() {
 		if (this.stallHold) return; // already holding — one hold per stall
@@ -2751,15 +2777,22 @@ class Player {
 			/* a partial/test element — the hold poll below still governs the resume */
 		}
 		let outcome: string = 'superseded';
-		try {
-			outcome = await waitForBufferGate(el, {
+		const isSuperseded = () => gen !== this.playGen || !this.stallHold || this.current?.uid !== uid;
+		const refill = () =>
+			waitForBufferGate(el, {
 				targetSec: SLOW_RESUME_TARGET_SEC,
 				// quick-261214-badnet: with downloaded songs ready, silence is the sin —
 				// cap the hold at 4s then fall to the downloaded interlude path.
 				timeoutMs: library.downloads.length ? 4000 : SLOW_RESUME_TIMEOUT_MS,
-				isSuperseded: () =>
-					gen !== this.playGen || !this.stallHold || this.current?.uid !== uid
+				isSuperseded
 			});
+		const key = `${gen}:${uid}`;
+		if (this.holds.key !== key) this.holds = { key, count: 0, relayed: false };
+		this.holds.count++;
+		try {
+			if (this.holds.count > 1) this.moveToRelay(uid);
+			outcome = await refill();
+			if (outcome === 'timeout' && !isSuperseded() && this.moveToRelay(uid)) outcome = await refill();
 		} finally {
 			const stillMine = gen === this.playGen && this.current?.uid === uid;
 			this.stallHold = false;

@@ -10921,6 +10921,70 @@ describe('NEVER-STOP resume hysteresis — mid-song stall holds the resume (Hect
 		expect(el.play).not.toHaveBeenCalled(); // …but the hold stays cancelled
 	});
 
+	describe('RELAY-GATE a kuwo song its CDN cannot carry moves to our edge (canon H5)', () => {
+		const relay = (id: string) => `/api/kuwo/stream/${id}?level=`;
+		/** A real element fires `pause`, and reads its src back absolute. */
+		async function playing(source: SourceId, id: string) {
+			const { el, t } = await startPlaying(source, id);
+			el.pause.mockImplementation(() => { el.paused = true; el.fire('pause'); });
+			let src = el.src;
+			Object.defineProperty(el, 'src', { get: () => new URL(src, 'https://openmusic.lol').href, set: (v: string) => { src = v; } });
+			return { el, t };
+		}
+		async function wobble(el: Awaited<ReturnType<typeof playing>>['el']) {
+			el.fire('waiting');
+			await tick(150);
+			el.setRanges([[0, 120]]);
+			await tick(300);
+			el.setRanges([[0, 101]]);
+		}
+
+		it('one hold that recovers stays direct; the second moves, at the same position, and only once', async () => {
+			const { el } = await playing('kuwo', '4934699');
+			await wobble(el);
+			expect(el.src).toBe('https://cdn.example.com/a.mp3');
+			el.play.mockClear();
+			el.fire('waiting');
+			await tick(150);
+			expect(el.src).toContain(relay('4934699'));
+			expect((player as unknown as { pendingSeek: number }).pendingSeek).toBe(100);
+			expect(el.play).not.toHaveBeenCalled();
+			el.setRanges([[0, 200]]);
+			await tick(300);
+			expect(el.play).toHaveBeenCalledOnce();
+
+			const moved = vi.spyOn(player as unknown as { driveSrc(): boolean }, 'driveSrc');
+			el.setRanges([[0, 101]]);
+			await wobble(el);
+			expect(moved).not.toHaveBeenCalled();
+			moved.mockRestore();
+		});
+
+		it('a first hold that times out moves too', async () => {
+			const { el } = await playing('kuwo', '4934700');
+			el.fire('waiting');
+			await tick(10_500);
+			expect(el.src).toContain(relay('4934700'));
+			el.setRanges([[0, 200]]); // let the hold end inside this test
+			await tick(300);
+		});
+
+		it('the next song starts direct, and another source never moves', async () => {
+			const { el } = await playing('kuwo', '4934701');
+			await wobble(el);
+			await wobble(el);
+			expect(el.src).toContain(relay('4934701'));
+			el.setRanges([[0, 300]]);
+			await player.play(mk('kuwo', '555', 'B', 'Next'), { fresh: true });
+			expect(el.src).toBe('https://cdn.example.com/a.mp3');
+
+			const qq = await playing('qq', '123');
+			await wobble(qq.el);
+			await wobble(qq.el);
+			expect(qq.el.src).toBe('https://cdn.example.com/a.mp3');
+		});
+	});
+
 	it('NO-STOP-EVER: a stream that DIED mid-song (two holds gaining nothing) goes to the cross-source walk instead of holding forever', async () => {
 		const { el, t } = await startPlaying('kuwo', 'BGH4');
 		const fb = vi
