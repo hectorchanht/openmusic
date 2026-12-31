@@ -10,6 +10,7 @@
 //
 // The cut is not removed. It stays in the version picker, and a pick there (`Track.explicitVersion`)
 // plays as picked. When no longer cut is proven (a real one-minute intro), the chosen track plays.
+import { combinedSignal } from '$lib/services/abort-signal';
 import { resolveNameStub, NAME_STUB_HUNT_CEILING_MS } from '$lib/services/catalog';
 import { isDeviceUid } from '$lib/services/device-track';
 import { isJunkTitle, isOfficialTitle, isPreviewSuspect, junklessTitle } from '$lib/services/song-variant';
@@ -27,8 +28,7 @@ export function isCutSuspect(resolved: Track): boolean {
 /** The proven full version of a suspect track, or null: play the track as it is. Never throws. */
 export async function findFullVersion(chosen: Track, signal?: AbortSignal): Promise<Track | null> {
 	if (!isCutSuspect(chosen)) return null;
-	const bound = AbortSignal.timeout(NAME_STUB_HUNT_CEILING_MS);
-	const sig = signal ? AbortSignal.any([signal, bound]) : bound;
+	const sig = combinedSignal(NAME_STUB_HUNT_CEILING_MS, signal);
 	const full = await resolveNameStub(chosen.artist, junklessTitle(chosen.title), sig).catch(() => null);
 	if (!full?.audioUrl || full.uid === chosen.uid) return null;
 	if (!isOfficialTitle(full.title) || isPreviewSuspect(full)) return null;
