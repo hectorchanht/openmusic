@@ -10,7 +10,14 @@
 
 import { searchAll, ensureTrackDetails } from '$lib/services/catalog';
 import { cjkSearchQuery } from '$lib/services/dedupe';
-import { rankAutoCandidates, candidateTier, isNotableVersionMismatch } from '$lib/services/song-variant';
+import {
+	rankAutoCandidates,
+	candidateTier,
+	candidateEvidence,
+	isNotableVersionMismatch,
+	isVerifiedLength,
+	poolExpectedDuration
+} from '$lib/services/song-variant';
 import { SOURCES, getEnabledAdapters, onlySource, isAutoResolveEligible, poolPage } from '$lib/sources/registry';
 import { PRIORITY_WINDOW_MS } from '$lib/sources/source-order';
 import { priorityRace } from '$lib/services/priority-race';
@@ -164,6 +171,12 @@ export interface FallbackHit {
 	track: Track;
 	/** 0 = official, plausible-length pick; 1 = variant and/or implausibly short. */
 	tier: 0 | 1;
+	/** canon P20: tier 0 AND its length is known and full. Only a verified hit may settle a race; an
+	 *  unverified one waits the degraded window for a source that can prove the original. */
+	verified: boolean;
+	/** Orders hits of one class: the kind of recording first (original, variant, clip), then
+	 *  candidateEvidence. A Live take with a known length never outranks an original without one. */
+	standing: number;
 	/** conv-452: the raw search row the hit was resolved from — the identity the authentic-hunt
 	 *  memo (catalog.resolveNameStub) stores, so a repeat resolve replays ONE row, not the hunt. */
 	stub?: Track;
@@ -223,6 +236,10 @@ interface RaceOutcome {
  * better; a tier-0 arrival shortens a pending long window back to the fast one.
  * All-sources-settled still finishes immediately, and the player's
  * FALLBACK_BUDGET_MS watchdog caps the total either way.
+ *
+ * canon P20 (Hector 2026-11-20): a tier-0 hit of UNKNOWN length waits that degraded window too. It
+ * may be a 60 s preview, so it must not sound while a source that can prove the original is still
+ * in flight. The wait stays one window: a source that never answers cannot deadlock the play.
  */
 export const DEGRADED_PRIORITY_WINDOW_MS = 2500;
 async function raceSources(
@@ -248,9 +265,20 @@ async function raceSources(
 	return { hit: winner?.value ?? null, verdicts };
 }
 
-/** An attempt's hit as a race sees it: only a url counts, and tier 1 is a degraded hit. */
+/** An attempt's hit as a race sees it: only a url counts, and only a verified hit is a clean one. */
 export function playable(hit: FallbackHit | null) {
-	return hit?.track.audioUrl ? { value: hit, degraded: hit.tier === 1 } : null;
+	return hit?.track.audioUrl ? { value: hit, degraded: !hit.verified, score: hit.standing } : null;
+}
+
+/** Grades the RESOLVED track, not its search row: qq learns the length only when it resolves. */
+function gradeHit(resolved: Track, stub: Track, failed: Track, pool: Track[]) {
+	const expected = failed.duration ?? poolExpectedDuration(pool);
+	const graded = { ...resolved, title: stub.title, duration: resolved.duration || stub.duration };
+	const tier = candidateTier(graded, failed.title, pool, expected);
+	const evidence = candidateEvidence(graded, expected);
+	// evidence runs −4…6, so a step of 11 keeps the kind of recording ahead of it
+	const kind = tier === 0 ? 2 : evidence >= 0 ? 1 : 0;
+	return { tier, verified: tier === 0 && isVerifiedLength(graded, expected), standing: kind * 11 + evidence };
 }
 
 /** How many of a source's acceptable candidates get a resolve attempt before the source
@@ -369,7 +397,7 @@ export async function walkSource(
 			return {
 				hit: {
 					track: resolved,
-					tier: candidateTier(stub, failed.title, candidates, failed.duration),
+					...gradeHit(resolved, stub, failed, candidates),
 					stub
 				},
 				verdict: 'hit'

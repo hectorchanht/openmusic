@@ -786,6 +786,7 @@ describe('resolveNameStub — registry-first single-source name resolution (RESO
 			...jxCand,
 			detailsLoaded: true,
 			audioUrl: 'https://cdn/joox.flac',
+			duration: 231, // proven, so the walk stops here (canon P20)
 			lrc: '[00:01]x'
 		});
 
@@ -809,6 +810,7 @@ describe('resolveNameStub — registry-first single-source name resolution (RESO
 			...kwCand,
 			detailsLoaded: true,
 			audioUrl: 'https://cdn/kw.mp3',
+			duration: 231, // proven, so the walk stops here (canon P20)
 			lrc: '[00:01]x'
 		});
 
@@ -1695,6 +1697,7 @@ describe('ensureTrackDetails — edge resolve cache (32-D-10 / 32-D-10b)', () =>
 				...cand,
 				detailsLoaded: true,
 				audioUrl: 'https://cdn/joox.mp3',
+				duration: 231,
 				lrc: '[00:01]x'
 			});
 			readResolveCache.mockResolvedValue({

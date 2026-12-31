@@ -27,6 +27,7 @@ interface KuwoSearchItem {
 	artist?: string;
 	album?: string;
 	pic?: string;
+	duration?: number;
 }
 
 // Kuwo search response envelope.
@@ -136,7 +137,8 @@ export const kuwo: SourceAdapter = {
 				quality: null,
 				qualityLabel: null,
 				keyword,
-				displayIndex: idx + 1
+				displayIndex: idx + 1,
+				duration: typeof it.duration === 'number' && it.duration > 0 ? it.duration : undefined
 			});
 		});
 		return tracks;

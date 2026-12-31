@@ -44,6 +44,7 @@ function mk(source: SourceId, songid: string, title: string, extra: Partial<Trac
 		qualityLabel: null,
 		keyword: 'Jay Blue',
 		displayIndex: 1,
+		duration: 200, // a known full length: these cases are about the title, not about proof
 		...extra
 	};
 }

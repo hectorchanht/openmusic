@@ -557,3 +557,28 @@ describe('key() with the t2s dict cold (quick-260926-n0r)', () => {
 		await vi.waitFor(() => expect(fresh.dedupeBest(pair)).toHaveLength(1), { timeout: 5000 });
 	}, 10_000);
 });
+
+// canon P20 (Hector 2026-11-20): evidence takes the seat; a quality label is only a claim.
+describe('canon P20 — dedupeBest seats the proven row', () => {
+	const seat = (a: Track, b: Track, preferred?: SourceId) => {
+		const [one, two] = [dedupeBest([a, b], preferred)[0].uid, dedupeBest([b, a], preferred)[0].uid];
+		expect(one).toBe(two); // input order never decides
+		return one;
+	};
+	const unknown = (source: SourceId, extra: Partial<Track> = {}) => mk(source, 'u', 'Hello', 'Adele', extra);
+	const proven = mk('netease', 'n1', 'Hello', 'Adele', { duration: 295, qualityLabel: '128K' });
+
+	it('a proven row beats an unknown one claiming higher quality or holding a better source rank', () => {
+		expect(seat(unknown('suyin', { qualityLabel: '320K' }), proven)).toBe(proven.uid);
+		expect(seat(unknown('joox'), proven)).toBe(proven.uid);
+	});
+
+	it('the source the user prefers keeps its seat, unless its own length contradicts it', () => {
+		expect(seat(unknown('qq'), proven, 'qq')).toBe('qq:u');
+		expect(seat(unknown('qq', { duration: 48 }), proven, 'qq')).toBe(proven.uid);
+	});
+
+	it('PLAYBACK_ORDER decides only an exact tie', () => {
+		expect(seat(unknown('joox'), mk('netease', 'n2', 'Hello', 'Adele'))).toBe('joox:u');
+	});
+});

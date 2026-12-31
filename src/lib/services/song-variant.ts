@@ -280,6 +280,31 @@ export function isImplausiblyShort(
 	return expectedSec !== undefined && expectedSec > 0 && d < expectedSec * 0.5;
 }
 
+// --- CANDIDATE EVIDENCE (Hector 2026-11-20: correctness first; canon P20) -----------------------
+// How much does a row's OWN metadata prove it is the full recording? Unknown never beats proven:
+//   duration known and full length → +4; known but implausibly short → −4; unknown → 0
+//   album → +1, cover → +1 (a real catalogue row carries them; they support, never prove)
+// Only for rows of the SAME song. Across different songs (search results) it says nothing about
+// which song was meant, so rankPool takes it as an option instead of always sorting by it.
+export const VERIFIED_EVIDENCE = 4;
+
+export function candidateEvidence(
+	c: { duration?: number; album?: string | null; cover?: string | null },
+	expectedSec?: number
+): number {
+	const d = c.duration;
+	const known = typeof d === 'number' && isFinite(d) && d > 0;
+	let ev = known ? (isImplausiblyShort(c, expectedSec) ? -VERIFIED_EVIDENCE : VERIFIED_EVIDENCE) : 0;
+	if ((c.album ?? '').trim()) ev += 1;
+	if (c.cover) ev += 1;
+	return ev;
+}
+
+/** Is the row's length known and full? What a race may settle on without waiting for proof. */
+export function isVerifiedLength(c: { duration?: number }, expectedSec?: number): boolean {
+	return candidateEvidence({ duration: c.duration }, expectedSec) >= VERIFIED_EVIDENCE;
+}
+
 /**
  * Pool order behind rankPool (quick-261101-ring1):
  * official-plausible → variant-plausible → official-short → variant-short.
@@ -328,19 +353,22 @@ export function candidateTier(
  *
  * quick-261102-exh1 (kept): the automatic chains walk this ranked list, resolving until one
  * candidate yields a URL — a single failed resolve never burns a source whose #2 row would play.
+ *
+ * `opts.evidence` (canon P20) leads `opts.score` inside a pool: a row proven to be the full
+ * recording beats an unproven one with a cleaner title. Pass it only when every row is one song.
  */
 export function rankPool<T extends { title: string; duration?: number }>(
 	candidates: T[],
 	queryTitle: string,
-	opts?: { expectedSec?: number; score?: (c: T) => number }
+	opts?: { expectedSec?: number; score?: (c: T) => number; evidence?: (c: T) => number }
 ): T[] {
 	const pools = poolsInOrder(candidates, queryTitle, opts?.expectedSec);
-	const score = opts?.score;
-	if (!score) return pools.flat();
+	const { score, evidence } = opts ?? {};
+	if (!score && !evidence) return pools.flat();
 	return pools.flatMap((pool) =>
 		pool
-			.map((c, i) => ({ c, i, s: score(c) }))
-			.sort((x, y) => y.s - x.s || x.i - y.i)
+			.map((c, i) => ({ c, i, e: evidence?.(c) ?? 0, s: score?.(c) ?? 0 }))
+			.sort((x, y) => y.e - x.e || y.s - x.s || x.i - y.i)
 			.map((x) => x.c)
 	);
 }
@@ -423,11 +451,13 @@ export function rankAutoCandidates<T extends Named & { duration?: number }>(
 	target: Named,
 	opts?: { expectedSec?: number }
 ): T[] {
-	return rankPool(
-		pool.filter((c) => isAutoAcceptable(target, c)),
-		target.title,
-		{ expectedSec: opts?.expectedSec, score: (c) => scoreMatch(target, c) }
-	);
+	const rows = pool.filter((c) => isAutoAcceptable(target, c));
+	const expectedSec = opts?.expectedSec ?? poolExpectedDuration(rows);
+	return rankPool(rows, target.title, {
+		expectedSec,
+		evidence: (c) => candidateEvidence(c, expectedSec),
+		score: (c) => scoreMatch(target, c)
+	});
 }
 
 /**

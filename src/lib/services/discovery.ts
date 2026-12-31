@@ -11,7 +11,7 @@
 // Graceful degrade (D-03): null → caller shows unplayable / skips, never breaks the
 // surface or the player. catalog.ts / dedupe.ts are pure reuse — NOT modified here.
 import { searchAll, resolveNameStub, type SearchResult } from '$lib/services/catalog';
-import { dedupeBest, normField, preferenceOrder, cjkTitleOf, trackQualityRank } from '$lib/services/dedupe';
+import { dedupeBest, normField, preferenceOrder, seatEvidence, cjkTitleOf, trackQualityRank } from '$lib/services/dedupe';
 import { rankPool, partitionOfficial, isAutoAcceptable, isAutoAcceptableArtist } from '$lib/services/song-variant';
 import { tier1Only, SOURCES, getEnabledAdapters, PRIORITY_WINDOW_MS } from '$lib/sources/registry';
 import { priorityRace, type RaceHit } from '$lib/services/priority-race';
@@ -157,11 +157,12 @@ async function attempt(
 		if (accept) candidates = candidates.filter(accept);
 		if (candidates.length === 0) return null;
 		// quick-261020-off1: rankPool (quick-261102-t7i) ranks the OFFICIAL pool first. quick-261102-sy0: the
-		// tie-break order is preferenceOrder (quality → preferred source → PLAYBACK_ORDER) WITHOUT
+		// tie-break order is preferenceOrder (evidence → quality → preferred source → PLAYBACK_ORDER) WITHOUT
 		// dedupeBest's collapse — that collapse merged 偏偏喜歡你 into its 320K 鈴聲 copy before
 		// the partition ran, so the 48-second ringtone was the only row left to pick.
 		return (
 			rankPool(preferenceOrder(candidates, settings.preferredSource), title, {
+				evidence: (c) => seatEvidence(c, settings.preferredSource),
 				score: (c) => scoreMatch(query, c)
 			})[0] ?? null
 		);

@@ -10,13 +10,16 @@
 // When a result lands:
 //   - nothing still in flight could beat it → settle NOW (a fast correct answer pays no wait);
 //   - something could → hold it for a bounded window, then take the best result so far.
-// "Beat" = a clean result over a degraded one, then the earlier place in `order`.
+// "Beat" = a clean result over a degraded one, then the higher `score`, then the earlier place in `order`.
 // Pure: no source names, no fetch, no store.
 
 export interface RaceHit<T> {
 	value: T;
 	/** Playable but probably not what was asked for (a live take, a clip): any clean result beats it. */
 	degraded?: boolean;
+	/** Which of two results in hand is better when both are clean or both degraded (default 0). It
+	 *  never makes the race wait: only cleanliness and place in `order` do. */
+	score?: number;
 }
 
 export interface PriorityRaceOpts<K, T> {
@@ -86,15 +89,16 @@ export function priorityRace<K, T>(opts: PriorityRaceOpts<K, T>): Promise<Priori
 			for (const rank of inFlight) if (rank < best.rank) return true;
 			return false;
 		};
+		const beats = (hit: RaceHit<T>, rank: number, held: { rank: number; hit: RaceHit<T> }) => {
+			if (Boolean(hit.degraded) !== Boolean(held.hit.degraded)) return !hit.degraded;
+			const gain = (hit.score ?? 0) - (held.hit.score ?? 0);
+			return gain !== 0 ? gain > 0 : rank < held.rank;
+		};
 		const landed = (rank: number, hit: RaceHit<T> | null) => {
 			if (done) return;
 			inFlight.delete(rank);
 			if (hit) {
-				const better =
-					!best ||
-					(best.hit.degraded && !hit.degraded) ||
-					(Boolean(best.hit.degraded) === Boolean(hit.degraded) && rank < best.rank);
-				if (better) best = { rank, hit };
+				if (!best || beats(hit, rank, best)) best = { rank, hit };
 				// A window only ever gets shorter: a clean result cuts a degraded one's long wait.
 				const heldFor = Math.max(0, startedAt + degradedCapMs - Date.now());
 				const wait = hit.degraded ? Math.min(degradedWindowMs, heldFor) : windowMs;

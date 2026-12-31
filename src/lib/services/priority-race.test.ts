@@ -27,11 +27,12 @@ vi.mock('$lib/services/lyrics-ovh', () => ({ lyricsOvhLrc: vi.fn(async () => nul
 const FAST = 10;
 const HANG = 60_000;
 
-function mk(source: SourceId, title = 'Blue', artist = 'Jay'): Track {
+// Rows carry a known length by default: a correct cut is one that is PROVEN (canon P20).
+function mk(source: SourceId, title = 'Blue', artist = 'Jay', duration: number | undefined = 200): Track {
 	return {
 		uid: makeUid(source, 'x'), source, songid: 'x', title, artist, album: '', cover: null,
 		audioUrl: null, lrc: null, lrcUrl: null, detailsLoaded: false, quality: null,
-		qualityLabel: null, keyword: 'Jay Blue', displayIndex: 1
+		qualityLabel: null, keyword: 'Jay Blue', displayIndex: 1, duration
 	};
 }
 
@@ -43,6 +44,14 @@ function serve(source: SourceId, ms: number, title: string | null, artist = 'Jay
 	vi.spyOn(SOURCES[source], 'resolve').mockImplementation(async (t: Track) => ({
 		...t, detailsLoaded: true, audioUrl: `https://cdn/${source}.mp3`, lrc: '[00:01]x'
 	}));
+}
+
+/** The same row with no length reported: playable, but nothing proves it is the whole song. */
+function serveUnproven(source: SourceId, ms: number, title = 'Blue') {
+	serve(source, ms, title);
+	vi.spyOn(SOURCES[source], 'search').mockImplementation(
+		() => new Promise((r) => setTimeout(() => r([{ ...mk(source, title), duration: undefined }]), ms))
+	);
 }
 
 /** Run on the virtual clock; report the value and how long the caller waited for it. */
@@ -120,6 +129,57 @@ describe('PRIORITY-RACE-GATE conv-669: playback fallback race', () => {
 		expect(out?.uid).toBe('suyin:x');
 		expect(ms).toBeGreaterThanOrEqual(DEGRADED_PRIORITY_WINDOW_MS);
 		expect(ms).toBeLessThan(FAST + DEGRADED_PRIORITY_WINDOW_MS + 50);
+	});
+});
+
+// canon P20 (Hector 2026-11-20): 「正確遠比出得快更重要」. Unknown is not safe.
+describe('PRIORITY-RACE-GATE P20: evidence before arrival', () => {
+	const failed = () => mk('netease', 'Blue', 'Jay', 200);
+
+	it('a fast row of unknown length does not sound while a proven one is in flight', async () => {
+		serveUnproven('joox', FAST);
+		serve('suyin', 900, 'Blue');
+		const { out, ms } = await timed(() => tryFallback(failed(), undefined));
+		expect(out?.uid).toBe('suyin:x');
+		expect(ms).toBeLessThan(900 + 50);
+	});
+
+	it('the wait for proof is one bounded window, then the unproven original plays', async () => {
+		serveUnproven('joox', FAST);
+		serve('suyin', HANG, 'Blue');
+		const { out, ms } = await timed(() => tryFallback(failed(), undefined));
+		expect(out?.uid).toBe('joox:x');
+		expect(ms).toBeLessThan(FAST + DEGRADED_PRIORITY_WINDOW_MS + 50);
+	});
+
+	it('an unproven original still beats a Live take whose length is known', async () => {
+		serve('joox', FAST, 'Blue (Live)');
+		serveUnproven('suyin', 200);
+		const { out } = await timed(() => tryFallback(failed(), undefined));
+		expect(out?.uid).toBe('suyin:x');
+	});
+
+	it('name walk: an unproven first hit is held for the proven cut, and the answer is remembered', async () => {
+		serveUnproven('joox', FAST);
+		serve('kuwo', FAST, 'Blue');
+		const first = await timed(() => resolveNameStub('Jay', 'Blue'));
+		expect(first.out?.uid).toBe('kuwo:x');
+		expect(first.ms).toBeLessThan(100);
+		vi.mocked(SOURCES.joox.search).mockClear();
+		const again = await timed(() => resolveNameStub('Jay', 'Blue'));
+		expect(again.out?.uid).toBe('kuwo:x');
+		expect(SOURCES.joox.search).not.toHaveBeenCalled();
+	});
+
+	it('a length learned at resolve time (qq) counts as proof', async () => {
+		serveUnproven('qq', FAST);
+		vi.spyOn(SOURCES.qq, 'resolve').mockImplementation(async (t: Track) => ({
+			...t, detailsLoaded: true, audioUrl: 'https://cdn/qq.mp3', lrc: '[00:01]x', duration: 200
+		}));
+		serve('suyin', HANG, 'Blue');
+		const { out, ms } = await timed(() => tryFallback(failed(), undefined));
+		expect(out?.uid).toBe('qq:x');
+		expect(ms).toBeLessThan(FAST + PRIORITY_WINDOW_MS + 50);
 	});
 });
 

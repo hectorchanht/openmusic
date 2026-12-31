@@ -8,7 +8,7 @@ import { playbackRank, COVER_ORDER } from '$lib/sources/source-order';
 import { qualityRank } from '$lib/sources/quality';
 // quick-261102-t7i: dedupe ↔ song-variant is a deliberate import cycle — both sides use the other
 // only inside function bodies (never at module evaluation), so either load order is safe.
-import { candidateTier } from '$lib/services/song-variant';
+import { candidateTier, candidateEvidence, VERIFIED_EVIDENCE } from '$lib/services/song-variant';
 import { isDeviceUid } from '$lib/services/device-track';
 import { splitArtists } from '$lib/util/artist-split';
 
@@ -463,11 +463,24 @@ export function sameSongByCredit(
 }
 
 /**
+ * canon P20: a row's evidence as the seat sees it. The user's preferred source is an explicit
+ * choice, so its rows count as proven unless their own length contradicts them. Without that, the
+ * setting would stop working for every source that reports no duration in search (joox, qq, netease).
+ */
+export function seatEvidence(t: Track, preferred?: SourceId): number {
+	const ev = candidateEvidence(t);
+	return preferred && t.source === preferred && ev >= 0 ? VERIFIED_EVIDENCE + 2 : ev;
+}
+
+/**
  * quick-261102-sy0: the source/quality preference as a comparator (negative = a first):
- * quality → user-preferred source → PLAYBACK_ORDER. better() is its pairwise winner, so dedupe's
+ * evidence (canon P20: a quality label is a claim, not proof) → quality → user-preferred source →
+ * PLAYBACK_ORDER. better() is its pairwise winner, so dedupe's
  * collapse and preferenceOrder's NON-collapsing sort share one rule.
  */
 function comparePreference(a: Track, b: Track, preferred?: SourceId): number {
+	const evidence = seatEvidence(b, preferred) - seatEvidence(a, preferred);
+	if (evidence) return evidence;
 	const qa = trackQualityRank(a);
 	const qb = trackQualityRank(b);
 	if (qa !== qb) return qb - qa;

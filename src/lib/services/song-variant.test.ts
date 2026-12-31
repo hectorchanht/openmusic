@@ -10,6 +10,9 @@ import {
 	poolExpectedDuration,
 	isImplausiblyShort,
 	candidateTier,
+	rankAutoCandidates,
+	candidateEvidence,
+	isVerifiedLength,
 	isNotableVersionMismatch,
 	isAutoAcceptableArtist,
 	ALLOW_COVER_AS_AUTO_SUBSTITUTE,
@@ -492,5 +495,34 @@ describe('LYRICS-MATCH-GATE — version class + duration (2026-12-24 LOYALTY. (C
 			lyricsMatchAcceptable({ title: 'Song (Live)', duration: 300 }, { title: 'Song (Live)', duration: 305 })
 		).toBe(true);
 		expect(lyricVersionClasses('Live Forever').size).toBe(0);
+	});
+});
+
+// canon P20 (Hector 2026-11-20): evidence per song decides, unknown is not safe.
+describe('canon P20 — candidateEvidence', () => {
+	it('a known full length proves, a short one contradicts, metadata only supports', () => {
+		expect(candidateEvidence({ duration: 240 }, 240)).toBe(4);
+		expect(candidateEvidence({ duration: 48, album: 'A', cover: 'c' }, 240)).toBe(-2);
+		expect(candidateEvidence({ album: 'A', cover: 'c' })).toBe(2);
+		expect(candidateEvidence({})).toBe(0);
+		expect(isVerifiedLength({ duration: 240 }, 240)).toBe(true);
+		expect(isVerifiedLength({})).toBe(false);
+	});
+
+	it('rankAutoCandidates: a proven row beats an unproven one listed first', () => {
+		const target = { artist: 'Jay', title: 'Song' };
+		const out = rankAutoCandidates([{ ...target, id: 'unknown' }, { ...target, duration: 240, id: 'proven' }], target);
+		expect(out.map((c) => c.id)).toEqual(['proven', 'unknown']);
+	});
+
+	it('rankAutoCandidates: an unproven original still beats a Live take with full metadata', () => {
+		const target = { artist: 'Jay', title: 'Song' };
+		const live = { artist: 'Jay', title: 'Song (Live)', duration: 240, album: 'A', cover: 'c' };
+		expect(rankAutoCandidates([live, target], target)[0].title).toBe('Song');
+	});
+
+	it('rankPool ignores evidence unless asked: rows of different songs keep their score order', () => {
+		const rows = [{ title: 'Asked', s: 9 }, { title: 'Other', s: 1, duration: 240 }];
+		expect(rankPool(rows, 'q', { score: (c) => c.s })[0].title).toBe('Asked');
 	});
 });

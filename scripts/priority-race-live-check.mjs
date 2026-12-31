@@ -33,7 +33,7 @@ function answer(u) {
 	const p = u.pathname;
 	if (stall) {
 		const row = { name: STALL_TITLE, artist: ARTIST };
-		if (p === '/api/kuwo/search') return [0, { code: 200, data: [{ rid: 2, ...row }] }];
+		if (p === '/api/kuwo/search') return [0, { code: 200, data: [{ rid: 2, duration: 200, ...row }] }];
 		if (p === '/api/kuwo/detail') return [0, { code: 200, data: { ...row, lyric: '[00:01.00]probe', url: 'https://probe.invalid/kuwo-studio.mp3' } }];
 		if (/^\/api\/qq\//.test(p)) return [6000, { code: 500 }];
 		return null;
@@ -45,10 +45,10 @@ function answer(u) {
 		// Only the deep per-source walk (limit 80) finds the song: the page's first search is dry.
 		if (u.searchParams.get('limit') !== '80') return [0, { code: 200, data: [] }];
 		walking = true;
-		return [0, { code: 200, data: [{ rid: 1, ...row, name: `${TITLE} (Live)` }] }];
+		return [0, { code: 200, data: [{ rid: 1, ...row, name: `${TITLE} (Live)`, duration: 200 }] }];
 	}
 	if (p === '/api/kuwo/detail') return [0, { code: 200, data: { ...row, url: 'https://probe.invalid/kuwo-live.mp3' } }];
-	if (p === '/api/kugou/search') return walking ? [200, { status: 1, data: { lists: [{ FileHash: 'ABC', SongName: TITLE, SingerName: ARTIST }] } }] : [0, { status: 1, data: { lists: [] } }];
+	if (p === '/api/kugou/search') return walking ? [200, { status: 1, data: { lists: [{ FileHash: 'ABC', SongName: TITLE, SingerName: ARTIST, Duration: 200 }] } }] : [0, { status: 1, data: { lists: [] } }];
 	if (p === '/api/kugou/url') return [0, { url: 'https://probe.invalid/kugou.mp3', bitRate: 128 }];
 	if (u.hostname === 'api.qijieya.cn') return [0, walking ? [{ ...row, url: 'https://api.qijieya.cn/meting/?server=netease&type=url&id=7', lrc: '' }] : []];
 	return null;

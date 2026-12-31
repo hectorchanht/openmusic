@@ -357,7 +357,7 @@ export async function resolveNameStub(
 	const startedAt = Date.now();
 	const walkAll = async (q: string): Promise<Track | null> => {
 		let inconclusive = false;
-		let sawVariant = false;
+		let hunted = false;
 		const { winner, complete } = await priorityRace<SourceId, FallbackHit>({
 			order,
 			run: async (src, s) => {
@@ -366,7 +366,8 @@ export async function resolveNameStub(
 				// conv-452 AUTHENTIC HUNT: a Live/DJ/short variant is held as a degraded hit while every
 				// source not asked yet gets one bounded parallel chance at the authentic cut: never a
 				// 'no audio' while a variant plays, never a long stall (conv-445).
-				if (attempt.hit?.tier === 1) sawVariant = true;
+				// canon P20: an original of unknown length is held the same way, for one that is proven.
+				if (attempt.hit && !attempt.hit.verified) hunted = true;
 				return playable(attempt.hit);
 			},
 			staggerMs: WALK_HEAD_START_MS,
@@ -378,8 +379,8 @@ export async function resolveNameStub(
 		if (!winner) return null;
 		// Memo only a hunt's SETTLED answer: an authentic winner, or a conclusive "no authentic
 		// anywhere". One the bound cut short is not memoised: the slow source gets its chance next time.
-		const { stub, tier, track } = winner.value;
-		if (stub && sawVariant && (tier === 0 || (complete && !inconclusive))) {
+		const { stub, verified, track } = winner.value;
+		if (stub && hunted && (verified || (complete && !inconclusive))) {
 			putCached<AuthenticMemo>(memoKey, AUTHENTIC_MEMO_TTL_MS, {
 				stub: { ...stub },
 				mismatch: Boolean(track.versionMismatch)

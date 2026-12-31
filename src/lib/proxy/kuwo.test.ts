@@ -60,6 +60,12 @@ describe('mapSearch', () => {
 		]);
 	});
 
+	it('passes the length through in seconds, and leaves an unknown one out', () => {
+		const duration = (DURATION: unknown) => mapSearch({ abslist: [{ ...row, DURATION }] })?.[0];
+		expect(duration('269')?.duration).toBe(269);
+		for (const bad of ['0', '', undefined, 'x', -3]) expect(duration(bad)).not.toHaveProperty('duration');
+	});
+
 	it('falls back to NAME when SONGNAME is absent', () => {
 		expect(mapSearch({ abslist: [{ ...row, SONGNAME: undefined }] })?.[0].name).toBe('ignored');
 	});

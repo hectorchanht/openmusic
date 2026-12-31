@@ -32,6 +32,8 @@ export interface KuwoSearchRow {
 	artist: string;
 	album: string;
 	pic: string | null;
+	/** Seconds; absent when upstream reports none (never 0). */
+	duration?: number;
 }
 
 const KUWO_SEARCH_BASE = 'https://search.kuwo.cn/r.s';
@@ -130,6 +132,7 @@ interface KuwoAbsRow {
 	ARTIST?: unknown;
 	ALBUM?: unknown;
 	web_albumpic_short?: unknown;
+	DURATION?: unknown;
 }
 
 /**
@@ -144,12 +147,14 @@ export function mapSearch(body: unknown): KuwoSearchRow[] | null {
 	for (const r of list as (KuwoAbsRow | null | undefined)[]) {
 		const rid = String(r?.MUSICRID ?? '').replace(/^MUSIC_/, '');
 		if (!/^\d+$/.test(rid)) continue;
+		const duration = Number(r?.DURATION); // a numeric string upstream
 		rows.push({
 			rid,
 			name: songTitle(r?.SONGNAME) || songTitle(r?.NAME),
 			artist: text(r?.ARTIST),
 			album: text(r?.ALBUM),
-			pic: coverFromShort(r?.web_albumpic_short)
+			pic: coverFromShort(r?.web_albumpic_short),
+			...(Number.isFinite(duration) && duration > 0 ? { duration } : {})
 		});
 	}
 	return rows;
