@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 // The runner lives in scripts/ (a .mjs so CI's Node 22 needs no TS-stripping flag), but its pure
 // pieces are exported precisely so they can be tested here rather than only in production.
 import {
@@ -190,5 +191,10 @@ describe('empty shelves turn the job red', () => {
 	it('an empty Last.fm chart is reported with the cause the route gives', () => {
 		expect(probe('lastfm/chart').assert('{"items":[]}')).toBe(false);
 		expect(probe('lastfm/chart').why!(new Headers({ 'x-lastfm-error': '33' }))).toContain('x-lastfm-error: 33');
+	});
+
+	it('the daily job probes the origin that answers GitHub runners (openmusic.lol gives them a 403)', () => {
+		const yml = readFileSync('.github/workflows/upstream-health.yml', 'utf8').replace(/^\s*#.*$/gm, '');
+		expect(yml.match(/https:\/\/openmusic\.[a-z.]+/g)).toEqual(['https://openmusic.pages.dev', 'https://openmusic.pages.dev']);
 	});
 });
