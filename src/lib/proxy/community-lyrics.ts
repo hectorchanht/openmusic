@@ -89,7 +89,7 @@ const URL_RE = /\bhttps?:\/\/|\bwww\.[a-z0-9-]+\.[a-z]/i;
 // An HTML/XML tag starts with a LETTER (or `/letter`, `!`): enhanced-LRC character stamps
 // `<01:02.34>` start with a digit and are lyric timing data, not markup (B4 character layer).
 const HTML_RE = /<\s*\/?\s*[a-z!][^>]*>/i;
-const STAMP = /\[(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?\]/y;
+const STAMP = /\[(\d{1,2}):(\d{1,2})(?:[.:](\d{1,3}))?\]/y;
 const META_RE = /^\[([a-z]{2,6}):([^\]]*)\]$/i;
 
 const codePoints = (s: string) => [...s].length;

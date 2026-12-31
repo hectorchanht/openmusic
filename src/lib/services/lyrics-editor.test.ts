@@ -57,8 +57,13 @@ describe('looksLikeLrc', () => {
 	it('detects timestamp tags, rejects plain text', () => {
 		expect(looksLikeLrc('[00:12.34]hello')).toBe(true);
 		expect(looksLikeLrc('[1:02]hello')).toBe(true);
+		expect(looksLikeLrc('[00:15:33]hello')).toBe(true);
 		expect(looksLikeLrc('just some lyrics\nmore words')).toBe(false);
 	});
+});
+
+it('editorLinesFromLrc keeps the real time of a [00:15:33] stamp and leaves it out of the text', () => {
+	expect(editorLinesFromLrc('[00:15:30]a\n[00:19:00]b', 30).map((l) => [l.start, l.text])).toEqual([[15.3, 'a'], [19, 'b']]);
 });
 
 describe('estimateLines — duration ÷ lines, stamped in sequence', () => {

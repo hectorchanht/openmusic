@@ -95,6 +95,36 @@ describe('furigana — variants are never narrowed (Addendum 6)', () => {
 	});
 });
 
+describe('furigana — inflected verbs take the reading of their own word', () => {
+	const kana = (line: string) =>
+		annotateLine(line, tables)
+			.map((s) => s.chosen ?? s.surface)
+			.join('');
+
+	it.each([
+		['あの日描いた想い消せないまま', 'あのひえがいたおもいけせないまま'],
+		['愛して', 'あいして'], ['愛してる', 'あいしてる'], ['愛しい', 'いとしい'],
+		['探して', 'さがして'], ['探る', 'さぐる'],
+		['来た', 'きた'], ['来て', 'きて'], ['来ない', 'こない'], ['来る', 'くる'], ['来れば', 'くれば'],
+		['居た', 'いた'], ['居る', 'いる'], ['側に居させて', 'そばにいさせて'],
+		['届かない', 'とどかない'], ['届け', 'とどけ'], ['哀しい', 'かなしい'], ['変わって', 'かわって'],
+		['話して', 'はなして'], ['遅かった', 'おそかった'], ['抱きしめて', 'だきしめて'], ['裂かれて', 'さかれて'],
+		['出逢えること', 'であえること'], ['抱いて', 'だいて'],
+		['見た', 'みた'], ['高く', 'たかく'], ['会いたい', 'あいたい'], ['歩こう', 'あるこう']
+	])('%s reads %s', (line, want) => expect(kana(line)).toBe(want));
+
+	it.each([
+		['想は', 'そうは'], ['君の手', 'きみのて'], ['手を', 'てを'], ['好きか', 'すきか']
+	])('a particle after a kanji is not eaten as an inflection: %s', (line, want) => expect(kana(line)).toBe(want));
+
+	it('the reading the dictionary gave stays on offer, and no text is lost or doubled', () => {
+		const line = '想いを探して来た';
+		const spans = annotateLine(line, tables);
+		expect(spans.find((s) => s.surface === '想い')?.variants).toEqual(expect.arrayContaining(['おもい', 'そうい']));
+		expect(spans.map((s) => s.surface).join('')).toBe(line);
+	});
+});
+
 describe('furigana — Japanese detection gate', () => {
 	it('hasKana is the line-level signal', () => {
 		expect(hasKana('明日は')).toBe(true);

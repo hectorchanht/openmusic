@@ -27,6 +27,7 @@
 //      the text, with the text's own inflection kana appended to the stem
 //      reading — handles 歩こう/あるこう, 向いて/むいて, 来れ/くれ
 //   3. per-kanji fallback (okurigana-aware), flagged `estimated`
+// Then `inflect` corrects a single kanji whose following kana are an inflection of another word.
 //
 // Data: JMdict / KANJIDIC2 via jmdict-simplified 3.6.2 (EDRDG, CC BY-SA) —
 // words.json (common tier, surface → chosen reading), kanji.json (per-kanji
@@ -254,9 +255,108 @@ function stemMatch(
 	return null;
 }
 
+// ---- inflection --------------------------------------------------------------
+// The lookup above knows dictionary forms, so an inflected verb could come out with another word's
+// reading: 想い → そうい, 愛して → いとして, 探して → さぐして, 来ない → くない. Where the kana after a
+// kanji are an inflection of a word the lookup did not pick, that word's reading comes first; the
+// lookup's own reading stays in the list. Proven in OpenLanguage first (app/reading.js, 2026-12-31).
+
+/** Godan verb endings: the dictionary kana → the kana the verb can show instead. */
+const GODAN: Record<string, string> = {
+	う: 'わいえおっ', く: 'かきけこい', ぐ: 'がぎげごい', す: 'さしせそ', つ: 'たちてとっ',
+	ぬ: 'なにねのん', ぶ: 'ばびべぼん', む: 'まみめもん', る: 'らりれろっ'
+};
+/** Dictionary entries whose first reading is the rare one in songs. */
+const COMMON: Record<string, string> = { 居る: 'いる', 抱く: 'だく' };
+/** 来る is irregular: its stem changes with the kana that follows. */
+const KURU: [string, string][] = [['たてまちり', 'き'], ['ならいよさ', 'こ'], ['るれ', 'く']];
+
+/** What can follow the kanji when a word ending in `oku` is inflected. */
+function inflections(oku: string): string[] {
+	const base = oku.slice(0, -1);
+	const last = oku.slice(-1);
+	const out = [oku, ...[...(GODAN[last] ?? '')].map((k) => base + k)];
+	if (oku === 'する') out.push('し', 'さ', 'せ');
+	if (last === 'る') out.push(...(base ? [base] : 'たてなまよさら')); // 食べる → 食べ, 見る → 見た
+	if (last === 'い') out.push(...[...'かくけさ'].map((k) => base + k)); // 高い → 高く
+	return out;
+}
+
+/** A lone kana that is also a particle belongs to the verb only when a verb ending comes after it: 届か|ない. */
+const isEnding = (k: string, after: string): boolean =>
+	!PARTICLE_HEADS.has(k) || (k === 'か' ? /^[なれせずぬさっ]/ : /^う/).test(after);
+
+interface Inflected {
+	/** The kana after the kanji that belong to the word. */
+	k: string;
+	/** The dictionary's first reading of this word, not a rarer one. */
+	first: boolean;
+	reading: string;
+}
+
+/** Every word written `kanji` + kana that the kana after it allow. A word's first reading beats a rarer
+ *  one (逢える is 逢う, never 逢える read むかえる), then the longest match wins. */
+function inflectedWords(kanji: string, kana: string, t: FuriganaTables): Inflected[] {
+	if (kanji === '来') {
+		const stem = KURU.find(([next]) => next.includes(kana[0]))?.[1];
+		return stem ? [{ k: kana[0], first: true, reading: stem + kana[0] }] : [];
+	}
+	const forms: { stem: string; oku: string; first: boolean }[] = [];
+	for (const [stem, oku] of t.kanji.get(kanji)?.kun ?? []) {
+		if (oku) forms.push({ stem, oku, first: (COMMON[kanji + oku] ?? t.words.get(kanji + oku)) === stem + oku });
+	}
+	const suru = t.words.get(kanji + 'する');
+	if (suru) forms.push({ stem: suru.slice(0, -2), oku: 'する', first: true });
+	let best: Inflected[] = [];
+	for (const { stem, oku, first } of forms) {
+		for (const k of inflections(oku)) {
+			if (!kana.startsWith(k) || !isEnding(k, kana.slice(k.length))) continue;
+			const ahead = best.length ? Number(first) - Number(best[0].first) || k.length - best[0].k.length : 0;
+			if (ahead < 0) continue;
+			if (ahead > 0) best = [];
+			best.push({ k, first, reading: stem + k });
+		}
+	}
+	return best;
+}
+
+function inflect(spans: FuriganaSpan[], t: FuriganaTables): FuriganaSpan[] {
+	const out: FuriganaSpan[] = [];
+	for (let i = 0; i < spans.length; i++) {
+		const s = spans[i];
+		const next = spans[i + 1];
+		const [kanji, ...tail] = [...s.surface];
+		const plain = next && !next.variants.length && !next.estimated ? next.surface : '';
+		const kana = tail.join('') + plain;
+		const settled =
+			!s.chosen || !kana || tail.some(isKanji) || (tail.length > 0 && t.words.has(s.surface) && !COMMON[s.surface]);
+		const best = settled ? [] : inflectedWords(kanji, kana, t);
+		const said = (s.chosen ?? '') + plain;
+		if (!best.length || best.some((c) => said.startsWith(c.reading))) {
+			out.push(s);
+			continue;
+		}
+		const { k, reading } = best[0];
+		const rest = kana.slice(k.length);
+		const lookedUp = said.endsWith(rest) ? [said.slice(0, said.length - rest.length)] : [];
+		out.push({
+			surface: kanji + k,
+			variants: assembleVariants(reading, [...best.map((c) => c.reading), ...lookedUp]),
+			chosen: reading
+		});
+		if (rest) out.push({ surface: rest, variants: [] });
+		if (plain) i++;
+	}
+	return out;
+}
+
 /** Annotate one line of Japanese text into per-word reading spans.
  *  Kana-only runs pass through as spans with no variants/chosen. */
 export function annotateLine(text: string, t: FuriganaTables): FuriganaSpan[] {
+	return inflect(lookupLine(text, t), t);
+}
+
+function lookupLine(text: string, t: FuriganaTables): FuriganaSpan[] {
 	const chars = [...text];
 	const spans: FuriganaSpan[] = [];
 	const pushPlain = (s: string) => {

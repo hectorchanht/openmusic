@@ -52,7 +52,7 @@ export function splitPastedText(text: string): string[] {
 
 /** True when the pasted text already carries LRC timestamps (its real times are kept as-is). */
 export function looksLikeLrc(text: string): boolean {
-	return /\[\d{1,2}:\d{1,2}(?:\.\d{1,3})?\]/.test(text ?? '');
+	return /\[\d{1,2}:\d{1,2}(?:[.:]\d{1,3})?\]/.test(text ?? '');
 }
 
 /**
@@ -100,7 +100,7 @@ export function estimateLines(texts: readonly string[], durationSec: number): Ed
  *     round-trips instead of collapsing onto a single instant.
  */
 export function editorLinesFromLrc(lrc: string, durationSec = 0, untimedStartSec?: number): EditorLine[] {
-	const tagRe = /\[\d{1,2}:\d{1,2}(?:\.\d{1,3})?\]/;
+	const tagRe = /\[\d{1,2}:\d{1,2}(?:[.:]\d{1,3})?\]/;
 	type RawEntry = { text: string; timed?: LyricLine; timedIdx: number };
 	const entries: RawEntry[] = [];
 	const timedRaw: LyricLine[] = [];

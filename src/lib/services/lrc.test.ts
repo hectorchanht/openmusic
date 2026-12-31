@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
 	parseLRC,
+	blankStampTime,
+	toPortableLrc,
 	serializeLRC,
 	inferQualityFromUrl,
 	splitParenLines,
@@ -37,6 +39,21 @@ describe('parseLRC', () => {
 });
 
 // quick-261116-lyrux: serializeLRC is parseLRC's inverse (translated-lyrics file embed).
+describe('stamps with a colon before the hundredths ([00:15:33])', () => {
+	const T = ['[00:15:33]空が見える', '[00:19:00]歩く', '[00:21:05]'];
+
+	it('parseLRC reads them as [00:15.33], a timed blank included', () => {
+		expect(parseLRC(T.join('\n'))).toEqual(parseLRC('[00:15.33]空が見える\n[00:19.00]歩く\n[00:21.05]'));
+		expect(parseLRC(T.join('\n')).map((l) => [l.time, l.text, l.end])).toEqual([[15.33, '空が見える', undefined], [19, '歩く', 21.05]]);
+	});
+
+	it('the explicit end tag, the blank row and the export form read them too', () => {
+		expect(parseLRC('[00:10:50][00:12:00]a')).toEqual([{ time: 10.5, end: 12, text: 'a' }]);
+		expect(blankStampTime('[00:21:05]')).toBe(21.05);
+		expect(toPortableLrc('[00:10:50][00:12:00]a')).toBe('[00:10:50]a\n[00:12:00]');
+	});
+});
+
 describe('serializeLRC', () => {
 	it('formats [mm:ss.xx] stamps with centiseconds', () => {
 		expect(

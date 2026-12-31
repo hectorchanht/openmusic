@@ -39,13 +39,14 @@ export interface QualityInfo {
 
 /**
  * Parse `[mm:ss.xxx]` LRC text into a time-sorted `{time,text}[]` (seconds).
- * Blank lines and lines with no timestamp are dropped. Ported verbatim from
- * legacy/index.html:2517-2533.
+ * Blank lines and lines with no timestamp are dropped. Ported from
+ * legacy/index.html:2517-2533. Some Netease lyrics write [00:15:33] for [00:15.33], so every stamp
+ * pattern in this file takes either separator.
  */
 export function parseLRC(txt: string): LyricLine[] {
 	if (!txt) return [];
 	const lines = txt.split(/\r?\n/);
-	const reg = /\[(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?\]/;
+	const reg = /\[(\d{1,2}):(\d{1,2})(?:[.:](\d{1,3}))?\]/;
 	const out: LyricLine[] = [];
 	const blanks: number[] = [];
 	for (const line of lines) {
@@ -61,7 +62,7 @@ export function parseLRC(txt: string): LyricLine[] {
 		// it is strictly after the start; a stale or equal tag stays part of the text
 		// exactly as before, so legacy multi-tag lines are untouched.
 		let end: number | undefined;
-		const m2 = /^\s*\[(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?\]/.exec(rest);
+		const m2 = /^\s*\[(\d{1,2}):(\d{1,2})(?:[.:](\d{1,3}))?\]/.exec(rest);
 		if (m2) {
 			const e =
 				(parseInt(m2[1], 10) || 0) * 60 +
@@ -111,7 +112,7 @@ function applyBlankEnds(sorted: LyricLine[], blanks: number[]): void {
 
 /** quick-261201-lyinterlude: the time of a TAG-ONLY (blank) timed LRC row, else null. */
 export function blankStampTime(raw: string): number | null {
-	const m = /^\s*\[(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?\](?:\s*\[\d{1,2}:\d{1,2}(?:\.\d{1,3})?\])?\s*$/.exec(raw ?? '');
+	const m = /^\s*\[(\d{1,2}):(\d{1,2})(?:[.:](\d{1,3}))?\](?:\s*\[\d{1,2}:\d{1,2}(?:[.:]\d{1,3})?\])?\s*$/.exec(raw ?? '');
 	if (!m) return null;
 	return (parseInt(m[1], 10) || 0) * 60 + (parseInt(m[2], 10) || 0) + (m[3] ? parseInt(m[3].padEnd(3, '0'), 10) / 1000 : 0);
 }
@@ -132,8 +133,8 @@ export function blankStampTime(raw: string): number | null {
  */
 export function toPortableLrc(lrc: string): string {
 	if (!lrc) return lrc;
-	const stamp = /^\s*\[(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?\]/;
-	const dbl = /^(\s*\[(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?\])\s*(\[(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?\])(.*)$/;
+	const stamp = /^\s*\[(\d{1,2}):(\d{1,2})(?:[.:](\d{1,3}))?\]/;
+	const dbl = /^(\s*\[(\d{1,2}):(\d{1,2})(?:[.:](\d{1,3}))?\])\s*(\[(\d{1,2}):(\d{1,2})(?:[.:](\d{1,3}))?\])(.*)$/;
 	const sec = (m: string, s: string, f: string | undefined) =>
 		(parseInt(m, 10) || 0) * 60 + (parseInt(s, 10) || 0) + (f ? parseInt(f.padEnd(3, '0'), 10) / 1000 : 0);
 	const rows = lrc.split(/\r?\n/);
