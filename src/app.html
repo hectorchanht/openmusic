@@ -60,6 +60,39 @@
 </head>
 
 <body data-sveltekit-preload-data="hover">
+	<!-- CHUNK-RELOAD-GATE: seconds after a deploy the edge can answer 404 for a JS chunk of the page it just
+	     served. Reload once, after a short wait for the edge; a second failure within a minute shows the
+	     normal error page. Never while a song is sounding: a reload would stop it. Inline, because the
+	     missing chunk can be the first one. Called by src/hooks.client.ts; tested by src/lib/chunk-reload.dom.test.ts. -->
+	<script id="om-chunk-reload">
+		(function () {
+			var KEY = 'openmusic:chunk-reload', WAIT_MS = 2000, pending = false;
+			// Chrome, Firefox, Safari
+			var MISSING = /dynamically imported module|Importing a module script failed/i;
+			window.omReloadOnce = function (error, href) {
+				if (!MISSING.test(String((error && error.message) || error))) return false;
+				if (pending) return true;
+				var audio = document.querySelector('audio'), session = navigator.mediaSession;
+				// The session also says "playing" in the gap while the next song resolves.
+				if ((audio && !audio.paused) || (session && session.playbackState === 'playing')) return false;
+				try {
+					if (Date.now() - Number(sessionStorage.getItem(KEY)) < 60000) return false;
+					sessionStorage.setItem(KEY, String(Date.now()));
+				} catch (e) { return false; } // no memory of the first try = no reload, never a loop
+				pending = true;
+				setTimeout(function () {
+					// Assigning an address that differs only by #hash does not load it again.
+					if (href && href.split('#')[0] !== location.href.split('#')[0]) location.href = href;
+					else location.reload();
+				}, WAIT_MS);
+				return true;
+			};
+			// The entry chunk itself is missing: SvelteKit never starts, and the splash would stay for ever.
+			window.addEventListener('unhandledrejection', function (e) {
+				if (document.getElementById('om-splash')) window.omReloadOnce(e.reason);
+			});
+		})();
+	</script>
 	<!-- openmusic-pilot-fixes-2026-11-30 #3: the boot splash. The shell is ssr=false, so until the
 	     JS bundle boots the page has NO markup — the pilot saw ~5s of blank dark screen on a cold
 	     Android start. This block is plain HTML + inline CSS, so it paints on the FIRST frame, before
