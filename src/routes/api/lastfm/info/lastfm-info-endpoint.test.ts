@@ -144,6 +144,13 @@ describe('/api/lastfm/info — Last.fm key injected upstream, ABSENT from client
 		expect(parsed.image).toBeNull();
 	});
 
+	it('says so when Last.fm refuses the key (error 33), so the client stops asking', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 33, message: 'Pro Required' }), { status: 403 })));
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		const res = await GET(fakeEvent({ method: 'artist.getinfo', artist: 'Adele' }, { JOOX_TOKEN: 'x', LASTFM_KEY: FAKE_KEY }) as any);
+		expect(JSON.parse(await res.text())).toMatchObject({ refused: true, tags: [] });
+	});
+
 	it('returns all-empty shape on a Last.fm error-6 body (silent best-effort)', async () => {
 		vi.stubGlobal(
 			'fetch',

@@ -29,6 +29,8 @@ const TTL = 86400;
 
 /** Client-facing reshape (mirrors DeezerAlbumInfo in deezer.ts). */
 interface AlbumResult {
+	/** Deezer album id, for /api/deezer/album-tracks. Absent on a miss. */
+	id?: number;
 	cover: string | null;
 	releaseDate: string | null;
 	tracks: number | null;
@@ -87,10 +89,12 @@ export const GET: RequestHandler = async ({ url, request }) => {
 	const cacheReq = new Request(url.toString());
 	if (cache) {
 		const hit = await cache.match(cacheReq);
-		if (hit) {
-			const cached = (await hit.json()) as AlbumResult;
+		const cached = hit ? ((await hit.json()) as AlbumResult) : null;
+		// An entry without an id was stored before the id was: look it up again.
+		if (cached?.id) {
 			return jsonResult(
 				{
+					id: cached.id,
 					cover: cached.cover ?? null,
 					releaseDate: cached.releaseDate ?? null,
 					tracks: cached.tracks ?? null,
@@ -130,6 +134,7 @@ export const GET: RequestHandler = async ({ url, request }) => {
 		// an id; without one this is NOT a successful reshape → empty shape, NO cache, no TTL.
 		if (dz?.id == null) return jsonResult(EMPTY, origin);
 		const out: AlbumResult = {
+			id: dz.id,
 			cover: dz?.cover_xl ?? null,
 			releaseDate: dz?.release_date ?? null,
 			tracks: dz?.nb_tracks ?? null,

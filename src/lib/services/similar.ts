@@ -20,6 +20,7 @@ import { deezerRelatedArtists, deezerArtistRadio } from '$lib/services/deezer';
 import { settings } from '$lib/stores/settings.svelte';
 import { cached } from '$lib/services/ttl-cache';
 import { apiFetch } from '$lib/services/api-base';
+import { lastfmRefused, noteLastfm } from '$lib/services/lastfm-gate';
 import { SOURCES, getEnabledAdapters, onlySource } from '$lib/sources/registry';
 import type { SourceId, Track } from '$lib/sources/types';
 import { hasHttpsScheme } from './url-safety';
@@ -40,11 +41,12 @@ export async function getSimilarArtists(artist: string): Promise<string[]> {
 	const clean = (artist ?? '').trim();
 	if (!clean) return [];
 	return cached(`lf:similar:${clean}|${SIMILAR_ARTIST_COUNT}`, TTL_SIMILAR, async () => {
-		try {
+		if (!lastfmRefused()) try {
 			const res = await apiFetch(
 				`/api/similar?artist=${encodeURIComponent(clean)}&limit=${SIMILAR_ARTIST_COUNT}`
 			);
 			const data = (await res.json()) as { artists?: string[] };
+			noteLastfm(data);
 			if (data?.artists?.length) return data.artists;
 		} catch {
 			/* fall through to Deezer */
@@ -64,7 +66,7 @@ export async function getSimilarArtists(artist: string): Promise<string[]> {
 export async function fetchSimilarTracks(artist: string, title: string): Promise<Track[]> {
 	const a = (artist ?? '').trim();
 	const t = (title ?? '').trim();
-	if (!a || !t) return [];
+	if (!a || !t || lastfmRefused()) return [];
 	return cached(`lf:simtracks:${a}|${t}|${SIMILAR_TRACK_LIMIT}`, TTL_SIMILAR, async () => {
 		try {
 			const res = await apiFetch(
@@ -73,6 +75,7 @@ export async function fetchSimilarTracks(artist: string, title: string): Promise
 			const data = (await res.json()) as {
 				tracks?: { artist?: string; title?: string; match?: number; image?: string }[];
 			};
+			noteLastfm(data);
 			return (data?.tracks ?? [])
 				// Gap 3 (26-07): thread the endpoint's per-track https image into the stub cover so the
 				// Up-Next tile paints without a per-song Deezer→iTunes→CN chain (nameStub https-guards it).

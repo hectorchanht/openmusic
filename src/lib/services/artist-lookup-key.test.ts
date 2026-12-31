@@ -1,19 +1,14 @@
 // quick-261122-artisthyphen / ART-HYPHEN-01 — pins the /artist/{name} lookup-key choice for both a
 // spaced artist shared as hyphens ("Post Malone" → /artist/Post-Malone) and a genuinely hyphenated
-// one ("Jay-Z"). Listener counts below are the 2026-11-22 live Last.fm probe values.
+// one ("Jay-Z"). The names come from the artist's own Wikidata entry.
 import { describe, expect, it } from 'vitest';
 import {
 	artistLookupCandidates,
-	pickArtistLookupKey,
 	resolveArtistLookupKey
 } from './artist-lookup-key';
 
-const LIVE: Record<string, number | null> = {
-	'Post-Malone': 14, // junk separate Last.fm entity
-	'Post Malone': 3_752_210,
-	'Jay-Z': 4_100_000,
-	'Jay Z': 4_100_000 // autocorrected to the same entity
-};
+/** The names Wikidata gives for these Deezer profiles, 2026-12-31. */
+const LIVE: Record<string, string> = { 'Post-Malone': 'Post Malone', 'Jay-Z': 'Jay-Z' };
 const fake = async (n: string) => LIVE[n] ?? null;
 
 describe('artistLookupCandidates', () => {
@@ -37,12 +32,12 @@ describe('resolveArtistLookupKey (ART-HYPHEN-01)', () => {
 	it('spaced artist shared as hyphens resolves against the DECODED name', async () => {
 		expect(await resolveArtistLookupKey('Post-Malone', fake)).toBe('Post Malone');
 	});
-	it('genuinely hyphenated artist keeps its hyphen (autocorrect tie → raw)', async () => {
+	it('genuinely hyphenated artist keeps its hyphen ', async () => {
 		expect(await resolveArtistLookupKey('Jay-Z', fake)).toBe('Jay-Z');
 	});
 	it('in-app spaced name passes through untouched with no probe', async () => {
 		let calls = 0;
-		const spy = async () => (calls++, 1);
+		const spy = async () => (calls++, 'x');
 		expect(await resolveArtistLookupKey('Post Malone', spy)).toBe('Post Malone');
 		expect(calls).toBe(0);
 	});
@@ -56,11 +51,7 @@ describe('resolveArtistLookupKey (ART-HYPHEN-01)', () => {
 			})
 		).toBe('Post-Malone');
 	});
-	it('decoded must win by an order of magnitude', () => {
-		const c = { raw: 'A-B', decoded: 'A B' };
-		expect(pickArtistLookupKey(c, 100, 999)).toBe('A-B');
-		expect(pickArtistLookupKey(c, 100, 1001)).toBe('A B');
-		expect(pickArtistLookupKey(c, null, 5)).toBe('A B');
-		expect(pickArtistLookupKey(c, 0, 0)).toBe('A-B');
+	it('a different artist name never replaces the raw literal', async () => {
+		expect(await resolveArtistLookupKey('A-B', async () => 'A B C')).toBe('A-B');
 	});
 });

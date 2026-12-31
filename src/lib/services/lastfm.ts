@@ -17,6 +17,7 @@
 import type { Track } from '$lib/sources/types';
 import { cached } from './ttl-cache';
 import { apiFetch } from './api-base';
+import { lastfmRefused, noteLastfm } from './lastfm-gate';
 import { dedupeNameShelf } from './dedupe';
 import { isChineseLine, lockScriptSync, warmScript } from './zh-convert';
 
@@ -61,6 +62,7 @@ const EMPTY: EnrichResult = { tags: [], bio: null, bioUrl: null, lastfmArt: null
 /** Fetch one getInfo call → clean LastfmInfo. Resolves to {} on ANY failure (never throws).
  *  k3y: memoized 1h by the sorted-param key so repeat enrich/chart calls skip the network. */
 async function fetchInfo(params: Record<string, string>): Promise<LastfmInfo> {
+	if (lastfmRefused()) return {};
 	const qs = new URLSearchParams(
 		Object.entries(params).sort(([a], [b]) => a.localeCompare(b))
 	).toString();
@@ -68,6 +70,7 @@ async function fetchInfo(params: Record<string, string>): Promise<LastfmInfo> {
 		try {
 			const res = await apiFetch(`/api/lastfm/info?${qs}`);
 			const data = (await res.json()) as LastfmInfo;
+			noteLastfm(data);
 			return data ?? {};
 		} catch {
 			return {} as LastfmInfo;
@@ -197,10 +200,12 @@ interface LastfmList<T> {
  * (never throws) — mirrors fetchInfo's posture against /api/lastfm/discovery.
  */
 async function fetchList<T>(params: Record<string, string>): Promise<LastfmList<T>> {
+	if (lastfmRefused()) return { items: [] };
 	try {
 		const qs = new URLSearchParams(params).toString();
 		const res = await apiFetch(`/api/lastfm/discovery?${qs}`);
 		const data = (await res.json()) as LastfmList<T>;
+		noteLastfm(data);
 		return data ?? { items: [] };
 	} catch {
 		return { items: [] };
@@ -289,8 +294,8 @@ export async function getArtistTopAlbums(artist: string, limit = 30): Promise<Di
  * vs ('范特西','周杰伦') = 10; ('十一月的萧邦','周杰伦') = 0 vs ('十一月的蕭邦','周杰倫') = 12.
  * Since album URLs now follow the script lock and are the reload key, a Chinese-title miss
  * retries the OTHER script(s), sequentially so a first-alt hit costs one extra call, not two.
- * Hits and non-Chinese titles cost exactly the one original call. Chart albums (no dzid/mbid)
- * resolve ONLY through here. Still never throws: fetchInfo, warmScript and lockScriptSync
+ * Hits and non-Chinese titles cost exactly the one original call. This is the last source
+ * album-tracklist.ts asks. Still never throws: fetchInfo, warmScript and lockScriptSync
  * all never throw.
  *
  * ponytail: enrichAlbum is deliberately NOT rescued — Deezer supplies the hero cover in both

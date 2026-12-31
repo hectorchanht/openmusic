@@ -1,7 +1,7 @@
 {
  "note": "Generated: UPDATE_FETCH_INVENTORY=1 pnpm vitest --run src/lib/services/fetch-cache-gate.test.ts. Client code only. Rules: src/lib/services/fetch-cache.ts.",
- "total": 102,
- "memoised": 49,
+ "total": 104,
+ "memoised": 51,
  "writes": 13,
  "optedOut": 40,
  "sites": [
@@ -14,6 +14,16 @@
    "file": "src/lib/components/SupporterSheet.svelte",
    "call": "apiFetch('/api/sponsored/verify', { method: 'POST', headers: { 'content-type': …)",
    "cache": "write"
+  },
+  {
+   "file": "src/lib/services/album-tracklist.ts",
+   "call": "memoFetch(url, { signal: combinedSignal(TIMEOUT_MS) })",
+   "cache": "memoised"
+  },
+  {
+   "file": "src/lib/services/artist-about.ts",
+   "call": "apiFetch(`/api/artist-about?${qs}`, { signal: combinedSignal(TIMEOUT_MS) })",
+   "cache": "memoised"
   },
   {
    "file": "src/lib/services/artist-names.ts",

@@ -30,6 +30,9 @@ const TTL = 86400;
 
 /** Client-facing reshape (mirrors DeezerArtistInfo in deezer.ts). */
 interface ArtistResult {
+	/** Deezer id and the profile's own name (artist-about.ts). Absent on a miss. */
+	id?: number;
+	name?: string;
 	picture: string | null;
 	fans: number | null;
 	albums: number | null;
@@ -79,10 +82,13 @@ export const GET: RequestHandler = async ({ url, request }) => {
 	const cacheReq = new Request(url.toString());
 	if (cache) {
 		const hit = await cache.match(cacheReq);
-		if (hit) {
-			const cached = (await hit.json()) as ArtistResult;
+		const cached = hit ? ((await hit.json()) as ArtistResult) : null;
+		// An entry without an id was stored before the id was: look it up again.
+		if (cached?.id) {
 			return jsonResult(
 				{
+					id: cached.id,
+					name: cached.name,
 					picture: cached.picture ?? null,
 					fans: cached.fans ?? null,
 					albums: cached.albums ?? null
@@ -117,6 +123,8 @@ export const GET: RequestHandler = async ({ url, request }) => {
 		// an id; without one this is NOT a successful reshape → empty shape, NO cache, no TTL.
 		if (dz?.id == null) return jsonResult(EMPTY, origin);
 		const out: ArtistResult = {
+			id: dz.id,
+			name: dz.name,
 			picture: dz?.picture_xl ?? null,
 			fans: dz?.nb_fan ?? null,
 			albums: dz?.nb_album ?? null

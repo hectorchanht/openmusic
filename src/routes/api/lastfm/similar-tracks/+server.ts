@@ -15,8 +15,9 @@
 // service layer (buildSimilarQueue) falls back to the artist-hop and playback is never
 // blocked. CORS is scoped to the own origin via corsHeaders (never `*`, T-26-03-04).
 import type { RequestHandler } from './$types';
-import { fetchWithRetry, corsHeaders, corsPreflight } from '$lib/proxy/http';
+import { fetchWithRetry, corsHeaders, corsPreflight, jsonResponse } from '$lib/proxy/http';
 import { edgeCache, ownOriginCacheKey } from '$lib/proxy/edge-cache';
+import { refusedFlag } from '$lib/proxy/lastfm-refused';
 import type { Env } from '$lib/proxy/proxy-types';
 
 const LASTFM_ENDPOINT = 'https://ws.audioscrobbler.com/2.0/';
@@ -182,7 +183,7 @@ export const GET: RequestHandler = async ({ url, platform, request }) => {
 		const res = await fetchWithRetry(upstream, { signal: AbortSignal.timeout(8000) }, 2);
 		const data = (await res.json()) as { error?: number; similartracks?: LfmSimilarBlock };
 		// Last.fm error-6 (not found) and friends → silent empty best-effort. NO cache write.
-		if (data?.error) return jsonTracks([], origin);
+		if (data?.error) return jsonResponse({ tracks: [], ...refusedFlag(data.error) }, origin);
 		const tracks = reshape(data.similartracks, limit);
 		if (cache) {
 			// Cache a CORS-FREE copy of the success (origin re-applied per request on a hit, WR-01).

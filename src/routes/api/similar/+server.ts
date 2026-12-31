@@ -10,8 +10,9 @@
 // so the service layer falls back to same-artist search and playback is never blocked.
 // CORS is scoped to the own origin via corsHeaders (never `*`).
 import type { RequestHandler } from './$types';
-import { fetchWithRetry, corsHeaders, corsPreflight } from '$lib/proxy/http';
+import { fetchWithRetry, corsHeaders, corsPreflight, jsonResponse } from '$lib/proxy/http';
 import { edgeCache, ownOriginCacheKey } from '$lib/proxy/edge-cache';
+import { refusedFlag } from '$lib/proxy/lastfm-refused';
 import type { Env } from '$lib/proxy/proxy-types';
 
 const LASTFM_ENDPOINT = 'https://ws.audioscrobbler.com/2.0/';
@@ -88,7 +89,7 @@ export const GET: RequestHandler = async ({ url, platform, request }) => {
 		};
 		// Last.fm error body (refused key, rate limit) → empty, and NO cache write: caching it kept
 		// the fallback alive for 24h after the fault was gone.
-		if (data?.error) return jsonArtists([], origin);
+		if (data?.error) return jsonResponse({ artists: [], ...refusedFlag(data.error) }, origin);
 		const raw = data?.similarartists?.artist ?? [];
 		const seen = new Set<string>();
 		const artists: string[] = [];
