@@ -18,7 +18,7 @@ vi.mock('$app/state', () => ({
 	page: { url: new URL('https://openmusic.lol/song/BIGBANG/LOSER') }
 }));
 
-type Reply = { ms: number; json?: unknown; image?: string; status?: number } | 'HANG';
+type Reply = { ms: number; json?: unknown; image?: string; type?: string; status?: number } | 'HANG';
 const DZ = 'https://cdn-images.dzcdn.net/images/cover/73f9614becfcecc25782335cacc49cd2/500x500-000000-80-0-0.jpg';
 const NE = { artist: 'BIGBANG', name: 'LOSER', pic: 'https://api.qijieya.cn/meting/?server=netease&type=pic&id=109951167700548966' };
 const DEEZER_HIT = {
@@ -40,7 +40,7 @@ function upstreams(table: [needle: string, reply: Reply][]) {
 			setTimeout(() => {
 				resolve(
 					reply.image
-						? new Response(reply.image, { headers: { 'content-type': 'image/jpeg' } })
+						? new Response(reply.image, { headers: { 'content-type': reply.type ?? 'image/jpeg' } })
 						: new Response(JSON.stringify(reply.json ?? null), { status: reply.status ?? 200 })
 				);
 			}, reply.ms);
@@ -113,6 +113,18 @@ describe('MEDIA-CARD-GATE: one cold crawler fetch gets the real cover', () => {
 			['dzcdn.net', { ms: 100, image: 'DEEZER' }]
 		]);
 		expect(await crawl(SONG)).toMatchObject({ body: 'NETEASE' });
+	});
+
+	it('a cover past 300 KB, or not a JPEG, loses to a clean one but beats the branded card', async () => {
+		const heavy = 'x'.repeat(333_053);
+		const seam: [string, Reply][] = [
+			['type=search', { ms: 1300, json: [NE] }],
+			['music.126.net', { ms: 100, image: heavy, type: 'image/png' }]
+		];
+		upstreams(seam);
+		expect(await crawl(SONG)).toMatchObject({ fallback: false, body: heavy });
+		upstreams([...seam, ['api.deezer.com', { ms: 900, json: DEEZER_HIT }], ['dzcdn.net', { ms: 300, image: 'DEEZER' }]]);
+		expect(await crawl(SONG)).toMatchObject({ body: 'DEEZER' });
 	});
 
 	it('a song resolved once survives every search upstream hanging (the global memo)', async () => {

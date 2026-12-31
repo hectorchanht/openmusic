@@ -120,6 +120,9 @@ const IMAGE_BYTES_CAP = 3_000_000;
 /** Pathological-input guard: a hostile query must not build a giant upstream URL. */
 const MAX_TERM_CHARS = 200;
 
+/** WhatsApp drops a preview image past ~300 KB, and the page declares a JPEG (share.ts ogImageMeta). */
+const CARD_BYTES_MAX = 300_000;
+
 /** Content types we will relay as a card image. Anything else → the branded fallback. */
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
@@ -480,7 +483,12 @@ export async function handleOgImage(input: OgImageInput): Promise<Response> {
 			run: async (leg, signal) => {
 				const cover = await resolve[leg](signal);
 				const image = cover && (await fetchCardImage(cardSizeUrl(cover), url.origin, signal));
-				return image ? { value: image } : null;
+				if (!image) return null;
+				// Too heavy, or not the declared JPEG (a kuwo cover can be a 333 KB PNG): any clean cover
+				// beats it, and it still beats the branded card.
+				const degraded =
+					image.contentType !== 'image/jpeg' || image.bytes.length > CARD_BYTES_MAX;
+				return { value: image, degraded };
 			}
 		});
 		if (!winner) return ogFallback(origin);
