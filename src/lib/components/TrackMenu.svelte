@@ -2298,7 +2298,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	loading={versionsLoading}
 	overlayId="versionpicker-menu"
 	onclose={closeVersions}
-	onpick={(v) => { player.tapPlay(v); close(); }} // quick-261103-tapsplice (Hector 2026-11-03): a version pick is a song tap — queue + history survive
+	onpick={(v) => { player.tapPlay({ ...v, explicitVersion: true }); close(); }} // quick-261103-tapsplice (Hector 2026-11-03): a version pick is a song tap — queue + history survive
 	defaultUid={track ? readDefaultVariantUid(track) : null}
 	pinnedUid={track ? readVariantPin(track) : null}
 	onpinvariant={(v) => { if (track) pinRecordVariant(track, readVariantPin(track) === v.uid ? null : v.uid); }}

@@ -1743,7 +1743,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 		loading={pickerLoading}
 		overlayId="versionpicker-page"
 		onclose={closeVersionPicker}
-		onpick={(v) => player.tapPlay(v)}
+		onpick={(v) => player.tapPlay({ ...v, explicitVersion: true })}
 		defaultUid={pickerTarget ? readDefaultVariantUid(pickerTarget) : null}
 		pinnedUid={pickerTarget ? readVariantPin(pickerTarget) : null}
 		onpinvariant={(v) => { if (pickerTarget) pinRecordVariant(pickerTarget, readVariantPin(pickerTarget) === v.uid ? null : v.uid); }}

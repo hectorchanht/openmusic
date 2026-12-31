@@ -75,6 +75,9 @@ export interface Track {
 	 *  delta) AND its source carries `noticeOnAutoPick`. Read once by `player.play()` to emit the
 	 *  "may not be the original" notice. `undefined` = no notice. */
 	versionMismatch?: boolean;
+	/** Set only by a version picker pick: the user chose THIS cut, so preview-rescue leaves it alone.
+	 *  Not persisted: a restored queue entry goes back to the default. */
+	explicitVersion?: boolean;
 	quality: string | null;
 	qualityLabel: string | null;
 	/** Search keyword — QQ/JOOX detail calls need it. */

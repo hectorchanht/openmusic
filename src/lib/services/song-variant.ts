@@ -280,9 +280,41 @@ export function isImplausiblyShort(
 	return expectedSec !== undefined && expectedSec > 0 && d < expectedSec * 0.5;
 }
 
+// --- PREVIEW AND JUNK CUTS (Hector 2026-11-19; canon H7) -----------------------------------------
+/** Paywall previews cluster at 60 s plus container slop. A real one-minute intro sits here too, so
+ *  this only raises a suspicion and never proves anything. */
+export const PREVIEW_BAND_SEC = 65;
+
+export function isPreviewSuspect(c: { duration?: number }): boolean {
+	const d = c.duration;
+	return typeof d === 'number' && isFinite(d) && d > 0 && d <= PREVIEW_BAND_SEC;
+}
+
+// Degraded cuts that pose as the song: ringtones, excerpts, previews, re-encodes, pitch and speed
+// edits. Live, Acoustic, Remix and the like are versions someone may mean, so they are not here.
+const JUNK_TITLE_RE =
+	/鈴聲|铃声|彩鈴|彩铃|片段|試聽|试听|環繞|环绕|剪輯|剪辑|[升降][調调]|[加減减]速版|慢速版|\b(?:ringtone|sped up|speed up|slowed|nightcore)\b/giu;
+
+/** The title without its junk marker and brackets, for asking after the real song: 晴天（48秒鈴聲版）
+ *  → 晴天. The title itself when nothing would be left (a song really called 片段). */
+export function junklessTitle(title: string): string {
+	const bare = (title || '')
+		.replace(/[（(【\[][^)）\]】]*[)）\]】]/g, ' ')
+		.replace(JUNK_TITLE_RE, ' ')
+		.replace(/\s+/g, ' ')
+		.trim();
+	return /[\p{L}\p{N}]/u.test(bare) ? bare : (title || '').trim();
+}
+
+/** Does the title advertise a junk cut of a song it also names? */
+export function isJunkTitle(title: string): boolean {
+	return (title || '').search(JUNK_TITLE_RE) >= 0 && junklessTitle(title) !== title.trim();
+}
+
 // --- CANDIDATE EVIDENCE (Hector 2026-11-20: correctness first; canon P20) -----------------------
 // How much does a row's OWN metadata prove it is the full recording? Unknown never beats proven:
-//   duration known and full length → +4; known but implausibly short → −4; unknown → 0
+//   duration known and full length → +4; known but implausibly short → −4
+//   unknown, or inside the preview band (a 60 s file may be a preview) → 0
 //   album → +1, cover → +1 (a real catalogue row carries them; they support, never prove)
 // Only for rows of the SAME song. Across different songs (search results) it says nothing about
 // which song was meant, so rankPool takes it as an option instead of always sorting by it.
@@ -294,7 +326,9 @@ export function candidateEvidence(
 ): number {
 	const d = c.duration;
 	const known = typeof d === 'number' && isFinite(d) && d > 0;
-	let ev = known ? (isImplausiblyShort(c, expectedSec) ? -VERIFIED_EVIDENCE : VERIFIED_EVIDENCE) : 0;
+	let ev = 0;
+	if (isImplausiblyShort(c, expectedSec)) ev = -VERIFIED_EVIDENCE;
+	else if (known && !isPreviewSuspect(c)) ev = VERIFIED_EVIDENCE;
 	if ((c.album ?? '').trim()) ev += 1;
 	if (c.cover) ev += 1;
 	return ev;

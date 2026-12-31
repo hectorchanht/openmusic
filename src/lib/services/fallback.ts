@@ -14,7 +14,9 @@ import {
 	rankAutoCandidates,
 	candidateTier,
 	candidateEvidence,
+	isImplausiblyShort,
 	isNotableVersionMismatch,
+	isPreviewSuspect,
 	isVerifiedLength,
 	poolExpectedDuration
 } from '$lib/services/song-variant';
@@ -375,6 +377,7 @@ export async function walkSource(
 	// failed resolve (locked tier map, a positional-id mismatch like joox's `n`, one
 	// transient detail error) burned the whole source even though its #2 row — the very
 	// row a manual VersionPicker tap plays by id — was fine.
+	let cut: FallbackHit | null = null;
 	for (const stub of ranked.slice(0, MAX_CANDIDATE_RESOLVES)) {
 		if (signal.aborted) return { hit: null, verdict: 'inconclusive' };
 		let resolved: Track;
@@ -394,16 +397,16 @@ export async function walkSource(
 			if (SOURCES[src].noticeOnAutoPick && isNotableVersionMismatch(resolved, failed)) {
 				resolved.versionMismatch = true;
 			}
-			return {
-				hit: {
-					track: resolved,
-					...gradeHit(resolved, stub, failed, candidates),
-					stub
-				},
-				verdict: 'hit'
-			};
+			const hit = { track: resolved, ...gradeHit(resolved, stub, failed, candidates), stub };
+			// qq reports a length only here. A row that turns out to be a preview or a clip is held
+			// while the source's next row, often the full cut under another id, gets its try.
+			if (!isPreviewSuspect(resolved) && !isImplausiblyShort(resolved, failed.duration)) {
+				return { hit: cut && cut.standing > hit.standing ? cut : hit, verdict: 'hit' };
+			}
+			if (!cut || hit.standing > cut.standing) cut = hit;
 		}
 	}
+	if (cut) return { hit: cut, verdict: 'hit' };
 	// Every walked candidate was genuinely resolved and refused — a real rejection.
 	return { hit: null, verdict: 'rejected' };
 }

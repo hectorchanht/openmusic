@@ -39,6 +39,7 @@ import {
 	SLOW_RESUME_TIMEOUT_MS
 } from '$lib/services/buffer-gate';
 import { tryFallback } from '$lib/services/fallback';
+import { findFullVersion, isCutSuspect } from '$lib/services/preview-rescue';
 import { onApiPipelineIdle } from '$lib/services/api-base';
 import { actionPipeline } from '$lib/stores/action-pipeline.svelte';
 import { reportDeadUrl } from '$lib/services/resolve-cache-client';
@@ -1126,6 +1127,8 @@ class Player {
 			if (!offlineBlob) {
 				// quick-261201-ytfp: deferLyrics — the backfill below fills lyrics off the critical path.
 				resolved = await ensureTrackDetails(track, undefined, undefined, { deferLyrics: true });
+				// A shared link arms the src and the tap only resumes it, so play() never gets to ask.
+				if (isCutSuspect(resolved)) resolved = await this.fullVersionOf(resolved);
 				if (gen !== this.armGen || playGenAtStart !== this.playGen) {
 					superseded = true;
 					return null;
@@ -4501,6 +4504,12 @@ class Player {
 					if (sig.aborted || this.current?.uid !== seedUid) return; // current changed — discard
 				}
 
+				// Swap a preview for the full song now, while the current track still plays.
+				if (isCutSuspect(resolved)) {
+					resolved = await this.fullVersionOf(resolved, sig);
+					if (sig.aborted || this.current?.uid !== seedUid) return; // current changed — discard
+				}
+
 				if (!resolved.audioUrl) {
 					// Definitive failure (resolved but no url) — but a SINGLE one is treated as transient
 					// (the resolve is a separate fetch from the real <audio> fetch; signed-URL/edge blips
@@ -4581,6 +4590,15 @@ class Player {
 				this.prefetchController = null;
 			}
 		}
+	}
+
+	/** PREVIEW RESCUE (canon H7): the full version of a suspect cut, else the same track. Callers ask
+	 *  isCutSuspect first, so an ordinary play stays synchronous here. */
+	private async fullVersionOf(resolved: Track, signal?: AbortSignal): Promise<Track> {
+		const full = await findFullVersion(resolved, signal);
+		if (!full) return resolved;
+		logAction('preview.rescue', { from: resolved.uid, to: full.uid, fromSec: resolved.duration, toSec: full.duration });
+		return full;
 	}
 
 	/**
@@ -5496,6 +5514,10 @@ class Player {
 				clearTimeout(resolveTimer); // fast resolve → no dangling timer / spurious late abort
 			}
 			if (myGen !== this.playGen) return; // CR-02: superseded mid-resolve — discard
+			if (isCutSuspect(resolved)) {
+				resolved = await this.fullVersionOf(resolved, ac.signal);
+				if (myGen !== this.playGen) return;
+			}
 			// 43-D-08: PLAY the auto-picked substitute but say it may not be the original. Emitted here
 			// (after resolve + gen-check), never gated on `playing` (unreliable on iOS). Names the resolved
 			// track — for a fallback swap `track` IS the swap, so both agree. Once per uid.

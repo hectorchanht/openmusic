@@ -23,6 +23,8 @@ vi.mock('$lib/services/discovery', () => ({ resolveStub: vi.fn() }));
 vi.mock('$lib/services/catalog', () => ({
 	ensureTrackDetails: vi.fn(),
 	searchAll: vi.fn(),
+	resolveNameStub: vi.fn(async () => null),
+	NAME_STUB_HUNT_CEILING_MS: 4500,
 	lyricByName: vi.fn(async () => null),
 	// quick-260926-l69: retryUnplayable evicts the song's cached single-source searches.
 	evictSearch: vi.fn()
@@ -155,7 +157,7 @@ import { sleepTimer } from '$lib/stores/sleepTimer.svelte';
 import { settings } from './settings.svelte';
 import { library } from '$lib/stores/library.svelte';
 import { resolveStub } from '$lib/services/discovery';
-import { ensureTrackDetails, lyricByName, evictSearch } from '$lib/services/catalog';
+import { ensureTrackDetails, lyricByName, evictSearch, resolveNameStub } from '$lib/services/catalog';
 import { localEnrichment } from '$lib/services/local-tags';
 import type { LocalEnrichment } from '$lib/services/local-tags';
 import { deviceUid } from '$lib/services/device-track';
@@ -204,6 +206,7 @@ import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
 
 const mockResolve = vi.mocked(resolveStub);
 const mockEnsure = vi.mocked(ensureTrackDetails);
+const mockNameWalk = vi.mocked(resolveNameStub);
 const mockTryFallback = vi.mocked(tryFallback);
 const mockBlobGet = vi.mocked(blobStore.get);
 const mockBlobPut = vi.mocked(blobStore.put);
@@ -1402,6 +1405,61 @@ describe('player.armTrack — cold seat: resolved + armed + paused, never plays 
 
 		await expect(player.armTrack(s)).resolves.toBeNull();
 		expect(player.loading).toBe(false);
+	});
+});
+
+// PREVIEW-RESCUE-GATE (canon H7): the real gate and the real judgement; only the name walk is stubbed.
+describe('PREVIEW-RESCUE-GATE player: a preview or junk cut is never the default play', () => {
+	const PREVIEW_URL = 'https://isure6.stream.qqmusic.qq.com/preview.m4a';
+	const full = (): Track => ({
+		...mk('kuwo', '37428520', 'Eric周兴哲', '永不失聯的愛'),
+		audioUrl: 'https://car-er.kuwo.cn/full.mp3',
+		detailsLoaded: true,
+		duration: 258
+	});
+	const tapped = (title = '永不失聯的愛') => stub('qq', '003b8p2c1T2JPF', '周興哲', title);
+	let fake: ReturnType<typeof makeFakeAudio>;
+
+	beforeEach(() => {
+		(player.play as unknown as { mockRestore(): void }).mockRestore?.();
+		mockEnsure.mockReset().mockImplementation(async (t: Track) => ({ ...t, audioUrl: PREVIEW_URL, detailsLoaded: true, duration: 60 }));
+		mockNameWalk.mockReset().mockImplementation(async () => full());
+		mockSimilar.mockReset().mockResolvedValue([]);
+		mockPicks.mockReset().mockResolvedValue([]);
+		player.current = null;
+		player.queue = [];
+		player.loading = false;
+		fake = makeFakeAudio();
+		player.attach(fake as unknown as HTMLAudioElement);
+	});
+
+	it('a tapped 60 s preview plays as the full song', async () => {
+		await player.play(tapped());
+		await flush();
+		expect(player.current?.uid).toBe(full().uid);
+		expect(fake.src).toBe(full().audioUrl);
+	});
+
+	it('a shared link arms the full song, still paused', async () => {
+		expect((await player.armTrack(tapped()))?.uid).toBe(full().uid);
+		expect(fake.src).toBe(full().audioUrl);
+		expect(fake.play).not.toHaveBeenCalled();
+		expect(player.queue.map((t) => t.uid)).toEqual([full().uid]);
+	});
+
+	it('a cut picked in the version picker plays as picked, without a lookup', async () => {
+		await player.play({ ...tapped('永不失聯的愛（鈴聲版）'), explicitVersion: true });
+		await flush();
+		expect(mockNameWalk).not.toHaveBeenCalled();
+		expect(fake.src).toBe(PREVIEW_URL);
+	});
+
+	it('no proven longer cut: the chosen track plays', async () => {
+		mockNameWalk.mockResolvedValue(null);
+		await player.play(tapped());
+		await flush();
+		expect(player.current?.uid).toBe(tapped().uid);
+		expect(fake.src).toBe(PREVIEW_URL);
 	});
 });
 
