@@ -15,8 +15,9 @@ const check = (name, ok, detail) => { out.checks[name] = ok ? true : (detail ?? 
 const go = (path) => send('Page.navigate', { url: `${origin}${path}` });
 const press = (label) => ev(`document.querySelector('main button[aria-label="${label}"]').click()`);
 const count = () => ev(`document.querySelector('[data-pack-progress]')?.textContent ?? null`);
-// Up Next = from the playing song on; what was played before the press stays in front of it as history.
-const queue = async () => JSON.parse(await ev(`(() => { const p = JSON.parse(localStorage.getItem('openmusic:player:v1')); const at = p.queue.findIndex((t) => t.uid === p.current?.uid); return JSON.stringify(p.queue.slice(Math.max(0, at)).map((t) => ({ title: t.title, artist: t.artist }))); })()`));
+// The whole queue but the song that was playing before the press: that one stays in front as history. (Not
+// "from the playing song on": offline the player skips songs it cannot fetch, so they turn into history too.)
+const queue = async () => JSON.parse(await ev(`JSON.stringify(JSON.parse(localStorage.getItem('openmusic:player:v1')).queue.filter((t) => t.uid !== 'ytmusic:popupprobe1').map((t) => ({ title: t.title, artist: t.artist })))`));
 /** From now until the next full page load, a request that would fetch a song gets no answer, so a download stays under way. */
 const hold = () => ev(`(() => { const real = fetch; window.fetch = (u, o) => { const x = new URL(String(u?.url ?? u), location.href); return x.origin === location.origin && !x.pathname.startsWith('/api/') ? real(u, o) : new Promise(() => {}); }; })()`);
 const seen = (s) => waitFor(`"${s}"`, `!!document.body?.innerText.includes(${JSON.stringify(s)})`, 25_000);
