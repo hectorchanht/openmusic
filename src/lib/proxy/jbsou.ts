@@ -7,6 +7,8 @@
 // (the qijieya Meting type=url dry spell). It is NOT a catalog source: no search surface,
 // no registry entry, and its rows never reach the client — this module answers with ONE
 // final stream URL or nothing.
+// 2026-12-31: the edge search of qq and netease also reads its rows (searchJbsouRows), because
+// the hosts that used to answer those searches died. Its signed paths still never leave the edge.
 //
 // Protocol (facts from the musicdl spec, re-verified live from the VM 2026-11-01):
 //   1. GET the homepage — an inline `document.cookie="mk_visit=…"` script sets the session
@@ -23,6 +25,7 @@
 //      (the live probe's first page for 晴天 was mostly covers): the artist gate refuses them,
 //      while a duet credit containing the wanted artist is accepted as the original.
 import { fetchWithRetry } from './http';
+import { combinedSignal } from '$lib/services/abort-signal';
 import { foldScriptReady } from '$lib/services/zh-convert';
 import { rankAutoCandidates } from '$lib/services/song-variant';
 
@@ -46,6 +49,8 @@ export interface JbsouWant {
 	id?: string;
 	title: string;
 	artist: string;
+	/** Accept only the row whose songid is `id`, never a same-named one. */
+	idOnly?: boolean;
 }
 
 /**
@@ -96,7 +101,7 @@ export function pickJbsouRow(rows: JbsouRow[], want: JbsouWant): JbsouRow | null
 		const byId = rows.find((r) => r.songid === want.id);
 		if (byId) return byId;
 	}
-	if (!want.title) return null;
+	if (!want.title || want.idOnly) return null;
 	const target = { artist: want.artist || '', title: want.title };
 	const named = rows.map((row) => ({ artist: row.artist, title: row.name, row }));
 	return rankAutoCandidates(named, target)[0]?.row ?? null;
@@ -133,11 +138,11 @@ export function __resetJbsouSession(): void {
 	cookieMemo = null;
 }
 
-async function fetchFreshCookie(): Promise<string | null> {
+async function fetchFreshCookie(signal?: AbortSignal): Promise<string | null> {
 	try {
 		const res = await fetchWithRetry(
 			JBSOU_BASE,
-			{ headers: { 'User-Agent': JBSOU_UA }, signal: AbortSignal.timeout(8000) },
+			{ headers: { 'User-Agent': JBSOU_UA }, signal: combinedSignal(8000, signal) },
 			1
 		);
 		if (!res.ok) return null;
@@ -149,14 +154,20 @@ async function fetchFreshCookie(): Promise<string | null> {
 	}
 }
 
-async function getCookie(forceFresh: boolean): Promise<string | null> {
+async function getCookie(forceFresh: boolean, signal?: AbortSignal): Promise<string | null> {
 	if (!forceFresh && cookieMemo && Date.now() - cookieMemo.at < COOKIE_TTL_MS) {
 		return cookieMemo.value;
 	}
-	return fetchFreshCookie();
+	return fetchFreshCookie(signal);
 }
 
-async function searchJbsou(type: JbsouType, input: string, cookie: string): Promise<JbsouRow[] | null> {
+async function searchJbsou(
+	type: JbsouType,
+	input: string,
+	cookie: string,
+	page: number,
+	signal?: AbortSignal
+): Promise<JbsouRow[] | null> {
 	try {
 		const res = await fetchWithRetry(
 			JBSOU_BASE,
@@ -170,8 +181,8 @@ async function searchJbsou(type: JbsouType, input: string, cookie: string): Prom
 					Origin: 'https://www.jbsou.cn',
 					Cookie: cookie
 				},
-				body: new URLSearchParams({ input, filter: 'name', type, page: '1' }),
-				signal: AbortSignal.timeout(12000)
+				body: new URLSearchParams({ input, filter: 'name', type, page: String(page) }),
+				signal: combinedSignal(12000, signal)
 			},
 			1
 		);
@@ -182,6 +193,37 @@ async function searchJbsou(type: JbsouType, input: string, cookie: string): Prom
 	} catch {
 		return null;
 	}
+}
+
+/**
+ * Search with a live session cookie. A dead search most often means the challenge cookie rotated,
+ * so it gets ONE retry with a fresh one. null = the upstream failed; [] = it answered with no rows.
+ */
+async function searchWithSession(
+	type: JbsouType,
+	input: string,
+	page = 1,
+	signal?: AbortSignal
+): Promise<{ rows: JbsouRow[]; cookie: string } | null> {
+	for (const forceFresh of [false, true]) {
+		if (signal?.aborted) return null;
+		const cookie = await getCookie(forceFresh, signal);
+		if (!cookie) return null;
+		const rows = await searchJbsou(type, input, cookie, page, signal);
+		if (rows) return { rows, cookie };
+		cookieMemo = null;
+	}
+	return null;
+}
+
+/** One page of catalog rows (10 on page 1), or null when the upstream failed. Never throws. */
+export async function searchJbsouRows(
+	type: JbsouType,
+	input: string,
+	page = 1,
+	signal?: AbortSignal
+): Promise<JbsouRow[] | null> {
+	return (await searchWithSession(type, input, page, signal))?.rows ?? null;
 }
 
 /** The pipe's three outcomes — the route maps them to 200 {url} / 200 {url:null} / 503 so
@@ -195,47 +237,38 @@ export type JbsouResolveResult =
  * The full pipe: cookie → search by "title artist" → strict pick → follow the signed path →
  * final CDN URL. Never throws. Bounded: ≤2 homepage fetches, ≤2 search POSTs, 1 redirect fetch.
  */
-export async function resolveViaJbsou(type: JbsouType, want: JbsouWant): Promise<JbsouResolveResult> {
+export async function resolveViaJbsou(
+	type: JbsouType,
+	want: JbsouWant,
+	signal?: AbortSignal
+): Promise<JbsouResolveResult> {
 	// quick-261102-sdm: search in Simplified (the one identity fold) and warm the fold BEFORE
 	// pickJbsouRow keys rows — a cold edge isolate otherwise keyed 周杰倫 ≠ 周杰伦.
 	const input = `${await foldScriptReady(want.title)} ${await foldScriptReady(want.artist)}`.trim();
 	if (!input) return { kind: 'fail' };
 
-	for (let attempt = 0; attempt < 2; attempt++) {
-		const cookie = await getCookie(attempt > 0);
-		if (!cookie) return { kind: 'fail' };
-		const rows = await searchJbsou(type, input, cookie);
-		if (rows === null) {
-			// A dead search most often means the challenge cookie rotated — drop the memo and
-			// take the ONE retry with a fresh cookie; a second failure is a real upstream failure.
-			if (attempt === 0) {
-				cookieMemo = null;
-				continue;
-			}
-			return { kind: 'fail' };
-		}
-		const row = pickJbsouRow(rows, want);
-		if (!row) return { kind: 'nomatch' }; // retrying with a new cookie cannot help
+	const found = await searchWithSession(type, input, 1, signal);
+	if (!found) return { kind: 'fail' };
+	const row = pickJbsouRow(found.rows, want);
+	if (!row) return { kind: 'nomatch' };
 
-		try {
-			const signed = new URL(row.urlPath, JBSOU_BASE).toString();
-			const res = await fetchWithRetry(
-				signed,
-				{
-					redirect: 'manual', // we want the Location, never the bytes (stream-url idiom)
-					headers: { 'User-Agent': JBSOU_UA, Cookie: cookie },
-					signal: AbortSignal.timeout(8000)
-				},
-				1
-			);
-			await res.body?.cancel().catch(() => {});
-			const final = normalizeJbsouLocation(res.headers.get('location'));
-			// A matched row whose signed path does not land on audio is an upstream failure
-			// shape (dead sign / login wall), not a no-match.
-			return final ? { kind: 'ok', url: final } : { kind: 'fail' };
-		} catch {
-			return { kind: 'fail' };
-		}
+	try {
+		const signed = new URL(row.urlPath, JBSOU_BASE).toString();
+		const res = await fetchWithRetry(
+			signed,
+			{
+				redirect: 'manual', // we want the Location, never the bytes (stream-url idiom)
+				headers: { 'User-Agent': JBSOU_UA, Cookie: found.cookie },
+				signal: combinedSignal(8000, signal)
+			},
+			1
+		);
+		await res.body?.cancel().catch(() => {});
+		const final = normalizeJbsouLocation(res.headers.get('location'));
+		// A matched row whose signed path does not land on audio is an upstream failure
+		// shape (dead sign / login wall), not a no-match.
+		return final ? { kind: 'ok', url: final } : { kind: 'fail' };
+	} catch {
+		return { kind: 'fail' };
 	}
-	return { kind: 'fail' };
 }

@@ -1,37 +1,42 @@
 [
   {
+    "id": "509781655",
     "name": "想你就写信 (Live)",
     "artist": "周杰伦/李硕/张鑫",
-    "url": "https://api.qijieya.cn/meting/?server=netease&type=url&id=509781655",
-    "pic": "https://api.qijieya.cn/meting/?server=netease&type=pic&id=109951163038292176",
-    "lrc": "https://api.qijieya.cn/meting/?server=netease&type=lrc&id=509781655"
+    "album": "中国新歌声第二季 第13期",
+    "pic": "https://p1.music.126.net/yD9vbpuILH-tqNRIaP640g==/109951163038292176.jpg?param=300y300",
+    "duration": 238.698
   },
   {
+    "id": "5257138",
     "name": "屋顶",
     "artist": "周杰伦/温岚/吴宗宪",
-    "url": "https://api.qijieya.cn/meting/?server=netease&type=url&id=5257138",
-    "pic": "https://api.qijieya.cn/meting/?server=netease&type=pic&id=109951165671182684",
-    "lrc": "https://api.qijieya.cn/meting/?server=netease&type=lrc&id=5257138"
+    "album": "男女情歌对唱冠军全记录",
+    "pic": "https://p1.music.126.net/81BsxxhomJ4aJZYvEbyPkw==/109951165671182684.jpg?param=300y300",
+    "duration": 319.039
   },
   {
+    "id": "210049",
     "name": "布拉格广场",
     "artist": "蔡依林/周杰伦",
-    "url": "https://api.qijieya.cn/meting/?server=netease&type=url&id=210049",
-    "pic": "https://api.qijieya.cn/meting/?server=netease&type=pic&id=109951172453712025",
-    "lrc": "https://api.qijieya.cn/meting/?server=netease&type=lrc&id=210049"
+    "album": "看我72变",
+    "pic": "https://p1.music.126.net/8D2Pd7EuvGboMyE2xWc47A==/109951172453712025.jpg?param=300y300",
+    "duration": 294.6
   },
   {
+    "id": "1888354230",
     "name": "默 (Live)",
     "artist": "李荣浩/周杰伦",
-    "url": "https://api.qijieya.cn/meting/?server=netease&type=url&id=1888354230",
-    "pic": "https://api.qijieya.cn/meting/?server=netease&type=pic&id=109951166537300832",
-    "lrc": "https://api.qijieya.cn/meting/?server=netease&type=lrc&id=1888354230"
+    "album": "2021中国好声音 第1期",
+    "pic": "https://p1.music.126.net/pleQjKOI26fSenkUGipDLw==/109951166537300832.jpg?param=300y300",
+    "duration": 133.29
   },
   {
+    "id": "490595315",
     "name": "因为爱情 (Live)",
     "artist": "周杰伦/那英",
-    "url": "https://api.qijieya.cn/meting/?server=netease&type=url&id=490595315",
-    "pic": "https://api.qijieya.cn/meting/?server=netease&type=pic&id=18892908300315027",
-    "lrc": "https://api.qijieya.cn/meting/?server=netease&type=lrc&id=490595315"
+    "album": "中国新歌声第二季 第1期",
+    "pic": "https://p1.music.126.net/7ohi163WcAw-njQIJ7PlPQ==/18892908300315027.jpg?param=300y300",
+    "duration": 202.051
   }
 ]

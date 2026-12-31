@@ -20,7 +20,9 @@ import {
 	artistCoverCacheKey
 } from './cover-cache';
 import { makeUid, type SourceId, type Track } from '$lib/sources/types';
-import { SOURCES } from '$lib/sources/registry';
+import { qqCover } from '$lib/sources/qq';
+
+vi.mock('$lib/sources/qq', async (original) => ({ ...(await original<typeof import('$lib/sources/qq')>()), qqCover: vi.fn() }));
 
 // cover-backfill (quick-260607-0bb supersedes wv8; quick-260919-0mw then quick-260920-nyq reordered
 // the TRACK chain). These tests pin the multi-tier chains:
@@ -108,15 +110,12 @@ const calls = () => vi.mocked(catalog.searchAll).mock.calls;
 const ytmCalls = () => calls().filter((c) => c[2]?.ytmusic === true);
 const qqCalls = () => calls().filter((c) => c[2]?.qq === true && c[2]?.ytmusic !== true);
 const cnCalls = () => calls().filter((c) => c[2]?.ytmusic !== true && c[2]?.qq !== true);
-// SOURCES.qq.resolve is the QQ tier's detail hop. It is spied in beforeEach (default: echo the row
-// back with no cover — a miss that never touches the network); qqResolve() reads that spy.
-const qqResolve = () => vi.mocked(SOURCES.qq.resolve);
+// qqCover is the QQ tier's detail hop, mocked above (default: no cover, a miss that never touches
+// the network).
+const qqDetail = () => vi.mocked(qqCover);
 /** Make the qq detail hop return `cover` for every row. */
-function mockQqDetail(cover: string | ((row: Track) => string | null)) {
-	return qqResolve().mockImplementation(async (t) => ({
-		...t,
-		cover: typeof cover === 'function' ? cover(t) : cover
-	}));
+function mockQqDetail(cover: string | ((mid: string) => string)) {
+	return qqDetail().mockImplementation(async (mid) => (typeof cover === 'function' ? cover(mid) : cover));
 }
 
 const originalLocalStorage = (globalThis as { localStorage?: Storage }).localStorage;
@@ -141,7 +140,7 @@ beforeEach(() => {
 	// only cares about iTunes/Deezer usually issues NO searchAll at all — the default now mostly
 	// matters for the deep-fall-through tests.)
 	vi.spyOn(catalog, 'searchAll').mockResolvedValue(result([]));
-	vi.spyOn(SOURCES.qq, 'resolve').mockImplementation(async (t) => ({ ...t, cover: null }));
+	qqDetail().mockReset().mockResolvedValue(null);
 });
 
 afterEach(() => {
@@ -200,7 +199,7 @@ describe('backfillCovers — track cover race (Phase 40 D-08 tiers, quick-261021
 		// found no row, so no detail call was made.
 		expect(searchSpy).toHaveBeenCalledTimes(3);
 		expect(qqCalls()).toHaveLength(1);
-		expect(qqResolve()).not.toHaveBeenCalled();
+		expect(qqDetail()).not.toHaveBeenCalled();
 		expect(getCachedCover('Adele', 'Hello')).toBe('https://cdn-images.dzcdn.net/dz-cover.jpg');
 		expect(resolved).toHaveLength(1);
 		expect(resolved[0][1]).toBe('https://cdn-images.dzcdn.net/dz-cover.jpg');
@@ -437,10 +436,10 @@ describe('QQ cover tier (Phase 40 D-08)', () => {
 		// default detail returns no cover, so the qq tier itself missed here).
 		expect(await resolveCoverForTrack(t())).toBe('https://is1-ssl.mzstatic.com/x.jpg');
 		expect(catalog.searchAll).toHaveBeenCalledTimes(3);
-		expect(qqResolve()).toHaveBeenCalledTimes(1);
+		expect(qqDetail()).toHaveBeenCalledTimes(1);
 	});
 
-	it('an iTunes miss + a qq row → ONE detail call on a COPY of the row, its cover wins over Deezer (priority)', async () => {
+	it('an iTunes miss + a qq row → ONE detail call, its cover wins over Deezer (priority)', async () => {
 		vi.spyOn(itunes, 'itunesSongCover').mockResolvedValue(null);
 		const deezerSpy = vi.spyOn(deezer, 'deezerSongCover').mockResolvedValue(DZ);
 		const row = mk('qq', 'q1', { artist: 'Jay Chou', title: 'Qing Hua Ci' });
@@ -450,10 +449,8 @@ describe('QQ cover tier (Phase 40 D-08)', () => {
 		expect(await resolveCoverForTrack(t())).toBe(QQ);
 		expect(qqCalls()).toHaveLength(1);
 		expect(qqCalls()[0][2]).toEqual(expect.objectContaining({ qq: true, ytmusic: false }));
-		expect(qqResolve()).toHaveBeenCalledTimes(1);
-		const arg = qqResolve().mock.calls[0][0];
-		expect(arg.uid).toBe(row.uid);
-		expect(arg).not.toBe(row); // a COPY — qq resolve mutates its argument in place
+		expect(qqDetail()).toHaveBeenCalledTimes(1);
+		expect(qqDetail().mock.calls[0][0]).toBe(row.songid);
 		expect(row.cover).toBeNull();
 		// cov3: Deezer DID launch (parallel race) and even hit — QQ outranks it (priority 3 > 4).
 		expect(deezerSpy).toHaveBeenCalledTimes(1);
@@ -465,26 +462,26 @@ describe('QQ cover tier (Phase 40 D-08)', () => {
 		mockSearch({ qq: [] });
 
 		expect(await resolveCoverForTrack(t())).toBe(DZ);
-		expect(qqResolve()).not.toHaveBeenCalled();
+		expect(qqDetail()).not.toHaveBeenCalled();
 		expect(deezerSpy).toHaveBeenCalledTimes(1);
 	});
 
-	// 40-WR-06: a tang outage must not hold governor slots on every iTunes miss.
+	// 40-WR-06: a qq outage must not hold governor slots on every iTunes miss.
 	it('three consecutive qq detail failures trip the gate: the next miss skips the QQ tier entirely', async () => {
 		vi.spyOn(itunes, 'itunesSongCover').mockResolvedValue(null);
 		vi.spyOn(deezer, 'deezerSongCover').mockResolvedValue(DZ);
 		// quick-261102-tdc: identity-less row — these pin the gate, not the cover identity check.
 		mockSearch({ qq: [mk('qq', 'q1')] });
-		qqResolve().mockRejectedValue(new Error('qq detail error (invalid response)'));
+		qqDetail().mockRejectedValue(new Error('qq detail error (invalid response)'));
 		for (let i = 0; i < 3; i++) {
 			__resetCoverMissCache();
 			expect(await resolveCoverForTrack(mk('netease', `g${i}`, { artist: 'A', title: `T${i}` }))).toBe(DZ);
 		}
-		expect(qqResolve()).toHaveBeenCalledTimes(3);
+		expect(qqDetail()).toHaveBeenCalledTimes(3);
 		const before = qqCalls().length;
 		expect(await resolveCoverForTrack(mk('netease', 'g9', { artist: 'A', title: 'T9' }))).toBe(DZ);
 		expect(qqCalls()).toHaveLength(before); // gated: no qq search
-		expect(qqResolve()).toHaveBeenCalledTimes(3); // and no detail
+		expect(qqDetail()).toHaveBeenCalledTimes(3); // and no detail
 	});
 
 	it('a caller abort is a supersede, not a failure: it never trips the gate', async () => {
@@ -493,7 +490,7 @@ describe('QQ cover tier (Phase 40 D-08)', () => {
 		mockSearch({ qq: [mk('qq', 'q1')] });
 		for (let i = 0; i < 3; i++) {
 			const ac = new AbortController();
-			qqResolve().mockImplementationOnce(async () => {
+			qqDetail().mockImplementationOnce(async () => {
 				ac.abort();
 				throw new DOMException('Aborted', 'AbortError');
 			});
@@ -537,7 +534,7 @@ describe('QQ cover tier (Phase 40 D-08)', () => {
 		vi.spyOn(itunes, 'itunesSongCover').mockResolvedValue(null);
 		const deezerSpy = vi.spyOn(deezer, 'deezerSongCover').mockResolvedValue(DZ);
 		mockSearch({ qq: [mk('qq', 'q1')] });
-		qqResolve().mockRejectedValue(new Error('qq detail error'));
+		qqDetail().mockRejectedValue(new Error('qq detail error'));
 
 		expect(await resolveCoverForTrack(t())).toBe(DZ);
 		expect(deezerSpy).toHaveBeenCalledTimes(1);
@@ -552,7 +549,7 @@ describe('QQ cover tier (Phase 40 D-08)', () => {
 		});
 
 		expect(await resolveCoverForTrack(t(), ac.signal)).toBeNull();
-		expect(qqResolve()).not.toHaveBeenCalled();
+		expect(qqDetail()).not.toHaveBeenCalled();
 	});
 });
 
@@ -871,26 +868,24 @@ describe('collectCoverCandidates (quick-260915-w4f)', () => {
 		expect(cnCalls()[0][2]).toEqual({ qq: false, ytmusic: false });
 	});
 
-	it('Phase 40 D-10: the qq tier detail-resolves at most PER_TIER_CAP rows, each on a COPY', async () => {
+	it('Phase 40 D-10: the qq tier asks for at most PER_TIER_CAP pictures', async () => {
 		vi.spyOn(deezer, 'deezerSearchTopN').mockResolvedValue([]);
 		vi.spyOn(itunes, 'itunesSongCover').mockResolvedValue(null);
 		const rows = Array.from({ length: 8 }, (_, i) => mk('qq', `q${i}`));
-		mockQqDetail((row) => `https://q/${row.songid}.jpg`);
+		mockQqDetail((mid) => `https://q/${mid}.jpg`);
 		mockSearch({ qq: rows });
 
 		const out = await collectCoverCandidates(mk('kuwo', 'seed', { cover: null }));
 
-		expect(qqResolve().mock.calls.length).toBeLessThanOrEqual(3);
-		expect(qqResolve().mock.calls.length).toBeGreaterThan(0);
-		// never the search row itself — qq resolve mutates its argument in place
-		for (const [arg] of qqResolve().mock.calls) expect(rows).not.toContain(arg);
+		expect(qqDetail().mock.calls.length).toBeLessThanOrEqual(3);
+		expect(qqDetail().mock.calls.length).toBeGreaterThan(0);
 		expect(out.map((c) => c.source)).toEqual(['qq', 'qq', 'qq']);
 	});
 
 	it('Phase 40 D-10: a qq detail that throws drops only that tile', async () => {
 		vi.spyOn(deezer, 'deezerSearchTopN').mockResolvedValue([]);
 		vi.spyOn(itunes, 'itunesSongCover').mockResolvedValue('https://it/1.jpg');
-		qqResolve().mockRejectedValue(new Error('tang down'));
+		qqDetail().mockRejectedValue(new Error('qq down'));
 		mockSearch({ qq: [mk('qq', 'q1')] });
 
 		const out = await collectCoverCandidates(mk('kuwo', 'seed', { cover: null }));
@@ -935,7 +930,7 @@ describe('collectCoverCandidates (quick-260915-w4f)', () => {
 			}))
 		);
 		vi.spyOn(itunes, 'itunesSongCover').mockResolvedValue('https://it/1.jpg');
-		mockQqDetail((row) => `https://q/${row.songid}.jpg`);
+		mockQqDetail((mid) => `https://q/${mid}.jpg`);
 		mockSearch({
 			qq: Array.from({ length: 5 }, (_, i) => mk('qq', `q${i}`)),
 			cn: Array.from({ length: 30 }, (_, i) => mk('kuwo', `k${i}`, { cover: `https://k/${i}.jpg` })),

@@ -42,38 +42,34 @@ function stubCache() {
 	return { store, putKeys, cacheStub };
 }
 
-type Reply = Response | 'THROW';
+type Reply = object | 'THROW';
 
-/** Stub the qq (tang) upstream. Every subrequest URL is recorded so counts can be asserted. */
+// The upstreams have their own tests. Here one queue of replies stands for both the search and the
+// url resolve, and every call is recorded so counts can be asserted.
+const upstream = vi.hoisted(() => ({ next: (_what: string): unknown => null }));
+vi.mock('$lib/proxy/qq', () => ({ searchQq: async (q: string) => upstream.next(`search:${q}`) }));
+vi.mock('$lib/proxy/jbsou', () => ({ resolveViaJbsou: async (_t: string, w: { id: string }) => upstream.next(`url:${w.id}`) }));
+
 function stubUpstream(replies: Reply[]) {
 	const calls: string[] = [];
 	let i = 0;
-	vi.stubGlobal(
-		'fetch',
-		vi.fn(async (url: string) => {
-			calls.push(String(url));
-			const reply = replies.length ? replies[Math.min(i++, replies.length - 1)] : 'THROW';
-			if (reply === 'THROW') throw new Error('network down');
-			return reply.clone();
-		})
-	);
+	upstream.next = (what) => {
+		calls.push(what);
+		const reply = replies.length ? replies[Math.min(i++, replies.length - 1)] : 'THROW';
+		if (reply === 'THROW') throw new Error('network down');
+		return reply;
+	};
 	return { calls };
 }
-
-const json = (body: unknown) =>
-	new Response(JSON.stringify(body), {
-		status: 200,
-		headers: { 'content-type': 'application/json' }
-	});
 
 const MID = '003OUlho2gk0Ny';
 // 32-D-01: the fill is ONE qq search subrequest; `song_mid` is on the row, so there is no detail
 // call left to stub. Every `stubUpstream([SEARCH_HIT])` below used to be `[SEARCH_HIT, DETAIL_HIT]`.
-const SEARCH_HIT = json([{ song_mid: MID, song_title: TITLE, singer_name: ARTIST }]);
-const SEARCH_DRY = json([]);
-/** 32-D-20: the tang DETAIL body the refresh-on-read turns into a fresh `url`. */
+const SEARCH_HIT = [{ song_mid: MID, song_title: TITLE, singer_name: ARTIST }];
+const SEARCH_DRY: object = [];
+/** 32-D-20: the resolved url the refresh-on-read turns into a fresh `url`. */
 const SQ_URL = 'https://isure6.stream.qqmusic.qq.com/sq.flac';
-const DETAIL_HIT = json({ song_mid: MID, song_play_url_sq: 'http://isure6.stream.qqmusic.qq.com/sq.flac' });
+const DETAIL_HIT = { kind: 'ok', url: SQ_URL };
 
 const OK_ENTRY = {
 	source: 'qq',
@@ -194,7 +190,7 @@ describe('/api/resolve GET — miss returns immediately, fills out of band (D-06
 		expect(await res.json()).toEqual({ hit: true, entry: OK_ENTRY });
 		expect(two.event.platform.ctx.waitUntil).toHaveBeenCalledTimes(1);
 		expect(second.calls).toHaveLength(1);
-		expect(second.calls[0]).toContain(`mid=${MID}`);
+		expect(second.calls[0]).toBe(`url:${MID}`);
 		expect(second.calls[0]).not.toContain('msg=');
 	});
 
@@ -506,7 +502,7 @@ describe('/api/resolve GET — url refresh-on-read (32-D-20)', () => {
 		expect(calls).toHaveLength(0);
 	});
 
-	it('a refresh that yields no url writes NOTHING — a tang fault is retried, never pinned', async () => {
+	it('a refresh that yields no url writes NOTHING — an upstream fault is retried, never pinned', async () => {
 		const { putKeys } = stubCache();
 		await seed(stale());
 		putKeys.length = 0;

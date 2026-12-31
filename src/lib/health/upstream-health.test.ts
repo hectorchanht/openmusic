@@ -7,8 +7,8 @@ import {
 	exitCodeFor,
 	resolvePath,
 	parseArgs,
-	verifyKuwoFullLength,
-	KUWO_MIN_BYTES
+	verifyFullLength,
+	FULL_SONG_MIN_BYTES
 } from '../../../scripts/upstream-health.mjs';
 
 // quick-260831-sh9. This check exists because kuwo's upstream served an expired certificate for
@@ -73,7 +73,10 @@ describe('check tables', () => {
 		for (const h of [
 			'api.deezer.com',
 			'api.qijieya.cn',
-			'tang.api.s01s.cn',
+			'www.jbsou.cn',
+			'u.y.qq.com',
+			'c.y.qq.com',
+			'music.163.com',
 			'musicbrainz.org',
 			'coverartarchive.org',
 			'ws.audioscrobbler.com',
@@ -89,7 +92,8 @@ describe('check tables', () => {
 			CERT_CHECKS.map((c: { host: string; severity: string }) => [c.host, c.severity])
 		);
 		expect(bySeverity['api.deezer.com']).toBe('critical');
-		expect(bySeverity['tang.api.s01s.cn']).toBe('critical');
+		expect(bySeverity['api.qijieya.cn']).toBe('critical');
+		expect(bySeverity['www.jbsou.cn']).toBe('critical');
 		// MusicBrainz falls back to Deezer, so its loss is quality-only.
 		expect(bySeverity['musicbrainz.org']).toBe('degraded');
 	});
@@ -128,10 +132,23 @@ describe('payload assertions actually discriminate', () => {
 	});
 
 	it('netease/qq reject an empty result set', () => {
-		expect(byId['netease/search']('[]')).toBe(false);
-		expect(byId['netease/search'](JSON.stringify([{ name: 'Yellow', artist: 'Coldplay' }]))).toBe(true);
-		expect(byId['qq/search'](JSON.stringify([]))).toBe(false);
-		expect(byId['qq/search'](JSON.stringify([{ song_title: 'Yellow', song_mid: 'x' }]))).toBe(true);
+		expect(byId['netease/search (via origin)']('[]')).toBe(false);
+		expect(byId['netease/search (via origin)'](JSON.stringify([{ name: 'Yellow', artist: 'Coldplay' }]))).toBe(true);
+		expect(byId['qq/search (via origin)'](JSON.stringify([]))).toBe(false);
+		expect(byId['qq/search (via origin)'](JSON.stringify([{ song_title: 'Yellow', song_mid: 'x' }]))).toBe(true);
+	});
+
+	// 2026-12-31: both searches were dead for listeners. They stay critical, on the path listeners use.
+	it('netease/qq search and audio are critical and go through our own origin', () => {
+		for (const id of ['netease/search', 'qq/search', 'netease/audio', 'qq/audio']) {
+			const p = (PAYLOAD_CHECKS as { id: string; severity: string; path: string }[]).find((c) => c.id === `${id} (via origin)`);
+			expect(p?.severity, id).toBe('critical');
+			expect(p?.path, id).toMatch(/^\/api\//);
+		}
+		expect(byId['qq/audio (via origin)']('{"url":null}')).toBe(false);
+		expect(byId['qq/audio (via origin)']('{"url":"https://aqqmusic.tc.qq.com/M8.mp3"}')).toBe(true);
+		expect(byId['netease/audio (via origin)']('{"url":"https://evil.com/music.126.net/a.mp3"}')).toBe(false);
+		expect(byId['netease/audio (via origin)']('{"url":"https://m801.music.126.net/a.mp3"}')).toBe(true);
 	});
 
 	// quick-261004-n1i: the OLD cenguigui `{code:200,data:[]}` shape must not pass the new probe.
@@ -152,10 +169,10 @@ describe('payload assertions actually discriminate', () => {
 		const head = (bytes: number, status = 200) =>
 			(async () => new Response(null, { status, headers: { 'content-length': String(bytes) } })) as unknown as typeof fetch;
 		// ~11 s official-endpoint preview (181 521 B, measured 2026-10-04) vs the real 128k file (4 317 292 B).
-		expect((await verifyKuwoFullLength('https://car-er.kuwo.cn/a.mp3', head(181521))).ok).toBe(false);
-		expect((await verifyKuwoFullLength('https://car-er.kuwo.cn/a.mp3', head(4317292))).ok).toBe(true);
-		expect((await verifyKuwoFullLength('https://car-er.kuwo.cn/a.mp3', head(4317292, 403))).ok).toBe(false);
-		expect(KUWO_MIN_BYTES).toBeLessThan(4317292);
+		expect((await verifyFullLength('https://car-er.kuwo.cn/a.mp3', head(181521))).ok).toBe(false);
+		expect((await verifyFullLength('https://car-er.kuwo.cn/a.mp3', head(4317292))).ok).toBe(true);
+		expect((await verifyFullLength('https://car-er.kuwo.cn/a.mp3', head(4317292, 403))).ok).toBe(false);
+		expect(FULL_SONG_MIN_BYTES).toBeLessThan(4317292);
 	});
 
 	it('lastfm rejects the empty-artists shape a missing LASTFM_KEY produces', () => {

@@ -726,6 +726,8 @@ type ImageReply = 'jpeg' | 'png' | 'html' | 'nolength' | 'fallbackbytes' | 'THRO
  */
 const PICK_MISS = JSON.stringify({ ok: true, u: null, n: null });
 
+const NE_MISS = '{"code":200,"result":{"songCount":0}}';
+const QQ_MISS = '{"data":{"song":{"itemlist":[]}}}';
 function stubRoute(replies: {
 	lf?: TierReply;
 	dz?: TierReply;
@@ -749,14 +751,17 @@ function stubRoute(replies: {
 		// kuwo search is rn=10; the kuwo TIER's is rn=1 — that is the discriminator.
 		const seamReply = u.includes('/api/cover-pick')
 			? (replies.pick ?? PICK_MISS)
-			: u.includes('api.qijieya.cn') && u.includes('type=pic')
-				? 'REDIRECT'
-				: u.includes('api.qijieya.cn')
-					? (replies.seamNe ?? '[]')
-				: u.includes('tang.api.s01s.cn')
-					? u.includes('mid=')
-						? (replies.seamQqDetail ?? '[]')
-						: (replies.seamQq ?? '[]')
+			: u.includes('music.163.com')
+				? (replies.seamNe ?? NE_MISS)
+				: u.includes('smartbox')
+					? (replies.seamQq ?? QQ_MISS)
+				: u.includes('musicu.fcg')
+					? (replies.seamQqDetail ?? '{}')
+				: u.includes('fcg_query_lyric')
+					? '{}'
+				// The second leg of both searches: down, so each test names the leg it is about.
+				: u.includes('jbsou.cn')
+					? 'THROW'
 					: u.includes('search.kuwo.cn') && u.includes('rn=10')
 						? (replies.seamKw ?? KW_MISS)
 						: undefined;
@@ -764,12 +769,6 @@ function stubRoute(replies: {
 			seamCalls.push(u);
 			if (seamReply === 'THROW') throw new Error('network down');
 			if (seamReply === 'NOTOK') return new Response('upstream error', { status: 500 });
-			// The Meting pic redirector's real shape: a 302 to the netease CDN at 300y300.
-			if (seamReply === 'REDIRECT')
-				return new Response(null, {
-					status: 302,
-					headers: { location: `${SEAM_NE_PIC}?param=300y300` }
-				});
 			return new Response(seamReply, { status: 200, headers: { 'content-type': 'application/json' } });
 		}
 		calls.push(u);
@@ -1551,37 +1550,36 @@ describe('og-cover — candidate identity gate (quick-261102-covgate)', () => {
 // quick-261120-mediacard — THE SEAM STAGE (resolving a media card IS resolving a song)
 // ---------------------------------------------------------------------------------------------
 // LIVE probe facts these tests encode (2026-11-20, the reported links):
-//  - netease via the adapter's own Meting search: '茉ひる/Billy Choi ロストライン' resolves
+//  - netease via the adapter's own search: '茉ひる/Billy Choi ロストライン' resolves
 //    to the 《Cinema》 album art on p2.music.126.net (picId 109951173434200505) — where the
 //    text tier chain returned the branded fallback after ~2.9 s.
-//  - qq via tang search + detail: BIGBANG/LOSER's row carries song_mid 001ZZjxN31KF3S and
+//  - qq via search + detail: BIGBANG/LOSER's row carries song_mid 001ZZjxN31KF3S and
 //    NO cover; the detail's album_pic T002R500x500M000000i3NSP2L4How_1.jpg re-templates at
 //    800x800 (the cover chain's qq-tier shape).
 
 const SEAM_NE_PIC = 'https://p2.music.126.net/Rfv0AN4JGsg9pHWXSfsl8g==/109951173434200505.jpg';
-const SEAM_NE_HIT = JSON.stringify([
-	{ name: 'ロストライン', artist: '茉ひる/Billy Choi', pic: SEAM_NE_PIC }
-]);
-const SEAM_NE_REDIRECTOR = 'https://api.qijieya.cn/meting/?server=netease&type=pic&id=109951173434200505';
-const SEAM_NE_HIT_REDIRECTOR = JSON.stringify([
-	{ name: 'ロストライン', artist: '茉ひる/Billy Choi', pic: SEAM_NE_REDIRECTOR }
-]);
-const SEAM_NE_WRONG = JSON.stringify([{ name: '別の歌', artist: '別人', pic: SEAM_NE_PIC }]);
-const SEAM_QQ_SEARCH = JSON.stringify([
-	{ song_mid: '001ZZjxN31KF3S', song_title: 'LOSER', singer_name: 'BIGBANG' }
-]);
-const SEAM_QQ_DETAIL = JSON.stringify({
-	song_mid: '001ZZjxN31KF3S',
-	song_title: 'LOSER',
-	singer_name: 'BIGBANG',
-	album_pic: 'http://y.gtimg.cn/music/photo_new/T002R500x500M000000i3NSP2L4How_1.jpg'
+/** A music.163.com cloudsearch body with one song. */
+const neBody = (name: string, artist: string) =>
+	JSON.stringify({
+		code: 200,
+		result: { songs: [{ id: 1, name, dt: 200000, ar: [{ name: artist }], al: { name: 'Cinema', picUrl: SEAM_NE_PIC.replace('https:', 'http:') } }] }
+	});
+const SEAM_NE_HIT = neBody('ロストライン', '茉ひる/Billy Choi');
+const SEAM_NE_WRONG = neBody('別の歌', '別人');
+const SEAM_QQ_SEARCH = JSON.stringify({
+	code: 0,
+	data: { song: { itemlist: [{ mid: '001ZZjxN31KF3S', name: 'LOSER', singer: 'BIGBANG' }] } }
 });
-const SEAM_QQ_DETAIL_WRONG = JSON.stringify({
-	song_mid: '001ZZjxN31KF3S',
-	song_title: 'LOSER',
-	singer_name: 'NOT BIGBANG',
-	album_pic: 'http://y.gtimg.cn/music/photo_new/T002R500x500M000000i3NSP2L4How_1.jpg'
-});
+/** A u.y.qq.com song-detail body. */
+const qqDetailBody = (singer: string) =>
+	JSON.stringify({
+		req: {
+			code: 0,
+			data: { track_info: { mid: '001ZZjxN31KF3S', name: 'LOSER', interval: 219, album: { mid: '000i3NSP2L4How', name: 'MADE' }, singer: [{ name: singer }] } }
+		}
+	});
+const SEAM_QQ_DETAIL = qqDetailBody('BIGBANG');
+const SEAM_QQ_DETAIL_WRONG = qqDetailBody('NOT BIGBANG');
 const SEAM_QQ_COVER = 'https://y.gtimg.cn/music/photo_new/T002R800x800M000000i3NSP2L4How.jpg';
 /** What /api/og actually fetches: the same covers at the declared card size (cardSizeUrl). */
 const CARD_NE = `${SEAM_NE_PIC}?param=500y500`;
@@ -1602,17 +1600,9 @@ describe('og-cover — resolveCoverViaSeam, the single seam driven edge-side (qu
 		const { seamCalls } = stubRoute({ seamNe: SEAM_NE_HIT });
 		const out = await resolveCoverViaSeam('https://openmusic.lol', '茉ひる/Billy Choi', 'ロストライン', fresh());
 		expect(out).toBe(SEAM_NE_PIC);
-		// The Meting search is the netease adapter's own call, keyword = artist + title.
-		const meting = seamCalls.find((c) => c.includes('api.qijieya.cn/meting'));
-		expect(meting).toContain(encodeURIComponent('茉ひる/Billy Choi ロストライン'));
-	});
-
-	it('netease: a Meting pic REDIRECTOR cover (the gdnetease shape) becomes the direct CDN URL with no extra hop', async () => {
-		const { seamCalls } = stubRoute({ seamNe: SEAM_NE_HIT_REDIRECTOR });
-		const out = await resolveCoverViaSeam('https://openmusic.lol', '茉ひる/Billy Choi', 'ロストライン', fresh());
-		// media-card-flagship: the path is computed from the pic id. The 1.5–2.6 s redirect hop is gone.
-		expect(out).toBe(SEAM_NE_PIC);
-		expect(seamCalls.some((c) => c.includes('type=pic'))).toBe(false);
+		// The search is the one behind /api/netease/search, keyword = artist + title.
+		const search = seamCalls.find((c) => c.includes('music.163.com'));
+		expect(new URL(search ?? '').searchParams.get('s')).toBe('茉ひる/Billy Choi ロストライン');
 	});
 
 	it('the crowd pick WINS over the fan-out (preference kept; the legs race concurrently)', async () => {
@@ -1631,7 +1621,7 @@ describe('og-cover — resolveCoverViaSeam, the single seam driven edge-side (qu
 		const { seamCalls } = stubRoute({ seamQq: SEAM_QQ_SEARCH, seamQqDetail: SEAM_QQ_DETAIL });
 		const out = await resolveCoverViaSeam('https://openmusic.lol', 'BIGBANG', 'LOSER', fresh());
 		expect(out).toBe(SEAM_QQ_COVER);
-		expect(seamCalls.some((c) => c.includes('tang.api.s01s.cn') && c.includes('mid='))).toBe(true);
+		expect(seamCalls.some((c) => c.includes('musicu.fcg') && c.includes('001ZZjxN31KF3S'))).toBe(true);
 	});
 
 	it('kuwo: a gated search row lends its albumpic', async () => {
@@ -1775,8 +1765,8 @@ describe('/api/og path form — one handler, two spellings (quick-261120-mediaca
 			fakePathEvent({ type: 'song', artist: '茉ひる/Billy-Choi', title: 'ロストライン' })
 		);
 		expect(res.status).toBe(200);
-		const meting = seamCalls.find((c) => c.includes('api.qijieya.cn/meting'));
-		expect(meting).toContain(encodeURIComponent('茉ひる/Billy Choi ロストライン'));
+		const search = seamCalls.find((c) => c.includes('music.163.com'));
+		expect(new URL(search ?? '').searchParams.get('s')).toBe('茉ひる/Billy Choi ロストライン');
 	});
 
 	it('an unknown type segment is COERCED to song, never a 404', async () => {

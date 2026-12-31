@@ -25,7 +25,7 @@ describe('preconnectForSource', () => {
 
 		expect(appended).toHaveLength(1);
 		expect(appended[0].rel).toBe('preconnect');
-		expect(appended[0].href).toBe('https://isure6.stream.qqmusic.qq.com');
+		expect(appended[0].href).toBe('https://aqqmusic.tc.qq.com');
 		// The audio request is uncredentialed, so the anonymous socket is the one <audio> reuses.
 		expect(appended[0].crossOrigin).toBe('anonymous');
 	});
@@ -45,8 +45,8 @@ describe('preconnectForSource', () => {
 });
 
 describe('noteAudioOrigin — self-learning host map', () => {
-	// The seeded qq shard is `isure6`; that digit is exactly the kind of thing a CDN renames, so an
-	// observed url must win over the seed rather than requiring a code change.
+	// The seeded qq host has been renamed once already, so an observed
+	// url must win over the seed rather than requiring a code change.
 	it('a resolved url overrides the seed for that source', () => {
 		noteAudioOrigin('qq', 'https://isure9.stream.qqmusic.qq.com/F000.flac?vkey=abc');
 
@@ -70,7 +70,7 @@ describe('noteAudioOrigin — self-learning host map', () => {
 
 		preconnectForSource('qq');
 
-		expect(appended[0].href).toBe('https://isure6.stream.qqmusic.qq.com'); // seed intact
+		expect(appended[0].href).toBe('https://aqqmusic.tc.qq.com'); // seed intact
 	});
 
 	it('ignores null / garbage without throwing', () => {
@@ -78,6 +78,6 @@ describe('noteAudioOrigin — self-learning host map', () => {
 		expect(() => noteAudioOrigin('qq', 'not a url')).not.toThrow();
 
 		preconnectForSource('qq');
-		expect(appended[0].href).toBe('https://isure6.stream.qqmusic.qq.com');
+		expect(appended[0].href).toBe('https://aqqmusic.tc.qq.com');
 	});
 });

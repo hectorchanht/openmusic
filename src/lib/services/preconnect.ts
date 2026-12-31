@@ -21,7 +21,7 @@
 //
 // SELF-LEARNING host map: every resolved audio url teaches us its origin for that source, so there
 // is no hardcoded table to rot when a CDN renames a shard (qq currently answers from
-// `isure6.stream.qqmusic.qq.com` — the digit is exactly the kind of thing that changes). Seeds cover
+// `aqqmusic.tc.qq.com`; until 2026-12-31 it was an `isure6` shard). Seeds cover
 // the very first play of a session, before anything has been observed.
 import { browser } from '$app/environment';
 import type { SourceId } from '$lib/sources/types';
@@ -35,7 +35,7 @@ import type { SourceId } from '$lib/sources/types';
  * (`/api/netease/url`), so that connection is already open from loading the page.
  */
 const SEEDS: Partial<Record<SourceId, string>> = {
-	qq: 'https://isure6.stream.qqmusic.qq.com'
+	qq: 'https://aqqmusic.tc.qq.com'
 };
 
 /** source → last observed audio origin. Seeded, then corrected by observation. */

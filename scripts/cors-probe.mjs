@@ -38,15 +38,15 @@ const enc = encodeURIComponent;
 /** One row per SourceId. registry-coverage is asserted in src/lib/health/cors-probe.test.ts. */
 export const SOURCE_PROBES = /** @type {SourceProbe[]} */ ([
 	{
-		id: 'netease', today: 'direct', blocker: null,
-		why: 'sources/netease.ts search hits api.qijieya.cn directly (quick-261020-speed)',
-		direct: (q) => ({ url: `https://api.qijieya.cn/meting/?server=netease&type=search&id=${enc(q)}&limit=10` }),
+		id: 'netease', today: 'proxy', blocker: 'headers',
+		why: 'proxy/netease.ts — music.163.com cloudsearch with a Referer, then JBSou',
+		direct: (q) => ({ url: `https://music.163.com/api/cloudsearch/pc?type=1&limit=10&s=${enc(q)}` }),
 		proxy: (q) => `/api/netease/search?id=${enc(q)}&limit=10`
 	},
 	{
-		id: 'qq', today: 'proxy', blocker: null,
-		why: 'sources/qq.ts search goes /api/qq/search; only the detail call is direct (32-D-12)',
-		direct: (q) => ({ url: `https://tang.api.s01s.cn/music_open_api.php?type=json&msg=${enc(q)}` }),
+		id: 'qq', today: 'proxy', blocker: 'headers',
+		why: 'proxy/qq.ts — JBSou (session cookie) beside the QQ smartbox, which wants a Referer',
+		direct: (q) => ({ url: `https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg?format=json&key=${enc(q)}` }),
 		proxy: (q) => `/api/qq/search?msg=${enc(q)}`
 	},
 	{

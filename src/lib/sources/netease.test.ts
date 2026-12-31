@@ -46,33 +46,24 @@ describe('netease.search (fixture-backed)', () => {
 
 		expect(tracks.length).toBe(fixture.length);
 		const first = tracks[0];
-		// songid extracted from the audio url's ?id= param
-		const expectedId = new URL(fixture[0].url).searchParams.get('id')!;
+		const expectedId = fixture[0].id;
 		expect(first.songid).toBe(expectedId);
 		// canonical COLON-form uid (D-10)
 		expect(first.uid).toBe(`netease:${expectedId}`);
 		expect(first.source).toBe('netease');
-		// Netease supplies audioUrl + lrcUrl at SEARCH time, but Meting hands back UPSTREAM urls
-		// (https://api.qijieya.cn/meting/?...). Those used to be adopted verbatim and fed straight to
-		// <audio>.src, which bypasses our proxy — on device it failed in ~23ms and then cost a resolve
-		// watchdog plus a cross-source fallback walk for every netease track. They are rewritten to
-		// the same /api/* paths resolve() builds, so search keeps its head start and every byte still
-		// goes through the proxy (DATA-02).
-		const lrcId = new URL(fixture[0].lrc).searchParams.get('id')!;
+		// The proxy paths resolve() builds, so search keeps its head start (DATA-02).
 		expect(first.audioUrl).toBe(`/api/netease/url?id=${expectedId}`);
-		expect(first.lrcUrl).toBe(`/api/netease/lrc?id=${lrcId}`);
-		expect(first.audioUrl).not.toContain('/meting/'); // never hand <audio> the upstream host
-		// `cover` is DELIBERATELY still the upstream url: the proxy has no `pic` type, and a relative
-		// /api/... path would fail the httpsOnly gate the cover cache uses. A failing cover self-heals
-		// through the Deezer/iTunes chain, so it is left alone.
+		expect(first.lrcUrl).toBe(`/api/netease/lrc?id=${expectedId}`);
 		expect(first.cover).toBe(fixture[0].pic);
+		expect(first.album).toBe(fixture[0].album);
+		expect(first.duration).toBe(fixture[0].duration);
 		expect(first.title).toBe(fixture[0].name);
 		expect(first.keyword).toBe('周杰伦');
 		expect(first.displayIndex).toBe(1);
 		expect(first.detailsLoaded).toBe(false);
 	});
 
-	it('hits the qijieya Meting upstream DIRECTLY with id + limit (browser-direct, quick-261020-speed)', async () => {
+	it('calls our own search route with id + limit', async () => {
 		const spy = mockFetchOnce(fixture);
 		vi.stubGlobal('fetch', spy);
 
@@ -80,10 +71,7 @@ describe('netease.search (fixture-backed)', () => {
 
 		expect(spy).toHaveBeenCalled();
 		const calledUrl = String(spy.mock.calls[0][0]);
-		// quick-261020-speed: search no longer rides the same-origin /api proxy — qijieya
-		// sends Access-Control-Allow-Origin: *, so the browser calls it directly.
-		expect(calledUrl).toMatch(/^https:\/\/api\.qijieya\.cn\/meting\/\?server=netease&type=search&/);
-		expect(calledUrl).toContain('id=hello');
+		expect(calledUrl).toMatch(/^\/api\/netease\/search\?id=hello&/);
 		// page=2 → requestLimit = 2 * 10 = 20 (limit-multiplication pagination)
 		expect(calledUrl).toContain('limit=20');
 	});

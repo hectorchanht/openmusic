@@ -441,7 +441,7 @@ async function resolveFromCachedMid(
 		registerServedResolve(resolved.audioUrl, track.artist, track.title);
 		return resolved;
 	} catch {
-		/* tang down / contract drift / abort — fall through to the caller's normal path */
+		/* qq down / contract drift / abort — fall through to the caller's normal path */
 		return null;
 	}
 }
@@ -519,7 +519,7 @@ async function resolveTrackDetails(
 	//
 	// 32-D-20 NARROWS the skip above. Under 32-D-10 the entry could only hand back an identifier the
 	// caller already had, so holding a mid meant the read could gain nothing. The entry now also
-	// carries a short-lived PLAYABLE url, and a mid-holder CAN gain that: a url hit is zero tang RTT
+	// carries a short-lived PLAYABLE url, and a mid-holder CAN gain that: a url hit is zero qq RTT
 	// (the Phase-31-measured 0.44s path) against the 2.0-3.8s a mid still costs to resolve. So the
 	// skip narrows to exactly the callers the url cannot serve: the url is filled lossless-only by
 	// construction (resolve-edge.ts), so a '320'/'128' caller can still gain nothing and keeps

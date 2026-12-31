@@ -21,7 +21,13 @@ vi.mock('$app/state', () => ({
 
 type Reply = { ms: number; json?: unknown; image?: string; type?: string; status?: number } | 'HANG';
 const DZ = 'https://cdn-images.dzcdn.net/images/cover/73f9614becfcecc25782335cacc49cd2/500x500-000000-80-0-0.jpg';
-const NE = { artist: 'BIGBANG', name: 'LOSER', pic: 'https://api.qijieya.cn/meting/?server=netease&type=pic&id=109951167700548966' };
+const NE_PIC = 'http://p2.music.126.net/x1y2==/109951167700548966.jpg';
+/** A music.163.com cloudsearch body with one song. */
+const netease = (artist: string, name: string) => ({
+	code: 200,
+	result: { songs: [{ id: 1, name, dt: 219000, ar: [{ name: artist }], al: { name: 'MADE', picUrl: NE_PIC } }] }
+});
+const NE = netease('BIGBANG', 'LOSER');
 const DEEZER_HIT = {
 	data: [{ id: 1, title: 'LOSER', artist: { name: 'BIGBANG' }, album: { title: 'MADE', cover_big: DZ } }]
 };
@@ -87,7 +93,7 @@ afterEach(() => {
 describe('MEDIA-CARD-GATE: one cold crawler fetch gets the real cover', () => {
 	it('QQ and kuwo hang: the netease cover is served without waiting for them', async () => {
 		upstreams([
-			['type=search', { ms: 1300, json: [NE] }],
+			['cloudsearch', { ms: 1300, json: NE }],
 			['music.126.net', { ms: 700, image: 'NETEASE' }]
 		]);
 		const card = await crawl(SONG);
@@ -97,7 +103,7 @@ describe('MEDIA-CARD-GATE: one cold crawler fetch gets the real cover', () => {
 
 	it('the resolved cover’s CDN hangs: another source’s cover is served, not the branded card', async () => {
 		upstreams([
-			['type=search', { ms: 1300, json: [NE] }],
+			['cloudsearch', { ms: 1300, json: NE }],
 			['api.deezer.com', { ms: 450, json: DEEZER_HIT }],
 			['dzcdn.net', { ms: 350, image: 'DEEZER' }]
 		]);
@@ -108,7 +114,7 @@ describe('MEDIA-CARD-GATE: one cold crawler fetch gets the real cover', () => {
 
 	it('the seam’s cover beats a faster text-search cover', async () => {
 		upstreams([
-			['type=search', { ms: 1900, json: [NE] }],
+			['cloudsearch', { ms: 1900, json: NE }],
 			['music.126.net', { ms: 900, image: 'NETEASE' }],
 			['api.deezer.com', { ms: 100, json: DEEZER_HIT }],
 			['dzcdn.net', { ms: 100, image: 'DEEZER' }]
@@ -119,7 +125,7 @@ describe('MEDIA-CARD-GATE: one cold crawler fetch gets the real cover', () => {
 	it('a cover past 300 KB, or not a JPEG, loses to a clean one but beats the branded card', async () => {
 		const heavy = 'x'.repeat(333_053);
 		const seam: [string, Reply][] = [
-			['type=search', { ms: 1300, json: [NE] }],
+			['cloudsearch', { ms: 1300, json: NE }],
 			['music.126.net', { ms: 100, image: heavy, type: 'image/png' }]
 		];
 		upstreams(seam);
@@ -137,7 +143,7 @@ describe('MEDIA-CARD-GATE: one cold crawler fetch gets the real cover', () => {
 			}
 		};
 		upstreams([
-			['type=search', { ms: 1300, json: [NE] }],
+			['cloudsearch', { ms: 1300, json: NE }],
 			['music.126.net', { ms: 700, image: 'NETEASE' }]
 		]);
 		await crawl(SONG, env);
@@ -220,7 +226,7 @@ describe('MEDIA-CARD-GATE: every page carries exactly one complete tag set', () 
 describe('MEDIA-CARD-GATE: Traditional Chinese names', () => {
 	it('a Traditional request finds a Simplified catalog row', async () => {
 		upstreams([
-			['type=search', { ms: 1300, json: [{ artist: '陈奕迅', name: '富士山下', pic: NE.pic }] }],
+			['cloudsearch', { ms: 1300, json: netease('陈奕迅', '富士山下') }],
 			['music.126.net', { ms: 300, image: 'NETEASE' }]
 		]);
 		expect(await crawl({ type: 'song', artist: '陳奕迅', title: '富士山下' })).toMatchObject({ body: 'NETEASE' });

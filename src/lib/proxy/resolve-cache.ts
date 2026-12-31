@@ -9,7 +9,7 @@
 // 31-D-07: store is `caches.default` ONLY. No new Cloudflare binding, no KV, no secret. The
 // key is always built through `ownOriginCacheKey` so a secret-bearing upstream URL can never
 // become a cache key (T-09-05 / T-wv8-06) — kuwo needs no auth, so nothing is even in scope.
-// 32-D-01: the fill upstream moved kuwo → qq (tang). That is also auth-free (`qqProxy.buildUrl`
+// 32-D-01: the fill upstream moved kuwo → qq. That is also auth-free (`searchQq`
 // takes no `env`), so the "no secret in scope on this route" property is unchanged.
 import { type EdgeCache, ownOriginCacheKey } from './edge-cache';
 import { matchKey } from '$lib/services/dedupe';

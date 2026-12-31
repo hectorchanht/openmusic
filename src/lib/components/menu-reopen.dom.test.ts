@@ -28,8 +28,8 @@ function answer(url: string): Response {
 	// Kugou lists the song but has no playable file: the usual dead row of "Download from…".
 	if (url.includes('/api/kugou/search'))
 		return json({ status: 1, data: { lists: [{ FileHash: 'ABC', SongName: 'Hello', SingerName: 'Adele', AlbumName: '25' }] } });
-	if (url.includes('server=netease'))
-		return json([{ name: 'Hello', artist: 'Adele', url: 'https://x.example/?id=22', pic: 'https://img.example/netease.jpg', lrc: 'https://x.example/?id=22' }]);
+	if (url.includes('/api/netease/search'))
+		return json([{ id: '22', name: 'Hello', artist: 'Adele', pic: 'https://img.example/netease.jpg' }]);
 	if (url.includes('/api/netease/lrc')) return new Response(dryLyrics ? '' : LRC, { headers: { 'content-type': 'text/plain' } });
 	if (url.includes('/api/deezer/search'))
 		return json({ results: [{ title: 'Hello', artist: 'Adele', cover: 'https://img.example/dz/1000x1000.jpg' }] });

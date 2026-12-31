@@ -62,7 +62,7 @@ export const GET: RequestHandler = async ({ url, request, platform }) => {
 	const entry = await readResolveEntry(cache, key);
 	if (entry !== undefined) {
 		// 32-D-20 REFRESH-ON-READ — the ONE url producer. A hit that HAS a mid but whose url is
-		// absent or past its `urlExp` schedules a single bounded detail call and rewrites the entry
+		// absent or past its `urlExp` schedules a single bounded url resolve and rewrites the entry
 		// with a fresh url, while THIS request is answered immediately with the url nulled out.
 		//
 		// One mechanism, three cases: initial absence (the search fill deliberately writes no url,
@@ -72,7 +72,7 @@ export const GET: RequestHandler = async ({ url, request, platform }) => {
 		// Server-derived ONLY: the no-client-write invariant (T-31-03-03) is untouched — a client
 		// still cannot put a url into shared, text-keyed PoP data.
 		//
-		// A null refresh writes NOTHING, mirroring the fill's FAULT rule: a tang fault is retried on
+		// A null refresh writes NOTHING, mirroring the fill's FAULT rule: an upstream fault is retried on
 		// the next read instead of being pinned. The fill's ponytail note applies here too — there is
 		// no in-flight marker, so N concurrent reads in one PoP can each schedule a refresh; each is
 		// bounded (waitUntil, FILL_TIMEOUT_MS, one subrequest, PoP-local).
@@ -81,7 +81,7 @@ export const GET: RequestHandler = async ({ url, request, platform }) => {
 			const mid = entry.songid;
 			platform?.ctx?.waitUntil(
 				(async () => {
-					const fresh = await resolveUrlOnEdge(mid, AbortSignal.timeout(FILL_TIMEOUT_MS));
+					const fresh = await resolveUrlOnEdge(mid, a, t, AbortSignal.timeout(FILL_TIMEOUT_MS));
 					if (fresh) await writeResolveEntry(cache, key, { ...stale, ...fresh });
 				})().catch(() => {})
 			);

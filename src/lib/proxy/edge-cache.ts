@@ -91,3 +91,30 @@ export async function cachedUpstreamJson(opts: {
 		return jsonResponse(empty, origin);
 	}
 }
+
+/**
+ * An edge-cached JSON answer that keeps the upstream's failure visible: only a 200 is stored, any
+ * other status goes out uncached. Use it where an outage must not look like "no results"
+ * (cachedUpstreamJson above hides one behind `empty` on purpose).
+ */
+export async function cachedStatusJson(opts: {
+	origin: string | null;
+	url: URL;
+	ttl: number;
+	fetchUpstream: () => Promise<{ status: number; body: unknown }>;
+}): Promise<Response> {
+	const { origin, url, ttl, fetchUpstream } = opts;
+	const cache = edgeCache();
+	const cacheReq = ownOriginCacheKey(url);
+	const hit = await cache?.match(cacheReq);
+	if (hit) return jsonResponse(await hit.json(), origin, { ttl });
+	const { status, body } = await fetchUpstream();
+	if (status !== 200) return jsonResponse(body, origin, { status, cacheControl: 'no-store' });
+	await cache?.put(
+		cacheReq,
+		new Response(JSON.stringify(body), {
+			headers: { 'content-type': 'application/json', 'Cache-Control': `public, max-age=${ttl}` }
+		})
+	);
+	return jsonResponse(body, origin, { ttl });
+}

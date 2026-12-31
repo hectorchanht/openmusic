@@ -11,7 +11,7 @@ vi.mock('$lib/services/cover-backfill', () => ({ resolveCoverForTrack: chain }))
 const { mem, storage } = memStorage();
 vi.stubGlobal('localStorage', storage);
 
-import { firstPaintCover, healBeforePaint, settledCover, warmCovers, HOLD_MS, SEARCH_MS, WARM_EVERY_MS, WARM_SEARCH_MS, __resetCoverFirstPaint } from './cover-first-paint';
+import { firstPaintCover, healBeforePaint, isNeteaseCover, settledCover, warmCovers, HOLD_MS, SEARCH_MS, WARM_EVERY_MS, WARM_SEARCH_MS, __resetCoverFirstPaint } from './cover-first-paint';
 import { clearCoverCache, getCachedCover } from './cover-cache';
 import { pinCover, unpinCover, writeCoverBoth } from '$lib/stores/cover-version.svelte';
 import { markCoverUrlDead, __resetDeadCoverUrls } from './dead-cover-urls';
@@ -47,6 +47,13 @@ describe('COVER-FIRST-PAINT-GATE: rules', () => {
 		expect(await healBeforePaint(s, NE)).toBe(GOOD);
 		expect(firstPaintCover(s, NE)).toEqual({ url: GOOD, hold: false });
 		expect(getCachedCover(s.artist, s.title)).toBe(GOOD);
+	});
+
+	// 2026-12-31: the search now hands out the CDN picture itself instead of the redirect to it.
+	it('the direct Netease CDN picture is held like the redirect', () => {
+		expect(isNeteaseCover('https://p1.music.126.net/x==/1.jpg?param=300y300')).toBe(true);
+		expect(isNeteaseCover('https://m801.music.126.net/a.mp3')).toBe(false);
+		expect(isNeteaseCover(OWN)).toBe(false);
 	});
 
 	it('many tiles of one song share one search', async () => {

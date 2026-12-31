@@ -33,7 +33,8 @@ import {
 } from '$lib/stores/cover-version.svelte';
 import type { Track } from '$lib/sources/types';
 
-const NETEASE_PIC_RE = /api\.qijieya\.cn\/meting\/\?server=netease&type=pic/;
+// The search hands out the CDN picture; older saved songs and gdnetease carry the Meting redirect to it.
+const NETEASE_PIC_RE = /api\.qijieya\.cn\/meting\/\?server=netease&type=pic|^https?:\/\/p\d+\.music\.126\.net\//;
 /** A Netease picture is a last resort (Hector 2026-10-20): it never wins while a better one exists. */
 export function isNeteaseCover(url: string | null | undefined): boolean {
 	return !!url && NETEASE_PIC_RE.test(url);

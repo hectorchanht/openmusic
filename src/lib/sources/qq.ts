@@ -3,10 +3,8 @@
 // enumerates this entry, so 01-02 touches NO shared code (DATA-04).
 //
 // Differences from the monolith (intentional, mirroring netease.ts):
-//   - SEARCH calls the SAME-ORIGIN proxy /api/qq/search instead of tang.api.s01s.cn directly.
-//     32-D-12 SUPERSEDES this for DETAIL only: the hot audio-URL call now goes direct to tang
-//     (saving the measured ~1s proxy hop on the click-to-play path), with /api/qq/detail retained
-//     as a one-shot fallback — see fetchQqDetail below.
+//   - search and detail call our own /api/qq routes ($lib/proxy/qq.ts). The detail carries names,
+//     cover, length and lyrics; the play url comes from the JBSou pipe (see resolve below)
 //   - emits the canonical COLON-form uid `qq:<song_mid>` (D-10), not the hyphen form
 //   - on contract drift (body that is neither a bare array nor {data:[]}) it THROWS so
 //     catalog's Promise.allSettled records a typed per-source error, instead of the
@@ -18,11 +16,10 @@ import { makeUid } from './types';
 import { inferQualityFromUrl } from '../services/lrc';
 import { apiFetch } from '../services/api-base';
 import { fetchJbsouStreamUrl } from '../services/jbsou-fallback';
-import { qqProxy } from '$lib/proxy/qq';
 import { effectiveQuality } from './quality';
 import { settings, type DefaultQuality } from '$lib/stores/settings.svelte';
 
-// QQ search row shape from the tang endpoint (fields we read).
+// QQ search row shape from /api/qq/search (fields we read).
 interface QQSearchItem {
 	song_mid?: string;
 	song_title?: string;
@@ -30,7 +27,7 @@ interface QQSearchItem {
 	pay?: string | null;
 }
 
-// QQ detail object shape from the tang endpoint (fields we read).
+// QQ detail object shape from /api/qq/detail (fields we read).
 interface QQDetailItem {
 	song_mid?: string;
 	song_title?: string;
@@ -41,7 +38,7 @@ interface QQDetailItem {
 	album_pic?: string;
 	singer_pic?: string;
 	song_h5_url?: string;
-	/** Track length in SECONDS (tang detail body). The search list carries no length, so
+	/** Track length in SECONDS (detail body). The search list carries no length, so
 	 *  this is the only QQ surface that reports duration — mapped onto Track.duration. */
 	song_play_time?: number;
 	song_lyric?: string;
@@ -91,12 +88,8 @@ function pickQqLyric(d: QQDetailItem): string | null {
 	return fromKey(view.song_lyric) || fromKey(view.lyric) || null;
 }
 
-/** 32-D-05: tang returns `http://isure6.stream.qqmusic.qq.com/...`, which is mixed-content-BLOCKED
- *  on our https origin. The SAME host serves https correctly (verified live: 200 + 206,
- *  accept-ranges: bytes, first bytes in 0.31s). The upgrade lives here in the client adapter and
- *  NOT in proxy/qq.ts, because 32-D-12 sends the hot detail call DIRECT to tang — a proxy-side
- *  upgrade would never fire on the path that actually matters. Idempotent: an already-https url
- *  passes through byte-identical. */
+/** 32-D-05: an http picture or audio url is mixed-content-BLOCKED on our https origin, and these
+ *  hosts serve https too. An already-https url passes through byte-identical. */
 function https(url: string | null): string | null {
 	return url ? url.replace(/^http:\/\//i, 'https://') : url;
 }
@@ -113,8 +106,8 @@ function https(url: string | null): string | null {
  * and sufficient on its own; the 伴奏 reading is a strong inference, flagged for a listening check
  * in plan 32-08. It keeps an honest `ACCOM` text rather than being presented as an `HQ` tier.
  *
- * Pref promotions (QQ has no request-side bitrate param — the tang endpoint returns every tier in
- * one detail body, so the ladder ORDER is the only lever):
+ * Pref promotions (QQ has no request-side bitrate param — a detail body that carries play urls
+ * carries every tier, so the ladder ORDER is the only lever; since 2026-12-31 none does):
  *   - `'128'` promotes `song_play_url_standard`. 32-D-04: that tier is MEASURED at 97-98 kbps m4a,
  *     not the "~128kbps / 128–160k band" the superseded D-03 comment claimed.
  *   - `'320'` promotes `song_play_url_hq`. 32-D-04: MEASURED at 193 kbps m4a (AAC) on 3/3 probed
@@ -188,11 +181,10 @@ function pickTier(d: QQDetailItem, quality?: DefaultQuality): BestPlayUrl {
 }
 
 /**
- * quick-260930-x3q: tang's per-IP limiter answer (`请求过于频繁`). Typed so the album download can
+ * QQ refuses our edge for now (/api/qq/detail answers 429). Typed so the album download can
  * back off on it; every other caller (play, prefetch, fallback) sees an ordinary rejection and its
  * existing cross-source path runs unchanged. Deliberately NO sleep-and-retry in the adapter: on the
- * click-to-play path a 3 s wait is strictly worse than the player's runFallback. And NO health gate:
- * the limiter is a per-IP burst, not an outage — a gate would hide a healthy source for its window.
+ * click-to-play path a wait is strictly worse than the player's runFallback.
  */
 export class QqRateLimitedError extends Error {
 	override name = 'QqRateLimitedError';
@@ -203,82 +195,23 @@ export function isQqRateLimited(e: unknown): boolean {
 	return e instanceof QqRateLimitedError || (e instanceof Error && e.name === 'QqRateLimitedError');
 }
 
-const RATE_LIMIT_MARK = '请求过于频繁';
-// The same marker as JSON \u escapes, in case tang ever escapes non-ASCII in its body.
-const RATE_LIMIT_MARK_ESCAPED = /\\u8bf7\\u6c42\\u8fc7\\u4e8e\\u9891\\u7e41/i;
-
-/**
- * One detail attempt against `url`. NEVER throws — a rejection, a non-JSON body, or an upstream
- * "unknown mid" body (200 + every field null) all map to `null` so the caller can decide whether to
- * fall through. A rate-limit body maps to the `'rate-limited'` sentinel. The PUBLIC `resolve` keeps
- * its throw contract; this is the internal sentinel layer.
- */
-async function tryQqDetail(url: string, signal: AbortSignal): Promise<QQDetailItem | null | 'rate-limited'> {
+/** The detail body for `mid`. NEVER throws: an abort, a failure or an unknown song is null. */
+async function fetchQqDetail(mid: string, signal: AbortSignal): Promise<QQDetailItem | null | 'rate-limited'> {
 	try {
-		// 32-D-12 / research Q4 — this init must stay `{ signal }` and nothing else. Adding a header
-		// turns the direct GET into a preflighted request (measured 1.016s, which would hand back
-		// most of what going direct saves) AND tang's Access-Control-Allow-Headers is `Content-Type`
-		// only, so the preflight would fail outright. Never set `credentials: 'include'` either:
-		// tang sends `access-control-allow-origin: *` with NO Allow-Credentials, so a credentialed
-		// request hard-fails CORS — and it does send Set-Cookie, which is exactly the thing that
-		// invites someone to "fix" it that way.
-		const res = await apiFetch(url, { signal, noCache: 'signed audio url, expires' });
-		const text = await res.text();
-		// quick-260930-x3q: matched as a SUBSTRING of the raw text, not a parsed field — the limited
-		// reply's shape is not pinned down, and a substring is shape-agnostic. It only ever becomes a
-		// typed throw in resolve (detailsLoaded stays false, nothing is cached).
-		if (text.includes(RATE_LIMIT_MARK) || RATE_LIMIT_MARK_ESCAPED.test(text)) return 'rate-limited';
-		const d = JSON.parse(text) as QQDetailItem | null;
-		return d && typeof d === 'object' && d.song_mid ? d : null;
+		const res = await apiFetch(`/api/qq/detail?mid=${encodeURIComponent(mid)}`, { signal });
+		if (res.status === 429) return 'rate-limited';
+		return res.ok ? ((await res.json()) as QQDetailItem | null) : null;
 	} catch {
-		// Network error, timeout, open circuit, caller-abort, or a non-JSON 200 (`mid=` empty
-		// returns the plain text 参数错误) — all "no usable body from this hop".
 		return null;
 	}
 }
 
-/**
- * Fetch the QQ detail body for `mid`: DIRECT to tang first, the same-origin proxy once as fallback.
- *
- * 32-D-12: the hot audio-URL call goes straight to the upstream, saving the measured ~1s our proxy
- * hop costs — this is the click-to-play path for most plays now that qq wins the dedupe tie
- * (32-D-08). The `/api/qq/detail` route is RETAINED, not deleted, as a one-shot fallback for the
- * day tang drops its `access-control-allow-origin: *`.
- *
- * 32-D-13: both hops go through `apiFetch`, never raw `fetch`, so the outbound governor's GET
- * dedupe, MAX_CONCURRENT_REQUESTS cap, 25s timeout and circuit breaker cover the new host exactly
- * as they cover /api/* (`apiUrl` returns an absolute url untouched). CONSEQUENCE, accepted on
- * purpose: tang failures now count toward the ONE SHARED breaker, so a tang outage can open it for
- * covers/lyrics/translate too. That is correct stop-hammering behaviour and every one of those
- * callers degrades to its own sentinel. Do NOT "fix" it with a second per-host breaker — composing
- * locally-bounded mechanisms is the documented root cause of the api-fetch-flood-freeze class. If
- * you are debugging "covers stopped loading during a tang outage", this comment is your answer.
- *
- * 32-D-14: the direct call exposes the listener's IP to Tencent on a metadata request. Weighed and
- * accepted — `<audio src>` already points straight at isure6.stream.qqmusic.qq.com on every play,
- * so this adds a hostname, not a new category of exposure.
- */
-async function fetchQqDetail(
-	mid: string,
-	signal: AbortSignal
-): Promise<QQDetailItem | null | 'rate-limited'> {
-	// The upstream URL is built by the PROXY adapter so the tang host lives in exactly one place
-	// (proxy/qq.ts) — a pure buildUrl call, the same client→proxy direction resolve-edge.ts uses.
-	// `mid` is encoded by URLSearchParams/URL here (T-32-15) rather than by hand, which is the
-	// same guarantee without the double-encoding risk of doing both.
-	const direct = qqProxy.buildUrl('detail', new URLSearchParams({ mid }), undefined);
-	const fromDirect = await tryQqDetail(direct, signal);
-	if (fromDirect && fromDirect !== 'rate-limited') return fromDirect;
-
-	// Superseded mid-flight → do not spend a second hop on a result nobody wants.
-	if (signal.aborted) return null;
-
-	// ONE fallback hop, same params through our own proxy (encodeURIComponent — V5 ingress). A
-	// rate-limited direct answer still takes it: in prod it leaves from the edge IP, a different
-	// limiter bucket (quick-260930-x3q).
-	const fromProxy = await tryQqDetail(`/api/qq/detail?type=json&mid=${encodeURIComponent(mid)}`, signal);
-	if (fromProxy && fromProxy !== 'rate-limited') return fromProxy;
-	return fromDirect === 'rate-limited' || fromProxy === 'rate-limited' ? 'rate-limited' : null;
+/** Only the picture of `mid`, for the cover search: a full resolve would also fetch an audio url.
+ *  Throws when the detail call failed, so the caller's health gate can count it. */
+export async function qqCover(mid: string, signal: AbortSignal): Promise<string | null> {
+	const d = await fetchQqDetail(mid, signal);
+	if (!d || d === 'rate-limited') throw new Error('qq detail error (no cover)');
+	return https(d.album_pic || d.singer_pic || null);
 }
 
 export const qq: SourceAdapter = {
@@ -291,7 +224,7 @@ export const qq: SourceAdapter = {
 	async search(keyword: string, page: number, signal: AbortSignal): Promise<Track[]> {
 		// Pagination by limit-multiplication, mirroring netease (page→limit cap).
 		const requestLimit = Math.max(1, page || 1) * Math.max(1, 10);
-		const path = `/api/qq/search?msg=${encodeURIComponent(keyword)}&type=json`;
+		const path = `/api/qq/search?msg=${encodeURIComponent(keyword)}&limit=${requestLimit}`;
 
 		const res = await apiFetch(path, { signal });
 		const json: unknown = await res.json();
@@ -372,7 +305,7 @@ export const qq: SourceAdapter = {
 			// throw — and crucially we do NOT reach the detailsLoaded=true line below. The upstream
 			// answers 200 with an ALL-NULL body for an unknown mid (and `vip` is populated even
 			// then), so `song_mid` is the only reliable liveness discriminator — never res.ok.
-			if (d === 'rate-limited') throw new QqRateLimitedError('qq detail rate-limited (请求过于频繁)');
+			if (d === 'rate-limited') throw new QqRateLimitedError('qq detail rate-limited');
 			if (!d || typeof d !== 'object' || !d.song_mid) {
 				throw new Error('qq detail error (invalid response)');
 			}
@@ -384,7 +317,7 @@ export const qq: SourceAdapter = {
 			track.title = track.title || d.song_title || d.song_name || '';
 			track.artist = d.singer_name || track.artist;
 			track.album = d.album_name || d.album_title || track.album || '';
-			// media-card-shows-app-icon: tang returns `http://y.gtimg.cn/...` for album_pic/singer_pic.
+			// media-card-shows-app-icon: older detail bodies hold `http://y.gtimg.cn/...` for album_pic/singer_pic.
 			// Left raw, that url reaches player.resolvedCover where it is TRUTHY (so resolveCoverAsync /
 			// upgradeCoverAsync / healCover all skip) but NOT https (so buildArtwork emits /favicon.svg) —
 			// the OS media card sat on the app icon while the hero painted the same url via Chrome's
@@ -403,8 +336,8 @@ export const qq: SourceAdapter = {
 			// notice. Throw instead: the catch below keeps detailsLoaded=false (retryable) and the
 			// caller routes into the cross-source fallback like any other resolve failure.
 			//
-			// quick-261101-jbs: before that throw, ONE last resort — the JBSou fallback pipe
-			// (an independent gateway over the same qq catalog; /api/jbsou/resolve). This seam
+			// The play url comes from the JBSou pipe (/api/jbsou/resolve): since 2026-12-31 no detail
+			// body carries one, so what was the last resort (quick-261101-jbs) is the normal path. This seam
 			// is clean precisely because the detail body is VALID here: metadata is already
 			// assigned above, so a rescued URL lands on a fully-formed track, and the throw
 			// contract below is untouched on a JBSou miss. The other failure branches stay
@@ -422,8 +355,8 @@ export const qq: SourceAdapter = {
 			}
 			track.audioUrl = playUrl;
 
-			// 歌词 — inline from the detail body (legacy:2369). quick-260629-nyl Task 3: the live tang
-			// detail still carries `song_lyric` (timestamped LRC) + `lyric` (plain) for popular tracks,
+			// 歌词 — inline from the detail body (legacy:2369). quick-260629-nyl Task 3: the
+			// detail carries `song_lyric` (timestamped LRC) + `lyric` (plain) for popular tracks,
 			// so the existing string reads remain the primary path. Widen DEFENSIVELY (never-throw,
 			// optional chaining) so a future nesting (`song_lyric.lyric` / `lyric.lyric` / `lyric.lrc`)
 			// is also tolerated WITHOUT dropping the old keys; null only on a true miss.

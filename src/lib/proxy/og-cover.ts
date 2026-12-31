@@ -76,7 +76,6 @@
 // against its OWN host allow-list, so one upstream's JSON can never smuggle another's host
 // (T-wv8-05). retries=0 + per-tier timeouts under one OG_RESOLVE_MS deadline bound the
 // self/upstream DoS surface (T-wv8-04).
-import { createHash } from 'node:crypto';
 import { fetchDeezerCover, safeDeezerImageUrl } from '$lib/proxy/deezer-cover';
 import { fetchWithRetry } from '$lib/proxy/http';
 import {
@@ -89,7 +88,8 @@ import {
 	QQ_IMAGE_HOSTS
 } from '$lib/proxy/safe-image-url';
 import { buildKuwoSearchUrl, mapSearch } from '$lib/proxy/kuwo';
-import { qqProxy } from '$lib/proxy/qq';
+import { fetchQqDetail, searchQq } from '$lib/proxy/qq';
+import { searchNetease } from '$lib/proxy/netease';
 import { buildItunesSearchUrl, storeFor, upgradeArtwork } from '$lib/services/itunes-cover';
 import { ensureFoldReady, isChineseLine, foldScriptReady } from '$lib/services/zh-convert';
 import { isCoverOf } from '$lib/services/song-variant';
@@ -430,8 +430,7 @@ async function itunesArtworkById(id: string): Promise<string | null> {
 //     (settings.svelte / actionLog.svelte), the localStorage cover cache — and the repo's
 //     SSR contract (share-arrival.ts's header) forbids importing that graph from a +server.ts.
 // So this stage DRIVES the seam's own calls through the existing proxy dispatch layer — the
-// SAME builders the /api/[source] routes wrap (qqProxy, buildKuwoSearchUrl/mapSearch, the
-// netease adapter's Meting search template) and the SAME /api/cover-pick endpoint the cover
+// SAME functions the /api routes wrap (searchQq, searchNetease, buildKuwoSearchUrl/mapSearch) and the SAME /api/cover-pick endpoint the cover
 // chain's crowd layer reads — and selects with the seam's OWN shared helpers: isCoverOf (the
 // cover identity gate, via ogIdentityMatches), COVER_ORDER (the CN-tier source order) and
 // scoreMatch (resolveStub's re-rank). No new upstream template is invented; every call below
@@ -445,8 +444,8 @@ async function itunesArtworkById(id: string): Promise<string | null> {
 // legacy `ci` carrier, BEFORE the text tier chain (demoted to fallback-only), and a HIT is
 // written to the keyword-keyed resolve cache like any tier hit.
 //
-// SOURCES: the seam's tier-1 CN set that can yield a cover from a name — netease (Meting
-// search rows carry the pic), kuwo (search rows carry the albumpic), qq (search rows carry
+// SOURCES: the seam's tier-1 CN set that can yield a cover from a name — netease (search
+// rows carry the pic), kuwo (search rows carry the albumpic), qq (search rows carry
 // NO cover by design, so the gated winner takes the cover chain's qq detail hop). joox is
 // excluded with cause: its search rows also map cover:null (sources/joox.ts) and its detail
 // is POSITIONAL (msg + row index, not name-keyed), so it cannot contribute a name-resolved
@@ -460,52 +459,6 @@ interface SeamCandidate {
 	title: string;
 	cover: string | null;
 	mid?: string;
-}
-
-/**
- * Validate a netease seam cover: either a direct album picUrl on the 126.net shards
- * (safeNeteaseImageUrl), or the Meting pic redirector the adapters themselves emit as a
- * cover (sources/gdnetease.ts coverUrl) — accepted ONLY in its exact template shape
- * (host + path + server/type/id params, digits-only id), never as a free-form URL.
- */
-/** The closed shape of a Meting pic redirector URL (see safeMetingPicUrl). Never throws. */
-function isMetingPicUrl(raw: string | null | undefined): boolean {
-	if (!raw) return false;
-	try {
-		const u = new URL(raw);
-		if (u.protocol !== 'https:' || u.hostname !== 'api.qijieya.cn' || u.pathname !== '/meting/')
-			return false;
-		if (u.searchParams.get('server') !== 'netease' || u.searchParams.get('type') !== 'pic')
-			return false;
-		return /^[0-9]+$/.test(u.searchParams.get('id') ?? '');
-	} catch {
-		return false;
-	}
-}
-
-function safeMetingPicUrl(raw: string | null | undefined): string | null {
-	const direct = safeNeteaseImageUrl(raw);
-	if (direct) return direct;
-	return isMetingPicUrl(raw) ? (raw as string) : null;
-}
-
-/** Netease's public path key (the constant every open Netease client carries). Not a secret. */
-const NETEASE_PIC_KEY = '3go8&$8*3*3h0k(2)2';
-
-/**
- * media-card-flagship (2026-12-31): a Meting pic redirector → the DIRECT netease CDN URL, computed
- * instead of fetched. The path segment is base64(md5(picId XOR key)) with `/`→`_` and `+`→`-`;
- * verified live on 4 covers. This replaces the redirect hop (1.5–2.6 s, and one more upstream that
- * could fail between a resolved song and its card). Any other cover passes through unchanged.
- */
-function directNeteaseCover(url: string): string | null {
-	if (!isMetingPicUrl(url)) return url;
-	const id = new URL(url).searchParams.get('id') ?? '';
-	const mixed = Uint8Array.from(id, (c, i) =>
-		c.charCodeAt(0) ^ NETEASE_PIC_KEY.charCodeAt(i % NETEASE_PIC_KEY.length)
-	);
-	const seg = createHash('md5').update(mixed).digest('base64').replace(/\//g, '_').replace(/\+/g, '-');
-	return safeNeteaseImageUrl(`https://p2.music.126.net/${seg}/${id}.jpg`);
 }
 
 /** The size every card image is asked for, and the size PageOg declares (share.ts ogImageMeta). */
@@ -572,69 +525,25 @@ async function crowdPickCover(
 	}
 }
 
-/** netease rows — replays the netease adapter's own search (sources/netease.ts): the Meting
- *  pipe it hits browser-direct; /api/netease is the retained non-browser dispatch of the same
- *  template. Rows: { name, artist, pic } with pic the album art (see safeMetingPicUrl). */
-async function neteaseSeamRows(
-	keyword: string,
-	signal: AbortSignal,
-): Promise<SeamCandidate[]> {
-	try {
-		const upstream =
-			`https://api.qijieya.cn/meting/?server=netease&type=search&id=${encodeURIComponent(keyword)}` +
-			`&limit=10`;
-		// RAW fetch (not apiFetch — fetch→apiFetch audit): edge-side fetch of an absolute upstream.
-		const res = await fetchWithRetry(upstream, { signal }, 0);
-		if (!res.ok) {
-			return [];
-		}
-		const body = (await res.json()) as { name?: string; artist?: string; pic?: string }[] | null;
-		if (!Array.isArray(body)) {
-			return [];
-		}
-		return body.map((r) => ({
-			source: 'netease' as const,
-			artist: (r.artist ?? '').trim(),
-			title: (r.name ?? '').trim(),
-			cover: safeMetingPicUrl(r.pic ?? null)
-		}));
-	} catch (e) {
-		return [];
-	}
+/** netease rows, from the search behind /api/netease/search. `pic` is the album art. */
+async function neteaseSeamRows(keyword: string, signal: AbortSignal): Promise<SeamCandidate[]> {
+	return ((await searchNetease(keyword, 10, signal)) ?? []).map((r) => ({
+		source: 'netease' as const,
+		artist: r.artist,
+		title: r.name,
+		cover: safeNeteaseImageUrl(r.pic)?.split('?')[0] ?? null
+	}));
 }
 
-/** qq rows — replays the qq adapter's search through qqProxy (the /api/qq/search dispatch
- *  core). Body is the tang list: a bare array or { data: [...] } (sources/qq.ts). Rows carry
- *  NO cover by design — `mid` is kept for the detail hop. */
-async function qqSeamRows(
-	keyword: string,
-	signal: AbortSignal,
-): Promise<SeamCandidate[]> {
-	try {
-		const upstream = qqProxy.buildUrl('search', new URLSearchParams({ msg: keyword }), undefined);
-		// RAW fetch (not apiFetch — fetch→apiFetch audit): edge-side fetch of an absolute upstream.
-		const res = await fetchWithRetry(upstream, { signal }, 0);
-		if (!res.ok) {
-			return [];
-		}
-		const body = (await res.json()) as unknown;
-		const list = Array.isArray(body)
-			? body
-			: Array.isArray((body as { data?: unknown })?.data)
-				? (body as { data: unknown[] }).data
-				: [];
-		return (list as { song_mid?: string; song_title?: string; singer_name?: string }[])
-			.filter((r) => !!r?.song_mid)
-			.map((r) => ({
-				source: 'qq' as const,
-				artist: (r.singer_name ?? '').trim(),
-				title: (r.song_title ?? '').trim(),
-				cover: null,
-				mid: String(r.song_mid)
-			}));
-	} catch {
-		return [];
-	}
+/** qq rows, from the search behind /api/qq/search. They carry NO cover: `mid` is kept for the detail hop. */
+async function qqSeamRows(keyword: string, signal: AbortSignal): Promise<SeamCandidate[]> {
+	return ((await searchQq(keyword, 10, signal)) ?? []).map((r) => ({
+		source: 'qq' as const,
+		artist: r.singer_name,
+		title: r.song_title,
+		cover: null,
+		mid: r.song_mid
+	}));
 }
 
 /** kuwo rows — the shared search builder + mapper, the kuwoTier's own calls, at seam depth
@@ -681,37 +590,14 @@ function qqAlbumCover(albumPic: string | null | undefined): string | null {
 	return safeQqImageUrl(httpsPic);
 }
 
-/** The cover chain's qq detail hop (cover-backfill qqSongCover's second half), replayed
- *  through qqProxy — the /api/qq/detail dispatch core. Liveness = `song_mid` present AND
- *  echoing the requested mid (tang answers an unknown mid with a 200 all-null body —
- *  sources/qq.ts's discriminator). One subrequest; never throws. */
+/** The cover chain's qq detail hop (cover-backfill qqSongCover's second half). Never throws. */
 async function qqDetailByMid(
 	mid: string,
-	signal: AbortSignal,
+	signal: AbortSignal
 ): Promise<{ artist: string; title: string; cover: string | null } | null> {
-	try {
-		const upstream = qqProxy.buildUrl('detail', new URLSearchParams({ mid }), undefined);
-		// RAW fetch (not apiFetch — fetch→apiFetch audit): edge-side fetch of an absolute upstream.
-		const res = await fetchWithRetry(upstream, { signal }, 0);
-		if (!res.ok) {
-			return null;
-		}
-		const d = (await res.json()) as {
-			song_mid?: string | null;
-			song_title?: string | null;
-			song_name?: string | null;
-			singer_name?: string | null;
-			album_pic?: string | null;
-		} | null;
-		if (!d || typeof d !== 'object' || !d.song_mid || String(d.song_mid) !== mid) return null;
-		return {
-			artist: (d.singer_name ?? '').trim(),
-			title: (d.song_title ?? d.song_name ?? '').trim(),
-			cover: qqAlbumCover(d.album_pic)
-		};
-	} catch {
-		return null;
-	}
+	const r = await fetchQqDetail(mid, signal);
+	if (r.kind !== 'ok') return null;
+	return { artist: r.detail.singer_name, title: r.detail.song_title, cover: qqAlbumCover(r.detail.album_pic) };
 }
 
 /** The seam's legs: the crowd layer, then the CN sources a name alone can get a cover from. */
@@ -797,8 +683,7 @@ export async function resolveCoverViaSeam(
 			signal,
 			run: async (leg, s) => {
 				const cover = await legs[leg](s);
-				const direct = cover && directNeteaseCover(cover);
-				return direct ? { value: direct } : null;
+				return cover ? { value: cover } : null;
 			}
 		});
 		return winner?.value ?? null;

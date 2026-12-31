@@ -1,5 +1,6 @@
 // netease-health (Plan 26-05, NETEASE-01) — the health gate for the intermittently-dry netease
-// search upstream (`api.qijieya.cn/meting/`).
+// search. It was written for the Meting host, which since 2026-12-31 answers every search with [];
+// the search now asks music.163.com, and the gate stays for the day that one goes dry.
 //
 // WHY: the qijieya Meting proxy periodically returns an EMPTY array for EVERY query for a while,
 // then recovers (spikes 001/004 — it whiffed the first 7 queries in 001 and all of en-pop in 004).

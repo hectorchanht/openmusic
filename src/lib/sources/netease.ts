@@ -2,12 +2,9 @@
 // fetchNeteaseDetails (legacy:2268-2308).
 //
 // Differences from the monolith (intentional):
-//   - search is BROWSER-DIRECT to api.qijieya.cn (quick-261020-speed — its ACAO:* makes
-//     the /api proxy hop unnecessary); the returned url/lrc still ride same-origin proxy
-//     URLs, and the /api/netease proxy is retained for non-browser contexts
+//   - search calls our own /api/netease/search ($lib/proxy/netease.ts); url and lrc ride the
+//     same-origin /api/netease paths
 //   - emits the canonical COLON-form uid `netease:<songid>` (D-10), not the hyphen form
-//   - pickQueryParam drops `new URL(rawUrl, window.location.href)` — no `window`
-//     server-side; uses an absolute-or-regex parse instead
 //   - on contract drift (non-array body) it THROWS so catalog's Promise.allSettled
 //     records a typed per-source error, instead of the monolith's swallow-and-return-0
 import type { SourceAdapter, Track } from './types';
@@ -19,16 +16,16 @@ import { fetchDirectStreamUrl } from '../services/stream-url';
 import { fetchJbsouStreamUrl } from '../services/jbsou-fallback';
 import { neteaseHealth } from '../services/netease-health';
 
-// Netease search row shape from the Meting proxy (fields we read).
+// The /api/netease/search row (NeteaseRow in $lib/proxy/netease.ts).
 interface NeteaseSearchItem {
+	id?: string;
 	name?: string;
 	artist?: string;
-	url?: string; // audio URL — carries the songid as ?id=
-	pic?: string; // cover
-	lrc?: string; // lyric URL
+	album?: string;
+	pic?: string | null; // cover
+	duration?: number; // seconds
 }
 
-/** Extract a query param from a (possibly relative) URL string without `window`. */
 /**
  * Does this url point straight at the upstream Meting host instead of our own /api/* proxy?
  *
@@ -40,18 +37,6 @@ function isUpstreamMeting(u: string | null | undefined): boolean {
 	return typeof u === 'string' && u.includes('/meting/');
 }
 
-function pickQueryParam(rawUrl: string | undefined | null, key: string): string {
-	if (!rawUrl) return '';
-	try {
-		// Absolute URLs parse directly; relative ones get a dummy base so URL() works
-		// server-side (the monolith used window.location.href here — unavailable in SSR).
-		return new URL(rawUrl, 'https://x.invalid/').searchParams.get(key) || '';
-	} catch {
-		const m = String(rawUrl).match(new RegExp('[?&]' + key + '=([^&]+)'));
-		return m ? decodeURIComponent(m[1]) : '';
-	}
-}
-
 export const netease: SourceAdapter = {
 	id: 'netease',
 	// quick-261122-wsp: page = limit multiplier (rows 1…10×page) — see SourceAdapter.pagination.
@@ -61,8 +46,8 @@ export const netease: SourceAdapter = {
 	enabledByDefault: true,
 
 	async search(keyword: string, page: number, signal: AbortSignal): Promise<Track[]> {
-		// HEALTH-GATE short-circuit (Plan 26-05, NETEASE-01 / T-26-05-01). The qijieya Meting upstream
-		// intermittently returns [] for a RUN of queries then recovers (spikes 001/004). After a run of
+		// HEALTH-GATE short-circuit (Plan 26-05, NETEASE-01 / T-26-05-01). A Netease search can
+		// return [] for a RUN of queries then recover (spikes 001/004). After a run of
 		// drys the gate trips and we SKIP the wasted search for a bounded window so a dead
 		// netease neither slows nor strands the search fan-out (the healthy sources still return; the
 		// kuwo-first resolve is unaffected). isGated() auto-opens after GATE_WINDOW_MS for a single probe
@@ -72,13 +57,7 @@ export const netease: SourceAdapter = {
 
 		// Pagination by limit-multiplication, not a real page param (preserve legacy:1987).
 		const requestLimit = Math.max(1, page || 1) * Math.max(1, 10);
-		// quick-261020-speed: BROWSER-DIRECT. qijieya sends `Access-Control-Allow-Origin: *`
-		// (verified 2026-10-20), so the search hits the upstream directly, saving the ~1s
-		// /api proxy hop (same 32-D-12 reasoning as tang detail + suyin). The /api/netease
-		// proxy is retained for non-browser contexts.
-		const url =
-			`https://api.qijieya.cn/meting/?server=netease&type=search&id=${encodeURIComponent(keyword)}` +
-			`&limit=${encodeURIComponent(requestLimit)}`;
+		const url = `/api/netease/search?id=${encodeURIComponent(keyword)}&limit=${requestLimit}`;
 
 		const res = await apiFetch(url, { signal });
 		const json: unknown = await res.json();
@@ -91,31 +70,22 @@ export const netease: SourceAdapter = {
 
 		const tracks: Track[] = [];
 		(json as NeteaseSearchItem[]).forEach((it, idx) => {
-			const songId = pickQueryParam(it.url, 'id') || `${keyword}-${idx + 1}`;
-			// The lyric url carries its OWN id upstream; fall back to the song id when absent.
-			const lrcId = pickQueryParam(it.lrc, 'id') || songId;
-			// NOTE: `it.pic` is left as the upstream url on purpose. The proxy has no `pic` type, and
-			// a relative /api/... path would fail the httpsOnly gate the cover cache uses — silently
-			// dropping netease art out of the shared cache. A failing cover already self-heals via the
-			// Deezer/iTunes chain, so this is the smaller evil. Separate fix if it ever matters.
+			const songId = it.id;
+			if (!songId) return;
 			tracks.push({
 				uid: makeUid('netease', songId),
 				source: 'netease',
 				songid: songId,
 				title: it.name || '',
 				artist: it.artist || '',
-				album: '',
+				album: it.album || '',
 				cover: it.pic || null,
-				// Meting hands back UPSTREAM urls (https://api.qijieya.cn/meting/?server=netease&...).
-				// Those were adopted verbatim and fed straight to <audio>.src, which bypasses our
-				// proxy entirely — and on device it failed in ~23ms (src.set ext:"/meting/" →
-				// audio.error), then cost a resolve watchdog + fallback walk per netease track.
-				// resolve()'s `if (!track.audioUrl)` guard meant the bad url was never replaced.
-				// Rewrite to the same proxy paths resolve() builds, so search keeps its head start
-				// (no extra resolve) while every byte still goes through /api/* (DATA-02).
-				audioUrl: it.url ? apiUrl(`/api/netease/url?id=${encodeURIComponent(songId)}`) : null,
+				duration: it.duration,
+				// The same proxy paths resolve() builds, so search keeps its head start (no extra
+				// resolve) while every byte still goes through /api/* (DATA-02).
+				audioUrl: apiUrl(`/api/netease/url?id=${encodeURIComponent(songId)}`),
 				lrc: null,
-				lrcUrl: it.lrc ? apiUrl(`/api/netease/lrc?id=${encodeURIComponent(lrcId)}`) : null,
+				lrcUrl: apiUrl(`/api/netease/lrc?id=${encodeURIComponent(songId)}`),
 				detailsLoaded: false,
 				quality: null,
 				qualityLabel: null,

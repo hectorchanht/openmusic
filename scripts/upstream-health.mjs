@@ -55,8 +55,11 @@ import tls from 'node:tls';
 /** Hosts whose certificate expiry we track. */
 export const CERT_CHECKS = /** @type {CertCheck[]} */ ([
 	{ host: 'api.deezer.com', severity: 'critical', why: 'covers, artist albums, similar artists, radio' },
-	{ host: 'api.qijieya.cn', severity: 'critical', why: 'netease — search + resolve floor' },
-	{ host: 'tang.api.s01s.cn', severity: 'critical', why: 'qq — search + resolve floor (primary)' },
+	{ host: 'api.qijieya.cn', severity: 'critical', why: 'netease audio + lyrics (its search is music.163.com now)' },
+	{ host: 'www.jbsou.cn', severity: 'critical', why: 'qq audio (the only resolver) + qq search; netease search and audio fallback' },
+	{ host: 'u.y.qq.com', severity: 'critical', why: 'qq song detail — no qq song resolves without it' },
+	{ host: 'c.y.qq.com', severity: 'degraded', why: 'qq search second leg (smartbox) + qq lyrics; JBSou covers the search' },
+	{ host: 'music.163.com', severity: 'degraded', why: 'netease search first leg; JBSou covers it with names only' },
 	{ host: 'musicbrainz.org', severity: 'degraded', why: 'CJK identity + original-script albums; falls back to Deezer' },
 	{ host: 'coverartarchive.org', severity: 'degraded', why: 'MusicBrainz album art; falls back to the gradient' },
 	{ host: 'ws.audioscrobbler.com', severity: 'degraded', why: 'Last.fm similar/enrich; falls back to Deezer' },
@@ -82,8 +85,9 @@ function json(body) {
 
 /**
  * Functional probes. Keyless upstreams are hit DIRECTLY (the point is upstream health, not ours).
- * Anything needing an edge-injected secret is probed through our own origin, which also proves the
- * secret is still wired.
+ * Two kinds go through our own origin: anything needing an edge-injected secret, which also proves
+ * the secret is still wired, and qq/netease, whose routes choose between upstreams. A host that
+ * answers a CI runner may still refuse our edge, and only the origin shows what a listener gets.
  */
 export const PAYLOAD_CHECKS = /** @type {PayloadCheck[]} */ ([
 	{
@@ -99,9 +103,9 @@ export const PAYLOAD_CHECKS = /** @type {PayloadCheck[]} */ ([
 		}
 	},
 	{
-		id: 'netease/search',
+		id: 'netease/search (via origin)',
 		severity: 'critical',
-		path: 'https://api.qijieya.cn/meting/?server=netease&type=search&id=Coldplay&limit=5',
+		path: '/api/netease/search?id=Coldplay&limit=5',
 		expects: 'a non-empty array of rows carrying name + artist',
 		assert: (b) => {
 			const d = json(b);
@@ -109,15 +113,31 @@ export const PAYLOAD_CHECKS = /** @type {PayloadCheck[]} */ ([
 		}
 	},
 	{
-		id: 'qq/search',
+		id: 'qq/search (via origin)',
 		severity: 'critical',
-		path: 'https://tang.api.s01s.cn/music_open_api.php?msg=Coldplay&type=json',
+		path: '/api/qq/search?msg=Coldplay&limit=5',
 		expects: 'rows carrying song_title + song_mid',
 		assert: (b) => {
 			const d = json(b);
 			const rows = Array.isArray(d) ? d : d?.data;
 			return Array.isArray(rows) && rows.length > 0 && typeof rows[0]?.song_title === 'string';
 		}
+	},
+	{
+		id: 'netease/audio (via origin)',
+		severity: 'critical',
+		path: '/api/stream-url?source=netease&id=66285',
+		expects: 'an https *.music.126.net audio url',
+		assert: (b) => /^https:\/\/[a-z0-9-]+\.music\.126\.net\//.test(String(json(b)?.url ?? '')),
+		verify: (b, fetchImpl = fetch) => verifyFullLength(json(b)?.url, fetchImpl)
+	},
+	{
+		id: 'qq/audio (via origin)',
+		severity: 'critical',
+		path: `/api/jbsou/resolve?type=qq&id=0039MnYb0qxYhV&title=${encodeURIComponent('晴天')}&artist=${encodeURIComponent('周杰伦')}`,
+		expects: 'an https *.qq.com audio url',
+		assert: (b) => /^https:\/\/[a-z0-9.-]+\.qq\.com\//.test(String(json(b)?.url ?? '')),
+		verify: (b, fetchImpl = fetch) => verifyFullLength(json(b)?.url, fetchImpl)
 	},
 	{
 		id: 'musicbrainz/artist',
@@ -185,25 +205,25 @@ export const PAYLOAD_CHECKS = /** @type {PayloadCheck[]} */ ([
 		// with an ~11 s preview (~180 KB), and the never-stop guard cannot catch that — the clip plays
 		// fine, then ends. HEAD the url and require ≥80% of the full 128k length of the reference
 		// track (晴天, 269 s). See quick-261004-n1i / debug kuwo-upstream-dead-gate-never-trips.
-		verify: (b, fetchImpl = fetch) => verifyKuwoFullLength(json(b)?.data?.url, fetchImpl)
+		verify: (b, fetchImpl = fetch) => verifyFullLength(json(b)?.data?.url, fetchImpl)
 	}
 ]);
 
-/** Reference track for kuwo/resolve: 晴天 (228908) is 269 s; level=standard is 128 kbps. */
-export const KUWO_MIN_BYTES = Math.floor(((269 * 128000) / 8) * 0.8);
+/** The audio probes play 晴天 (269 s) or 葡萄成熟时 (277 s); the lowest full file is 128 kbps. */
+export const FULL_SONG_MIN_BYTES = Math.floor(((269 * 128000) / 8) * 0.8);
 
 /**
- * HEAD a resolved kuwo audio url → { ok, detail }. ok only when it is at least KUWO_MIN_BYTES.
+ * HEAD a resolved audio url → { ok, detail }. ok only when it is at least FULL_SONG_MIN_BYTES.
  * @param {unknown} url
  * @param {typeof fetch} [fetchImpl]
  * @returns {Promise<{ok: boolean, detail: string}>}
  */
-export async function verifyKuwoFullLength(url, fetchImpl = fetch) {
+export async function verifyFullLength(url, fetchImpl = fetch) {
 	const res = await fetchImpl(String(url), { method: 'HEAD', signal: AbortSignal.timeout(15000) });
 	const bytes = Number(res.headers.get('content-length') || 0);
-	return res.ok && bytes >= KUWO_MIN_BYTES
+	return res.ok && bytes >= FULL_SONG_MIN_BYTES
 		? { ok: true, detail: `payload ok, full length (${bytes} bytes)` }
-		: { ok: false, detail: `PREVIEW-SIZED audio: ${bytes} bytes < ${KUWO_MIN_BYTES} (http ${res.status}) — resolver serving clips?` };
+		: { ok: false, detail: `PREVIEW-SIZED audio: ${bytes} bytes < ${FULL_SONG_MIN_BYTES} (http ${res.status}) — resolver serving clips?` };
 }
 
 /**

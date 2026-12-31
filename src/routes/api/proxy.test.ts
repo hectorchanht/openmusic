@@ -188,10 +188,10 @@ describe('/api/[source]/[...path] — search edge cache (CONCERNS perf #1)', () 
 		vi.stubGlobal('caches', cache);
 
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const res1 = await GET(fakeEvent('netease', 'search', { keywords: '周杰伦' }) as any);
+		const res1 = await GET(fakeEvent('joox', 'search', { msg: 'x' }, PRIME_ORIGIN, { JOOX_TOKEN: 'TESTTOKEN' }) as any);
 		const body1 = await res1.text();
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const res2 = await GET(fakeEvent('netease', 'search', { keywords: '周杰伦' }) as any);
+		const res2 = await GET(fakeEvent('joox', 'search', { msg: 'x' }, PRIME_ORIGIN, { JOOX_TOKEN: 'TESTTOKEN' }) as any);
 		const body2 = await res2.text();
 
 		expect(fetchSpy).toHaveBeenCalledTimes(1); // upstream hit only once
@@ -255,9 +255,9 @@ describe('/api/[source]/[...path] — search edge cache (CONCERNS perf #1)', () 
 		vi.stubGlobal('caches', cache);
 
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const res1 = await GET(fakeEvent('netease', 'search', { key: 'x' }) as any);
+		const res1 = await GET(fakeEvent('joox', 'search', { msg: 'x' }, PRIME_ORIGIN, { JOOX_TOKEN: 'TESTTOKEN' }) as any);
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		await GET(fakeEvent('netease', 'search', { key: 'x' }) as any);
+		await GET(fakeEvent('joox', 'search', { msg: 'x' }, PRIME_ORIGIN, { JOOX_TOKEN: 'TESTTOKEN' }) as any);
 
 		expect(res1.status).toBe(500);
 		expect(cache.put).not.toHaveBeenCalled(); // transient error never frozen
@@ -273,12 +273,12 @@ describe('/api/[source]/[...path] — search edge cache (CONCERNS perf #1)', () 
 
 		// Prime from the prod origin.
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const primed = await GET(fakeEvent('qq', 'search', { w: 'x' }, PRIME_ORIGIN) as any);
+		const primed = await GET(fakeEvent('joox', 'search', { msg: 'x' }, PRIME_ORIGIN, { JOOX_TOKEN: 'TESTTOKEN' }) as any);
 		expect(primed.headers.get('access-control-allow-origin')).toBe(PRIME_ORIGIN);
 
 		// HIT served to a DIFFERENT allowed origin.
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const hit = await GET(fakeEvent('qq', 'search', { w: 'x' }, 'https://localhost') as any);
+		const hit = await GET(fakeEvent('joox', 'search', { msg: 'x' }, 'https://localhost', { JOOX_TOKEN: 'TESTTOKEN' }) as any);
 		expect(fetchSpy).toHaveBeenCalledTimes(1); // served from cache
 		expect(hit.headers.get('access-control-allow-origin')).toBe('https://localhost');
 		expect(hit.headers.get('access-control-allow-origin')).not.toBe(PRIME_ORIGIN);
@@ -291,7 +291,7 @@ describe('/api/[source]/[...path] — search edge cache (CONCERNS perf #1)', () 
 		vi.stubGlobal('caches', undefined);
 
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const res = await GET(fakeEvent('netease', 'search', { keywords: 'x' }) as any);
+		const res = await GET(fakeEvent('joox', 'search', { msg: 'x' }, PRIME_ORIGIN, { JOOX_TOKEN: 'TESTTOKEN' }) as any);
 		expect(res.status).toBe(200);
 		const body = await res.text();
 		expect(body).toBe(JSON.stringify({ data: [{ id: 42 }] }));

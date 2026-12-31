@@ -50,7 +50,7 @@ function answer(u) {
 	if (p === '/api/kuwo/detail') return [0, { code: 200, data: { ...row, url: 'https://probe.invalid/kuwo-live.mp3' } }];
 	if (p === '/api/kugou/search') return walking ? [200, { status: 1, data: { lists: [{ FileHash: 'ABC', SongName: TITLE, SingerName: ARTIST, Duration: 200 }] } }] : [0, { status: 1, data: { lists: [] } }];
 	if (p === '/api/kugou/url') return [0, { url: 'https://probe.invalid/kugou.mp3', bitRate: 128 }];
-	if (u.hostname === 'api.qijieya.cn') return [0, walking ? [{ ...row, url: 'https://api.qijieya.cn/meting/?server=netease&type=url&id=7', lrc: '' }] : []];
+	if (p === '/api/netease/search') return [0, walking ? [{ id: '7', ...row }] : []];
 	return null;
 }
 

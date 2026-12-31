@@ -1,9 +1,9 @@
 {
  "note": "Generated: UPDATE_FETCH_INVENTORY=1 pnpm vitest --run src/lib/services/fetch-cache-gate.test.ts. Client code only. Rules: src/lib/services/fetch-cache.ts.",
  "total": 102,
- "memoised": 49,
+ "memoised": 50,
  "writes": 13,
- "optedOut": 40,
+ "optedOut": 39,
  "sites": [
   {
    "file": "src/lib/analytics.ts",
@@ -474,9 +474,8 @@
   },
   {
    "file": "src/lib/sources/qq.ts",
-   "call": "apiFetch(url, { signal, noCache: 'signed audio url, expires' })",
-   "cache": "opt-out",
-   "reason": "signed audio url, expires"
+   "call": "apiFetch(`/api/qq/detail?mid=${encodeURIComponent(mid)}`, { signal })",
+   "cache": "memoised"
   },
   {
    "file": "src/lib/sources/qq.ts",

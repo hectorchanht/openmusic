@@ -18,21 +18,6 @@ function mockFetchOnce(body: unknown, contentType = 'application/json') {
 	});
 }
 
-/** Multi-call stub: hands out `steps` in order (an Error step REJECTS, mirroring a network
- *  failure), repeating the last step once exhausted. Needed for the 32-D-12 direct→proxy fallback,
- *  where the two hops must return different things. */
-function mockFetchQueue(steps: unknown[]) {
-	let i = 0;
-	return vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => {
-		const step = steps[Math.min(i++, steps.length - 1)];
-		if (step instanceof Error) throw step;
-		return new Response(JSON.stringify(step), {
-			status: 200,
-			headers: { 'content-type': 'application/json' }
-		});
-	});
-}
-
 beforeEach(() => {
 	vi.restoreAllMocks();
 	jbsouHealth.__reset();
@@ -81,6 +66,7 @@ describe('qq.search (fixture-backed)', () => {
 		const calledUrl = String(spy.mock.calls[0][0]);
 		expect(calledUrl).toMatch(/^\/api\/qq\/search\?/);
 		expect(calledUrl).toContain('msg=' + encodeURIComponent('周杰伦'));
+		expect(calledUrl).toContain('limit=10');
 	});
 
 	// Test 2 (wrapped shape): the SAME logic against a {data:[...]} wrapper.
@@ -173,14 +159,9 @@ describe('qq.resolve', () => {
 		expect(out.qualityLabel).toBe('LOSSLESS');
 		expect(out.detailsLoaded).toBe(true);
 
-		// 32-D-12: the detail call goes DIRECT to tang (the ~1s proxy hop is the whole point), and
-		// 32-D-09: with `mid` alone — `msg` is ignored by the endpoint and is no longer sent.
+		// 32-D-09: one call to our own detail route, with `mid` alone.
 		expect(spy).toHaveBeenCalledTimes(1);
-		const calledUrl = String(spy.mock.calls[0][0]);
-		expect(calledUrl).toMatch(/^https:\/\/tang\.api\.s01s\.cn\/music_open_api\.php\?/);
-		expect(calledUrl).toContain('type=json');
-		expect(calledUrl).toContain('mid=002Neh8l0RJHcS');
-		expect(calledUrl).not.toMatch(/[?&]msg=/);
+		expect(String(spy.mock.calls[0][0])).toBe('/api/qq/detail?mid=002Neh8l0RJHcS');
 	});
 
 	// media-card-shows-app-icon: tang's REAL album_pic/singer_pic are `http://y.gtimg.cn/...`. The
@@ -191,6 +172,7 @@ describe('qq.resolve', () => {
 	it('https-upgrades an http album_pic / singer_pic cover (media-card-shows-app-icon)', async () => {
 		const httpAlbum = 'http://y.gtimg.cn/music/photo_new/T002R500x500M0000037lGPa24IpCz_1.jpg';
 		const httpSinger = 'http://y.gtimg.cn/music/photo_new/T001R500x500M000002knSQ01Ts1vS_0.jpg';
+		// A detail answer is memoised per mid, so each case asks for its own.
 		vi.stubGlobal('fetch', mockFetchOnce({ ...detailFixture, album_pic: httpAlbum }));
 		const withAlbum = await qq.resolve(stubTrack(), ac.signal);
 		expect(withAlbum.cover).toBe(upgraded(httpAlbum));
@@ -200,7 +182,7 @@ describe('qq.resolve', () => {
 			'fetch',
 			mockFetchOnce({ ...detailFixture, album_pic: undefined, singer_pic: httpSinger })
 		);
-		const withSinger = await qq.resolve(stubTrack(), ac.signal);
+		const withSinger = await qq.resolve(stubTrack({ qqId: 'singerOnly' }), ac.signal);
 		expect(withSinger.cover).toBe(upgraded(httpSinger));
 
 		// Neither pic → the stub's own cover stands (no `https(null)` leak into a truthy value).
@@ -208,54 +190,16 @@ describe('qq.resolve', () => {
 			'fetch',
 			mockFetchOnce({ ...detailFixture, album_pic: undefined, singer_pic: undefined })
 		);
-		const none = await qq.resolve(stubTrack(), ac.signal);
+		const none = await qq.resolve(stubTrack({ qqId: 'noPicture' }), ac.signal);
 		expect(none.cover).toBeNull();
 	});
 
-	// 32-D-12 / research Q4: the direct GET must stay a SIMPLE request. Any author-set header
-	// triggers a CORS preflight (measured 1.016s — it would hand back most of what going direct
-	// saves) and tang's Access-Control-Allow-Headers is `Content-Type` only, so it would also FAIL.
-	// `credentials` must never be set either: tang sends ACAO:* with no Allow-Credentials, so a
-	// credentialed request is a hard CORS failure — and it sends Set-Cookie, which invites the "fix".
-	it('sends the direct call as a SIMPLE request — no headers, no credentials (32-D-12)', async () => {
-		settings.defaultQuality = 'lossless';
-		const spy = mockFetchOnce(detailFixture);
-		vi.stubGlobal('fetch', spy);
-
-		await qq.resolve(stubTrack(), ac.signal);
-
-		const init = spy.mock.calls[0][1] as RequestInit;
-		expect(init).not.toHaveProperty('headers');
-		expect(init).not.toHaveProperty('credentials');
-		// only the abort signal reaches fetch (the governor adds its own timeout signal, nothing else)
-		expect(Object.keys(init)).toEqual(['signal']);
-	});
-
-	// 32-D-12: the /api/qq/detail proxy route is RETAINED as a one-shot fallback for the day tang
-	// drops its `access-control-allow-origin: *`. A direct-call rejection must be invisible to the user.
-	it('falls back ONCE to the /api/qq/detail proxy when the direct call fails (32-D-12)', async () => {
-		settings.defaultQuality = 'lossless';
-		const spy = mockFetchQueue([new TypeError('Failed to fetch'), detailFixture]);
-		vi.stubGlobal('fetch', spy);
-
-		const out = await qq.resolve(stubTrack(), ac.signal);
-
-		expect(out.audioUrl).toBe(upgraded(detailFixture.song_play_url_sq));
-		expect(spy).toHaveBeenCalledTimes(2);
-		expect(String(spy.mock.calls[0][0])).toMatch(/^https:\/\/tang\.api\.s01s\.cn\//);
-		expect(String(spy.mock.calls[1][0])).toMatch(/^\/api\/qq\/detail\?/);
-		expect(String(spy.mock.calls[1][0])).toContain('mid=002Neh8l0RJHcS');
-	});
-
-	// 32-D-01: when BOTH hops fail the PUBLIC throw contract is unchanged — catalog's allSettled and
+	// 32-D-01: when the detail call fails the PUBLIC throw contract is unchanged — catalog's allSettled and
 	// the cross-source never-stop ladder depend on it, and detailsLoaded must stay false so a later
-	// play retries. The fallback adds a hop, it never swallows a failure.
-	it('re-throws and leaves detailsLoaded=false when direct AND proxy both fail', async () => {
+	// play retries. 
+	it('re-throws and leaves detailsLoaded=false when the detail call fails', async () => {
 		settings.defaultQuality = 'lossless';
-		vi.stubGlobal(
-			'fetch',
-			mockFetchQueue([new TypeError('Failed to fetch'), new TypeError('Failed to fetch')])
-		);
+		vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
 
 		const track = stubTrack();
 		await expect(qq.resolve(track, ac.signal)).rejects.toThrow();
@@ -418,28 +362,16 @@ describe('qq.resolve', () => {
 		expect(track.detailsLoaded).toBe(false);
 	});
 
-	// quick-260930-x3q: tang's per-IP limiter answers 200 with 请求过于频繁. That must surface as a
-	// typed rate-limited error (album download backs off on it), never as detailsLoaded=true.
-	const LIMITED = { code: -1, msg: '请求过于频繁，请稍后再试' };
-
-	it('throws QqRateLimitedError when BOTH hops answer 请求过于频繁 (quick-260930-x3q)', async () => {
-		const spy = mockFetchQueue([LIMITED, LIMITED]);
-		vi.stubGlobal('fetch', spy);
+	// quick-260930-x3q: a refusal of our IP must surface as a typed rate-limited error (album
+	// download backs off on it), never as detailsLoaded=true.
+	it('throws QqRateLimitedError when the detail route answers 429', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => new Response('upstream rate-limited', { status: 429 })));
 		const track = stubTrack();
 		const err = await qq.resolve(track, ac.signal).catch((e: unknown) => e);
 		expect(isQqRateLimited(err)).toBe(true);
 		expect(err).toBeInstanceOf(QqRateLimitedError);
-		expect(spy).toHaveBeenCalledTimes(2);
 		expect(track.detailsLoaded).toBe(false);
 		expect(track.audioUrl).toBeNull();
-	});
-
-	it('a limited direct hop still takes the proxy hop and resolves normally (quick-260930-x3q)', async () => {
-		settings.defaultQuality = 'lossless';
-		vi.stubGlobal('fetch', mockFetchQueue([LIMITED, detailFixture]));
-		const out = await qq.resolve(stubTrack(), ac.signal);
-		expect(out.audioUrl).toBe(upgraded(detailFixture.song_play_url_sq));
-		expect(out.detailsLoaded).toBe(true);
 	});
 
 	it('an ordinary invalid body is NOT rate-limited (quick-260930-x3q)', async () => {

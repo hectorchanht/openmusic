@@ -1,22 +1,98 @@
-// Netease proxy adapter — real upstream URL build (Task 3). No auth for Netease.
+// Netease edge code: the search chain behind /api/netease/search, and the catch-all adapter for
+// /api/netease/url and /api/netease/lrc.
 //
-// All Netease metadata comes from the qijieya Meting proxy (legacy:1988 search,
-// 2271 url, 2274 lrc). The client hits /api/netease/<type>?<params> and this adapter
-// maps <type> + the forwarded query onto the upstream Meting URL. D-09 passthrough:
-// the +server.ts route forwards the upstream JSON/text body unchanged.
+// WHY the search moved (2026-12-31): the Meting host (api.qijieya.cn) answers 200 `[]` to every
+// search, while its url, lrc and pic types still work. So only the search left it.
+//
+// SEARCH UPSTREAMS: music.163.com cloudsearch (official, keyless, with album, cover and length),
+// then JBSou's netease rows (names only) when that one fails or is refused.
+import { combinedSignal } from '$lib/services/abort-signal';
+import { fetchWithRetry } from './http';
+import { searchJbsouRows } from './jbsou';
 import type { ProxyAdapter, Env } from './proxy-types';
+import { NETEASE_IMAGE_HOSTS, safeImageUrl } from './safe-image-url';
+
+export interface NeteaseRow {
+	id: string;
+	name: string;
+	artist: string;
+	album: string;
+	pic: string | null;
+	/** Seconds; absent when the upstream reports none. */
+	duration?: number;
+}
+
+const CLOUDSEARCH = 'https://music.163.com/api/cloudsearch/pc';
+const OFFICIAL_MS = 3000;
+const JBSOU_MS = 4000;
+
+const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+async function officialRows(query: string, limit: number, signal: AbortSignal): Promise<NeteaseRow[] | null> {
+	try {
+		const q = new URLSearchParams({ s: query, type: '1', offset: '0', limit: String(limit) });
+		const res = await fetchWithRetry(`${CLOUDSEARCH}?${q}`, { headers: { Referer: 'https://music.163.com/' }, signal }, 0);
+		const body = (await res.json()) as {
+			code?: number;
+			result?: { songs?: unknown; songCount?: number };
+		} | null;
+		// A refused IP answers 200 with another code, or an encrypted string for `result`.
+		if (!res.ok || body?.code !== 200 || !body.result || typeof body.result !== 'object') return null;
+		if (!Array.isArray(body.result.songs)) return body.result.songCount === 0 ? [] : null;
+		return (
+			body.result.songs as {
+				id?: unknown;
+				name?: unknown;
+				dt?: unknown;
+				ar?: { name?: unknown }[];
+				al?: { name?: unknown; picUrl?: unknown };
+			}[]
+		).map((r) => {
+			const pic = safeImageUrl(str(r?.al?.picUrl).replace(/^http:/i, 'https:'), NETEASE_IMAGE_HOSTS);
+			const seconds = Number(r?.dt) / 1000;
+			return {
+				id: String(r?.id ?? ''),
+				name: str(r?.name),
+				artist: (r?.ar ?? []).map((a) => str(a?.name)).filter(Boolean).join('/'),
+				album: str(r?.al?.name),
+				pic: pic && `${pic}?param=300y300`,
+				...(seconds > 0 ? { duration: seconds } : {})
+			};
+		});
+	} catch {
+		return null;
+	}
+}
+
+/** Search Netease. [] = answered with nothing; null = every upstream failed. Never throws. */
+export async function searchNetease(query: string, limit = 10, signal?: AbortSignal): Promise<NeteaseRow[] | null> {
+	const q = query.trim();
+	if (!q) return [];
+	const n = Math.min(100, Math.max(1, Math.floor(limit) || 10));
+	const official = await officialRows(q, n, combinedSignal(OFFICIAL_MS, signal));
+	const rows =
+		official ??
+		(await searchJbsouRows('netease', q, 1, combinedSignal(JBSOU_MS, signal)))?.map((r) => ({
+			id: r.songid,
+			name: r.name,
+			artist: r.artist,
+			album: '',
+			pic: null
+		})) ??
+		null;
+	return rows && rows.filter((r) => /^\d+$/.test(r.id)).slice(0, n);
+}
 
 const METING_BASE = 'https://api.qijieya.cn/meting/';
 
-// The Meting `type` values this proxy understands. `path` is the [...path] segment
-// after /api/netease/ (e.g. "search", "url", "lrc").
-const ALLOWED_TYPES = new Set(['search', 'url', 'lrc']);
+// The Meting `type` values the catch-all forwards. `path` is the [...path] segment after
+// /api/netease/ ("url" or "lrc"); search has its own route.
+const ALLOWED_TYPES = new Set(['url', 'lrc']);
 
 export const neteaseProxy: ProxyAdapter = {
 	id: 'netease',
 	buildUrl(path: string, searchParams: URLSearchParams, _env: Env | undefined): string {
-		// Normalize the path → meting type. Default to 'search' when path is empty.
-		const type = (path || 'search').replace(/^\/+|\/+$/g, '');
+		const type = path.replace(/^\/+|\/+$/g, '');
 		if (!ALLOWED_TYPES.has(type)) {
 			throw new Error(`netease: unsupported path "${type}"`);
 		}
@@ -24,14 +100,8 @@ export const neteaseProxy: ProxyAdapter = {
 		const upstream = new URL(METING_BASE);
 		upstream.searchParams.set('server', 'netease');
 		upstream.searchParams.set('type', type);
-
-		// Forward the caller's params (id, limit). `id` is the keyword for search and
-		// the songid for url/lrc — the client sets it correctly per call.
 		const id = searchParams.get('id');
 		if (id !== null) upstream.searchParams.set('id', id);
-		const limit = searchParams.get('limit');
-		if (type === 'search' && limit !== null) upstream.searchParams.set('limit', limit);
-
 		return upstream.toString();
 	}
 };
