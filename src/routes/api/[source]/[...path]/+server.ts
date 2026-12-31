@@ -19,7 +19,7 @@
 // item 1). HEAD shares GET's validation through resolveUpstream so the two verbs cannot drift.
 import type { RequestEvent, RequestHandler } from './$types';
 import { PROXIES } from '$lib/proxy/proxy-registry';
-import { fetchWithHeadDeadline, corsHeaders, upstreamHead, RETRYABLE_STATUS_NO_429 } from '$lib/proxy/http';
+import { fetchWithHeadDeadline, corsHeaders, jsonResponse, upstreamHead, RETRYABLE_STATUS_NO_429 } from '$lib/proxy/http';
 import { upstreamThrottle, throttledResponse, retryAfterSeconds } from '$lib/proxy/upstream-throttle';
 import { edgeCache } from '$lib/proxy/edge-cache';
 import type { Env, ProxyAdapter } from '$lib/proxy/proxy-types';
@@ -129,7 +129,13 @@ export const GET: RequestHandler = async (event) => {
 	// for longer than that); JSON bodies keep the whole-response 8 s bound.
 	// openmusic-gdnetease-cf-edge-429: 5xx still retried; a 429 is NOT (a retry 150 ms later only
 	// re-hits the full bucket — it used to cost gdstudio 3 hits per throttled request).
-	const res = await fetchWithHeadDeadline(upstream, 8000, 2, RETRYABLE_STATUS_NO_429);
+	let res: Response;
+	try {
+		res = await fetchWithHeadDeadline(upstream, 8000, 2, RETRYABLE_STATUS_NO_429);
+	} catch {
+		// A dead or hanging upstream used to surface as our own 500. Not 502/504: Cloudflare swaps those bodies.
+		return jsonResponse({ error: 'upstream unavailable' }, origin, { status: 503, cacheControl: 'no-store' });
+	}
 
 	if (res.status === 429) {
 		// gdstudio's zone answers CF error 1015 to Worker egress (shared IPs). Trip the per-source

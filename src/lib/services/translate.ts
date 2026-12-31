@@ -23,7 +23,8 @@ import { splitLyricSegments, isMixedLyricLine } from './lyric-segments';
 // v2→v3 (D-02/D-04): zh-Hant output is now produced deterministically OFFLINE (client-side s2t),
 // so any pre-version localStorage entry that was an API ECHO of Traditional must be abandoned.
 // purgeStaleLyricsCache() already drops every non-current-version key, so the bump auto-purges.
-const CACHE_VER = 'v3';
+// v3→v4 (2026-12-31): Auto moved from m2m100 to gpt-oss, whose lyric lines keep their meaning.
+const CACHE_VER = 'v4';
 
 // TRANSIENT-RESILIENCE (WR / debug:lyric-tr-not-shown-hide-paren): a flaky upstream
 // (Google timeout / rate-limit) makes /api/translate return the ORIGINALS as a fake

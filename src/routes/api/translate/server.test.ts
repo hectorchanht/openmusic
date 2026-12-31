@@ -74,19 +74,27 @@ function wire(modes: { azure?: Mode; deepl?: Mode; google?: Mode }) {
 }
 
 // Invoke the POST handler with a fabricated CF request event.
-async function callPost(lines: unknown, to: unknown, env?: Record<string, unknown>) {
-	const request = { json: async () => ({ lines, to }) };
+async function callPost(lines: unknown, to: unknown, env?: Record<string, unknown>, engine?: string) {
+	const request = { json: async () => ({ lines, to, engine }), headers: new Headers() };
 	const platform = { env: env ?? {} };
 	const event = { request, platform } as unknown as Parameters<typeof POST>[0];
 	return (await POST(event)) as Response;
+}
+
+// gpt-oss, which Auto asks first: numbered lines in, numbered lines out. null = it leaves the line out.
+function gptReply(messages: { content: string }[], say: (line: string) => string | null) {
+	const asked = JSON.parse(messages[1].content).lines as { n: number; text: string }[];
+	const lines = asked.map(({ n, text }) => ({ n, text: say(text) })).filter((l) => l.text !== null);
+	return { choices: [{ message: { content: JSON.stringify({ lines }) } }], usage: { neurons: 1 } };
 }
 
 // Mock Workers AI binding: run() returns a translation tagged like the others,
 // plus a usage.neurons count so the budget guard can be exercised.
 function mockAi(mode: Mode = 'translate', neurons = 0.34) {
 	return {
-		run: async (_model: string, input: { text: string }) => {
+		run: async (_model: string, input: { text: string; messages?: { content: string }[] }) => {
 			if (mode === 'fail') throw new Error('AI unavailable');
+			if (input.messages) return gptReply(input.messages, (l) => (mode === 'echo' ? null : l + TAG.ai));
 			const out = mode === 'echo' ? input.text : input.text + TAG.ai;
 			return { translated_text: out, usage: { neurons } };
 		}
@@ -247,7 +255,7 @@ describe('/api/translate provider cascade', () => {
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 
-	it('KV miss + genuine result writes KV with the v3 key and NO expiration (permanent)', async () => {
+	it('KV miss + genuine result writes KV with the v4 key and NO expiration (permanent)', async () => {
 		wire({ google: 'translate' });
 		const { kv, puts } = mockKv();
 		const res = await callPost(['Hello world'], 'zh-Hant', { AI: mockAi('translate'), TRANSLATE_CACHE: kv });
@@ -255,14 +263,14 @@ describe('/api/translate provider cascade', () => {
 		expect(body.flags).toEqual([true]);
 		// quick-261116-lyrux: TWO puts now — the batch entry AND the per-line entry.
 		expect(puts).toHaveLength(2);
-		const batchPut = puts.find((p) => p.key.startsWith('translate:v3:'));
+		const batchPut = puts.find((p) => p.key.startsWith('translate:v4:'));
 		expect(batchPut).toBeDefined();
-		expect(batchPut?.key).toMatch(/^translate:v3:zh-Hant:[0-9a-f]{64}$/);
+		expect(batchPut?.key).toMatch(/^translate:v4:zh-Hant:[0-9a-f]{64}$/);
 		// quick-261116-kvttl: put called WITHOUT expirationTtl → the entry never expires.
 		expect(batchPut?.ttl).toBeUndefined();
 		expect(JSON.parse(batchPut?.value ?? 'null')).toEqual([['Hello world' + TAG.ai], [true]]);
-		const linePut = puts.find((p) => p.key.startsWith('translate-line:v3:'));
-		expect(linePut?.key).toMatch(/^translate-line:v3:zh-Hant:[0-9a-f]{64}$/);
+		const linePut = puts.find((p) => p.key.startsWith('translate-line:v4:'));
+		expect(linePut?.key).toMatch(/^translate-line:v4:zh-Hant:[0-9a-f]{64}$/);
 		expect(linePut?.value).toBe('Hello world' + TAG.ai); // raw translated string
 		expect(linePut?.ttl).toBeUndefined(); // permanent, same rationale
 	});
@@ -311,7 +319,7 @@ describe('/api/translate provider cascade', () => {
 			}
 		};
 		const lines = ['사랑해', '너를 원해', '오늘 밤'];
-		const res = await callPost(lines, 'zh-Hant', { AI: ai });
+		const res = await callPost(lines, 'zh-Hant', { AI: ai }, 'workers-ai');
 		const body = (await res.json()) as { translated: string[]; flags: boolean[] };
 		expect(body.translated).toEqual(lines.map((l) => l + TAG.ai));
 		expect(body.flags).toEqual([true, true, true]);
@@ -335,7 +343,7 @@ describe('/api/translate provider cascade', () => {
 		};
 	}
 	const lineKeysOf = (store: Map<string, string>) =>
-		Array.from(store.keys()).filter((k) => k.startsWith('translate-line:v3:'));
+		Array.from(store.keys()).filter((k) => k.startsWith('translate-line:v4:'));
 	const googleQs = () =>
 		fetchMock.mock.calls
 			.map((c) => String(c[0]))
@@ -374,7 +382,7 @@ describe('/api/translate provider cascade', () => {
 		const body = (await res.json()) as { translated: string[]; flags: boolean[] };
 		expect(body.flags).toEqual([false, false]);
 		expect(lineKeysOf(store)).toHaveLength(0);
-		expect(Array.from(store.keys()).filter((k) => k.startsWith('translate:v3:'))).toHaveLength(0);
+		expect(Array.from(store.keys()).filter((k) => k.startsWith('translate:v4:'))).toHaveLength(0);
 	});
 
 	it('line-KV: a fully line-cached batch makes ZERO provider calls', async () => {
@@ -397,7 +405,13 @@ describe('/api/translate provider cascade', () => {
 	// times a given line's text entered the cascade.
 	function recordingAi(inputs: string[]) {
 		return {
-			run: async (_model: string, input: { text: string }) => {
+			run: async (_model: string, input: { text: string; messages?: { content: string }[] }) => {
+				if (input.messages) {
+					const asked: string[] = [];
+					const reply = gptReply(input.messages, (l) => (asked.push(l), l + TAG.ai));
+					inputs.push(asked.join('\n'));
+					return reply;
+				}
 				inputs.push(input.text);
 				const parts = input.text.split('\n').map((l) => l + TAG.ai);
 				return { translated_text: parts.join('\n'), usage: { neurons: 1 } };
@@ -426,11 +440,11 @@ describe('/api/translate provider cascade', () => {
 		expect(aiInputs.join('\n').split('Chorus hook')).toHaveLength(2); // 1 occurrence
 		expect(fetchedProviders()).toEqual([]);
 		// ONE per-line KV put for the repeated line (plus one for the verse line).
-		const linePuts = puts.filter((p) => p.key.startsWith('translate-line:v3:'));
+		const linePuts = puts.filter((p) => p.key.startsWith('translate-line:v4:'));
 		expect(linePuts).toHaveLength(2);
 		expect(new Set(linePuts.map((p) => p.key)).size).toBe(2);
 		const hookPut = linePuts.find((p) => p.value === 'Chorus hook' + TAG.ai);
-		expect(hookPut?.key).toMatch(/^translate-line:v3:zh-Hant:[0-9a-f]{64}$/);
+		expect(hookPut?.key).toMatch(/^translate-line:v4:zh-Hant:[0-9a-f]{64}$/);
 	});
 
 	it('dedupe: duplicates collapse even without KV (the whole-batch computeAll path)', async () => {

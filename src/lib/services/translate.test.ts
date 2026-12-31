@@ -51,7 +51,7 @@ describe('translateLinesEx — fallback signal + poison-resistant cache', () => 
 		const r = await translateLinesEx(['杜国华', '周杰伦'], 'zh-Hant');
 		expect(r.out).toEqual(['杜國華', '周杰倫']);
 		expect(r.complete).toBe(true);
-		expect(lsKeys().filter((k) => k.startsWith('openmusic:lyrics-tr:v3:')).length).toBe(1);
+		expect(lsKeys().filter((k) => k.startsWith('openmusic:lyrics-tr:v4:')).length).toBe(1);
 	});
 
 	it('does NOT persist when any non-blank line fell back (echo / failure)', async () => {
@@ -69,7 +69,7 @@ describe('translateLinesEx — fallback signal + poison-resistant cache', () => 
 		fetchMock.mockResolvedValue(jsonRes({ translated: ['', '歌詞', ''], flags: [false, true, false] }));
 		const r = await translateLinesEx(['', '歌词', ''], 'zh-Hant');
 		expect(r.complete).toBe(true);
-		expect(lsKeys().filter((k) => k.startsWith('openmusic:lyrics-tr:v3:')).length).toBe(1);
+		expect(lsKeys().filter((k) => k.startsWith('openmusic:lyrics-tr:v4:')).length).toBe(1);
 	});
 
 	it('infers per-line flags when the server omits them (output differs from input)', async () => {
@@ -155,7 +155,7 @@ describe('translateLinesEx — transient-failure resilience (retry + best-result
 		expect(r.out).toEqual(['櫻花', '飛舞飄散']); // recovered translation surfaces
 		expect(r.complete).toBe(true);
 		// A recovered, complete batch is cached so the next session is instant.
-		expect(lsKeys().filter((k) => k.startsWith('openmusic:lyrics-tr:v3:')).length).toBe(1);
+		expect(lsKeys().filter((k) => k.startsWith('openmusic:lyrics-tr:v4:')).length).toBe(1);
 	});
 
 	it('retries a THROWN transport failure and recovers', async () => {
@@ -208,13 +208,13 @@ describe('translateLinesEx — zh-Hant offline s2t routing (D-02 / D-04)', () =>
 	const sentLines = (call: number): string[] =>
 		JSON.parse((fetchMock.mock.calls[call][1] as { body: string }).body).lines;
 
-	it('all-Chinese zh-Hant batch is converted offline with ZERO API calls + cached (v3)', async () => {
+	it('all-Chinese zh-Hant batch is converted offline with ZERO API calls + cached (v4)', async () => {
 		const { translateLinesEx } = await import('./translate');
 		const r = await translateLinesEx(['简体', '中文'], 'zh-Hant');
 		expect(fetchMock).not.toHaveBeenCalled(); // no line reached the API
 		expect(r.out).toEqual(['簡體', '中文']); // real s2t Traditional output
 		expect(r.complete).toBe(true);
-		expect(lsKeys().filter((k) => k.startsWith('openmusic:lyrics-tr:v3:')).length).toBe(1);
+		expect(lsKeys().filter((k) => k.startsWith('openmusic:lyrics-tr:v4:')).length).toBe(1);
 	});
 
 	it('mixed batch sends ONLY the non-Chinese line to the API; out stays aligned', async () => {
@@ -257,7 +257,7 @@ describe('translateLinesEx — zh-Hant lyrics cache heals pre-merge batches offl
 		const { translateLinesEx } = await import('./translate');
 		fetchMock.mockResolvedValue(jsonRes({ translated: api, flags: api.map(() => true) }));
 		await translateLinesEx(lines, to);
-		const key = lsKeys().find((k) => k.startsWith(`openmusic:lyrics-tr:v3:${to}:`));
+		const key = lsKeys().find((k) => k.startsWith(`openmusic:lyrics-tr:v4:${to}:`));
 		expect(key).toBeDefined();
 		memStore.set(key as string, JSON.stringify(stored));
 		fetchMock.mockReset();
@@ -367,7 +367,7 @@ describe('translateLinesEx — segment routing for mixed lines (quick-261120-seg
 		expect(r.complete).toBe(true);
 		// Segment batches key on the skip set, so this stitch can never serve an
 		// un-skipped run (or vice versa).
-		expect(lsKeys().some((k) => k.startsWith('openmusic:lyrics-tr:v3:') && k.includes(':seg'))).toBe(true);
+		expect(lsKeys().some((k) => k.startsWith('openmusic:lyrics-tr:v4:') && k.includes(':seg'))).toBe(true);
 	});
 
 	it('stitching preserves order, spacing and punctuation around translated segments', async () => {
@@ -444,7 +444,7 @@ describe('translateLinesEx — segment routing for mixed lines (quick-261120-seg
 describe('translateLinesEx — line-level cache (quick-261116-lyrux)', () => {
 	const sentLines = (call: number): string[] =>
 		JSON.parse((fetchMock.mock.calls[call][1] as { body: string }).body).lines;
-	const lineKeys = () => lsKeys().filter((k) => k.startsWith('openmusic:line-tr:v3:'));
+	const lineKeys = () => lsKeys().filter((k) => k.startsWith('openmusic:line-tr:v4:'));
 
 	/** The API stub translates whatever it is sent, prefixing each line. */
 	function wirePrefixApi() {
@@ -512,9 +512,9 @@ describe('translateLinesEx — line-level cache (quick-261116-lyrux)', () => {
 // EXACTLY the current song + target — other songs and other targets keep
 // their caches.
 describe('translate — peek + force-refresh bust (quick-261121-trfix)', () => {
-	const lineKeys = () => lsKeys().filter((k) => k.startsWith('openmusic:line-tr:v3:'));
+	const lineKeys = () => lsKeys().filter((k) => k.startsWith('openmusic:line-tr:v4:'));
 	const batchKeys = (to: string) =>
-		lsKeys().filter((k) => k.startsWith(`openmusic:lyrics-tr:v3:${to}:`));
+		lsKeys().filter((k) => k.startsWith(`openmusic:lyrics-tr:v4:${to}:`));
 
 	/** The API stub translates whatever it is sent, prefixing each line. */
 	function wirePrefixApi() {

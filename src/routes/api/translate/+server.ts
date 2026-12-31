@@ -1,6 +1,6 @@
 // Lyrics / name translation proxy (NEW feature endpoint — not part of the music data layer).
 // POST { lines: string[], to: LyricsLang } -> { translated: string[], flags: boolean[] }.
-// Server-side runs an ordered provider cascade (D-05) — Azure Translator → DeepL Free →
+// Auto asks gpt-oss first (2026-12-31, see GPT_FIRST); what it leaves runs an ordered provider cascade (D-05) — Azure Translator → DeepL Free →
 // Cloudflare Workers AI (m2m100-1.2b, quick-261020-wai, $5/day budget guard) → keyless
 // unofficial-Google — advancing on transport error / non-2xx / rate-limit / echo, so
 // a single flaky upstream no longer drops the batch. Provider keys are OPTIONAL and edge-only
@@ -66,9 +66,12 @@ import type { RequestHandler } from './$types';
 import type { Env } from '$lib/proxy/proxy-types';
 import { edgeCache, ownOriginCacheKey } from '$lib/proxy/edge-cache';
 import { engineKeyPart, engineNeedsKey, pickTag, type AiError, type AiPick } from '$lib/config/ai-engines';
-import { engineError, parsePick, statusError, type Bill, type Note } from '$lib/proxy/ai-engine';
+import { aiBinding, engineError, parsePick, statusError, type Bill, type Note } from '$lib/proxy/ai-engine';
 import { M2M_MODEL, refusalWords, thrownWords } from '$lib/proxy/ai-models';
 import { llmTranslate } from '$lib/proxy/translate-llm';
+import { corsHeaders, isAllowedOrigin } from '$lib/proxy/http';
+import { takeRate, type Window } from '$lib/proxy/rate-limit';
+import { throttledResponse } from '$lib/proxy/upstream-throttle';
 
 const LANG_MAP: Record<string, string> = {
 	'zh-Hant': 'zh-TW',
@@ -106,6 +109,9 @@ const TIMEOUT_MS = 8000;
 // orphaned by the version bump and age out on their own — no migration. The L1 edge
 // TTL rises to a year as a pure upper bound; KV is the durable layer.
 const TRANSLATE_CACHE_VER = 'v3';
+// 2026-12-31: Auto asks gpt-oss before m2m100 (see GPT_FIRST), so its m2m100-era entries are left behind.
+// The named engines kept their output and their entries.
+const AUTO_CACHE_VER = 'v4';
 const TRANSLATE_CACHE_TTL = 31536000;
 
 // Lines per Google request. Empirically the free endpoint flips to echo-mode (returns the
@@ -124,7 +130,19 @@ const PERLINE_CONCURRENCY = 20;
 interface LineResult {
 	text: string;
 	translated: boolean;
+	/** Answered by a weaker tier while gpt-oss was failing: shown, never stored. */
+	stopgap?: boolean;
 }
+
+// What one client may have translated anew. Cached lines are free and not counted. A song is about 60
+// lines, so this is some 25 new songs in ten minutes and 130 a day. OpenLanguage calls from its own
+// Worker, so all its visitors are one client here; its /api/gloss has a limit per visitor.
+/** A line counts once per 200 characters, so one huge line is not a way around the limit. */
+const rateUnits = (ls: string[]): number => ls.reduce((n, l) => n + Math.ceil(l.length / 200), 0);
+const RATE: readonly Window[] = [
+	{ seconds: 600, max: 1500 },
+	{ seconds: 86400, max: 8000 }
+];
 
 // `error` (named engines only) says why some lines stayed untranslated, `detail` in the provider's own
 // words; such a reply is not cacheable.
@@ -177,6 +195,8 @@ interface Route {
 	chat?: AiPick;
 	/** The listener named this engine: nobody answers in its place. */
 	picked?: boolean;
+	/** Auto: ask gpt-oss first, `providers` take what it leaves. */
+	gptFirst?: boolean;
 	error?: AiError;
 	detail?: string;
 }
@@ -591,8 +611,8 @@ async function sha256Hex(s: string): Promise<string> {
 		.map((b) => b.toString(16).padStart(2, '0'))
 		.join('');
 }
-const lineKvKey = (part: string, appTo: string, hash: string) =>
-	`translate-line:${TRANSLATE_CACHE_VER}:${part}${appTo}:${hash}`;
+const lineKvKey = (ver: string, part: string, appTo: string, hash: string) =>
+	`translate-line:${ver}:${part}${appTo}:${hash}`;
 
 const CHAT_CHUNK = 40;
 // A chat engine answers line by number. A line it returns is its answer even when unchanged ("la la
@@ -633,7 +653,8 @@ function routeFor(pick: AiPick, env: Env | undefined): Route {
 	const own = { ...env, AZURE_TRANSLATOR_KEY: undefined, DEEPL_KEY: pick.apiKey } as Env;
 	switch (pick.engine) {
 		case 'auto':
-			return { env, providers: PROVIDERS };
+			// The keyed tiers keep their place at the front (D-05).
+			return { env, providers: PROVIDERS, gptFirst: !env?.AZURE_TRANSLATOR_KEY && !env?.DEEPL_KEY && !!aiBinding(env) };
 		case 'workers-ai':
 			if (pick.model) return { env, providers: [], chat: pick }; // a chat model of the live list, not m2m100
 			return { picked: true, env: own, providers: [workersAiTranslate] };
@@ -654,6 +675,18 @@ function routeFor(pick: AiPick, env: Env | undefined): Route {
 // collapses duplicate lines first; nothing else calls computeEach directly.
 async function computeEach(ls: string[], appTo: string, route: Route): Promise<LineResult[]> {
 	if (route.chat) return chatLines(ls, appTo, route, route.chat);
+	if (route.gptFirst) {
+		// GPT_FIRST: m2m100 loses the meaning of lyrics (あの日描いた想い消せないまま → "那天画的,没想到。",
+		// 君 → "by Mr."). gpt-oss reads the lines together, costs about the same per song on the same
+		// budget and answers a song in 1-2 s. The cascade only fills in the lines it left out.
+		const out = await chatLines(ls, appTo, { env: route.env, providers: [] }, { engine: 'gpt-oss' });
+		const left = out.flatMap((r, i) => (r.translated ? [] : [i]));
+		if (left.length) {
+			const rest = await computeEach(left.map((i) => ls[i]), appTo, { ...route, gptFirst: false });
+			left.forEach((i, j) => (out[i] = { ...rest[j], stopgap: true }));
+		}
+		return out;
+	}
 	// Single line: no batching needed, no alignment risk.
 	if (ls.length === 1) {
 		const t = await cascade(ls[0], appTo, route);
@@ -714,6 +747,9 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 	// Provider keys are read edge-side only and NEVER echoed to the client (D-06 / T-25c-01);
 	// they are threaded through the cascade and injected into upstream headers only.
 	const env = platform?.env as Env | undefined;
+	// Another site's page may not spend our budget. No Origin = a server, such as OpenLanguage's.
+	const origin = request.headers.get('origin');
+	if (origin && !isAllowedOrigin(origin)) return new Response('foreign origin', { status: 403, headers: corsHeaders(origin) });
 
 	let body: { lines?: unknown; to?: unknown; engine?: unknown; apiKey?: unknown; model?: unknown };
 	try {
@@ -736,6 +772,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 	// at all: their own device caches it.
 	const enginePart = engineKeyPart(pickTag(pick));
 	const shared = !engineNeedsKey(pick.engine);
+	const ver = pick.engine === 'auto' ? AUTO_CACHE_VER : TRANSLATE_CACHE_VER;
 
 	// quick-261116-perf — PROVIDER-SIDE CACHE (standing KV-cache rule; the repo's edge
 	// pattern is caches.default via edgeCache(), keyed by an own-origin synthetic GET
@@ -766,10 +803,10 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 		const hash = Array.from(new Uint8Array(digest))
 			.map((b) => b.toString(16).padStart(2, '0'))
 			.join('');
-		kvKey = `translate:${TRANSLATE_CACHE_VER}:${enginePart}${appTo}:${hash}`;
+		kvKey = `translate:${ver}:${enginePart}${appTo}:${hash}`;
 		if (cache)
 			cacheReq = ownOriginCacheKey(
-				`https://openmusic.lol/api/translate/cache?v=${TRANSLATE_CACHE_VER}${enginePart && `&e=${encodeURIComponent(pickTag(pick))}`}&to=${appTo}&h=${hash}`
+				`https://openmusic.lol/api/translate/cache?v=${ver}${enginePart && `&e=${encodeURIComponent(pickTag(pick))}`}&to=${appTo}&h=${hash}`
 			);
 	} catch {
 		kvKey = null; // cache is an optimization — a fault must never fail the request
@@ -818,8 +855,10 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 			/* KV fault — degrade to the cascade */
 		}
 	}
-	const finish = async (translated: string[], flags: boolean[]): Promise<Response> => {
-		if (lines.every((l, i) => !l || flags[i])) {
+	const finish = async (results: LineResult[]): Promise<Response> => {
+		const translated = results.map((r) => r.text);
+		const flags = results.map((r) => r.translated);
+		if (results.every((r, i) => !lines[i] || (r.translated && !r.stopgap))) {
 			await storeL1(translated, flags);
 			if (kv && kvKey) {
 				try {
@@ -841,21 +880,25 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 	// binding's array-get form isn't relied on — capped at LINE_KV_MAX_LINES), run the
 	// existing cascade machinery (computeAll) over ONLY the missing lines, scatter
 	// positionally, and write each genuinely-translated missing line back per-line.
-	// A stored value equal to its source line can't be genuine (every producer in
-	// this file sets translated only when the text changed), so it reads as a miss.
+	// A stored value equal to its source line is a chat engine's answer ("la la la"):
+	// the other producers in this file set translated only when the text changed.
 	// The whole layer is wrapped: any fault degrades to the whole-batch compute.
 	let results: LineResult[] | null = null;
+	let wait = 0;
+	// Counted once, over the lines no cache knew. A listener's own key costs us nothing.
+	const take = async (fresh: string[]): Promise<number> =>
+		shared ? (wait = await takeRate('translate', request.headers.get('cf-connecting-ip'), rateUnits(fresh), RATE, edgeCache())) : 0;
 	if (kv && lines.length <= LINE_KV_MAX_LINES) {
 		try {
 			const hashes = await Promise.all(lines.map((l) => sha256Hex(l)));
-			const keys = hashes.map((h) => lineKvKey(enginePart, appTo, h));
+			const keys = hashes.map((h) => lineKvKey(ver, enginePart, appTo, h));
 			const stored = await Promise.all(
 				lines.map((l, i) => (l ? kv.get(keys[i]) : Promise.resolve(null)))
 			);
 			const missIdx: number[] = [];
 			const merged: LineResult[] = lines.map((l, i) => {
 				const hit = stored[i];
-				if (l && typeof hit === 'string' && hit && hit !== l)
+				if (l && typeof hit === 'string' && hit)
 					return { text: hit, translated: true };
 				if (l) missIdx.push(i);
 				return { text: l, translated: false };
@@ -872,6 +915,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 					else missGroups.set(hashes[i], [i]);
 				}
 				const groupList = [...missGroups.values()];
+				if (await take(groupList.map((g) => lines[g[0]]))) return throttledResponse(origin, wait);
 				const sub = await computeAll(
 					groupList.map((g) => lines[g[0]]),
 					appTo,
@@ -882,7 +926,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 					for (const orig of positions) merged[orig] = sub[j];
 					// Only GENUINE lines are written (never an echo) — permanent, no TTL.
 					// ONE put per unique line, however many times the song repeats it.
-					if (sub[j].translated && sub[j].text)
+					if (sub[j].translated && sub[j].text && !sub[j].stopgap)
 						writes.push(kv.put(keys[positions[0]], sub[j].text));
 				});
 				if (writes.length) {
@@ -899,9 +943,9 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 			results = null; // line layer fault — fall through to the whole-batch compute
 		}
 	}
-	if (!results) results = await computeAll(lines, appTo, route);
-	return finish(
-		results.map((r) => r.text),
-		results.map((r) => r.translated)
-	);
+	if (!results) {
+		if (await take([...new Set(lines)])) return throttledResponse(origin, wait);
+		results = await computeAll(lines, appTo, route);
+	}
+	return finish(results);
 };

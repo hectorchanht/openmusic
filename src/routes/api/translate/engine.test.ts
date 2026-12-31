@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST as translatePOST } from './+server';
 import { POST as intentPOST } from '../voice/intent/+server';
 import { POST as transcribePOST } from '../voice/transcribe/+server';
+import { resetRates } from '$lib/proxy/rate-limit';
 import { GPT_OSS_MODEL } from '$lib/proxy/ai-engine';
 import { INTENT_MODEL, WHISPER_MODEL, __resetVoiceBudget, VOICE_MONTHLY_BUDGET_NEURONS } from '$lib/proxy/voice-ai';
 
@@ -76,8 +77,39 @@ describe('AI-ENGINE-GATE lyrics translation', () => {
 		expect(run.mock.calls.length > 0).toBe(wantHosts.length === 0);
 	});
 
-	it('no engine = Auto, the built-in cascade (Workers AI first without server keys)', async () => {
+	it('no engine = Auto: gpt-oss answers the whole batch in one call', async () => {
+		expect((await translate({})).data.translated).toEqual(['Hello moon oss', 'Good night oss']);
+		expect(run.mock.calls.map((c) => c[0])).toEqual([GPT_OSS_MODEL]);
+	});
+
+	it('Auto: a line gpt-oss left out is filled by the cascade, shown but never stored', async () => {
+		const answer = run.getMockImplementation()!;
+		run.mockImplementation(async (model: string, input: { text?: string }) =>
+			model === GPT_OSS_MODEL ? chat({ lines: [{ n: 1, text: 'Bonjour lune' }] }) : answer(model, input)
+		);
+		const { data } = await translate({});
+		expect(data).toEqual({ translated: ['Bonjour lune', 'Good night m2m'], flags: [true, true] });
+		expect([...kv.store.values()]).toEqual(['Bonjour lune']);
+		run.mockImplementation(answer);
+		expect((await translate({})).data.translated).toEqual(['Bonjour lune', 'Good night oss']);
+	});
+
+	it('Auto: gpt-oss down = the cascade answers, and the good answer is asked for again later', async () => {
+		const answer = run.getMockImplementation()!;
+		run.mockImplementation(async (model: string, input: { text?: string }) => {
+			if (model === GPT_OSS_MODEL) throw new Error('down');
+			return answer(model, input);
+		});
 		expect((await translate({})).data.translated).toEqual(['Hello moon m2m', 'Good night m2m']);
+		expect(kv.store.size).toBe(0);
+	});
+
+	it('Auto: a line that needs no translation is an answer, asked for once', async () => {
+		run.mockImplementation(async () => chat({ lines: [{ n: 1, text: 'la la la' }] }));
+		expect((await translate({ lines: ['la la la'] })).data).toEqual({ translated: ['la la la'], flags: [true] });
+		run.mockClear();
+		await translate({ lines: ['la la la', ''] });
+		expect(run).not.toHaveBeenCalled();
 	});
 
 	it.each([
@@ -121,7 +153,7 @@ describe('AI-ENGINE-GATE lyrics translation', () => {
 	it('engines never share a cache entry, and a repeat is served from its own', async () => {
 		expect((await translate({ engine: 'google' })).data.translated[0]).toContain('google');
 		expect((await translate({ engine: 'gpt-oss' })).data.translated[0]).toContain('oss');
-		expect((await translate({})).data.translated[0]).toContain('m2m');
+		expect((await translate({ engine: 'workers-ai' })).data.translated[0]).toContain('m2m');
 		const calls = fetchMock.mock.calls.length + run.mock.calls.length;
 		expect((await translate({ engine: 'google' })).data.translated[0]).toContain('google');
 		expect((await translate({ engine: 'gpt-oss' })).data.translated[0]).toContain('oss');
@@ -148,6 +180,36 @@ describe('AI-ENGINE-GATE lyrics translation', () => {
 		run.mockImplementation(async () => chat({ lines: [{ n: 2, text: 'Bonne nuit' }] }));
 		const { data } = await translate({ engine: 'gpt-oss' });
 		expect(data).toEqual({ translated: ['Hello moon', 'Bonne nuit'], flags: [false, true], error: 'failed', detail: 'the answer left out some lines' });
+	});
+});
+
+describe('/api/translate is not an open relay', () => {
+	const from = (headers: Record<string, string>, body: object) => {
+		const url = 'https://openmusic.lol/api/translate';
+		const request = new Request(url, { method: 'POST', body: JSON.stringify({ lines: ['x'], to: 'fr', ...body }) });
+		for (const [k, v] of Object.entries(headers)) request.headers.set(k, v);
+		return (translatePOST as unknown as (e: unknown) => Promise<Response>)({ request, url: new URL(url), platform: { env: { AI: { run }, TRANSLATE_CACHE: kv } } });
+	};
+	const batch = (tag: string) => Array.from({ length: 150 }, (_, i) => `${tag} ${i}`);
+	beforeEach(resetRates);
+
+	it('a page of another site is refused before anything is spent; a server and our own page are not', async () => {
+		expect((await from({ origin: 'https://evil.example' }, {})).status).toBe(403);
+		expect(run).not.toHaveBeenCalled();
+		expect((await from({}, {})).status).toBe(200);
+		expect((await from({ origin: 'https://openmusic.lol' }, {})).status).toBe(200);
+	});
+
+	it('one client gets 1500 new lines in ten minutes, then a marked 429; cached lines and other clients go on', async () => {
+		const ip = { 'cf-connecting-ip': '203.0.113.9' };
+		for (let i = 0; i < 10; i++) expect((await from(ip, { lines: batch(`b${i}`) })).status).toBe(200);
+		run.mockClear();
+		const refused = await from(ip, { lines: ['one more'] });
+		expect([refused.status, refused.headers.get('x-openmusic-throttled')]).toEqual([429, '1']);
+		expect(run).not.toHaveBeenCalled();
+		expect((await from(ip, { lines: batch('b3') })).status).toBe(200);
+		expect((await from({ 'cf-connecting-ip': '203.0.113.11' }, { lines: ['x'.repeat(400_000)] })).status).toBe(429);
+		expect((await from({ 'cf-connecting-ip': '203.0.113.10' }, { lines: ['one more'] })).status).toBe(200);
 	});
 });
 

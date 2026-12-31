@@ -2,8 +2,8 @@
 // PURE and shared by the client and the edge, so both sides agree on ids, features and keys.
 // One setting (settings.aiEngine) serves lyrics/name translation and the voice button.
 //
-// `auto` is the default and keeps the behaviour from before the setting existed: the translate
-// cascade (Azure, DeepL, Workers AI, Google) and the Workers AI voice models. A NAMED engine never
+// `auto` is the default: for translation gpt-oss, with the cascade (Azure, DeepL, Workers AI m2m100,
+// Google) for what it leaves out, and the Workers AI voice models. A NAMED engine never
 // falls back to another provider: when it fails, the listener is told and nothing else answers.
 
 export type AiFeature = 'translate' | 'voice';

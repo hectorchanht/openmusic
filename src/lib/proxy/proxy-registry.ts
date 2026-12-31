@@ -7,7 +7,8 @@
 // isn't registered here.
 // kuwo moved to dedicated routes (quick-261004-n1i) because its upstream needs a resolver fallback
 // chain the passthrough cannot express — see $lib/proxy/kuwo.ts. qq followed on 2026-12-31 for the
-// same reason ($lib/proxy/qq.ts), and so did netease's search.
+// same reason ($lib/proxy/qq.ts), and so did netease's search. joox search and detail have dedicated
+// routes since the same day too; its entry here only answers other joox paths (400).
 import type { ProxyAdapter } from './proxy-types';
 import type { SourceId } from '../sources/types';
 import { neteaseProxy } from './netease';
