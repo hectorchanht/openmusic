@@ -27,7 +27,7 @@ on:
       origin:
         description: 'Origin for the key-injected probes (Last.fm, JOOX)'
         required: false
-        default: 'https://openmusic.lol'
+        default: 'https://openmusic.pages.dev'
       warn_days:
         description: 'Warn when a certificate has fewer than this many days left'
         required: false
@@ -54,12 +54,15 @@ jobs:
       # job fast and immune to a broken lockfile in an unrelated PR.
       - name: Probe upstreams
         id: probe
+        # Origin: openmusic.lol answers GitHub's runners with a 403 (measured 2026-12-31), so every probe
+        # through it was red. pages.dev is the same production deployment without that filter.
+        #
         # `shell: bash` turns on pipefail. Without it the step takes tee's exit code, so a critical
         # failure (exit 1 from the script) still ended green.
         shell: bash
         run: |
           node scripts/upstream-health.mjs \
-            --origin "${{ github.event.inputs.origin || 'https://openmusic.lol' }}" \
+            --origin "${{ github.event.inputs.origin || 'https://openmusic.pages.dev' }}" \
             --warn-days "${{ github.event.inputs.warn_days || '30' }}" \
             | tee health.txt
 
