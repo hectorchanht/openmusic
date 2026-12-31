@@ -11,6 +11,7 @@ import { buildOg, ogImageMeta, ogImageUrl } from '$lib/services/share';
 import { FALLBACK_START, rewriteSiteFallback } from '$lib/proxy/head-fallback';
 import { cardSizeUrl } from '$lib/proxy/og-cover';
 import { ensureFoldReady } from '$lib/services/zh-convert';
+import viteConfig from '../../../../vite.config';
 import PageOg from '$lib/components/PageOg.svelte';
 import { GET } from './[type]/[artist]/[[title]]/+server';
 
@@ -213,5 +214,22 @@ describe('MEDIA-CARD-GATE: every page carries exactly one complete tag set', () 
 			['https://img2.kuwo.cn/star/albumcover/120/s4s0/9/1.jpg', 'https://img2.kuwo.cn/star/albumcover/500/s4s0/9/1.jpg'],
 			[`https://lastfm.freetls.fastly.net/i/u/300x300/${hash}.png`, `https://lastfm.freetls.fastly.net/i/u/500x500/${hash}.jpg`]
 		]) expect(cardSizeUrl(from)).toBe(to);
+	});
+});
+
+describe('MEDIA-CARD-GATE: Traditional Chinese names', () => {
+	it('a Traditional request finds a Simplified catalog row', async () => {
+		upstreams([
+			['type=search', { ms: 1300, json: [{ artist: '陈奕迅', name: '富士山下', pic: NE.pic }] }],
+			['music.126.net', { ms: 300, image: 'NETEASE' }]
+		]);
+		expect(await crawl({ type: 'song', artist: '陳奕迅', title: '富士山下' })).toMatchObject({ body: 'NETEASE' });
+	});
+
+	it('the converter and its dictionaries are bundled by Vite, not left to the Pages build', () => {
+		// Left external, it works here and in local workerd, and silently does nothing on the edge.
+		expect(viteConfig).toMatchObject({
+			ssr: { noExternal: expect.arrayContaining(['@dawn-studio/zh-convert', 'tongwen-dict', 'opencc-js']) }
+		});
 	});
 });

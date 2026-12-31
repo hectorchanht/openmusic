@@ -80,6 +80,13 @@ function pinOptimizerTsconfig(): Plugin {
 export default defineConfig({
 	tsconfig: './tsconfig.json', // NESTED-WORKTREE-GATE, see pinOptimizerTsconfig
 	plugins: [sveltekit(), localeChunkNames(), pinOptimizerTsconfig()],
+	// media-card-flagship (2026-12-31): bundle the script converter HERE, never leave it to the Pages
+	// build. It loads its dictionaries with `import(x, { with: { type: 'json' } })`; the bundler
+	// Cloudflare Pages runs over the server output did not resolve that form, so on the deployed edge
+	// (and only there) the dictionaries never loaded. The converter never throws, so nothing showed:
+	// Traditional names simply stopped matching Simplified ones, and every share card for a song typed
+	// in Traditional Chinese was the branded fallback.
+	ssr: { noExternal: ['@dawn-studio/zh-convert', 'tongwen-core', 'tongwen-dict', 'opencc-js', 'fflate'] },
 	test: {
 		expect: { requireAssertions: true },
 		// DEVDEPS-GATE (openmusic-worktree-stale-shared-node-modules-2026-12-17): every vitest run
