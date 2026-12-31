@@ -171,3 +171,22 @@ describe('payload assertions actually discriminate', () => {
 		expect(byId['deezer/search']('not json at all')).toBe(false);
 	});
 });
+
+// 2026-12-31: Last.fm refused the key, all tag / country shelves were gone, and this job stayed green.
+describe('a refused Last.fm key turns the job red', () => {
+	const probe = (
+		PAYLOAD_CHECKS as { id: string; severity: string; path: string; assert: (b: string) => boolean; why?: (h: Headers) => string }[]
+	).find((p) => p.id === 'lastfm/chart (via origin)');
+
+	it('is critical, and an empty chart fails it', () => {
+		expect(probe?.path).toContain('method=chart.gettoptracks');
+		const ok = probe!.assert('{"items":[]}');
+		expect(ok).toBe(false);
+		expect(exitCodeFor([{ severity: probe!.severity as 'critical', ok }])).toBe(1);
+		expect(probe!.assert('{"items":[{"artist":"Adele","title":"Hello"}]}')).toBe(true);
+	});
+
+	it('prints the cause the route reports', () => {
+		expect(probe!.why!(new Headers({ 'x-lastfm-error': '26' }))).toContain('26');
+	});
+});

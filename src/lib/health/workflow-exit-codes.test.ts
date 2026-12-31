@@ -22,9 +22,7 @@ describe('scheduled checks can fail', () => {
 		expect(hidesFailure('shell: bash\nrun: node a.mjs | tee out.txt')).toBe(false);
 	});
 
-	// KNOWN BUG: upstream-health.yml pipes its probe into tee, so the job is green on critical failures.
-	// `it.fails` turns red once fixed: make it a plain `it` then.
-	it.fails('no step hides the exit code of its check behind tee', () => {
+	it('no step hides the exit code of its check behind tee', () => {
 		expect(steps.filter((s) => hidesFailure(s.text)).map((s) => s.file)).toEqual([]);
 	});
 });

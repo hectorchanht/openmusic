@@ -79,6 +79,17 @@ export interface LastfmList {
 // edgeCache() (caches.default narrowing + `typeof caches` dev guard) is shared from
 // $lib/proxy/edge-cache (quick-260713-mqv). Cache key stays the own-origin Request below.
 
+/** An empty list that names its cause: `no-key`, `unreachable`, or Last.fm's own error code
+ *  (10 invalid key, 26 suspended key, 29 rate limit). The body and the 200 are unchanged, so the
+ *  client still falls back; scripts/upstream-health.mjs prints the header when its probe is red.
+ *  Only an integer code is passed on, never upstream text. */
+function emptyBecause(cause: 'no-key' | 'unreachable' | { code: unknown }, origin: string | null): Response {
+	const res = jsonList([], origin);
+	const why = typeof cause === 'string' ? cause : Number.isInteger(cause.code) ? String(cause.code) : 'unknown';
+	res.headers.set('x-lastfm-error', why);
+	return res;
+}
+
 function jsonList(items: DiscoveryItem[], origin: string | null, ttl?: number): Response {
 	const headers: Record<string, string> = {
 		...corsHeaders(origin),
@@ -167,7 +178,7 @@ export const GET: RequestHandler = async ({ url, platform, request }) => {
 
 	// No key configured → supported empty list (D-06 fallback trigger). Do NOT throw,
 	// do NOT fetch api_key=undefined upstream (T-09-02).
-	if (!key) return jsonList([], origin);
+	if (!key) return emptyBecause('no-key', origin);
 
 	const method = (url.searchParams.get('method') ?? '').toLowerCase();
 	if (!ALLOWED_METHODS.has(method)) return jsonList([], origin); // T-09-03 allow-list
@@ -215,7 +226,7 @@ export const GET: RequestHandler = async ({ url, platform, request }) => {
 		const res = await fetchWithRetry(upstream, { signal: AbortSignal.timeout(8000) }, 2);
 		const data = (await res.json()) as LfmDiscoveryResponse;
 		// Last.fm error (incl. code-29 rate-limit) → silent empty best-effort (T-09-04).
-		if (data?.error) return jsonList([], origin);
+		if (data?.error) return emptyBecause({ code: data.error }, origin);
 		const items = reshape(method, data);
 		if (cache) {
 			// Cache a CORS-FREE copy (origin re-applied per request on hit, WR-01).
@@ -228,7 +239,7 @@ export const GET: RequestHandler = async ({ url, platform, request }) => {
 		return jsonList(items, origin, ttl);
 	} catch {
 		// Upstream error / malformed JSON → best-effort empty (no cache write).
-		return jsonList([], origin);
+		return emptyBecause('unreachable', origin);
 	}
 };
 

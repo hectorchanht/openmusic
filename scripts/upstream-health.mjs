@@ -48,6 +48,8 @@ import tls from 'node:tls';
  * @property {string} expects   human description of what `assert` requires
  * @property {(body: string, fetchImpl?: typeof fetch) => Promise<{ok: boolean, detail: string}>} [verify]
  *   optional async second stage, run only when `assert` passed (kuwo/resolve full-length HEAD)
+ * @property {(headers: Headers) => string} [why]
+ *   optional cause read from the response headers, printed when `assert` failed
  */
 
 /** Hosts whose certificate expiry we track. */
@@ -135,6 +137,20 @@ export const PAYLOAD_CHECKS = /** @type {PayloadCheck[]} */ ([
 		path: 'https://coverartarchive.org/release-group/8770e36c-464b-47ea-9a62-862025d27bf8/front-250',
 		expects: 'image bytes (follows the archive.org redirect)',
 		assert: (b) => b.length > 1000
+	},
+	{
+		// Critical: the tag / country / chart shelves are built from this route alone. When Last.fm
+		// refused the key they all vanished while every route kept answering 200 (2026-12-31).
+		id: 'lastfm/chart (via origin)',
+		severity: 'critical',
+		path: '/api/lastfm/discovery?method=chart.gettoptracks&limit=5',
+		expects: 'a non-empty items array — the Last.fm shelves on home and /charts are gone without it',
+		assert: (b) => {
+			const d = json(b);
+			return Array.isArray(d?.items) && d.items.length > 0;
+		},
+		why: (h) =>
+			`x-lastfm-error: ${h.get('x-lastfm-error') ?? 'none'} (no-key = LASTFM_KEY missing in Pages, 10 = invalid key, 26 = suspended key, 29 = rate limit)`
 	},
 	{
 		id: 'lastfm/similar (via origin)',
@@ -321,6 +337,7 @@ async function main() {
 				// Optional async second stage (only kuwo/resolve today), run only on a passing body.
 				// `ok` is assigned AFTER it, so a verify that throws leaves the check failed, not green.
 				if (pass && p.verify) ({ ok: pass, detail: verdict } = await p.verify(body));
+				if (!pass && p.why) verdict += `; ${p.why(res.headers)}`;
 				ok = pass;
 				detail = res.ok ? verdict : `http ${res.status}`;
 			} catch (e) {
