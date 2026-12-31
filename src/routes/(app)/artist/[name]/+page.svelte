@@ -9,7 +9,7 @@
 	import { ChevronDown, ChevronRight, Heart, Play, Share2, Library } from '@lucide/svelte';
 	import { searchAll } from '$lib/services/catalog';
 	import { dedupeBest, normField, rankByArtistExactness } from '$lib/services/dedupe';
-	import { settings } from '$lib/stores/settings.svelte';
+	import { settings, effectiveTarget } from '$lib/stores/settings.svelte';
 	import { entityCardUrl, decodePathSegment } from '$lib/services/share';
 	import { artistLookupCandidates, resolveArtistLookupKey } from '$lib/services/artist-lookup-key';
 	import { player } from '$lib/stores/player.svelte';
@@ -27,6 +27,7 @@
 	import CoverArt from '$lib/components/CoverArt.svelte';
 	import TrackMenu from '$lib/components/TrackMenu.svelte';
 	import TagChips from '$lib/components/TagChips.svelte';
+	import { artistAbout, artistProperName } from '$lib/services/artist-about';
 	import { enrichArtist, type EnrichResult } from '$lib/services/lastfm';
 	import { getSimilarArtists } from '$lib/services/similar';
 	import { deezerArtistWithFallbacks, type DeezerArtistInfo } from '$lib/services/deezer';
@@ -61,10 +62,12 @@
 	// the route 500ing here. The literal param stays the RESOLUTION key (CONTEXT: `dn`/the card are
 	// display-only), so no lookup behavior changes — only the crash goes away.
 	const param = $derived(page.params.name ?? '');
+	/** Biography language: the reader's choice, or the app language when translation is off. */
+	const bioLang = $derived(settings.bioLang === 'off' ? settings.appLang : effectiveTarget(settings.bioLang));
 	// quick-261122-artisthyphen / ART-HYPHEN-01: the RESOLUTION key is no longer always the raw
 	// param. A carrier-free share writes spaces as '-' (`/artist/Post-Malone`), and the live probe
-	// showed Last.fm treats "Post-Malone" as a separate junk entity — so an AMBIGUOUS param (hyphen,
-	// no whitespace) probes both spellings and keeps the one Last.fm knows, defaulting to the raw
+	// showed the catalogs treat the two spellings differently — so an AMBIGUOUS param (hyphen,
+	// no whitespace) takes the artist's own spelling (Wikidata's label), defaulting to the raw
 	// literal (keeps `Jay-Z` + its favourite/record keys intact). Unambiguous params resolve
 	// synchronously, exactly as before. While an ambiguous probe is in flight `name` is '' — every
 	// fetch effect already skips on an empty name, so nothing fires against the wrong key; the
@@ -81,7 +84,8 @@
 	$effect(() => {
 		const p = param;
 		if (artistLookupCandidates(p) === null || resolvedKey?.param === p) return;
-		void resolveArtistLookupKey(p, async (n) => (await enrichArtist(n)).listeners).then((key) => {
+		// Asked in the biography's language, so the biography below reuses the answer.
+		void resolveArtistLookupKey(p, (n) => artistProperName(n, bioLang)).then((key) => {
 			if (page.params.name === p) resolvedKey = { param: p, key }; // race guard
 		});
 	});
@@ -107,7 +111,7 @@
 	// ---- Last.fm enrichment (Phase 8, ENRICH-01/02 · D-07/D-08) ----
 	// Best-effort, AUGMENTS the derived track-list — it never blocks or replaces the
 	// searchAll load below (D-02). A SEPARATE $effect keyed on `name` with its own
-	// guard void-fires enrichArtist (never awaited, never throws) and assigns the
+	// guard void-fires artistAbout (never awaited, never throws) and assigns the
 	// result only if `name` still matches (race guard). A CN artist with no Last.fm
 	// match / absent key resolves to the all-empty shape, so nothing extra renders.
 	let enrich = $state<EnrichResult | null>(null);
@@ -412,16 +416,17 @@
 			enrichLoading = false;
 			return;
 		}
-		if (n && enrichedFor !== n) {
-			enrichedFor = n;
+		const key = `${n}|${bioLang}`;
+		if (n && enrichedFor !== key) {
+			enrichedFor = key;
 			enrich = null;
 			enrichLoading = true;
-			void enrichArtist(n)
+			void artistAbout(n, bioLang)
 				.then((r) => {
-					if (enrichedFor === n) enrich = r; // race guard — discard if name changed
+					if (enrichedFor === key) enrich = r; // race guard — discard if name changed
 				})
 				.finally(() => {
-					if (enrichedFor === n) enrichLoading = false;
+					if (enrichedFor === key) enrichLoading = false;
 				});
 		}
 	});
@@ -615,6 +620,10 @@
 			<h2><!-- quick-261103-hdn: target=_blank is announced, not a surprise (WCAG 3.2.5 advisory). -->
 				<a class="" href={enrich.bioUrl} target="_blank" rel="noopener noreferrer" aria-label={`${t('lastfm.about')} (${t('common.opensNewTab')})`}>{t('lastfm.about')}<ChevronRight size={18} class="dir-flip" /></a></h2>
 			<p>{names.dnBio(enrich.bio)}</p>
+			{#if enrich.bioUrl.includes('.wikipedia.org/')}
+				<!-- The licence of the text asks for its source and its name; neither is translated. -->
+				<p class="credit">Wikipedia · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" aria-label={`CC BY-SA 4.0 (${t('common.opensNewTab')})`}>CC BY-SA 4.0</a></p>
+			{/if}
 		</section>
 	{/if}
 </div>
@@ -795,6 +804,8 @@
 	.bio { text-align: start; margin: 18px 0; }
 	.bio h2 { font-size: calc(1.1rem * var(--fs-title, 1)); margin: 0;  display: flex; align-items: center; }
 	.bio p { color: var(--color-text-muted); font-size: 0.8125rem; line-height: 1.55; margin: 0; }
+	.bio .credit { font-size: 0.75rem; margin-top: 6px; }
+	.bio .credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 	section { margin: 18px 0; }
 	section h2 { font-size: calc(1.1rem * var(--fs-title, 1)); margin: 0 0 12px; }
 	/* quick-260831-re9: album covers are painted as TWO layers — the cover URL over the deterministic

@@ -3,13 +3,13 @@
 // then fetches each album's tracklist for the pack view and the tip-jar-gated bulk download.
 import type { DiscographyEntry } from '$lib/services/discography';
 import { resolveStub } from '$lib/services/discovery';
-import { getAlbumTracklist } from '$lib/services/lastfm';
+import { albumTracklistByName } from '$lib/services/album-tracklist';
 import { deezerAlbumTracks } from '$lib/services/deezer';
 import { mbTracks } from '$lib/services/musicbrainz';
 import { library } from '$lib/stores/library.svelte';
 import type { Track } from '$lib/sources/types';
 
-/** Fetch the tracklist for one album (MusicBrainz → Deezer id → Last.fm, like the album page). */
+/** Fetch the tracklist for one album (MusicBrainz → Deezer id → by name, like the album page). */
 // quick-261023-discmerge: the param is the base DiscographyEntry — the merged discography
 // page passes entries straight from loadDiscography without wrapping them.
 export async function fetchAlbumTracklist(
@@ -27,11 +27,7 @@ export async function fetchAlbumTracklist(
 			const dzTracks = await deezerAlbumTracks(album.id);
 			if (dzTracks.length) return dzTracks.map((tr) => ({ artist: tr.artist, title: tr.title }));
 		}
-		// Last.fm fallback by name.
-		if (artistName) {
-			const lf = await getAlbumTracklist(album.name, artistName).catch(() => []);
-			return lf;
-		}
+		if (artistName) return await albumTracklistByName(album.name, artistName);
 	} catch {
 		// Never throw — a missing tracklist just means that album is skipped.
 	}

@@ -200,7 +200,7 @@ describe('/api/similar — edge cache (own-origin key, success only)', () => {
 		const event = fakeEvent({ artist: 'Radiohead' }, { JOOX_TOKEN: 'x', LASTFM_KEY: FAKE_KEY });
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		const res = await GET(event as any);
-		expect(await res.json()).toEqual({ artists: [] });
+		expect(await res.json()).toEqual({ artists: [], refused: true });
 		expect(res.headers.get('Cache-Control')).toBeNull();
 		expect(cacheStub.put).not.toHaveBeenCalled();
 	});

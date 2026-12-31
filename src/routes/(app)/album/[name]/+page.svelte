@@ -36,7 +36,8 @@
 	// quick-261023-bulklock: bulk ZIP downloads are a supporter perk.
 	import { isSupporter } from '$lib/config/sponsored';
 	import { support } from '$lib/stores/support.svelte';
-	import { enrichAlbum, getAlbumTracklist, type EnrichResult } from '$lib/services/lastfm';
+	import { albumTracklistByName } from '$lib/services/album-tracklist';
+	import { enrichAlbum, type EnrichResult } from '$lib/services/lastfm';
 	import { deezerAlbum, deezerAlbumTracks, type DeezerAlbumInfo } from '$lib/services/deezer';
 	import { mbTracks } from '$lib/services/musicbrainz';
 	import { hasCjk, lookupChineseName } from '$lib/services/name-rescue';
@@ -195,7 +196,7 @@
 		const dzid = albumDzId;
 		const mbid = albumMbid;
 		const key = albumKey;
-		// OFFL-03 / D-10: SHORT-CIRCUIT when offline — never fire getAlbumTracklist (which would
+		// OFFL-03 / D-10: SHORT-CIRCUIT when offline — never fire the track-list lookup (which would
 		// hang and strand the tracklist skeleton). Clear `loading` so the inline offline state shows
 		// instead of a stuck spinner. No redirect (D-09). Resumes on the next online visit.
 		// WR-01: do NOT gate on `n` — an empty name AND offline (deep link `/album/`) must still
@@ -224,10 +225,9 @@
 			// quick-260831-qkx: PREFER the Deezer id. Matching an album by NAME is genuinely
 			// unreliable, not merely slower — a Deezer album search for
 			// artist:"Coldplay" album:"Parachutes" returns a single by a different act entirely,
-			// and Last.fm album.getInfo simply returns nothing when the name does not match, which
-			// is the reported "many of the time are empty inside". Fetching by the id taken from
-			// the artist's OWN discography returns the real thing (album/301663/tracks → all 10
-			// Parachutes tracks, in order). The Last.fm path stays as the fallback for entries with
+			// which is why the by-name lookup (album-tracklist.ts) checks every hit's identity.
+			// Fetching by the id taken from the artist's OWN discography returns the real thing (album/301663/tracks → all 10
+			// Parachutes tracks, in order). The by-name lookup stays as the fallback for entries with
 			// no id, and for the case where the id lookup comes back empty.
 			void (async () => {
 				try {
@@ -252,8 +252,8 @@
 						}
 					}
 					if (!artist) return; // both id paths empty and no name to fall back on
-					const lf = await getAlbumTracklist(n, artist).catch(() => []);
-					if (loadedFor === key) tracks = dedupeStubs(lf);
+					const rows = await albumTracklistByName(n, artist).catch(() => []);
+					if (loadedFor === key) tracks = dedupeStubs(rows);
 				} finally {
 					if (loadedFor === key) loading = false;
 				}

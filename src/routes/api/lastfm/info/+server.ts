@@ -16,6 +16,7 @@ import { fetchWithRetry, corsHeaders, corsPreflight } from '$lib/proxy/http';
 import { edgeCache, ownOriginCacheKey } from '$lib/proxy/edge-cache';
 import type { Env } from '$lib/proxy/proxy-types';
 import { safeImageUrl as checkImageUrl, LASTFM_IMAGE_HOSTS } from '$lib/proxy/safe-image-url';
+import { refusedFlag } from '$lib/proxy/lastfm-refused';
 import { pickLastfmImage, type LfmImage } from '$lib/proxy/lastfm-image';
 
 const LASTFM_ENDPOINT = 'https://ws.audioscrobbler.com/2.0/';
@@ -47,6 +48,8 @@ export interface LastfmInfo {
 	tracks?: { artist: string; title: string }[];
 	/** Last.fm's canonical entity name (quick-260831-s0c) — the artist-tile merge key. */
 	name?: string;
+	/** Last.fm refused the KEY, so the client stops asking (lastfm-gate.ts). */
+	refused?: true;
 }
 
 const EMPTY: LastfmInfo = {
@@ -282,7 +285,7 @@ export const GET: RequestHandler = async ({ url, platform, request }) => {
 		const res = await fetchWithRetry(upstream, { signal: AbortSignal.timeout(8000) }, 2);
 		const data = (await res.json()) as { error?: number; track?: LfmEntity; artist?: LfmEntity; album?: LfmEntity };
 		// Last.fm error-6 (not found) and friends → silent empty best-effort. NO cache write.
-		if (data?.error) return jsonInfo(EMPTY, origin);
+		if (data?.error) return jsonInfo({ ...EMPTY, ...refusedFlag(data.error) }, origin);
 		const entity = data.track ?? data.artist ?? data.album;
 		if (!entity) return jsonInfo(EMPTY, origin); // no entity → NO cache write
 		const info = reshape(entity, entity === data.artist);
