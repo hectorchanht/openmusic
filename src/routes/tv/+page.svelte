@@ -27,7 +27,7 @@
 	import { searchAll } from '$lib/services/catalog';
 	import { nameStub } from '$lib/services/similar';
 	import { coverGradient } from '$lib/services/cover-gradient';
-	import { progressFraction } from '$lib/services/car-mode';
+	import SeekBar from '$lib/components/SeekBar.svelte';
 	import { keyToAction, pickNext, TV_OPTOUT_KEY, type TvDirection } from '$lib/services/tv-nav';
 	import CoverArt from '$lib/components/CoverArt.svelte';
 	import TvShell from '$lib/components/TvShell.svelte';
@@ -61,7 +61,6 @@
 
 	const np = $derived(player.current ?? player.pendingTrack);
 	const cover = $derived(player.displayCover ?? np?.cover ?? null);
-	const frac = $derived(progressFraction(player.currentTime, player.duration));
 
 	function packQueue(list: PackSong[], at: number, real: Track): Track[] {
 		return list
@@ -252,7 +251,7 @@
 			{:else}
 				<p class="tv-np-title">{t('tv.idle')}</p>
 			{/if}
-			<div class="tv-prog" class:indet={player.loading}><i style:width={`${frac * 100}%`}></i></div>
+			<div class="tv-prog" class:indet={player.loading}>{#if player.loading}<i></i>{:else}<SeekBar variant="still" />{/if}</div>
 			<div class="tv-np-ctrl">
 				<button
 					type="button"
@@ -423,7 +422,8 @@
 		opacity: 0.85;
 	}
 	.tv-prog {
-		height: calc(var(--u) * 0.6);
+		--rail-h: calc(var(--u) * 0.6);
+		height: var(--rail-h);
 		margin: calc(var(--u) * 2.4) 0;
 		border-radius: 99px;
 		background: rgba(255, 255, 255, 0.15);

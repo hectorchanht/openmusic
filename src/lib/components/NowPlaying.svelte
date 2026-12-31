@@ -61,8 +61,7 @@
 import VideoStage from '$lib/components/VideoStage.svelte';
 import CoverArt from '$lib/components/CoverArt.svelte';
 import NpAbout from '$lib/components/NpAbout.svelte';
-	import { scrub } from '$lib/actions/scrub';
-	import { seekTargetFraction, SEEK_STEP_SECONDS } from '$lib/services/transport-keys';
+	import SeekBar from '$lib/components/SeekBar.svelte';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { focusTrap } from '$lib/actions/focusTrap';
 	import { toast } from '$lib/stores/toast.svelte';
@@ -282,42 +281,10 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	}
 
 	// ---- progress / scrubber (plan 002) ----
-	const frac = $derived(player.duration > 0 ? player.currentTime / player.duration : 0);
-	// While a live scrub is in flight, the UI shows the PREVIEW fraction (finger position) and the
-	// audio is NOT seeked until release — so playback never stutters mid-drag. displayFrac is what
-	// the rail + time readout render; it falls back to the real playback frac when not scrubbing.
-	let scrubbing = $state(false);
-	let scrubFrac = $state(0);
-	const displayFrac = $derived(scrubbing ? scrubFrac : frac);
-	const displayTime = $derived(
-		scrubbing && player.duration > 0 ? scrubFrac * player.duration : player.currentTime
-	);
-	function onScrubPreview(f: number) {
-		scrubFrac = f;
-		scrubbing = true;
-	}
-	function onScrubCommit(f: number) {
-		player.seekFraction(f); // clamps [0,1] internally; auto-plays if paused (same as tap-to-seek)
-	}
-	function onScrubEnd() {
-		scrubbing = false;
-	}
-	// Keyboard parity retained: arrows nudge ±5s via the store (unchanged behaviour).
-	// quick-260919-keys: the step and the arithmetic now come from services/transport-keys, which is
-	// also what the global Shift+arrows use — the two ±5s seeks in the app are the same ±5s by
-	// construction rather than by two copies of `(currentTime ± 5) / duration` staying in sync.
-	// Still only reached when the `.scrubber` itself has focus; the global listener yields arrows to
-	// role="slider", so a shifted OR plain arrow here seeks exactly once.
-	function seekKey(e: KeyboardEvent) {
-		if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-		const frac = seekTargetFraction(
-			player.currentTime,
-			player.duration,
-			e.key === 'ArrowRight' ? SEEK_STEP_SECONDS : -SEEK_STEP_SECONDS
-		);
-		if (frac !== null) player.seekFraction(frac);
-	}
-
+	// SeekBar owns the bar, its gesture and its keys. During a drag it reports the finger's position
+	// here, so the time below follows the finger; the audio moves once, on release.
+	let scrubPreview = $state<number | null>(null);
+	const displayTime = $derived(scrubPreview === null ? player.currentTime : scrubPreview * player.duration);
 
 	// ---- Last.fm enrichment (Phase 8, ENRICH-01/02) ----
 	// Best-effort, OFF the playback critical path: keyed on the current uid, the
@@ -1478,26 +1445,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	{/if}
 
 	<div class="prog">
-		<div
-			class="scrubber tip-host"
-			class:scrubbing
-			style:--scrub-frac={displayFrac}
-			role="slider"
-			tabindex="0"
-			aria-label={t('nowplaying.seek')}
-			aria-valuemin="0"
-			aria-valuemax="100"
-			aria-valuenow={Math.round(displayFrac * 100)}
-			aria-valuetext={`${fmtTime(displayTime)} / ${player.duration > 0 ? fmtTime(player.duration) : '--:--'}`}
-			onkeydown={seekKey}
-			use:scrub={{ onSeek: onScrubCommit, onPreview: onScrubPreview, onScrubEnd }}
-		>
-			<!-- quick-261008-keytip: focused arrows seek ±5s here; Shift+arrows seek ±5s globally
-			     (transport-keys.ts) — both badges, exactly those bindings, no invented keys. -->
-			<KeyTip label={t('nowplaying.seek')} keys={['← →', 'Shift ← →']} />
-			<div class="scrub-fill"></div>
-			<div class="scrub-knob"></div>
-		</div>
+		<SeekBar bind:preview={scrubPreview} />
 		<div class="times">
 			<span>{fmtTime(displayTime)}</span>
 			<span>{player.duration > 0 ? fmtTime(player.duration) : '--:--'}</span>
@@ -1959,14 +1907,6 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	   only per-file pieces — the global rule animates them. (gmy unified the drift.) */
 	.np-error { color: var(--color-danger-text); font-size: 0.8125rem; text-align: center; margin: 2px 2px 10px; }
 	.prog { margin: 4px 0; }
-	/* quick-261102-s5t: the global .scrubber is 14px tall — too small a thumb target for the
-	   page's main gesture. A transparent 44px band centred on the rail is part of the element, so
-	   use:scrub receives its pointerdowns unchanged. Scoped here, not in app.css, because the
-	   Nowbar's scrubber sits beside buttons this band would cover. 44px stops ~1px short of the
-	   artist row above (meta margin 12 + prog margin 4). */
-	.prog .scrubber::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
-	/* plan 002: the seek rail is now the shared global `.scrubber` (app.css) driven by
-	   use:scrub — the old local `.track`/`.fill`/`.knob` rules were removed. */
 	/* plan 006: tabular-nums so the ticking current-time readout never jitters horizontally. */
 	.times { display: flex; justify-content: space-between; font-size: 0.6875rem; color: var(--color-text-muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
 	/* quick-260910-tqw: the bottom margin glides with the .cover/.meta reflow (byte-identical

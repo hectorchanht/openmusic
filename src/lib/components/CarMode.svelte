@@ -30,8 +30,9 @@
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { playRandomDiscovery } from '$lib/services/random-discovery';
 	import CoverArt from '$lib/components/CoverArt.svelte';
+	import SeekBar from '$lib/components/SeekBar.svelte';
 	import { CHART_GENRE_LABEL } from '$lib/services/home-charts';
-	import { progressFraction, reliabilityDot } from '$lib/services/car-mode';
+	import { reliabilityDot } from '$lib/services/car-mode';
 	import { toast } from '$lib/stores/toast.svelte';
 	import { tick as hapticTick } from '$lib/util/haptics';
 	import { t } from '$lib/i18n';
@@ -48,7 +49,6 @@
 	const dot = $derived(
 		reliabilityDot({ hasTrack: !!np, isLocal: player.currentLocal })
 	);
-	const frac = $derived(progressFraction(player.currentTime, player.duration));
 	const liked = $derived(player.current ? library.isLikedTrack(player.current) : false);
 
 	function fallbackCover(): string {
@@ -83,7 +83,7 @@
 		{#if player.loading}
 			<i class="sliver motion-always"></i>
 		{:else}
-			<i style:width={`${frac * 100}%`}></i>
+			<SeekBar variant="still" />
 		{/if}
 	</div>
 

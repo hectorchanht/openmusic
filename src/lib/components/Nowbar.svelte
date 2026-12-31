@@ -21,6 +21,7 @@
         Heart,
     } from "@lucide/svelte";
     import { fade } from "$lib/motion"; // quick-261102-u4t: reduce-motion aware
+    import SeekBar from "$lib/components/SeekBar.svelte";
     import { player, fmtTime } from "$lib/stores/player.svelte";
     import { openIntent, settleDeferredOpen } from "$lib/services/open-intent";
     import { names } from "$lib/stores/names.svelte";
@@ -437,9 +438,7 @@
                      may touch it. Full speed everywhere; see the .sliver rule below. -->
                 <i class="sliver motion-always"></i>
             {:else}
-                <i
-                    style:width={`${player.duration > 0 ? (player.currentTime / player.duration) * 100 : 0}%`}
-                ></i>
+                <SeekBar variant="mini" />
             {/if}
         </div>
         <!-- NP-05 (D-06): a horizontal swipe on the content row slides it 1:1 and snaps, or slides
@@ -725,20 +724,20 @@
         left: 0;
         right: 0;
         height: 3px;
-        background: rgba(255, 255, 255, 0.12);
+        /* over the content row: the bar's press area reaches below this 3px line */
+        z-index: 3;
     }
     .np-prog > i {
         display: block;
         height: 100%;
         background: var(--color-primary);
-        transition: width 0.25s linear;
     }
     .np-prog.indet {
         overflow: hidden;
+        background: rgba(255, 255, 255, 0.12);
     }
     .np-prog.indet > i.sliver {
         width: 35%;
-        transition: none;
         animation: np-indet 1.1s ease-in-out infinite;
     }
     @keyframes np-indet {

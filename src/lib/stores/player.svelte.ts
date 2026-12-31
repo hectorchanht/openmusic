@@ -1955,6 +1955,8 @@ class Player {
 	currentTime = $state(0);
 	/** 0 until loadedmetadata; never NaN. */
 	duration = $state(0);
+	/** The parts of the current src already downloaded, in seconds: SeekBar's grey layer. */
+	buffered = $state.raw<readonly [number, number][]>([]);
 
 	/**
 	 * quick-260919-et3: the USER's volume level, [0,1]. Reactive — the desktop Nowbar slider reads
@@ -2434,6 +2436,12 @@ class Player {
 	analysisSrc(): string | null {
 		const a = this.audio;
 		return a ? a.currentSrc || a.src || null : null;
+	}
+
+	/** Whole seconds only: `progress` comes in bursts, and a bar need not redraw for less. */
+	private syncBuffered(el: HTMLAudioElement) {
+		const next = (bufferedSnapshot(el)?.ranges ?? []).map(([s, e]): [number, number] => [Math.floor(s), Math.ceil(e)]);
+		if (next.join() !== this.buffered.join()) this.buffered = next;
 	}
 
 	/** Push the current finite, in-range position to the OS media UI (guarded, MS-04). */
@@ -3330,6 +3338,7 @@ class Player {
 		// (first bytes) → loadedmetadata/canplay (decodable) → stalled/suspend/waiting (why not).
 		for (const ev of ['loadstart', 'progress', 'loadedmetadata', 'canplay', 'stalled', 'suspend', 'waiting'])
 			el.addEventListener(ev, () => this.logMedia(ev));
+		for (const ev of ['progress', 'seeked', 'loadedmetadata']) el.addEventListener(ev, () => this.syncBuffered(el));
 		el.addEventListener('playing', () => {
 			// PLAYSTATE-ICON (quick-261122-npicon): real output ⇒ the glyph says playing, even when no
 			// `play` event preceded it (src swap on an element whose paused never flipped true).
@@ -3498,6 +3507,7 @@ class Player {
 				return;
 			}
 			this.currentTime = el.currentTime || 0;
+			this.syncBuffered(el);
 			// IDLE-PREFETCH backstop (quick-261102-idle1): play()'s src-set arms the idle
 			// prefetch itself; this timeupdate hook only re-arms when no arm exists — the
 			// restore()/resume paths that never ran play()'s arming points, or a repeat-one
@@ -5212,6 +5222,7 @@ class Player {
 		this.hasPlayedSinceSrc = false;
 		this.currentTime = 0;
 		this.duration = 0;
+		this.buffered = [];
 		// quick-260910-piz: a FRESH user play of a song OUTSIDE the attached list is a context switch,
 		// so the album art stops applying. Needed in addition to setQueue's clear because the home
 		// shelves call play({fresh}) directly with no queue install (quick-260831-sp9). A fresh play of

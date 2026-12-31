@@ -11543,3 +11543,23 @@ describe('URL-STUB-GATE: a blob-URL stub keeps URL a real constructor', () => {
 		expect(src).not.toMatch(plainObjectStub);
 	});
 });
+
+describe('SEEKBAR-GATE player.buffered follows the audio element', () => {
+	it('updates as bytes arrive, keeps the array while nothing moved, and never throws', () => {
+		const fake = makeFakeAudio() as ReturnType<typeof makeFakeAudio> & { buffered?: unknown };
+		player.attach(fake as unknown as HTMLAudioElement);
+		const ranges = (list: [number, number][]) => ({ length: list.length, start: (i: number) => list[i][0], end: (i: number) => list[i][1] });
+		fake.buffered = ranges([[0, 12.4]]);
+		fake.fire('progress');
+		expect(player.buffered).toEqual([[0, 13]]);
+		const before = player.buffered;
+		fake.buffered = ranges([[0, 12.9]]);
+		fake.fire('progress');
+		expect(player.buffered).toBe(before);
+		fake.buffered = ranges([[0, 13], [90.2, 120]]);
+		fake.fire('seeked');
+		expect(player.buffered).toEqual([[0, 13], [90, 120]]);
+		fake.buffered = { length: 1, start: () => { throw new Error('detached'); }, end: () => 0 };
+		expect(() => fake.fire('progress')).not.toThrow();
+	});
+});

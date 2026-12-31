@@ -12,6 +12,8 @@ import type { Action } from 'svelte/action';
 //  - pointermove (while down): emit onPreview(frac) every move — the host paints the preview.
 //  - pointerup/cancel: emit onSeek(frac) (the single audio commit) then onScrubEnd. A pure tap
 //    (down→up, no move) therefore still seeks to the tapped fraction.
+//  - `yieldToScroll`: for a thin rail on the edge of something that scrolls. Nothing moves until the
+//    finger has gone CLAIM_PX: sideways is a scrub, up or down lets go, and no move at all is a tap.
 //  - `enabled:false` makes it inert. update() swaps callbacks + enabled. destroy() releases a held
 //    capture and detaches.
 export interface ScrubOpts {
@@ -21,8 +23,11 @@ export interface ScrubOpts {
 	onPreview?: (frac: number) => void;
 	onScrubStart?: () => void;
 	onScrubEnd?: () => void;
+	yieldToScroll?: boolean;
 	enabled?: boolean;
 }
+
+const CLAIM_PX = 8;
 
 export const scrub: Action<HTMLElement, ScrubOpts> = (node, opts) => {
 	let onSeek = opts.onSeek;
@@ -32,6 +37,7 @@ export const scrub: Action<HTMLElement, ScrubOpts> = (node, opts) => {
 	let enabled = opts.enabled ?? true;
 
 	let dragging = false;
+	let waiting: { x: number; y: number } | null = null; // yieldToScroll: down, not decided yet
 	let pointerId: number | null = null;
 
 	function fracFrom(clientX: number): number {
@@ -46,6 +52,11 @@ export const scrub: Action<HTMLElement, ScrubOpts> = (node, opts) => {
 		// Own the gesture: stop the ancestor .np-top collapse-drag from arming, capture so moves
 		// keep flowing if the finger drifts off the thin rail, and emit immediate feedback.
 		e.stopPropagation();
+		if (opts.yieldToScroll) waiting = { x: e.clientX, y: e.clientY };
+		else begin(e);
+	}
+	function begin(e: PointerEvent) {
+		waiting = null;
 		dragging = true;
 		pointerId = e.pointerId;
 		try {
@@ -58,10 +69,23 @@ export const scrub: Action<HTMLElement, ScrubOpts> = (node, opts) => {
 		onPreview?.(f);
 	}
 	function move(e: PointerEvent) {
+		if (waiting) {
+			const dx = Math.abs(e.clientX - waiting.x);
+			const dy = Math.abs(e.clientY - waiting.y);
+			if (Math.max(dx, dy) < CLAIM_PX) return;
+			if (dy > dx) waiting = null;
+			else begin(e);
+			return;
+		}
 		if (!dragging) return;
 		onPreview?.(fracFrom(e.clientX));
 	}
 	function up(e: PointerEvent, commit = true) {
+		if (waiting) {
+			waiting = null;
+			if (commit) onSeek(fracFrom(e.clientX));
+			return;
+		}
 		if (!dragging) return;
 		dragging = false;
 		if (pointerId !== null) {

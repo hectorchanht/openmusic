@@ -19,8 +19,8 @@ const opts = (over: Partial<ScrubOpts> = {}): ScrubOpts => ({
 	onScrubEnd: () => log.push('end'),
 	...over
 });
-function fire(type: string, clientX = 0) {
-	const event = Object.assign(new Event(type), { clientX, pointerId: 5 });
+function fire(type: string, clientX = 0, clientY = 0) {
+	const event = Object.assign(new Event(type), { clientX, clientY, pointerId: 5 });
 	const stop = vi.spyOn(event, 'stopPropagation');
 	rail.dispatchEvent(event);
 	return stop;
@@ -92,6 +92,46 @@ describe('scrub', () => {
 		action.update(opts());
 		action.destroy();
 		fire('pointerdown', 150);
+		fire('pointerup', 150);
+		expect(log).toEqual([]);
+	});
+});
+
+describe('SEEKBAR-GATE scrub yieldToScroll: a thin rail on something that scrolls', () => {
+	beforeEach(() => {
+		action.destroy();
+		log = [];
+		action = scrub(rail as unknown as HTMLElement, opts({ yieldToScroll: true })) as typeof action;
+	});
+
+	it('a tap seeks to the tapped point', () => {
+		fire('pointerdown', 150);
+		expect(log).toEqual([]);
+		fire('pointerup', 152);
+		expect(log).toEqual(['seek 0.26']);
+	});
+
+	it('a sideways drag scrubs once it has gone 8 px', () => {
+		fire('pointerdown', 150);
+		fire('pointermove', 155, 2);
+		expect(log).toEqual([]);
+		fire('pointermove', 200, 4);
+		fire('pointerup', 200, 4);
+		expect(log).toEqual(['start', 'preview 0.5', 'seek 0.5', 'end']);
+	});
+
+	it('an up or down drag belongs to the page: no seek, no capture', () => {
+		fire('pointerdown', 150);
+		fire('pointermove', 152, 20);
+		fire('pointermove', 250, 20);
+		fire('pointerup', 250, 20);
+		expect(log).toEqual([]);
+		expect(rail.setPointerCapture).not.toHaveBeenCalled();
+	});
+
+	it('a press the browser takes over never seeks', () => {
+		fire('pointerdown', 150);
+		fire('pointercancel', 150);
 		fire('pointerup', 150);
 		expect(log).toEqual([]);
 	});

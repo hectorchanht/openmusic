@@ -366,7 +366,7 @@ button, a, [role="button"] { -webkit-tap-highlight-color: transparent; }
 	position: absolute;
 	left: 0;
 	right: 0;
-	height: 4px;
+	height: var(--rail-h, 4px);
 	border-radius: 4px;
 	background: var(--color-text-muted);
 	opacity: 0.3;
@@ -374,7 +374,7 @@ button, a, [role="button"] { -webkit-tap-highlight-color: transparent; }
 .scrubber .scrub-fill {
 	position: absolute;
 	left: 0;
-	height: 4px;
+	height: var(--rail-h, 4px);
 	border-radius: 4px;
 	background: var(--color-primary);
 	width: calc(var(--scrub-frac, 0) * 100%);
