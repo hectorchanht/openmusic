@@ -178,6 +178,24 @@ export const PAYLOAD_CHECKS = /** @type {PayloadCheck[]} */ ([
 		}
 	},
 	{
+		// The artist page's biography and genres (artist-about.ts): Deezer id → Wikidata → Wikipedia.
+		id: 'artist/about (via origin)',
+		severity: 'degraded',
+		path: '/api/artist-about?deezer=412&lang=en',
+		expects: 'the Wikipedia intro of Queen — artist pages have no biography without it',
+		assert: (b) => /british rock band/i.test(json(b)?.bio ?? '')
+	},
+	{
+		// An album opened by artist + title: the page reads its songs by this id (album-tracklist.ts).
+		id: 'album/by-name (via origin)',
+		severity: 'critical',
+		// The CDN in front of pages.dev keeps a visitor's answer for a day, also across a deploy that
+		// changes it. `probe` makes this its own entry.
+		path: '/api/deezer/album?title=Parachutes&artist=Coldplay&probe=id',
+		expects: 'a Deezer album id — chart albums open empty without it',
+		assert: (b) => json(b)?.id > 0
+	},
+	{
 		// Degraded: Last.fm refuses every read since 2026-12-01 unless the key owner has Pro (error 33),
 		// and the shelves no longer read it first. The two probes above are what goes red for them.
 		id: 'lastfm/chart (via origin)',

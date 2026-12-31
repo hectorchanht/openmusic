@@ -23,8 +23,9 @@
 // (safe — discovery is PUBLIC, key-only data with no user `sk`) so re-browsing home
 // never re-hits Last.fm (Pitfall 11).
 import type { RequestHandler } from './$types';
-import { fetchWithRetry, corsHeaders, corsPreflight } from '$lib/proxy/http';
+import { fetchWithRetry, corsHeaders, corsPreflight, jsonResponse } from '$lib/proxy/http';
 import { edgeCache } from '$lib/proxy/edge-cache';
+import { refusedFlag } from '$lib/proxy/lastfm-refused';
 import type { Env } from '$lib/proxy/proxy-types';
 import { safeImageUrl as checkImageUrl, LASTFM_IMAGE_HOSTS } from '$lib/proxy/safe-image-url';
 import { pickLastfmImage, type LfmImage } from '$lib/proxy/lastfm-image';
@@ -80,11 +81,12 @@ export interface LastfmList {
 // $lib/proxy/edge-cache (quick-260713-mqv). Cache key stays the own-origin Request below.
 
 /** An empty list that names its cause: `no-key`, `unreachable`, or Last.fm's own error code
- *  (10 invalid key, 26 suspended key, 29 rate limit). The body and the 200 are unchanged, so the
- *  client still falls back; scripts/upstream-health.mjs prints the header when its probe is red.
+ *  (10 invalid key, 26 suspended key, 29 rate limit). A refused key also sets `refused`
+ *  in the body, which stops the client from asking again; scripts/upstream-health.mjs prints the header when its probe is red.
  *  Only an integer code is passed on, never upstream text. */
 function emptyBecause(cause: 'no-key' | 'unreachable' | { code: unknown }, origin: string | null): Response {
-	const res = jsonList([], origin);
+	const flag = typeof cause === 'string' ? {} : refusedFlag(cause.code);
+	const res = jsonResponse({ items: [], ...flag }, origin);
 	const why = typeof cause === 'string' ? cause : Number.isInteger(cause.code) ? String(cause.code) : 'unknown';
 	res.headers.set('x-lastfm-error', why);
 	return res;

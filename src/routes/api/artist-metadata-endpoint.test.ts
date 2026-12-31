@@ -68,6 +68,16 @@ describe('Deezer artist-keyed routes', () => {
 		expect(puts).toBe(0);
 	});
 
+	// openmusic-lastfm-pro-required: the track list and the biography are read by these ids.
+	it.each([
+		['artist', artist, { name: 'Eason' }, { data: [{ id: 2, name: 'Eason', nb_fan: 9 }] }],
+		['album', album, { title: 'U87', artist: 'Eason' }, { data: [{ id: 2, title: 'U87', artist: { name: 'Eason' } }] }]
+	])('%s returns the Deezer id, also when the cached entry is from before it did', async (_n, h, qs, found) => {
+		vi.stubGlobal('caches', { default: { match: async () => json({ fans: 1, tracks: 1 }), put: async () => void puts++ } });
+		stub((u) => json(u.includes('/search/') ? found : { id: 2, name: 'Eason' }));
+		expect((await call(h, qs as Record<string, string>)).body.id).toBe(2);
+	});
+
 	it('artist: a Deezer error envelope (HTTP 200, no id) is not cached as a real profile', async () => {
 		stub(dz(() => json({ error: { code: 4, message: 'Quota limit exceeded' } })));
 		expect((await call(artist, { name: 'Eason' })).body).toEqual({ picture: null, fans: null, albums: null });

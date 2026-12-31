@@ -5,12 +5,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mbTracks = vi.fn();
 const deezerAlbumTracks = vi.fn();
-const getAlbumTracklist = vi.fn();
+const albumTracklistByName = vi.fn();
 const resolveStub = vi.fn();
 
 vi.mock('$lib/services/musicbrainz', () => ({ mbTracks: (...a: unknown[]) => mbTracks(...a) }));
 vi.mock('$lib/services/deezer', () => ({ deezerAlbumTracks: (...a: unknown[]) => deezerAlbumTracks(...a) }));
-vi.mock('$lib/services/lastfm', () => ({ getAlbumTracklist: (...a: unknown[]) => getAlbumTracklist(...a) }));
+vi.mock('$lib/services/album-tracklist', () => ({ albumTracklistByName: (...a: unknown[]) => albumTracklistByName(...a) }));
 vi.mock('$lib/services/discovery', () => ({ resolveStub: (...a: unknown[]) => resolveStub(...a) }));
 
 const { fetchAlbumTracklist, resolvePackTracks } = await import('./discography-pack');
@@ -30,7 +30,7 @@ const entry = (over: Partial<Entry>): Entry => ({
 beforeEach(() => {
 	mbTracks.mockReset();
 	deezerAlbumTracks.mockReset();
-	getAlbumTracklist.mockReset();
+	albumTracklistByName.mockReset();
 	resolveStub.mockReset();
 	library.resolvedStubs = {};
 });
@@ -42,7 +42,7 @@ describe('fetchAlbumTracklist — MusicBrainz → Deezer → Last.fm', () => {
 		expect(out).toEqual([{ artist: '陳奕迅', title: '富士山下' }]);
 		expect(mbTracks).toHaveBeenCalledWith('rg-1', 'Eason Chan');
 		expect(deezerAlbumTracks).not.toHaveBeenCalled();
-		expect(getAlbumTracklist).not.toHaveBeenCalled();
+		expect(albumTracklistByName).not.toHaveBeenCalled();
 	});
 
 	it('falls through an empty MusicBrainz answer to the Deezer id', async () => {
@@ -55,20 +55,20 @@ describe('fetchAlbumTracklist — MusicBrainz → Deezer → Last.fm', () => {
 
 	it('falls through to Last.fm by album NAME when neither id yields rows', async () => {
 		deezerAlbumTracks.mockResolvedValue([]);
-		getAlbumTracklist.mockResolvedValue([{ artist: 'A', title: 'LF' }]);
+		albumTracklistByName.mockResolvedValue([{ artist: 'A', title: 'LF' }]);
 		const out = await fetchAlbumTracklist(entry({ id: 5, name: 'Parachutes' }), 'Coldplay');
 		expect(out).toEqual([{ artist: 'A', title: 'LF' }]);
-		expect(getAlbumTracklist).toHaveBeenCalledWith('Parachutes', 'Coldplay');
+		expect(albumTracklistByName).toHaveBeenCalledWith('Parachutes', 'Coldplay');
 		expect(mbTracks).not.toHaveBeenCalled(); // no mbid → MusicBrainz skipped
 	});
 
 	it('skips Last.fm when there is no artist name, returning []', async () => {
 		expect(await fetchAlbumTracklist(entry({}), '')).toEqual([]);
-		expect(getAlbumTracklist).not.toHaveBeenCalled();
+		expect(albumTracklistByName).not.toHaveBeenCalled();
 	});
 
 	it('never throws: a rejecting Last.fm call → []', async () => {
-		getAlbumTracklist.mockRejectedValue(new Error('boom'));
+		albumTracklistByName.mockRejectedValue(new Error('boom'));
 		await expect(fetchAlbumTracklist(entry({}), 'A')).resolves.toEqual([]);
 	});
 

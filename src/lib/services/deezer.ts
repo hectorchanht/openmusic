@@ -385,6 +385,8 @@ export async function deezerArtistRadio(
 
 /** Client-facing artist reshape (mirrors the /api/deezer/artist +server.ts ArtistResult). */
 export interface DeezerArtistInfo {
+	id?: number;
+	name?: string;
 	picture: string | null;
 	fans: number | null;
 	albums: number | null;
@@ -392,6 +394,7 @@ export interface DeezerArtistInfo {
 
 /** Client-facing album reshape (mirrors the /api/deezer/album +server.ts AlbumResult). */
 export interface DeezerAlbumInfo {
+	id?: number;
 	cover: string | null;
 	releaseDate: string | null;
 	tracks: number | null;

@@ -6,6 +6,10 @@
 // it is injected into the upstream URL on the edge and never reaches the client
 // bundle (Phase 1 success criterion #2 / threat T-01-04).
 declare global {
+	interface Window {
+		/** Inline in app.html: true = a missing JS chunk, and the one reload is on its way. */
+		omReloadOnce?: (error: unknown, href?: string) => boolean;
+	}
 	namespace App {
 		interface Platform {
 			env: {
