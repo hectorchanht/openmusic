@@ -225,6 +225,26 @@ describe('SHELF-SCOPE-GATE a shelf button plays that shelf', () => {
 	});
 });
 
+describe('SHELF-SCOPE-GATE a chart pack button', () => {
+	it('Shuffle shows it is working, starts once, and queues that pack', async () => {
+		player.queue = other;
+		const real = player.playFirstPlayable.bind(player);
+		let go!: () => void;
+		const held = new Promise<void>((r) => (go = r));
+		const first = vi.spyOn(player, 'playFirstPlayable').mockImplementation(async (...a) => { await held; return real(...a); });
+		await open(CantopopPage);
+		await press(t('pack.shuffle'));
+		expect(button(t('pack.shuffle')).getAttribute('aria-busy')).toBe('true');
+		expect(button(t('pack.shuffle')).querySelector('[data-busy-icon]')).not.toBeNull();
+		await press(t('pack.shuffle'));
+		expect(first).toHaveBeenCalledTimes(1);
+		go();
+		await vi.waitFor(() => { flushSync(); expect(button(t('pack.shuffle')).getAttribute('aria-busy')).toBe('false'); });
+		expect(plays[0].opts?.sameList).toBe(true);
+		expect(titles(player.queue)).toEqual(titles(CANTOPOP_2026));
+	});
+});
+
 describe('SHELF-SCOPE-GATE the Download all count outlives the page', () => {
 	it('chart pack: the same count after leaving and coming back, and a second press starts nothing', async () => {
 		const total = CANTOPOP_2026.length;

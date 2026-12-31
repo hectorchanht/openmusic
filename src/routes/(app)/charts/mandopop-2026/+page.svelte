@@ -5,6 +5,7 @@
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import PackHero from '$lib/components/PackHero.svelte';
 	import PackDownloadButton from '$lib/components/PackDownloadButton.svelte';
+	import PackPlayButtons from '$lib/components/PackPlayButtons.svelte';
 	import VirtualList from '$lib/components/VirtualList.svelte';
 	import SongRow from '$lib/components/SongRow.svelte';
 	import TrackMenu from '$lib/components/TrackMenu.svelte';
@@ -17,8 +18,6 @@
 	import { player } from '$lib/stores/player.svelte';
 	import { toast } from '$lib/stores/toast.svelte';
 	import { t } from '$lib/i18n';
-	import { tapBounce } from '$lib/actions/tapBounce';
-	import { Play, Shuffle } from '@lucide/svelte';
 	import { goto } from '$app/navigation';
 	import type { Track } from '$lib/sources/types';
 
@@ -122,26 +121,7 @@
 	{#snippet actions()}
 		<!-- quick-261023-chartfree: chart packs stay free for everyone (Hector). -->
 		<PackDownloadButton pack="mandopop-2026" songs={MANDOPOP_2026} album={t('pack.title.mandopop')} />
-		<button
-			type="button"
-			class="act play btn-primary"
-			aria-label={t('pack.play')}
-			title={t('pack.play')}
-			onclick={playAll}
-			use:tapBounce
-		>
-			<Play size={22} fill="currentColor" />
-		</button>
-		<button
-			type="button"
-			class="act btn-surface"
-			aria-label={t('pack.shuffle')}
-			title={t('pack.shuffle')}
-			onclick={shufflePlay}
-			use:tapBounce
-		>
-			<Shuffle size={20} />
-		</button>
+		<PackPlayButtons onplay={playAll} onshuffle={shufflePlay} />
 	{/snippet}
 </PackHero>
 
@@ -163,19 +143,6 @@
 
 <TrackMenu track={menuTrack} open={menuOpen} loading={menuLoading} onclose={() => (menuOpen = false)} />
 <style>
-	.act {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 44px;
-		height: 44px;
-		border-radius: 50%;
-		cursor: pointer;
-	}
-	.act.play {
-		width: 56px;
-		height: 56px;
-	}
 	.list {
 		list-style: none;
 		margin: 12px 0 0;

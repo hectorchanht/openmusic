@@ -10,6 +10,7 @@
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import PackHero from '$lib/components/PackHero.svelte';
 	import PackDownloadButton from '$lib/components/PackDownloadButton.svelte';
+	import PackPlayButtons from '$lib/components/PackPlayButtons.svelte';
 	import { dedupeNameShelf } from '$lib/services/dedupe';
 	import SoyYearStrip from '$lib/components/SoyYearStrip.svelte';
 	import SongRow from '$lib/components/SongRow.svelte';
@@ -23,7 +24,6 @@
 	import { toast } from '$lib/stores/toast.svelte';
 	import { t } from '$lib/i18n';
 	import { tapBounce } from '$lib/actions/tapBounce';
-	import { Play, Shuffle } from '@lucide/svelte';
 	import { goto } from '$app/navigation';
 	import type { Track } from '$lib/sources/types';
 
@@ -196,26 +196,7 @@
 		{#snippet actions()}
 			<!-- free for everyone (quick-261020-nogate: Hector cancelled the tip gate) -->
 			<PackDownloadButton pack={`soy-${yearNum}-${country}`} {songs} album={`${country} ${yearNum}`} />
-			<button
-				type="button"
-				class="act play btn-primary"
-				aria-label={t('pack.play')}
-				title={t('pack.play')}
-				onclick={playAll}
-				use:tapBounce
-			>
-				<Play size={22} fill="currentColor" />
-			</button>
-			<button
-				type="button"
-				class="act btn-surface"
-				aria-label={t('pack.shuffle')}
-				title={t('pack.shuffle')}
-				onclick={shufflePlay}
-				use:tapBounce
-			>
-				<Shuffle size={20} />
-			</button>
+			<PackPlayButtons onplay={playAll} onshuffle={shufflePlay} />
 		{/snippet}
 	</PackHero>
 
@@ -254,10 +235,6 @@
 		height: 44px;
 		border-radius: 50%;
 		cursor: pointer;
-	}
-	.act.play {
-		width: 56px;
-		height: 56px;
 	}
 	.act.back {
 		width: auto;
