@@ -59,7 +59,7 @@ const TTL_ARTIST = 7 * 24 * 60 * 60 * 1000;
  *  the internal annotations below need the matching `import type` (svelte-check baseline fix). */
 import type { DeezerCover, DeezerHit } from '$lib/proxy/deezer-cover';
 import { isCoverOf } from '$lib/services/song-variant';
-import { matchKey, versionedMatchKey } from '$lib/services/dedupe';
+import { dedupeNameShelf, matchKey, versionedMatchKey } from '$lib/services/dedupe';
 
 /** quick-261102-tdc: how many hits a song-cover lookup scans through the identity gate. */
 const COVER_CANDIDATES = 5;
@@ -103,7 +103,7 @@ export async function deezerChart(limit = 18, signal?: AbortSignal): Promise<Dee
 		const res = await apiFetch(url, { signal: combinedSignal(signal) }); // governed; abort/timeout REJECT
 		if (!res.ok) throw new Error(String(res.status));
 		const data = (await res.json()) as Partial<DeezerChartResult>;
-		return { tracks: data.tracks ?? [], artists: data.artists ?? [] };
+		return { tracks: dedupeNameShelf(data.tracks ?? []), artists: data.artists ?? [] };
 	}).catch(() => EMPTY_CHART);
 }
 

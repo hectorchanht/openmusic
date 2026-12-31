@@ -14,6 +14,7 @@ vi.mock('$lib/services/lastfm', () => ({ getAlbumTracklist: (...a: unknown[]) =>
 vi.mock('$lib/services/discovery', () => ({ resolveStub: (...a: unknown[]) => resolveStub(...a) }));
 
 const { fetchAlbumTracklist, resolvePackTracks } = await import('./discography-pack');
+const { library } = await import('$lib/stores/library.svelte');
 
 type Entry = Parameters<typeof fetchAlbumTracklist>[0];
 const entry = (over: Partial<Entry>): Entry => ({
@@ -31,6 +32,7 @@ beforeEach(() => {
 	deezerAlbumTracks.mockReset();
 	getAlbumTracklist.mockReset();
 	resolveStub.mockReset();
+	library.resolvedStubs = {};
 });
 
 describe('fetchAlbumTracklist — MusicBrainz → Deezer → Last.fm', () => {
@@ -116,6 +118,14 @@ describe('resolvePackTracks — bounded concurrent resolve', () => {
 		expect(calls).toHaveLength(10);
 		expect(calls.map((c) => c[0])).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 		expect(calls.every((c) => c[1] === 10)).toBe(true);
+	});
+
+	it('conv-747: a second run asks for the songs that missed, and for nothing else', async () => {
+		resolveStub.mockImplementation(async (artist: string, title: string) => (title === 'T3' ? null : ({ uid: `kuwo:${title}`, title, artist } as never)));
+		await resolvePackTracks(stubs);
+		resolveStub.mockClear();
+		expect(await resolvePackTracks(stubs)).toHaveLength(9);
+		expect(resolveStub.mock.calls.map((c) => c[1])).toEqual(['T3']);
 	});
 
 	it('an empty stub list resolves to [] without calling the resolver', async () => {

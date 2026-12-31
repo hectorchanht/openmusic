@@ -17,6 +17,7 @@
 import type { Track } from '$lib/sources/types';
 import { cached } from './ttl-cache';
 import { apiFetch } from './api-base';
+import { dedupeNameShelf } from './dedupe';
 import { isChineseLine, lockScriptSync, warmScript } from './zh-convert';
 
 const MAX_TAGS = 5;
@@ -222,7 +223,7 @@ export async function getChartTopTracks(limit = 30, page = 1): Promise<Discovery
 	};
 	if (page > 1) params.page = String(page);
 	const data = await fetchList<DiscoveryTrack>(params);
-	return data.items ?? [];
+	return dedupeNameShelf(data.items ?? []);
 }
 
 /** Global top artists (DISCO-01 — Top artists shelf; tap → /artist/[name]). */
@@ -247,7 +248,7 @@ export async function getTagTopTracks(tag: string, limit = 30, page = 1): Promis
 	};
 	if (page > 1) params.page = String(page);
 	const data = await fetchList<DiscoveryTrack>(params);
-	return data.items ?? [];
+	return dedupeNameShelf(data.items ?? []);
 }
 
 /**
@@ -264,7 +265,7 @@ export async function getGeoTopTracks(country: string, limit = 30, page = 1): Pr
 	};
 	if (page > 1) params.page = String(page);
 	const data = await fetchList<DiscoveryTrack>(params);
-	return data.items ?? [];
+	return dedupeNameShelf(data.items ?? []);
 }
 
 /** An artist's top albums (D-04 — real artist-page album list). */

@@ -517,42 +517,36 @@ class Library {
 		this.albumJobs = new Set(this.albumJobs).add(key);
 		return true;
 	}
-	/** quick-261031-dlpersist (Hector 2026-10-31): discography "Download all" runs, keyed by
-	 *  artist route name — the run's progress (albums done/total + per-album song progress)
-	 *  lives HERE, not on the albums page, for the same reason albumJobs does: the page
-	 *  unmounts when the user navigates away, and the indicator (the header "9/13" + the
-	 *  per-album bars) must still be there when they come back. The run itself is the page's
-	 *  async loop; its store writes keep landing after unmount, and a remount re-reads them.
-	 *  Transient like albumJobs — never persisted (a reload starts clean). The whole-run
-	 *  claim also makes a re-click after a page change a no-op, complementing the per-album
-	 *  beginAlbumJob claims inside the run. */
-	packJobs = $state<Record<string, { done: number; total: number; albums: Record<string, { done: number; total: number }> }>>({});
-	/** Claim a whole discography run for an artist. False when one is already running. */
-	beginPackJob(artist: string, total: number): boolean {
-		if (this.packJobs[artist]) return false;
-		this.packJobs = { ...this.packJobs, [artist]: { done: 0, total, albums: {} } };
+	/** Song progress of each running album job, by the same key: the one place the count lives, so the
+	 *  album page and the artist's discography show the same number (conv-747). */
+	albumProgress = $state<Record<string, { done: number; total: number }>>({});
+	/** Absent job = no-op, so a late callback cannot bring a finished count back. */
+	setAlbumProgress(key: string, done: number, total: number) {
+		if (this.albumJobs.has(key)) this.albumProgress = { ...this.albumProgress, [key]: { done, total } };
+	}
+	/** quick-261031-dlpersist (Hector 2026-10-31): whole "Download all" runs. A discography is keyed by
+	 *  the artist route name and counts albums; a chart pack is keyed by its pack id and counts songs
+	 *  (conv-747). The count lives HERE, not on the page, for the same reason albumJobs does: the page
+	 *  unmounts when the user navigates away, and the "9/13" must still be there when they come back.
+	 *  The run's store writes keep landing after unmount, and a remount re-reads them. Transient like
+	 *  albumJobs — never persisted (a reload starts clean). The whole-run claim also makes a re-click
+	 *  after a page change a no-op, complementing the per-album beginAlbumJob claims inside the run. */
+	packJobs = $state<Record<string, { done: number; total: number }>>({});
+	/** Claim a whole run. False when one is already running for this key. */
+	beginPackJob(key: string, total: number): boolean {
+		if (this.packJobs[key]) return false;
+		this.packJobs = { ...this.packJobs, [key]: { done: 0, total } };
 		return true;
 	}
-	/** Record one more finished album in a running pack job. Absent job = no-op. */
-	bumpPackProgress(artist: string) {
-		const job = this.packJobs[artist];
-		if (!job) return;
-		this.packJobs = { ...this.packJobs, [artist]: { ...job, done: job.done + 1 } };
+	/** Set a running job's count. Absent job = no-op. */
+	setPackProgress(key: string, done: number, total: number) {
+		if (this.packJobs[key]) this.packJobs = { ...this.packJobs, [key]: { done, total } };
 	}
-	/** Set (or clear, with null) one album's song progress inside a running pack job. */
-	setPackAlbumProgress(artist: string, key: string, prog: { done: number; total: number } | null) {
-		const job = this.packJobs[artist];
-		if (!job) return;
-		const albums = { ...job.albums };
-		if (prog) albums[key] = prog;
-		else delete albums[key];
-		this.packJobs = { ...this.packJobs, [artist]: { ...job, albums } };
-	}
-	/** Release a discography run (the page's loop calls this in its `finally`). */
-	endPackJob(artist: string) {
-		if (!this.packJobs[artist]) return;
+	/** Release a run (its loop calls this in a `finally`). */
+	endPackJob(key: string) {
+		if (!this.packJobs[key]) return;
 		const next = { ...this.packJobs };
-		delete next[artist];
+		delete next[key];
 		this.packJobs = next;
 	}
 	/** Release an album job (run in the orchestrator's `finally`). Absent key is a no-op. */
@@ -561,6 +555,8 @@ class Library {
 		const next = new Set(this.albumJobs);
 		next.delete(key);
 		this.albumJobs = next;
+		const { [key]: _, ...rest } = this.albumProgress;
+		this.albumProgress = rest;
 	}
 	rememberStub(artist: string, title: string, tr: Track) {
 		this.resolvedStubs = { ...this.resolvedStubs, [matchKey(artist, title)]: tr };

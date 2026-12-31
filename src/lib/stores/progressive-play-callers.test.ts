@@ -11,6 +11,7 @@ import { resolve } from 'node:path';
 
 const LIST_STARTERS = [
 	'src/routes/(app)/album/[name]/+page.svelte',
+	'src/routes/(app)/artist/[name]/albums/+page.svelte',
 	'src/routes/(app)/charts/cantopop-2026/+page.svelte',
 	'src/routes/(app)/charts/jpop-2026/+page.svelte',
 	'src/routes/(app)/charts/kpop-2026/+page.svelte',
@@ -23,9 +24,9 @@ describe('PROGRESSIVE-PLAY-GATE callers — list starters route through playFirs
 	for (const rel of LIST_STARTERS) {
 		it(rel, () => {
 			const src = readFileSync(resolve(process.cwd(), rel), 'utf8');
-			// Play AND Shuffle both start through the progressive primitive (the album page shares one
+			// Play AND Shuffle both start through the progressive primitive (the album and all-albums pages share one
 			// startAlbum body for both, so one call there).
-			const min = rel.includes('/album/') ? 1 : 2;
+			const min = /\/albums?\//.test(rel) ? 1 : 2;
 			expect(src.match(/player\.playFirstPlayable\(/g)?.length ?? 0).toBeGreaterThanOrEqual(min);
 			// No list starter resolves its first song directly (the old single-shot path).
 			expect(src).not.toMatch(/player\.playStub\(\s*\w+\[0\]/);

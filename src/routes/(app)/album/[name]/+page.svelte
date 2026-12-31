@@ -27,6 +27,7 @@
 	import { normField, sameSongKey, sameSongStrings } from '$lib/services/dedupe';
 	import { shuffle } from '$lib/services/shuffle';
 	import { downloadAlbum as downloadAlbumTracks } from '$lib/services/download-album';
+	import { resolvePackTracks } from '$lib/services/discography-pack';
 	import { downloadLabel } from '$lib/services/download-label';
 	import { readRecordCover } from '$lib/stores/records.svelte';
 	import { pickSharedAlbumCover } from '$lib/services/album-cover';
@@ -389,10 +390,11 @@
 	// that is what lights each row's own ring while "Download all" runs on the resolved uids.
 	// debug download-state-lost-on-page-return: a DERIVED read of the store's stub memory, not page
 	// $state — a remounted page maps every row to its real uid in the first render, so the rings of
-	// a download still running show live, and `resolveAll` below only re-tries what is not known.
+	// a download still running show live, and `resolvePackTracks` only re-tries what is not known.
 	const resolvedRows = $derived(tracks.map((s) => library.stubTrack(s.artist, s.title)));
 	/** This album's "Download all" is in flight (resolve → download → zip) — the header's busy source. */
 	const albumDownloading = $derived(library.albumJobs.has(albumKey));
+	const albumCount = $derived(library.albumProgress[albumKey]);
 
 	// quick-261105-heal: how many of this album's rows are FAILED downloads — the rows painting
 	// the red alert glyph (a resolved uid whose download record is marked unavailable). Drives
@@ -427,28 +429,6 @@
 		} finally {
 			menuLoading = false;
 		}
-	}
-
-	// Resolve EVERY stub to a Track, order-preserved, max 4 concurrent searchAll fan-outs.
-	// debug download-state-lost-on-page-return: every hit goes to `library.rememberStub` — the memory
-	// `resolvedRows` and SongRow read — and a stub the store already knows (a row tap, an earlier
-	// whole-album action, a previous visit) is not resolved again. That replaces the old page-local
-	// `resolvedCache`: a second action is as instant, a transient miss is re-tried, and the mapping
-	// is keyed by stub so a resolve landing after navigating away can never label another album's rows.
-	async function resolveAll(): Promise<Track[]> {
-		const list = tracks;
-		const out: (Track | null)[] = list.map((s) => library.stubTrack(s.artist, s.title));
-		let next = 0;
-		const worker = async () => {
-			for (let i = next++; i < list.length; i = next++) {
-				if (out[i]) continue;
-				const tr = await resolveStub(list[i].artist, list[i].title).catch(() => null);
-				out[i] = tr;
-				if (tr) library.rememberStub(list[i].artist, list[i].title, tr);
-			}
-		};
-		await Promise.all(Array.from({ length: Math.min(4, list.length || 1) }, worker));
-		return out.filter((t): t is Track => t !== null);
 	}
 
 	// quick-260919-alb: the album tracklist as LAZY name-only Tracks — the SAME `resolveByName` stub
@@ -560,7 +540,7 @@
 		const label = downloadLabel(artist, album); // quick-261001-grb: the toast names the album in flight
 		globalToast.show(t('toast.downloading', { label }));
 		try {
-			const resolved = await resolveAll();
+			const resolved = await resolvePackTracks(tracks);
 			if (!resolved.length) {
 				globalToast.show(t('home.unplayable'));
 				return;
@@ -569,7 +549,10 @@
 			const { saved, total } = await downloadAlbumTracks(
 				resolved,
 				{ artist, album },
-				(n, total) => globalToast.show(t('toast.albumProgress', { label, n, total }))
+				(n, total) => {
+					library.setAlbumProgress(key, n, total); // the page's own count: the toast fades (conv-747)
+					globalToast.show(t('toast.albumProgress', { label, n, total }));
+				}
 			);
 			globalToast.show(t('toast.albumSaved', { label, saved, total }));
 		} finally {
@@ -775,6 +758,9 @@
 		<button class="act btn-tonal" aria-label={t('menu.addToQueue')} title={t('menu.addToQueue')} onclick={queueAlbum} use:tapBounce><ListEnd size={20} /></button>
 		<button class="act btn-tonal" aria-label={t('menu.share')} title={t('menu.share')} disabled={busyAction === 'share'} onclick={shareAlbum} use:tapBounce><Share2 size={20} /></button>
 	</div>
+	{#if albumCount}
+		<p class="dl-status" role="status" data-pack-progress>{albumCount.done}/{albumCount.total}</p>
+	{/if}
 	<!-- quick-261105-heal: the failed songs are listed right below as the red-glyph rows; when
 	     any exist, this bar offers the one-click repair for all of them at once. Busy follows
 	     the same store album job as Download all, so the two can never run over each other. -->
@@ -910,6 +896,7 @@
 	/* quick-261105-heal: the failed-downloads repair card between the actions and the tracklist
 	   (StatusCard — shared stacked layout; this wrapper only keeps the album spacing). */
 	.album-status { margin: -6px 0 2px; }
+	.dl-status { color: var(--color-primary); font-size: 0.78rem; font-weight: 600; font-variant-numeric: tabular-nums; margin: 0 0 8px; text-align: center; }
 	.act { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; transition: background 0.15s, transform 0.1s; }
 	/* quick-261102-w2q: the 34px circle stays the visual; the hit area grows to the 44px floor. */
 	.act::before { content: ''; position: absolute; inset: -5px; border-radius: 50%; }

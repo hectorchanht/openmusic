@@ -30,7 +30,8 @@
 	import { support } from '$lib/stores/support.svelte';
 	import { entityCardUrl } from '$lib/services/share';
 	import { nameStub } from '$lib/services/similar';
-	import { sameSongKey } from '$lib/services/dedupe';
+	import { dedupeNameShelf, sameSongKey } from '$lib/services/dedupe';
+	import { shuffle } from '$lib/services/shuffle';
 	import { t, type TranslationKey } from '$lib/i18n';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import PackHero from '$lib/components/PackHero.svelte';
@@ -53,7 +54,6 @@
 	// Pack actions moved in here (quick-261023-discmerge): tracklist fetch + stub resolve for
 	// play-all/shuffle-all/download-all, and the shared per-album download orchestrator.
 	import { fetchAlbumTracklist, resolvePackTracks } from '$lib/services/discography-pack';
-	import { resolveStub } from '$lib/services/discovery';
 	import { downloadAlbum as downloadAlbumTracks } from '$lib/services/download-album';
 	import { downloadLabel } from '$lib/services/download-label';
 	import type { Track } from '$lib/sources/types';
@@ -98,60 +98,43 @@
 	const dlRunning = $derived(dlJob !== null);
 	const dlDoneAlbums = $derived(dlJob?.done ?? 0);
 	const dlTotalAlbums = $derived(dlJob?.total ?? 0);
-	/** Per-album download progress, keyed by albumKeyOf. Absent = not started/finished. */
-	const dlProgress = $derived<Record<string, { done: number; total: number }>>(dlJob?.albums ?? {});
 
 	// Same key shape as the album page (`${name}|${artist}|${dzid}|${mbid}`) so the
 	// library.beginAlbumJob claim dedupes across pages — a download started here is also
 	// "running" on the album detail page and vice versa.
 	const albumKeyOf = (al: DiscographyEntry) =>
-		`${al.name}|${name}|${al.id ?? ''}|${al.mbid ?? ''}`;
+		`${al.name}|${name}|${al.id ?? 0}|${al.mbid ?? ''}`;
 
-	// quick-261010-disco2 (moved from the pack page): Play album-by-album (in discography order),
-	// or shuffle all. Plays the FIRST playable song ASAP — fetch all tracklists (metadata, fast),
-	// resolve + play one song immediately, then resolve the rest in the background and expand.
-	async function playAll(shuffle = false) {
+	/** Every song of the listed albums in album order, each once: a deluxe edition repeats its album. */
+	async function shelfSongs(): Promise<{ artist: string; title: string }[]> {
+		const list = shown;
+		const rows: { artist: string; title: string }[][] = [];
+		let ai = 0;
+		async function albumWorker() {
+			while (ai < list.length) {
+				const idx = ai++;
+				rows[idx] = await fetchAlbumTracklist(list[idx], name);
+			}
+		}
+		await Promise.all([albumWorker(), albumWorker(), albumWorker(), albumWorker()]);
+		return dedupeNameShelf(rows.flat());
+	}
+
+	// conv-744: Play / Shuffle start like the album page's (startAlbum). `sameList` makes Up Next this
+	// shelf whatever the Up-next setting says, and the rest goes in at once as lazy name stubs. It used
+	// to resolve the whole discography first and then install it over whatever the listener had started
+	// in the meantime.
+	async function playAll(shuffled = false) {
 		if (playing || !shown.length) return;
 		playing = true;
 		try {
-			const list = shown;
-			const stubs: { artist: string; title: string }[] = [];
-			let ai = 0;
-			async function albumWorker() {
-				while (ai < list.length) {
-					const idx = ai++;
-					const tracks = await fetchAlbumTracklist(list[idx], name);
-					stubs.push(...tracks);
-				}
-			}
-			await Promise.all([albumWorker(), albumWorker(), albumWorker(), albumWorker()]);
-			if (!stubs.length) {
-				globalToast.show(t('home.unplayable'));
-				return;
-			}
-			const firstIdx = shuffle ? Math.floor(Math.random() * stubs.length) : 0;
-			const firstStub = stubs[firstIdx];
-			const firstTrack = await resolveStub(firstStub.artist, firstStub.title).catch(() => null);
-			if (!firstTrack) {
-				globalToast.show(t('home.unplayable'));
-				return;
-			}
-			player.setQueue([firstTrack], 'discography-pack');
-			await player.play(firstTrack, { context: 'discography-pack' });
-			const remaining = stubs.filter((_, i) => i !== firstIdx);
-			void resolvePackTracks(remaining).then((rest) => {
-				if (!rest.length) return;
-				let queue = [firstTrack, ...rest];
-				if (shuffle) {
-					const tail = queue.slice(1);
-					for (let i = tail.length - 1; i > 0; i--) {
-						const j = Math.floor(Math.random() * (i + 1));
-						[tail[i], tail[j]] = [tail[j], tail[i]];
-					}
-					queue = [queue[0], ...tail];
-				}
-				player.setQueue(queue, 'discography-pack');
-			});
+			const songs = await shelfSongs();
+			const list = shuffled ? shuffle(songs) : songs;
+			const hit = await player.playFirstPlayable(list, undefined, 'discography-pack', { sameList: true });
+			if (hit) {
+				const rest = list.slice(hit.index).map((s, i) => (i === 0 ? hit.track : nameStub(s.artist, s.title)));
+				player.setListQueue(rest.filter((tr): tr is Track => tr !== null), 'discography-pack');
+			} else if (player.pendingTrack == null) globalToast.show(t('home.unplayable'));
 		} finally {
 			playing = false;
 		}
@@ -160,7 +143,7 @@
 	// quick-261023-discmerge: Download ALL — the filtered list, album by album, SEQUENTIALLY
 	// (the qq detail host rate-limits bursts; parallel albums would trip it — see
 	// download-album.ts quick-260930-x3q). Each album: fetch tracklist → resolve stubs (the
-	// album page's resolveAll idiom: library.stubTrack memory so a second run is instant) →
+	// shared resolvePackTracks: library.stubTrack memory so a second run is instant) →
 	// the shared downloadAlbum orchestrator with a per-album onProgress that paints the row.
 	// Never throws; a failed album is skipped and the run continues. Web: one zip per album
 	// (the existing 40-D-03 behaviour); native: persists into Music/OpenMusic/<Artist>/<Album>/.
@@ -187,40 +170,26 @@
 				// page — is a no-op while this album is in flight.
 				if (!library.beginAlbumJob(key)) {
 					doneCount++;
-					library.bumpPackProgress(name);
+					library.setPackProgress(name, doneCount, list.length);
 					continue;
 				}
 				try {
 					const album = names.dnTitle(al.name);
 					const stubs = await fetchAlbumTracklist(al, name);
-					const out: (Track | null)[] = stubs.map((s) => library.stubTrack(s.artist, s.title));
-					let next = 0;
-					const worker = async () => {
-						for (let i = next++; i < stubs.length; i = next++) {
-							if (out[i]) continue;
-							const tr = await resolveStub(stubs[i].artist, stubs[i].title).catch(() => null);
-							out[i] = tr;
-							if (tr) library.rememberStub(stubs[i].artist, stubs[i].title, tr);
-						}
-					};
-					await Promise.all(Array.from({ length: Math.min(4, stubs.length || 1) }, worker));
-					const resolved = out.filter((tr): tr is Track => tr !== null);
+					const resolved = await resolvePackTracks(stubs);
 					if (!resolved.length) continue; // nothing playable — skip, keep going
-					library.setPackAlbumProgress(name, key, { done: 0, total: resolved.length });
+					library.setAlbumProgress(key, 0, resolved.length);
 					await downloadAlbumTracks(
 						resolved,
 						{ artist, album },
-						(n, total) => {
-							library.setPackAlbumProgress(name, key, { done: n, total });
-						}
+						(n, total) => library.setAlbumProgress(key, n, total)
 					);
 				} catch {
 					// 40-D-06 (album granularity): a failed album never aborts the run.
 				} finally {
 					library.endAlbumJob(key);
-					library.setPackAlbumProgress(name, key, null);
 					doneCount++;
-					library.bumpPackProgress(name);
+					library.setPackProgress(name, doneCount, list.length);
 				}
 			}
 			globalToast.show(t('pack.downloadAllDone', { saved: doneCount, total: list.length }));
@@ -237,17 +206,7 @@
 		if (playing || dlRunning || !shown.length) return;
 		playing = true;
 		try {
-			const list = shown;
-			const stubs: { artist: string; title: string }[] = [];
-			let ai = 0;
-			async function albumWorker() {
-				while (ai < list.length) {
-					const idx = ai++;
-					const tracks = await fetchAlbumTracklist(list[idx], name);
-					stubs.push(...tracks);
-				}
-			}
-			await Promise.all([albumWorker(), albumWorker(), albumWorker(), albumWorker()]);
+			const stubs = await shelfSongs();
 			for (const s of stubs) {
 				const tr = nameStub(s.artist, s.title);
 				if (!tr) continue;
@@ -341,7 +300,7 @@
 	{/snippet}
 	{#snippet status()}
 		{#if dlRunning}
-			<p class="dl-status" role="status">{dlDoneAlbums}/{dlTotalAlbums}</p>
+			<p class="dl-status" role="status" data-pack-progress>{dlDoneAlbums}/{dlTotalAlbums}</p>
 		{/if}
 	{/snippet}
 </PackHero>
@@ -374,7 +333,7 @@
 	<ul class="list">
 		{#each shown as al (al.mbid ?? al.id ?? al.name)}
 			{@const key = albumKeyOf(al)}
-			{@const prog = dlProgress[key]}
+			{@const prog = library.albumProgress[key]}
 			<li>
 				<!-- quick-260926-hze: album title + artist follow the script lock -->
 				<button class="row" onclick={() => goto(names.lockUrl(albumHref(al, name)))} use:tapBounce>

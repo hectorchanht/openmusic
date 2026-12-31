@@ -9,6 +9,8 @@
 	import VirtualList from '$lib/components/VirtualList.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import PackHero from '$lib/components/PackHero.svelte';
+	import PackDownloadButton from '$lib/components/PackDownloadButton.svelte';
+	import { dedupeNameShelf } from '$lib/services/dedupe';
 	import SoyYearStrip from '$lib/components/SoyYearStrip.svelte';
 	import SongRow from '$lib/components/SongRow.svelte';
 	import TrackMenu from '$lib/components/TrackMenu.svelte';
@@ -21,11 +23,8 @@
 	import { toast } from '$lib/stores/toast.svelte';
 	import { t } from '$lib/i18n';
 	import { tapBounce } from '$lib/actions/tapBounce';
-	import { Play, Shuffle, Download } from '@lucide/svelte';
-	import { downloadAlbum as downloadPackTracks } from '$lib/services/download-album';
+	import { Play, Shuffle } from '@lucide/svelte';
 	import { goto } from '$app/navigation';
-	// quick-261010-posthog: pack_download_started when the bulk download begins.
-	import { track } from '$lib/posthog';
 	import type { Track } from '$lib/sources/types';
 
 	// Defensive param decode (same idiom as charts/countries/[country]).
@@ -85,7 +84,7 @@
 		loadSoyYear(y)
 			.then((m) => {
 				if (cancelled) return;
-				songs = m[c] ?? [];
+				songs = dedupeNameShelf(m[c] ?? []); // conv-744
 				if (!songs.length) loadFailed = true;
 			})
 			.catch(() => {
@@ -158,39 +157,6 @@
 		if (hit) player.setListQueue(packQueue(shuffled.slice(hit.index), 0, hit.track), 'songs-of-year');
 		else if (player.pendingTrack == null) toast.show(t('home.unplayable'));
 	}
-	// Download all — free for everyone (quick-261020-nogate: Hector cancelled the tip gate).
-	let downloading = $state(false);
-	async function downloadAll() {
-		if (downloading) return;
-		downloading = true;
-		// quick-261010-posthog: the gate already passed — a real bulk download is starting.
-		track('pack_download_started', { pack: `soy-${yearNum}-${country}` });
-		try {
-			const stubs = songs.map((s) => ({ artist: s.artist, title: s.title }));
-			const out: (Track | null)[] = new Array(stubs.length).fill(null);
-			let next = 0;
-			async function worker() {
-				while (next < stubs.length) {
-					const i = next++;
-					try {
-						out[i] = await resolveStub(stubs[i].artist, stubs[i].title);
-					} catch {
-						out[i] = null;
-					}
-				}
-			}
-			await Promise.all([worker(), worker(), worker(), worker()]);
-			const resolved = out.filter((tr): tr is Track => tr !== null);
-			if (!resolved.length) {
-				toast.show(t('home.unplayable'));
-				return;
-			}
-			await downloadPackTracks(resolved, { artist: 'OpenMusic', album: `${country} ${yearNum}` });
-		} finally {
-			downloading = false;
-		}
-	}
-
 	let menuTrack = $state<Track | null>(null);
 	let menuOpen = $state(false);
 	let menuLoading = $state(false);
@@ -228,17 +194,8 @@
 {:else}
 	<PackHero title={`${country} · ${yearNum}`} sub={`${t('soy.yearEndSub')} · ${songs.length} ${t('pack.songs')}`}>
 		{#snippet actions()}
-			<button
-				type="button"
-				class="act download btn-surface btn-accent"
-				aria-label="Download all"
-				title="Download all"
-				onclick={downloadAll}
-				disabled={downloading}
-				use:tapBounce
-			>
-				<Download size={20} />
-			</button>
+			<!-- free for everyone (quick-261020-nogate: Hector cancelled the tip gate) -->
+			<PackDownloadButton pack={`soy-${yearNum}-${country}`} {songs} album={`${country} ${yearNum}`} />
 			<button
 				type="button"
 				class="act play btn-primary"
@@ -301,10 +258,6 @@
 	.act.play {
 		width: 56px;
 		height: 56px;
-	}
-	.act.download:disabled {
-		opacity: 0.5;
-		cursor: wait;
 	}
 	.act.back {
 		width: auto;
