@@ -1,7 +1,7 @@
 // The voice button, spoken or typed: the request simply happens, with a real Undo; the sheet stops only
 // when there is a choice to make or nothing to do. Mic, network, search, player and library are stubbed;
 // the intent parser, the endpointer, the confidence score and the proposal helpers are real.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Track } from '$lib/sources/types';
 import type { CaptureCallbacks } from '$lib/services/voice-capture';
 
@@ -100,6 +100,7 @@ vi.mock('$lib/services/voice-capture', () => ({
 }));
 
 import { voice } from './voice.svelte';
+import { ensureFoldReady } from '$lib/services/zh-convert';
 
 const song = (n: number, over: Partial<Track> = {}): Track =>
 	({ uid: `qq-${n}`, source: 'qq', songid: `${n}`, title: `Song ${n}`, artist: 'Adele', album: '', ...over }) as Track;
@@ -126,6 +127,7 @@ async function asked(text: string, phase: string) {
 	await shows(phase);
 }
 
+beforeAll(() => ensureFoldReady()); // loaded on first use; cold, it outlasts waitFor on a busy host
 beforeEach(() => {
 	voice.close();
 	const { player, library, downloads } = m;

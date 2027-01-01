@@ -11441,6 +11441,7 @@ describe('NO-STOP-EVER source guard: no new way to stop, one play/pause truth (H
 			'pauseAudio: this.audio?.pause();',
 			'pauseForRouteLoss: this.pauseAudio();',
 			'probePlayable: a.pause();', // a throwaway probe element, not the player's
+			'restorePlayback: this.pauseAudio();', // the listener tapped Undo and it was paused (or empty) before
 			'toggle: this.pauseAudio();'
 		]);
 	});

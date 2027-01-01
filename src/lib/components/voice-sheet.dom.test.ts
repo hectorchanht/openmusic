@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { Track } from '$lib/sources/types';
 
@@ -17,6 +17,7 @@ import VoiceSheet from './VoiceSheet.svelte';
 import { voice } from '$lib/stores/voice.svelte';
 import { player } from '$lib/stores/player.svelte';
 import { settings } from '$lib/stores/settings.svelte';
+import { ensureFoldReady } from '$lib/services/zh-convert';
 import { toast } from '$lib/stores/toast.svelte';
 
 const hello = { uid: 'qq-1', source: 'qq', songid: '1', title: 'Hello', artist: 'Adele', album: '', cover: null } as unknown as Track;
@@ -28,6 +29,7 @@ describe('VOICE-DIRECT-GATE the sheet', () => {
 	let app: ReturnType<typeof mount>;
 	const play = vi.spyOn(player, 'play');
 
+	beforeAll(() => ensureFoldReady());
 	beforeEach(() => {
 		vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ intent: { kind: 'play_song', query: 'hello', answer: '' } }))));
 		play.mockReset().mockResolvedValue(undefined as never);
@@ -66,7 +68,7 @@ describe('VOICE-DIRECT-GATE the sheet', () => {
 		input.dispatchEvent(new Event('input', { bubbles: true }));
 		flushSync();
 		document.querySelector('.sheet form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-		await vi.waitFor(() => expect(play).toHaveBeenCalledTimes(1), 4_000); // loads the script tables first
+		await vi.waitFor(() => expect(play).toHaveBeenCalledTimes(1), 4_000);
 		flushSync();
 		expect(play.mock.calls[0][0]).toMatchObject({ uid: 'qq-1' });
 		expect(voice.open).toBe(false);

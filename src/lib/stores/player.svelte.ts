@@ -4307,10 +4307,13 @@ class Player {
 			this.repeatMode = s.repeatMode;
 		};
 		logAction('playback.restore', { uid: s.current?.uid, at: Math.round(s.time) });
-		if (!s.current) {
+		if (!s.current || (!s.playing && this.current?.uid !== s.current.uid)) {
+			// The listener tapped Undo and nothing was sounding before: back to silence.
 			this.playGen++; // a resolve still running must not start the undone song
 			this.pauseAudio();
 			this.disarmStall();
+		}
+		if (!s.current) {
 			this.current = null;
 			this.armedUid = null;
 			this.loading = false;
@@ -4325,9 +4328,6 @@ class Player {
 			install();
 			if (s.playing) void this.play(s.current);
 			else {
-				this.playGen++;
-				this.pauseAudio();
-				this.disarmStall();
 				void this.armTrack(s.current);
 				install(); // armTrack splices synchronously; the old order wins
 			}

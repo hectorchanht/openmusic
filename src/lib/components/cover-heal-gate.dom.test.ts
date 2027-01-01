@@ -94,7 +94,6 @@ const tags = (name: string, keep: (tag: string, before: string) => boolean) =>
 // Album, artist-list and playlist art, and the cover picker's candidates: no single song to heal.
 const NOT_A_SONG = [
 	'lib/components/TrackMenu.svelte: sizedCover',
-	'lib/components/VoiceSheet.svelte: listCover',
 	'routes/(app)/+page.svelte: a.image',
 	'routes/(app)/+page.svelte: a.image',
 	'routes/(app)/album/[name]/+page.svelte: heroImg',
