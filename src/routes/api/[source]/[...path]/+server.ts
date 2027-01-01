@@ -19,7 +19,7 @@
 // item 1). HEAD shares GET's validation through resolveUpstream so the two verbs cannot drift.
 import type { RequestEvent, RequestHandler } from './$types';
 import { PROXIES } from '$lib/proxy/proxy-registry';
-import { fetchWithHeadDeadline, corsHeaders, jsonResponse, upstreamHead, RETRYABLE_STATUS_NO_429 } from '$lib/proxy/http';
+import { fetchWithHeadDeadline, corsHeaders, isPage, jsonResponse, upstreamHead, RETRYABLE_STATUS_NO_429 } from '$lib/proxy/http';
 import { upstreamThrottle, throttledResponse, retryAfterSeconds } from '$lib/proxy/upstream-throttle';
 import { edgeCache } from '$lib/proxy/edge-cache';
 import type { Env, ProxyAdapter } from '$lib/proxy/proxy-types';
@@ -147,6 +147,12 @@ export const GET: RequestHandler = async (event) => {
 		return throttledResponse(origin, wait);
 	}
 
+	// 404, like /api/stream-url: the upstream has no file for this song, which is not an outage.
+	if (res.ok && proxy.streamsAudio?.(type) && isPage(res.headers.get('content-type'))) {
+		void res.body?.cancel().catch(() => {});
+		return jsonResponse({ error: 'unavailable' }, origin, { status: 404, cacheControl: 'no-store' });
+	}
+
 	if (cacheable && res.status === 200 && cache && cacheReq) {
 		// Search/detail bodies are small JSON — buffer once, use the same buffer for both the cache
 		// put and the response (a Response body is single-use). NEVER cache non-200 (T-2os-04).
@@ -191,9 +197,13 @@ export const GET: RequestHandler = async (event) => {
 export const HEAD: RequestHandler = async (event) => {
 	const resolved = resolveUpstream(event);
 	if (resolved instanceof Response) return new Response(null, { status: resolved.status, headers: resolved.headers });
-	const { upstream, origin } = resolved;
+	const { upstream, origin, proxy } = resolved;
 	try {
 		const r = await upstreamHead(upstream, 8000);
+		const type = (event.params.path ?? '').replace(/^\/+|\/+$/g, '');
+		if (proxy.streamsAudio?.(type) && isPage(r.headers['content-type'])) {
+			return new Response(null, { status: 404, headers: corsHeaders(origin) });
+		}
 		return new Response(null, {
 			status: r.status,
 			headers: {

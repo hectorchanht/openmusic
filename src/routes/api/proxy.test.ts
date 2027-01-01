@@ -221,7 +221,7 @@ describe('/api/[source]/[...path] — search edge cache (CONCERNS perf #1)', () 
 		expect(fetchSpy).toHaveBeenCalledTimes(3); // every call hits upstream (no cache)
 		// passthrough responses carry NO Cache-Control header (byte-identical to today)
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const res = await GET(fakeEvent('netease', 'url', { id: '2' }) as any);
+		const res = await GET(fakeEvent('netease', 'lrc', { id: '2' }) as any);
 		expect(res.headers.get('cache-control')).toBeNull();
 	});
 
@@ -453,7 +453,7 @@ describe('/api/[source]/[...path] — HEAD answers size/type without pulling the
 			})
 		);
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const res = await HEAD(fakeEvent('netease', 'url', { id: '1' }) as any);
+		const res = await HEAD(fakeEvent('netease', 'lrc', { id: '1' }) as any);
 		expect(res.status).toBe(200);
 		expect(res.body).toBeNull();
 		expect(res.headers.get('content-length')).toBeNull();
@@ -494,5 +494,28 @@ describe('/api/[source]/[...path] — HEAD answers size/type without pulling the
 		const headerBlob = JSON.stringify([...res.headers.entries()]);
 		expect(headerBlob).not.toContain(FAKE_TOKEN);
 		expect(res.headers.get('content-length')).toBe('1000');
+	});
+
+	// The Meting host answers 200 with a PHP warning page for a song it has no file for.
+	it('WHOLE-SONG-GATE: /netease/url answers 404 for a page, on GET and HEAD; audio and lyrics still pass', async () => {
+		const answer = (type: string) => vi.stubGlobal('fetch', vi.fn(async () => new Response('body', { headers: { 'content-type': type } })));
+		const get = (path: string) => {
+			const e = fakeEvent('netease', path, { id: '536622304' });
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			return GET({ ...e, request: new Request(e.url, { headers: { origin: ORIGIN } }) } as any);
+		};
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		const head = () => HEAD(fakeEvent('netease', 'url', { id: '536622304' }) as any);
+
+		answer('text/html; charset=UTF-8');
+		const page = await get('url');
+		expect(page.status).toBe(404);
+		expect(await page.json()).toEqual({ error: 'unavailable' });
+		expect((await head()).status).toBe(404);
+		expect((await get('lrc')).status).toBe(200);
+
+		answer('audio/mpeg');
+		expect((await get('url')).status).toBe(200);
+		expect((await head()).status).toBe(200);
 	});
 });

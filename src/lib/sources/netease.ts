@@ -133,7 +133,7 @@ export const netease: SourceAdapter = {
 			// never sees the difference.
 			if (!track.audioUrl || track.audioUrl === proxy) {
 				track.audioUrl =
-					(await fetchDirectStreamUrl('netease', track.songid, signal)) ??
+					(await fetchDirectStreamUrl('netease', track.songid, signal, track.duration)) ??
 					// quick-261101-jbs: LAST fallback before the proxy path — JBSou, an independent
 					// resolve gateway over the same netease catalog (edge-side cookie + signed-link
 					// walk in /api/jbsou/resolve). Consulted ONLY here, when the Meting type=url hop

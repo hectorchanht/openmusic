@@ -313,6 +313,18 @@ describe('netease.resolve', () => {
 			expect(out.proxyUrl).toBe('/api/netease/url?id=509781655');
 		});
 
+		// The edge can only tell a 30 s clip from the song when it knows how long the song is.
+		it('WHOLE-SONG-GATE: sends the song length to both resolvers', async () => {
+			const spy = stubRouted({ error: 'unavailable' }, 404);
+			vi.stubGlobal('fetch', spy);
+
+			await netease.resolve({ ...stubTrack(), duration: 256 }, ac.signal);
+
+			const asked = spy.mock.calls.map((c) => String(c[0]));
+			expect(asked.find((u) => u.includes('/api/stream-url'))).toContain('&seconds=256');
+			expect(asked.find((u) => u.includes('/api/jbsou/resolve'))).toContain('&seconds=256');
+		});
+
 		// The pipe is consulted ONLY on the failure path: a healthy direct hop must not
 		// spend a JBSou call (it is the slowest leg in the chain).
 		it('never calls JBSou when the direct hop succeeds', async () => {

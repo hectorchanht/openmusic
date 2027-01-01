@@ -27,7 +27,8 @@ export async function fetchJbsouStreamUrl(
 			`/api/jbsou/resolve?type=${source}` +
 			`&id=${encodeURIComponent(track.songid || '')}` +
 			`&title=${encodeURIComponent(track.title)}` +
-			`&artist=${encodeURIComponent(track.artist || '')}`;
+			`&artist=${encodeURIComponent(track.artist || '')}` +
+			(track.duration ? `&seconds=${track.duration}` : '');
 		const res = await apiFetch(path, { signal, noCache: 'signed audio url, expires' });
 		if (!res.ok) {
 			// The route's 503 = the upstream chain failed (a PIPE failure). A caller abort is

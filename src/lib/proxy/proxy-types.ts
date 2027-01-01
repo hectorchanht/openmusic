@@ -130,4 +130,9 @@ export interface ProxyAdapter {
 	 * upstream whose `url` leg is a small JSON body — never a raw audio stream.
 	 */
 	cacheTtl?(type: string): number | null;
+	/**
+	 * OPTIONAL: is this type's body the audio itself? Then a 2xx page (an error text, a PHP warning) is
+	 * answered 404, because an <audio> element cannot play it and a caller would read success.
+	 */
+	streamsAudio?(type: string): boolean;
 }

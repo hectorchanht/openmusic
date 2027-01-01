@@ -17,7 +17,9 @@ export type DirectSource = 'netease' | 'audius';
 export async function fetchDirectStreamUrl(
 	source: DirectSource,
 	id: string,
-	signal: AbortSignal
+	signal: AbortSignal,
+	/** The song's length when known: lets the edge refuse a preview clip. */
+	seconds?: number
 ): Promise<string | null> {
 	// quick-261006-r2: client-side memo — replaying or seeking back within the 10-min TTL skips
 	// the /api/stream-url round-trip. Miss/expiry falls through to the resolve below as before;
@@ -27,7 +29,7 @@ export async function fetchDirectStreamUrl(
 	try {
 		// GOVERNED (fetch→apiFetch audit): our own-origin JSON path goes through apiFetch
 		// (dedup + concurrency cap + circuit breaker) like every other /api/* call.
-		const res = await apiFetch(`/api/stream-url?source=${source}&id=${encodeURIComponent(id)}`, {
+		const res = await apiFetch(`/api/stream-url?source=${source}&id=${encodeURIComponent(id)}${seconds ? `&seconds=${seconds}` : ''}`, {
 			signal,
 			noCache: 'signed url; kept with its own expiry in direct-url-cache'
 		});

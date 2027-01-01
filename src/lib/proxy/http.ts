@@ -145,6 +145,10 @@ export async function fetchWithRetry(
 
 const MEDIA_CONTENT_TYPE = /^(audio|video)\/|^application\/octet-stream/i;
 
+/** A content type that is stated and is not media: a page where audio was asked for. */
+export const isPage = (contentType: string | null | undefined): boolean =>
+	!!contentType && !MEDIA_CONTENT_TYPE.test(contentType);
+
 /**
  * fetchWithRetry under a deadline that covers the HEADERS only for a media body (quick-260930-x3q).
  * A media response (audio/video/octet-stream) is returned with the timer cleared, so its body
