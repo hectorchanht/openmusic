@@ -260,6 +260,14 @@ describe('yt-doctor names a host-side TubeHaus outage, never a bare `fetch faile
 });
 
 describe('yt-doctor script mirrors the shared InnerTube constants', () => {
+	it('the search leg samples several queries, so one lucky answer cannot hide an outage', () => {
+		const src = readFileSync(new URL('../../../scripts/yt-doctor.mjs', import.meta.url), 'utf8');
+		const names = src.match(/const SEARCH_NAMES = \[(.*?)\]/)?.[1].split(',') ?? [];
+		expect(names.length).toBeGreaterThanOrEqual(6);
+		expect(src).toMatch(/SEARCH_NAMES\.slice\([^)]*\)\.map\(sample\)/);
+		expect(classify([leg('search', [ok('q=a'), fail('q=b'), fail('q=c')]), leg('edge', [ok()])]).level).toBe('yellow');
+	});
+
 	it('player / search URLs in scripts/yt-doctor.mjs equal ytmusic-innertube.ts', () => {
 		const src = readFileSync(new URL('../../../scripts/yt-doctor.mjs', import.meta.url), 'utf8');
 		expect(PLAYER_URL).toBe('https://www.youtube.com/youtubei/v1/player?prettyPrint=false');

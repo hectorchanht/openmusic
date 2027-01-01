@@ -138,14 +138,16 @@ export async function searchInnerTube(
 	query: string,
 	params: string,
 	signal?: AbortSignal,
-	locale?: { hl: string; gl: string }
+	locale?: { hl: string; gl: string },
+	/** The transport: `fetch` by default, or innertube-socket.ts when YouTube refuses fetch. */
+	post: (url: string, body: unknown, opts: InnerTubePostOptions) => Promise<unknown> = innerTubePost
 ): Promise<unknown> {
 	// quick-260925-wa7: an (already allowlisted — innerTubeLocale) locale overrides hl/gl only; no
 	// locale posts the SAME WEB_REMIX_CONTEXT object as before, so existing callers are unchanged.
 	const context = locale
 		? { client: { ...WEB_REMIX_CONTEXT.client, hl: locale.hl, gl: locale.gl } }
 		: WEB_REMIX_CONTEXT;
-	return innerTubePost(SEARCH_URL, { context, query, params }, { signal });
+	return post(SEARCH_URL, { context, query, params }, { signal });
 }
 
 /**

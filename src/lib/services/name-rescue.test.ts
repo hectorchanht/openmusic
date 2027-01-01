@@ -529,7 +529,7 @@ describe('lookupChineseName (quick-260925-wa7)', () => {
 		expect(readRescueCache('Eric Chou', 'Zai Ai Ni')).toBe('miss');
 	});
 
-	it('reject / 500 / non-JSON / shelf-less hops count as empty — never throws, miss cached', async () => {
+	it('reject / 500 / non-JSON / shelf-less hops count as empty — never throws, and the outage is NOT cached as a miss', async () => {
 		routeApi({
 			en: new Error('network'),
 			zh: { nope: true }, // shelf-less → parseSearchEnvelope contract-drift throw, caught
@@ -537,7 +537,7 @@ describe('lookupChineseName (quick-260925-wa7)', () => {
 			us: new Response('<html>', { status: 200 })
 		});
 		await expect(lookupChineseName('Jay Chou', 'Coral Sea')).resolves.toBeNull();
-		expect(readRescueCache('Jay Chou', 'Coral Sea')).toBe('miss');
+		expect(readRescueCache('Jay Chou', 'Coral Sea')).toBeNull();
 	});
 
 	// quick-261103-cjk2 — bilingual titles pair by their CJK half; iTunes store rows carry the CJK

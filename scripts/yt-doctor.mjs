@@ -2,7 +2,7 @@
 //
 // Probes live YouTube leg by leg — NOT just the total — because a green total over a dead leg is
 // the seed of silent breakage:
-//   search   — the live /api/ytmusic/search answers real results
+//   search   — the live /api/ytmusic/search answers real results, for several queries
 //   visionos — direct InnerTube VISIONOS from THIS host, with the client row in yt-clients.json,
 //              and the first 2 MB of real googlevideo bytes
 //   tubehaus — the self-hosted TubeHaus: /api/p/health, /api/v1/videos/:id?local=true and the first
@@ -45,6 +45,7 @@ const ORIGIN = arg('origin', 'https://openmusic.lol');
 const TODOS = arg('todos', path.join(os.homedir(), 'agent-board/.planning/todos/pending'));
 // Stable, everyday songs (label MV, Cantopop, a long-standing hit) — see docs/spikes/tubehaus-2026-12-06.md.
 const SAMPLES = arg('samples', 'JGwWNGJdvx8,bWxHgHLJlYw,kJQP7kiw5Fk').split(',');
+const SEARCH_NAMES = ['陳奕迅', 'Adele', '五月天', 'Radiohead', '鄧麗君', 'Daft Punk', '王菲', 'Nina Simone'];
 const PROBE_BYTES = 2 * 1024 * 1024;
 // --skip visionos,tubehaus — legs this host cannot judge fairly (CI: no tailnet to TubeHaus, and a
 // datacenter runner IP is not the edge's egress, so a direct VISIONOS miss there proves nothing).
@@ -249,17 +250,38 @@ async function edgeSample(id) {
 	}
 }
 
-async function legSearch() {
+async function searchSample(q) {
 	const t0 = now();
+	const videoId = 'q=' + q;
 	try {
-		const r = await fetch(`${ORIGIN}/api/ytmusic/search?q=${encodeURIComponent('陳奕迅')}`, { signal: AbortSignal.timeout(15_000) });
+		const r = await fetch(`${ORIGIN}/api/ytmusic/search?q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(20_000) });
 		const text = await r.text();
-		const ids = text.match(/[\w-]{11}/g) ?? [];
-		const ok = r.ok && /videoId|songid/.test(text) && ids.length > 0;
-		return { leg: 'search', probed: true, samples: [{ videoId: 'q=陳奕迅', ok, ms: now() - t0, ...(ok ? {} : { error: `HTTP ${r.status} ${text.slice(0, 160)}` }) }] };
+		const via = r.headers.get('x-ytmusic-search') ?? undefined;
+		// Rows, not just a 200: an envelope with an empty shelf is what an outage used to look like.
+		const ok = r.ok && /"videoId":"[\w-]{11}"/.test(text);
+		return { videoId, ok, via, ms: now() - t0, ...(ok ? {} : { error: `HTTP ${r.status} ${via ?? ''} ${text.slice(0, 120)}`.replace(/\s+/g, ' ') }) };
 	} catch (e) {
-		return { leg: 'search', probed: true, samples: [{ videoId: 'q=陳奕迅', ok: false, error: errText(e), ms: now() - t0 }] };
+		return { videoId, ok: false, error: errText(e), ms: now() - t0 };
 	}
+}
+
+// Several queries, because YouTube refuses a Cloudflare egress IP in bursts and a single query can pass
+// by luck (2026-12-31: about 1 in 4 passed while users saw empty results). The day number keeps each
+// query out of the route's 10-minute cache. Same retry rule as the edge leg.
+async function legSearch() {
+	const day = Math.floor(now() / 864e5) % 1000;
+	const sample = async (name) => {
+		const q = `${name} ${day}`;
+		const first = await searchSample(q);
+		if (first.ok) return first;
+		await new Promise((r) => setTimeout(r, 3000));
+		const again = await searchSample(q);
+		return again.ok ? { ...again, via: `${again.via ?? '?'} (retry; 1st: ${first.error})` } : { ...again, error: `${again.error} (and 1st: ${first.error})` };
+	};
+	// Four at a time: an outage takes about 10 s per answer, and one by one that is three minutes.
+	const samples = [];
+	for (let i = 0; i < SEARCH_NAMES.length; i += 4) samples.push(...(await Promise.all(SEARCH_NAMES.slice(i, i + 4).map(sample))));
+	return { leg: 'search', probed: true, samples };
 }
 
 /** Repair probe (TubeHaus repair-tool shape): try every candidate row until one streams. */

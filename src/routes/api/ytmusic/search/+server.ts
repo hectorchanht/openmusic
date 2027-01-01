@@ -7,32 +7,88 @@
 // envelope so video-only uploads surface too (quick-260715-jdj). Own-origin, CORS via corsHeaders +
 // the hooks.server.ts seam, OPTIONS 204 preflight, edge-cacheable.
 //
-// SECURITY (threats T-27-02-01/02/04): `q` is placed ONLY into the FIXED SEARCH_URL request body —
-// never used to build an arbitrary upstream host/path (POST-to-fixed-URL, no open relay). No API
-// key is sent. CORS is allowlisted (never '*').
+// WHEN YOUTUBE REFUSES US (openmusic-edge-search-empty, 2027-01-01): Google answers the Cloudflare egress
+// IP with a 403 "Sorry..." page in bursts, after stalling 5-9 s. This route used to turn that into an empty
+// 200, which users read as "no results". Now:
+//   1. InnerTube gets HEDGE_MS alone (a healthy answer takes 0.3-0.9 s); then, or as soon as it fails, the
+//      same request goes over a TCP socket (innertube-socket.ts: another egress prefix) and the first
+//      answer wins;
+//   2. after a refusal the isolate asks the socket first for REFUSED_S seconds, instead of stalling every
+//      search on an IP that was just refused;
+//   3. when nobody answers, the client gets the marked 429 (upstream-throttle.ts), uncached: an outage is
+//      never an empty result.
+// `x-ytmusic-search` names the road that answered, or each road's own reason.
+//
+// SECURITY (threats T-27-02-01/02/04): `q` is placed ONLY into the FIXED SEARCH_URL request body, on
+// both roads — never used to build an arbitrary upstream host/path (no open relay). No API key is sent. CORS is allowlisted (never '*').
 import type { RequestHandler } from './$types';
-import { corsHeaders, jsonResponse, corsPreflight } from '$lib/proxy/http';
+import { jsonResponse, corsPreflight } from '$lib/proxy/http';
 import { edgeCache, ownOriginCacheKey } from '$lib/proxy/edge-cache';
 import { innerTubeLocale, searchInnerTube, SONGS_FILTER, VIDEOS_FILTER } from '$lib/proxy/ytmusic';
+import { innerTubeSocketPost } from '$lib/proxy/innertube-socket';
+import { throttledResponse, upstreamThrottle } from '$lib/proxy/upstream-throttle';
 
 const TTL = 600; // 10min — search ranking is stable enough to avoid hammering upstream on repeats.
+const HEDGE_MS = 1500;
+const REFUSED_S = 30;
+const THROTTLE_KEY = 'ytmusic-search';
+const ANSWERED_BY = 'x-ytmusic-search';
 
-// An empty-but-VALID InnerTube search envelope (a shelf with zero rows). Returned for an empty query
-// and on an upstream error so the client adapter's parse yields [] instead of tripping its
-// shelf-absent contract-drift guard (src/lib/sources/ytmusic.ts parseSearchEnvelope).
+// An empty-but-VALID InnerTube search envelope (a shelf with zero rows), for an empty query only.
 const EMPTY_SEARCH_ENVELOPE = {
 	contents: { sectionListRenderer: { contents: [{ musicShelfRenderer: { contents: [] } }] } }
 };
 
-// Shared JSON responder (src/lib/proxy/http.ts).
-const jsonPassthrough = (body: unknown, origin: string | null, ttl?: number): Response =>
-	jsonResponse(body, origin, { ttl });
+interface Answer {
+	merged: unknown[];
+	by: string;
+	/** 0 = do not cache (a partial answer, so a retry can fetch the missing shelf). */
+	ttl: number;
+}
+
+type Road = 'fetch' | 'socket';
+
+/** A failure's reason for the header: the upstream's status or the error name, never a URL or the query. */
+const reason = (e: unknown): string => {
+	const err = e instanceof Error ? e : new Error(String(e));
+	return /HTTP \d{3}|timeout|cut short/.exec(err.message)?.[0] ?? err.name;
+};
+
+/** InnerTube Songs + Videos in PARALLEL (quick-260715-jdj), SONGS FIRST so the official-catalog variant
+ *  ranks above, and wins the client's dedupe against, its video variant. One failing filter never sinks
+ *  the other shelf; both failing throws. */
+async function askInnerTube(road: Road, q: string, locale: { hl: string; gl: string }): Promise<Answer> {
+	const post = road === 'socket' ? (url: string, body: unknown) => innerTubeSocketPost(url, body) : undefined;
+	const [songs, videos] = await Promise.allSettled([
+		searchInnerTube(q, SONGS_FILTER, undefined, locale, post),
+		searchInnerTube(q, VIDEOS_FILTER, undefined, locale, post)
+	]);
+	const merged: unknown[] = [];
+	if (songs.status === 'fulfilled') merged.push(songs.value);
+	if (videos.status === 'fulfilled') merged.push(videos.value);
+	if (songs.status === 'rejected' && videos.status === 'rejected') {
+		throw new Error(`${road} songs=${reason(songs.reason)} videos=${reason(videos.reason)}`);
+	}
+	return merged.length === 2 ? { merged, by: road, ttl: TTL } : { merged, by: `${road}-partial`, ttl: 0 };
+}
+
+/** First real answer of `first` and, after `ms` or as soon as `first` fails, `second`. Throws an
+ *  AggregateError with both reasons when neither answers. */
+async function hedged(first: () => Promise<Answer>, second: () => Promise<Answer>, ms: number): Promise<Answer> {
+	const lead = first();
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const wait = new Promise<void>((resolve) => {
+		timer = setTimeout(resolve, ms);
+		lead.then(() => clearTimeout(timer), () => resolve());
+	});
+	return Promise.any([lead, wait.then(second)]).finally(() => clearTimeout(timer));
+}
 
 export const GET: RequestHandler = async ({ url, request }) => {
 	const origin = request.headers.get('origin');
 	const q = (url.searchParams.get('q') ?? '').trim();
 	// Empty query → empty (shelf-shaped) body, NO upstream call.
-	if (!q) return jsonPassthrough(EMPTY_SEARCH_ENVELOPE, origin);
+	if (!q) return jsonResponse(EMPTY_SEARCH_ENVELOPE, origin);
 	// quick-260925-wa7: allowlisted locale (en/US default, zh-TW/TW) — the raw `hl` never reaches upstream.
 	const locale = innerTubeLocale(url.searchParams.get('hl'));
 
@@ -43,50 +99,35 @@ export const GET: RequestHandler = async ({ url, request }) => {
 	const cacheReq = ownOriginCacheKey(url);
 	if (cache) {
 		const hit = await cache.match(cacheReq);
-		if (hit) return jsonPassthrough(await hit.json(), origin, TTL);
+		if (hit) return jsonResponse(await hit.json(), origin, { ttl: TTL });
 	}
 
 	try {
-		// quick-260715-jdj: run the Songs + Videos filters in PARALLEL and merge, so video-only
-		// uploads (community/MV tracks that never appear in the Songs catalog) surface alongside the
-		// official catalog. Both are fixed-URL POSTs; `q` goes only into the body (open-relay guard
-		// T-27-02-01). Promise.allSettled so one failing filter never sinks the other shelf.
-		const [songs, videos] = await Promise.allSettled([
-			searchInnerTube(q, SONGS_FILTER, undefined, locale),
-			searchInnerTube(q, VIDEOS_FILTER, undefined, locale)
-		]);
+		const refused = upstreamThrottle.remaining(THROTTLE_KEY) > 0;
+		const [first, second]: [Road, Road] = refused ? ['socket', 'fetch'] : ['fetch', 'socket'];
+		const answer = await hedged(() => askInnerTube(first, q, locale), () => askInnerTube(second, q, locale), HEDGE_MS);
+		// The refusal may still be stalling when the socket wins; its silence is the signal. Not while already
+		// backed off: that would push fetch's next chance away with every search.
+		if (answer.by.startsWith('socket') && !refused) upstreamThrottle.trip(THROTTLE_KEY, REFUSED_S);
 
-		// SONGS FIRST so the official-catalog variant of a track ranks above (and wins the dedupe
-		// against) its video variant in the client parse (parseSearchEnvelope walks shelves in order).
-		const merged: unknown[] = [];
-		if (songs.status === 'fulfilled') merged.push(songs.value);
-		if (videos.status === 'fulfilled') merged.push(videos.value);
-
-		// BOTH filters failed → empty (shelf-shaped) body, NO cache write so the next retry can
-		// succeed. The client sees a shelf and returns [] instead of tripping its contract-drift guard.
-		if (!merged.length) return jsonPassthrough(EMPTY_SEARCH_ENVELOPE, origin);
-
-		// One merged envelope; the client's recursive walk collects every wrapped shelf's rows.
-		const body = { ytmusicMerged: merged };
-
-		// Only cache a FULL merge (both shelves present) — a partial (one filter failed) must not be
-		// pinned for the whole TTL; leave it uncached so a retry can fetch the missing shelf.
-		if (cache && merged.length === 2) {
+		const body = { ytmusicMerged: answer.merged };
+		if (cache && answer.ttl) {
 			await cache.put(
 				cacheReq,
 				new Response(JSON.stringify(body), {
 					status: 200,
-					headers: {
-						'content-type': 'application/json',
-						'Cache-Control': `public, max-age=${TTL}`
-					}
+					headers: { 'content-type': 'application/json', 'Cache-Control': `public, max-age=${answer.ttl}` }
 				})
 			);
 		}
-		return jsonPassthrough(body, origin, TTL);
-	} catch {
-		// Defensive: any unexpected throw → empty (shelf-shaped) body, NO cache write.
-		return jsonPassthrough(EMPTY_SEARCH_ENVELOPE, origin);
+		const res = jsonResponse(body, origin, answer.ttl ? { ttl: answer.ttl } : { cacheControl: 'no-store' });
+		res.headers.set(ANSWERED_BY, answer.by);
+		return res;
+	} catch (e) {
+		const reasons = e instanceof AggregateError ? e.errors : [e];
+		const res = throttledResponse(origin, REFUSED_S);
+		res.headers.set(ANSWERED_BY, reasons.map((r) => (r instanceof Error ? r.message : 'error')).join(' ').slice(0, 200));
+		return res;
 	}
 };
 

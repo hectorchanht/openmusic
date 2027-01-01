@@ -430,6 +430,16 @@ describe('ytmusic health gate (ytmusic-health wiring)', () => {
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 
+	it('a refused upstream (the edge\'s marked 429) throws and counts as a failure, never as "no results"', async () => {
+		const refused = () =>
+			Promise.resolve(new Response('upstream rate-limited', { status: 429, headers: { 'x-openmusic-throttled': '1' } }));
+		vi.stubGlobal('fetch', vi.fn(refused));
+		for (let i = 0; i < 3; i++) {
+			await expect(ytmusic.search('outage ' + i, 1, ac.signal)).rejects.toThrow(/search unavailable \(HTTP 429\)/);
+		}
+		expect(ytmusicHealth.isGated()).toBe(true);
+	});
+
 	it('shelf-less bodies are drift — throw AND count toward the gate (3 trips it)', async () => {
 		vi.stubGlobal('fetch', mockFetch({ contents: {} }));
 		for (let i = 0; i < 3; i++) {

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { GET as searchGet, OPTIONS as searchOptions } from './search/+server';
 import { GET as lyricsGet, OPTIONS as lyricsOptions } from './lyrics/+server';
 import {
@@ -9,11 +9,20 @@ import {
 	SONGS_FILTER,
 	VIDEOS_FILTER
 } from '$lib/proxy/ytmusic';
+import { upstreamThrottle } from '$lib/proxy/upstream-throttle';
+import { innerTubeSocketPost } from '$lib/proxy/innertube-socket';
 import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
 
 // Code under test waits on real setTimeout (retry backoff / settle delays); run those virtually so
 // full-run load cannot push a test past the 5 s budget.
 useAutoAdvancingTimers();
+
+// The Workers TCP socket does not exist here; by default that road is down.
+vi.mock('$lib/proxy/innertube-socket', () => ({ innerTubeSocketPost: vi.fn() }));
+const socketPost = vi.mocked(innerTubeSocketPost);
+beforeEach(() => {
+	socketPost.mockReset().mockRejectedValue(new Error('socket: HTTP 403'));
+});
 
 const ORIGIN = 'https://openmusic.lol';
 const GOOGLE_API_KEY = /AIza[\w-]{35}/;
@@ -34,6 +43,7 @@ function jsonRes(body: unknown, status = 200): Response {
 }
 
 afterEach(() => {
+	upstreamThrottle.reset(); // isolate-scoped: a refusal must not leak into the next test
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
@@ -127,15 +137,84 @@ describe('GET /api/ytmusic/search — edge InnerTube songs+videos merge (quick-2
 		expect(merged.ytmusicMerged).toEqual([SONGS_SHELF]);
 	});
 
-	it('BOTH filters failing → empty (shelf-shaped) sentinel, HTTP 200, no throw', async () => {
-		vi.stubGlobal('fetch', routeByFilter(500, 503));
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const res = await searchGet(ev('/api/ytmusic/search', { q: 'x' }) as any);
+	// --- openmusic-edge-search-empty: YouTube refuses fetch's egress IP (403 "Sorry...", after a stall) ---
+	type Mode = 'ok' | 'refuse' | 'stall';
+	/** Stub both roads; records which was asked, in order. */
+	function roads(mode: { fetch: Mode; socket: Mode }) {
+		const asked: string[] = [];
+		const shelfFor = (body: string) => (body.includes(VIDEOS_FILTER) ? VIDEOS_SHELF : SONGS_SHELF);
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (_u: unknown, init?: RequestInit) => {
+				asked.push('fetch');
+				if (mode.fetch === 'stall') await new Promise((r) => setTimeout(r, 7000));
+				return mode.fetch === 'ok' ? jsonRes(shelfFor(String(init?.body))) : new Response('<title>Sorry...</title>', { status: 403 });
+			})
+		);
+		socketPost.mockImplementation(async (url, body) => {
+			asked.push('socket');
+			expect(url).toBe(SEARCH_URL);
+			if (mode.socket !== 'ok') throw new Error('socket: HTTP 403');
+			return shelfFor(JSON.stringify(body));
+		});
+		return asked;
+	}
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	const ask = (params: Record<string, string>) => searchGet(ev('/api/ytmusic/search', params) as any);
+
+	it('a healthy fetch answers alone: the socket is never opened', async () => {
+		const asked = roads({ fetch: 'ok', socket: 'ok' });
+		const res = await ask({ q: 'yellow' });
+		expect(res.headers.get('x-ytmusic-search')).toBe('fetch');
+		expect(asked).toEqual(['fetch', 'fetch']);
+	});
+
+	it.each(['refuse', 'stall'] as const)('fetch %ss → the socket answers with both shelves, in the asked locale', async (mode) => {
+		roads({ fetch: mode, socket: 'ok' });
+		const res = await ask({ q: 'yellow', hl: 'zh-TW' });
 		expect(res.status).toBe(200);
-		const body = await res.json();
-		// The shelf-shaped sentinel (so the client parse yields [] instead of contract-drift), NOT a merge.
-		expect(JSON.stringify(body)).toContain('musicShelfRenderer');
-		expect((body as { ytmusicMerged?: unknown }).ytmusicMerged).toBeUndefined();
+		expect(res.headers.get('x-ytmusic-search')).toBe('socket');
+		expect(((await res.json()) as { ytmusicMerged: unknown[] }).ytmusicMerged).toEqual([SONGS_SHELF, VIDEOS_SHELF]);
+		expect(JSON.stringify(socketPost.mock.calls[0][1])).toContain('"hl":"zh-TW","gl":"TW"');
+	});
+
+	it('after a refusal the next search asks the socket first, and fetch again once the backoff ends', async () => {
+		const asked = roads({ fetch: 'refuse', socket: 'ok' });
+		await ask({ q: 'yellow' });
+		asked.length = 0;
+		const trip = vi.spyOn(upstreamThrottle, 'trip');
+		await ask({ q: 'yellow two' });
+		expect(asked).toEqual(['socket', 'socket']);
+		// A search served during the backoff must not extend it, or steady traffic never returns to fetch.
+		expect(trip).not.toHaveBeenCalled();
+		upstreamThrottle.reset(); // the backoff ran out
+		asked.length = 0;
+		await ask({ q: 'yellow three' });
+		expect(asked[0]).toBe('fetch');
+	});
+
+	it.each(['refuse', 'stall'] as const)('both roads down (fetch %ss) → the marked 429 with both reasons, never an empty 200', async (mode) => {
+		roads({ fetch: mode, socket: 'refuse' });
+		const res = await ask({ q: 'yellow' });
+		expect(res.status).toBe(429);
+		expect(res.headers.get('x-openmusic-throttled')).toBe('1');
+		expect(res.headers.get('cache-control')).toBe('no-store');
+		expect(res.headers.get('x-ytmusic-search')).toBe('fetch songs=HTTP 403 videos=HTTP 403 socket songs=HTTP 403 videos=HTTP 403');
+	});
+
+	it('only a full answer is cached: never a partial one, never an outage', async () => {
+		const put = vi.fn(async (_r: Request, _res: Response) => {});
+		vi.stubGlobal('caches', { default: { match: async () => undefined, put } });
+		roads({ fetch: 'refuse', socket: 'ok' });
+		await ask({ q: 'a' });
+		expect(put.mock.calls.map((c) => c[1].headers.get('cache-control'))).toEqual(['public, max-age=600']);
+		upstreamThrottle.reset();
+		roads({ fetch: 'refuse', socket: 'refuse' });
+		await ask({ q: 'b' });
+		vi.stubGlobal('fetch', routeByFilter(SONGS_SHELF, 500));
+		const partial = await ask({ q: 'c' });
+		expect(partial.headers.get('cache-control')).toBe('no-store');
+		expect(put).toHaveBeenCalledTimes(1);
 	});
 
 	it('empty / whitespace q issues ZERO upstream fetches', async () => {

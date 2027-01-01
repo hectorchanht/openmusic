@@ -303,13 +303,17 @@ const ITUNES_SEARCH = 'https://itunes.apple.com/search';
 const ITUNES_LOOKUP = 'https://itunes.apple.com/lookup';
 
 /** Never-throw GET → parsed JSON, or null on reject / non-OK / non-JSON. */
-async function fetchJson(path: string): Promise<unknown> {
+/** `onFail` hears a hop that did not answer (refused, timed out, unreadable), as opposed to one that
+ *  answered "no rows", so the caller can tell an outage from a real miss. */
+async function fetchJson(path: string, onFail: () => void): Promise<unknown> {
 	try {
 		const res = await apiFetch(path, { signal: combinedSignal(LOOKUP_TIMEOUT_MS) });
-		return res.ok ? await res.json() : null;
+		if (res.ok) return await res.json();
 	} catch {
-		return null;
+		/* falls through to onFail */
 	}
+	onFail();
+	return null;
 }
 
 function ytmRows(json: unknown, keyword: string): YtmRow[] {
@@ -338,7 +342,8 @@ function itunesResults(json: unknown): ItunesRow[] {
  * weak/miss Latin query; the outcome is cached (hit 30 d, miss 1 d), so a re-tap costs nothing.
  * quick-261103-cjk2 raises the ceiling for a BILINGUAL title only (a CJK half exists): the half
  * earns its own iTunes + YTM passes, ≤ 12 GETs cold, same caching.
- * Never throws; a failed hop counts as empty.
+ * Never throws; a failed hop counts as empty for THIS lookup, but the miss is then not cached: an
+ * upstream outage must not hide a name for a day.
  */
 export async function lookupChineseName(artist: string, title: string): Promise<ZhName | null> {
 	try {
@@ -346,24 +351,29 @@ export async function lookupChineseName(artist: string, title: string): Promise<
 		if (cached === 'miss') return null;
 		if (cached) return cached;
 		if (!norm(title)) return null; // nothing to look up (and nothing any pairing could verify)
+		let hopFailed = false;
+		const onFail = () => {
+			hopFailed = true;
+		};
 
 		const viaYtm = async (t: string): Promise<ZhName | null> => {
 			const term = `${artist} ${t}`;
 			const ytm = '/api/ytmusic/search?q=' + encodeURIComponent(term);
-			const [en, zh] = await Promise.all([fetchJson(ytm + '&hl=en'), fetchJson(ytm + '&hl=zh-TW')]);
+			const [en, zh] = await Promise.all([fetchJson(ytm + '&hl=en', onFail), fetchJson(ytm + '&hl=zh-TW', onFail)]);
 			return pairYtmRows(ytmRows(en, term), ytmRows(zh, term), { artist, title: t });
 		};
 		const viaItunes = async (t: string): Promise<ZhName | null> => {
 			const term = `${artist} ${t}`;
 			const search = (country: string) =>
 				fetchJson(
-					`${ITUNES_SEARCH}?${new URLSearchParams({ term, entity: 'song', limit: '3', country })}`
+					`${ITUNES_SEARCH}?${new URLSearchParams({ term, entity: 'song', limit: '3', country })}`,
+					onFail
 				).then(itunesResults);
 			const [hkSearch, usSearch] = await Promise.all([search('hk'), search('us')]);
 			// Look each store's ids up in the OTHER store; ids are validated positive integers.
 			const lookup = async (ids: number[], country: string) =>
 				ids.length
-					? itunesResults(await fetchJson(`${ITUNES_LOOKUP}?id=${ids.join(',')}&country=${country}`))
+					? itunesResults(await fetchJson(`${ITUNES_LOOKUP}?id=${ids.join(',')}&country=${country}`, onFail))
 					: [];
 			const [hkLookup, usLookup] = await Promise.all([
 				lookup(itunesIds(usSearch), 'hk'),
@@ -385,7 +395,7 @@ export async function lookupChineseName(artist: string, title: string): Promise<
 		if (!found && cjkHalf) found = await viaYtm(cjkHalf);
 		if (!found) found = await viaItunes(title);
 
-		writeRescueCache(artist, title, found);
+		if (found || !hopFailed) writeRescueCache(artist, title, found);
 		return found;
 	} catch {
 		return null;

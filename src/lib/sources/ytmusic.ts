@@ -252,6 +252,9 @@ export const ytmusic: SourceAdapter = {
 		let tracks: Track[];
 		try {
 			const res = await apiFetch(path, { signal });
+			// The edge answers an upstream refusal with a marked 429 (see the search route), never with
+			// an empty 200: an outage is this source failing, not "no results".
+			if (!res.ok) throw new Error(`ytmusic: search unavailable (HTTP ${res.status})`);
 			const json: unknown = await res.json();
 			tracks = parseSearchEnvelope(json, keyword);
 		} catch (err) {
