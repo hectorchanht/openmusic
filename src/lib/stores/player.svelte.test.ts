@@ -11774,6 +11774,28 @@ describe('VOICE-DIRECT-GATE: a requested song cuts in only when it can sound, an
 		expect([player.current, player.queue.length, el.paused]).toEqual([null, 0, true]);
 	});
 
+	it('undo of "next" on the last song: a queue still growing does not skip later', async () => {
+		player.queue = [now()];
+		const grow = deferred<void>();
+		const ahead = vi.spyOn(player as unknown as { ensureAhead(): Promise<void> }, 'ensureAhead').mockReturnValue(grow.promise);
+		const before = player.snapshotPlayback();
+		player.next();
+		expect(ahead).toHaveBeenCalled();
+		player.restorePlayback(before, { seek: true });
+		player.queue = [now(), next()]; // the songs arrive after the undo
+		grow.resolve();
+		await flush();
+		expect(player.current?.uid).toBe(now().uid);
+		ahead.mockRestore();
+	});
+
+	it('undo of asking for the song already on goes back to its position', async () => {
+		const before = player.snapshotPlayback();
+		el.currentTime = 1;
+		player.restorePlayback(before, { seek: true });
+		expect([el.currentTime, el.paused]).toEqual([42, false]);
+	});
+
 	it('undo of shuffle restores the order without touching the sound', () => {
 		const before = player.snapshotPlayback();
 		player.toggleShuffle();

@@ -198,7 +198,22 @@ describe('VOICE-DIRECT-GATE a request happens without a confirm step', () => {
 		await done('play hello');
 		undo();
 		expect(m.history.rewind).toHaveBeenCalledWith(played);
-		expect(m.player.restorePlayback).toHaveBeenCalledWith(expect.objectContaining({ current: song(9), playing: true }));
+		expect(m.player.restorePlayback).toHaveBeenCalledWith(expect.objectContaining({ current: song(9), playing: true }), { seek: true });
+	});
+
+	it('a song picked by hand after it is not undone', async () => {
+		m.player.current = song(9);
+		intent('play_song', 'hello');
+		found(song(1, { title: 'Hello' }));
+		await done('play hello');
+		expect(voice.movedOn()).toBe(false); // the old song is still the current one for a moment
+		m.player.current = song(1, { title: 'Hello' });
+		expect(voice.movedOn()).toBe(false);
+		m.player.current = song(5);
+		expect(voice.movedOn()).toBe(true);
+		undo();
+		expect(m.player.restorePlayback).not.toHaveBeenCalled();
+		expect(m.history.rewind).not.toHaveBeenCalled();
 	});
 
 	it('a song no source can play says so and leaves the music alone', async () => {
@@ -509,6 +524,16 @@ describe('music while the microphone is open', () => {
 		m.apiFetch.mockReturnValue(new Promise(() => {}));
 		mic().cb.onFinal('play hello');
 		expect([voice.phase, m.player.playing]).toEqual(['thinking', true]);
+	});
+
+	it('a recorded half sentence: the music is off again while it listens on', () => {
+		voice.start();
+		mic().cb.onUploading?.();
+		expect(m.player.playing).toBe(true);
+		mic().cb.onFinal('play the');
+		expect([m.mics.length, m.player.playing]).toEqual([2, false]);
+		voice.close();
+		expect(m.player.playing).toBe(true);
 	});
 
 	it('a spoken "pause" leaves it paused without a blip of sound; undo plays on', async () => {

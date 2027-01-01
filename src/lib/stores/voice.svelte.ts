@@ -133,10 +133,7 @@ class Voice {
 		const gen = this.reset('listening');
 		stopSpeaking();
 		if (!keep || captureMode() !== 'speech') this.transcript = '';
-		if (player.playing) {
-			this.ducked = true;
-			player.toggle();
-		}
+		this.duck();
 		logAction('voice.listen', { lang: this.lang, mode: captureMode() });
 		this.openMic(gen, '');
 	}
@@ -165,6 +162,7 @@ class Voice {
 				if (!said && !this.finishing && !isCompleteCommand(this.transcript)) {
 					// The browser ends at the first breath. "播張學友嘅…" is not a request yet: listen on, once.
 					this.phase = 'listening';
+					this.duck(); // a recorded clip gave the music back while it was being read
 					return this.openMic(gen, this.transcript);
 				}
 				void this.understand(this.transcript, gen, sure, !this.finishing);
@@ -252,6 +250,7 @@ class Voice {
 			return;
 		}
 		let undo: Undo;
+		this.movedOn = () => false;
 		if (p.kind === 'play-song' || p.kind === 'play-list') {
 			const tracks = p.kind === 'play-song' ? [p.track] : p.tracks;
 			const ready = await player.firstReady(tracks, signal);
@@ -264,6 +263,9 @@ class Voice {
 		else return;
 		this.done(p, undo);
 	}
+
+	/** True when the song of the last request was left for another one: its toast must go (reactive). */
+	movedOn: () => boolean = () => false;
 
 	private done(p: VoiceProposal, undo: Undo) {
 		logAction('voice.done', { kind: p.kind, undo: !!undo });
@@ -410,9 +412,19 @@ class Voice {
 			player.setListQueue([ready, ...p.tracks.filter((t) => t.uid !== ready.uid && !sameSongKey(t, ready))], ctx);
 			void player.play(ready, { fresh: true, sameList: true });
 		}
+		// Once the listener has picked something else by themselves, this Undo is over.
+		let began = false;
+		const asked = p.kind === 'play-song' ? [ready] : p.tracks;
+		this.movedOn = () => {
+			const ours = asked.some((t) => t.uid === player.current?.uid || (!!player.current && sameSongKey(t, player.current)));
+			began ||= ours;
+			return began && !ours;
+		};
+		const movedOn = this.movedOn;
 		return () => {
+			if (movedOn()) return;
 			history.rewind(played);
-			player.restorePlayback(before);
+			player.restorePlayback(before, { seek: true });
 		};
 	}
 
@@ -517,6 +529,12 @@ class Voice {
 	private newSignal(): AbortSignal {
 		this.abort = new AbortController();
 		return this.abort.signal;
+	}
+
+	private duck() {
+		if (!player.playing) return;
+		this.ducked = true;
+		player.toggle();
 	}
 
 	private unduck() {

@@ -109,9 +109,9 @@ const command = (body: string) =>
 		'i'
 	);
 const THIS_ZH = '(?:(?:而家|依家|現在|现在)?(?:呢|依|這|这)(?:首|隻|只)(?:歌曲|歌)?)';
-const THIS_EN = '(?:this|it|the)(?: song| track| one)?';
+const THIS_EN = '(?:this(?: song| track| one)?|it|the (?:song|track))';
 const NEXT_RE = command('(?:播|聽|听|轉|换|換)?(?:下一首|下一隻|下一只|下首|下一曲)(?:歌)?|轉歌|换歌|換歌|换一首|換一首|跳過|跳过|(?:play |go to )?(?:the )?next(?: song| track| one)?|skip(?: this| it)?(?: song| track| one)?');
-const PREV_RE = command('(?:播|聽|听|返|返去|回到)?(?:上一首|上一隻|上一只|上首|上一曲)(?:歌)?|(?:play |go to )?(?:the )?(?:previous|last)(?: song| track| one)|previous|go back');
+const PREV_RE = command('(?:播|聽|听|返|返去|回到)?(?:上一首|上一隻|上一只|上首|上一曲)(?:歌)?|(?:play |go to )?(?:the )?previous(?: song| track| one)?|(?:play |go to )the last (?:song|track)|go back');
 const OFF_ZH = '(?:關閉|關咗|關|关闭|关掉|关|取消|停止|唔好|唔使|不要)';
 const SHUFFLE_ZH = '(?:隨機播放|隨機播|隨機|随机播放|随机播|随机)';
 const REPEAT_ZH = '(?:重播|重複播放|重複播|重複|重复播放|重复|單曲循環|单曲循环|循環播放|循環播|循環|循环播放|循环)';
@@ -122,7 +122,7 @@ const REPEAT_ONE_RE = command(`(?:開啟|開|打開|开启|打开|开)?${REPEAT_
 const VOLUME_UP_RE = command('大聲(?:啲|點|一點|少少)?|大声(?:点|一点)?|(?:較|調|调)(?:大|高)(?:啲|點|点)?(?:聲音|声音|音量|聲|声)|音量(?:調|调)?大(?:啲|點|点|一點|一点)?|(?:turn )?(?:the )?volume up|turn (?:it|the music|the sound) up|turn up(?: the (?:volume|music|sound))?|(?:make it )?louder');
 const VOLUME_DOWN_RE = command('(?:細聲|小聲)(?:啲|點|一點|少少)?|小声(?:点|一点)?|(?:較|調|调)(?:細|小|低)(?:啲|點|点)?(?:聲音|声音|音量|聲|声)|音量(?:調|调)?(?:細|小)(?:啲|點|点|一點|一点)?|(?:turn )?(?:the )?volume down|turn (?:it|the music|the sound) down|turn down(?: the (?:volume|music|sound))?|(?:make it )?(?:quieter|softer)');
 const LIKED_LIST_ZH = '(?:我)?(?:鍾意|鐘意|中意|喜歡|喜欢|最愛|最爱|收藏)(?:嘅|的)?(?:歌曲|歌)?(?:度|裡|里)?';
-const LIKE_RE = command(`(?:我)?(?:好)?(?:鍾意|鐘意|中意|喜歡|喜欢|收藏)${THIS_ZH}|(?:將|将|把)?${THIS_ZH}?(?:加入|加去|加到|加|收藏到)(?:去|到|入)?${LIKED_LIST_ZH}|(?:i )?(?:like|love|heart|favou?rite) ${THIS_EN}|(?:add|save) ${THIS_EN} to (?:my )?(?:liked songs|likes|favou?rites)`);
+const LIKE_RE = command(`(?:我)?(?:好)?(?:鍾意|鐘意|中意|喜歡|喜欢|收藏)${THIS_ZH}|(?:將|将|把)?${THIS_ZH}?(?:加入|加去|加到|加|收藏到)(?:去|到|入)?${LIKED_LIST_ZH}|(?:i )?(?:like|heart|favou?rite) ${THIS_EN}|(?:i )?love this(?: song| track)?|(?:add|save) ${THIS_EN} to (?:my )?(?:liked songs|likes|favou?rites)`);
 const DOWNLOAD_RE = command(`(?:下載|下载)${THIS_ZH}?|(?:將|将|把)?${THIS_ZH}(?:下載|下载)(?:落嚟|下來|下来)?|download(?: ${THIS_EN})?`);
 const PLAYLIST_RE = command(`(?:將|将|把)?${THIS_ZH}?(?:加入|加去|加到|加|放入|放到|收藏到)${THIS_ZH}?(?:去|到|入)?(?:我嘅|我的|一個|一个|個|个)?(?:歌單|歌单|播放清單|播放清单|播放列表|playlist)(?:度|裡|里)?|(?:add|put|save)(?: ${THIS_EN})? (?:to|in|into|on) (?:a |my |the )?playlist`);
 /** Whole-sentence commands, in the order they are tried ("off" before "on", "like this" before the liked list). */
@@ -144,11 +144,11 @@ const HISTORY_RE = /(?:(?:之前|上次|最近|頭先|啱先|刚才|剛才)(?:�
 const OPERA_RE = /(?:粵劇|粤剧|大戲|大戏|粵曲|粤曲|戲曲|戏曲|cantonese opera)/i;
 const GOLDIES_RE = /(?:(?:80|八十|八零)年代|懷舊|怀旧|金曲|老歌|經典歌|经典歌|oldies|goldies|golden oldies|80s)/i;
 /** "play some relaxing songs": a mood, never a singer called "some relaxing". */
-const RELAX_RE = /(?:輕鬆|轻松|放鬆|放松|relaxing|chill)/i;
+const RELAX_RE = /(?:輕鬆|轻松|放鬆|放松|\brelaxing\b|\bsomething chill\b|\bchill(?:ed|ing)?(?: out)? (?:songs?|music|tunes|vibes)\b)/i;
 /** The listener asked for several songs by someone. */
-const SEVERAL_RE = /(?:嗰|那|這|这)?(?:幾|几)(?:首|隻|只)(?:歌)?|首本名曲|名曲|金曲|a few songs?|some songs|several songs|(?:the )?(?:best|top|popular) songs|greatest hits|(?:the )?best of/gi;
+const SEVERAL_RE = /(?:嗰|那|這|这)?(?:幾|几)(?:首|隻|只)(?:歌)?|首本名曲|名曲|金曲|a few songs?|some songs|several songs|(?:the )?(?:best|top|popular) songs|greatest hits|the best of/gi;
 /** What may be left of "幾首粵語金曲" once the "several" words are gone: a style, not a singer. */
-const STYLE_ONLY_RE = /^(?:粵語|粤语|廣東|广东|國語|国语|中文|英文|日文|韓文|韩文|經典|经典|懷舊|怀旧|流行|(?:80|八十|八零)年代|old|classic|80s)$/i;
+const STYLE_ONLY_RE = /^(?:\s|粵語|粤语|廣東|广东|國語|国语|中文|英文|日文|韓文|韩文|經典|经典|懷舊|怀旧|流行|(?:80|八十|八零)年代|old|classic|80s)*$/i;
 const QUESTION_RE = /(?:\?|？|什麼|什么|甚麼|點解|点解|點樣|点样|幾點|几点|邊個|边个|係咪|是不是|為什麼|为什么|乜嘢|咩嘢|\bwhat\b|\bwho\b|\bwhy\b|\bhow\b|\bwhen\b|\bwhere\b)/i;
 const PLAY_PREFIX_RE = /^(?:請|请|please\s+)?(?:幫我|帮我|同我|俾我|給我|给我|我想|我要|想|可唔可以|可不可以|can you|could you)?\s*(?:播放|播|放|聽|听|唱|play|put on|listen to)(?:下|一下|吓|一首|首|返|番)?\s*/i;
 const TRAILING_RE = /\s*(?:啦|吖|呀|喇|吧|了|先|please|for me|thanks|thank you|唔該|唔该|謝謝|谢谢)[\s.!。！]*$/i;
@@ -180,7 +180,7 @@ export function parseIntentLocal(input: string): VoiceIntent {
 	// A question without a play verb is Q&A — the rules cannot answer, so `unknown`.
 	if (!hadPlayVerb && QUESTION_RE.test(text)) return { ...UNKNOWN };
 	if (!rest) return { ...UNKNOWN };
-	const by = /^(?:some |the )?songs? (?:by|from|of) (.+)$/i.exec(rest);
+	const by = /^(?:some |the )?(?:songs (?:by|from|of)|song by) (.+)$/i.exec(rest);
 	if (by) return { kind: 'play_artist', query: clean(by[1]).slice(0, MAX_QUERY), answer: '' };
 	if (BY_ARTIST_RE.test(rest)) {
 		const artist = clean(rest.replace(BY_ARTIST_RE, ''));
@@ -199,7 +199,7 @@ function severalBy(text: string): string {
 	const rest = clean(text.replace(PLAY_PREFIX_RE, '').replace(TRAILING_RE, '').replace(SEVERAL_RE, ' '))
 		.replace(/^(?:by|of|from)\s+|\s+(?:by|of|from)$/gi, '')
 		.replace(/^(?:嘅|的)|(?:嘅|的)$/g, '');
-	const singer = clean(clean(rest).replace(BY_ARTIST_RE, '')).replace(/(?:嘅|的)$/, '');
+	const singer = clean(clean(rest).replace(BY_ARTIST_RE, '')).replace(/^(?:啲|一些|些|some\b)\s*|(?:嘅|的)$/gi, '');
 	return STYLE_ONLY_RE.test(singer) ? '' : singer;
 }
 
@@ -213,6 +213,8 @@ export function isConfidentLocal(_text: string, intent: VoiceIntent): boolean {
 	return COMMAND_KINDS.includes(intent.kind);
 }
 
+/** Only the start of a request: the listener is still thinking. */
+const OPENING_RE = /^(?:請|请|唔該|唔该|幫我|帮我|同我|俾我|給我|给我|我想|我想要|我要|想|可唔可以|可不可以|可以|please|can you|could you|can i|i want(?: to)?|i'd like(?: to)?|i want to (?:hear|listen)|let me(?: hear)?)+$/i;
 /** Words nobody ends on. Characters that also end names or titles (方大同, 忘了我) are not here. */
 const DANGLING_RE = /(?:嘅|的|啲|一首|\b(?:by|the|an?|some|play|put on|listen to|of|and|my|to|from))$/i;
 
@@ -224,7 +226,7 @@ export function isCompleteCommand(input: string): boolean {
 	const text = clean(input);
 	const intent = parseIntentLocal(text);
 	if (COMMAND_KINDS.includes(intent.kind)) return true;
-	if (DANGLING_RE.test(text)) return false;
+	if (DANGLING_RE.test(text) || OPENING_RE.test(text)) return false;
 	if (intent.kind === 'unknown') return QUESTION_RE.test(text) && text.length >= 4;
 	return !QUERY_KINDS.includes(intent.kind) || intent.query.replace(/[^\p{L}\p{N}]/gu, '').length >= 2;
 }

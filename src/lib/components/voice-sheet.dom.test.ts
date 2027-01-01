@@ -66,7 +66,7 @@ describe('VOICE-DIRECT-GATE the sheet', () => {
 		input.dispatchEvent(new Event('input', { bubbles: true }));
 		flushSync();
 		document.querySelector('.sheet form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-		await vi.waitFor(() => expect(play).toHaveBeenCalledTimes(1));
+		await vi.waitFor(() => expect(play).toHaveBeenCalledTimes(1), 4_000); // loads the script tables first
 		flushSync();
 		expect(play.mock.calls[0][0]).toMatchObject({ uid: 'qq-1' });
 		expect(voice.open).toBe(false);

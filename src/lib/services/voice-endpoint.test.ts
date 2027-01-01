@@ -80,3 +80,14 @@ it.each([
 ])('said twice: %s → %s', (text, once) => {
 	expect(saidTwice(text)).toBe(once);
 });
+
+describe('VOICE-DIRECT-GATE the start of a request is not a request', () => {
+	it.each(['我想', '我要', '幫我', '可唔可以', '可唔可以幫我', 'can you', 'I want to', 'I want to hear'])('%s', (text) => {
+		vi.useFakeTimers();
+		const ended = vi.fn();
+		createEndpointer(ended).hear(text);
+		vi.advanceTimersByTime(10_000);
+		expect(ended).not.toHaveBeenCalled();
+		vi.useRealTimers();
+	});
+});

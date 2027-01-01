@@ -4264,6 +4264,8 @@ class Player {
 		}
 	}
 
+	private restores = 0;
+
 	/** Everything `restorePlayback` needs to put the session back as it is now. */
 	snapshotPlayback(): PlaybackSnapshot {
 		return {
@@ -4288,6 +4290,7 @@ class Player {
 	 * (Previous restarts the same song).
 	 */
 	restorePlayback(s: PlaybackSnapshot, opts: { seek?: boolean } = {}): void {
+		this.restores++; // a next() still waiting for more songs must not skip after the undo
 		this.queueGen++; // any tail still being built belongs to the undone play
 		this.regenGen++;
 		this.upNextPending = false;
@@ -6884,8 +6887,9 @@ class Player {
 		// play()/next()/prev() landing mid-grow bumps playGen, and without this check the stale
 		// .then would advanceTo() past the just-tapped song (tap A, hear the song after A).
 		const growGen = this.playGen;
+		const restores = this.restores;
 		void this.ensureAhead().then(() => {
-			if (growGen !== this.playGen) return; // superseded — the newer play owns the queue now
+			if (growGen !== this.playGen || restores !== this.restores) return; // superseded — the newer play owns the queue now
 			const k = this.indexOf(this.current);
 			const n = this.nextAdvanceIndex(k);
 			if (n >= 0) {

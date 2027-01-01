@@ -55,6 +55,22 @@ describe('parseIntentLocal — quick-261122-voice rule fallback', () => {
 		expect(wantsSeveral('播張學友嘅歌')).toBe(false);
 	});
 
+	it.each(['Love It', 'Love the One', 'Last Song', 'The Last One'])('a title is not a command: %s', (text) =>
+		expect(isConfidentLocal(text, parseIntentLocal(text))).toBe(false)
+	);
+
+	it.each([
+		['Best of My Love', 'play_song', 'Best of My Love'],
+		['Song of Joy', 'play_song', 'Song of Joy'],
+		['play Chill Bill', 'play_song', 'Chill Bill'],
+		['play some chill music', 'play_genre', '轻松 音乐'],
+		['播啲金曲', 'play_genre', '80年代 粤语 金曲'],
+		['80年代粵語金曲', 'play_genre', '80年代 粤语 金曲'],
+		['播啲張學友金曲', 'play_artist', '張學友']
+	])('names are neither cut nor invented: %s', (text, kind, query) =>
+		expect(parseIntentLocal(text)).toMatchObject({ kind, query })
+	);
+
 	it('singer 嘅 title searches both words', () => {
 		expect(parseIntentLocal('播張學友嘅吻別')).toMatchObject({ kind: 'play_song', query: '張學友 吻別' });
 	});

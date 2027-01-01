@@ -165,6 +165,12 @@
 		untrack(() => (e.undo ? undoToast(sentenceOf(e.proposal), e.undo) : toast.show(sentenceOf(e.proposal))));
 	});
 
+	// Another song was picked meanwhile: an Undo from before it would take that song away.
+	$effect(() => {
+		const undo = voice.executed.undo;
+		if (voice.movedOn() && undo) untrack(() => toast.action?.run === undo && toast.dismiss());
+	});
+
 	function toggleInput() {
 		voice.toggleInput();
 		// iOS opens the keyboard only for a focus() inside the tap itself, so render the field now.
