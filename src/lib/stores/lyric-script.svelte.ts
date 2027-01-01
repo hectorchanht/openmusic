@@ -35,6 +35,48 @@ import { parseLRC, type LyricLine } from '$lib/services/lrc';
 import { names } from '$lib/stores/names.svelte';
 import { reflowCharText } from '$lib/services/lyric-chars';
 
+/** Kana or hangul: the line is not Chinese, so `zhLock` leaves it whole. */
+const FOREIGN = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+/** Brackets that hold an aside: a translation, or a kanji-only backing vocal. */
+const ASIDE = /（[^）]*）|\([^)]*\)|【[^】]*】|\[[^\]]*\]|［[^］]*］/g;
+/** ASIDE plus the quotation marks, which in a Japanese line normally quote Japanese. */
+const CLAUSE = new RegExp(`${ASIDE.source}|「[^」]*」|『[^』]*』|〈[^〉]*〉|《[^》]*》`, 'g');
+
+let jis: Set<string> | null = null;
+/** Every kanji of JIS X 0208, the everyday Japanese set, read out of the platform's own decoder. */
+function jisKanji(): Set<string> | null {
+	if (jis) return jis;
+	const bytes: number[] = [];
+	for (let lead = 0x88; lead <= 0xea; lead++) {
+		if (lead > 0x9f && lead < 0xe0) continue;
+		for (let trail = 0x40; trail <= 0xfc; trail++) if (trail !== 0x7f) bytes.push(lead, trail);
+	}
+	try {
+		return (jis = new Set(new TextDecoder('shift_jis').decode(new Uint8Array(bytes))));
+	} catch {
+		return null; // no such decoder: nothing is proven Chinese, nothing is converted
+	}
+}
+
+/** Holds a Han character Japanese does not write (你 爱 们 见), and no kana or hangul. */
+function surelyChinese(s: string): boolean {
+	if (FOREIGN.test(s)) return false;
+	const known = jisKanji();
+	return !!known && (s.match(/\p{Script=Han}/gu) ?? []).some((c) => !known.has(c));
+}
+
+/**
+ * Lock the Chinese clauses of a Japanese or Korean line; the rest of the line is never touched.
+ * `学園` is spelled the same in Japanese and Simplified Chinese, so a clause needs proof: an aside
+ * converts when the song is known to carry Chinese asides (`translated`), a quotation only when
+ * its own characters prove it.
+ */
+function lockClauses(text: string, translated: boolean): string {
+	return text.replace(CLAUSE, (c) =>
+		surelyChinese(c) || (translated && !/^[「『〈《]/.test(c)) ? names.zhLock(c) : c
+	);
+}
+
 /**
  * Parse LRC text into display lines with the Chinese script lock applied — the drop-in replacement
  * for `parseLRC` at every LYRIC DISPLAY site.
@@ -47,10 +89,16 @@ import { reflowCharText } from '$lib/services/lyric-chars';
  *
  * Unchanged lines are returned by IDENTITY (the original object, not a copy), so `fromParen` and
  * every other field survive and a lock-off pass allocates nothing new per line.
+ *
+ * A Japanese or Korean line can carry its Chinese translation in brackets (Netease ships
+ * `愛してる (我爱你)`). The line-level gate leaves such a line whole, so its clauses are locked here,
+ * while the brackets are still there to tell a translation from a Japanese quotation.
  */
 export function parseLyrics(txt: string | null | undefined): LyricLine[] {
-	return parseLRC(txt ?? '').map((l) => {
-		const text = names.zhLock(l.text);
+	const lines = parseLRC(txt ?? '');
+	const translated = lines.some((l) => FOREIGN.test(l.text) && [...l.text.matchAll(ASIDE)].some((m) => surelyChinese(m[0])));
+	return lines.map((l) => {
+		const text = FOREIGN.test(l.text) ? lockClauses(l.text, translated) : names.zhLock(l.text);
 		if (text === l.text) return l;
 		// quick-261122-ugcb4: hand-set character spans follow the re-scripted text (same grapheme
 		// count → same timing per character); a mismatch drops them to the pre-allocation.

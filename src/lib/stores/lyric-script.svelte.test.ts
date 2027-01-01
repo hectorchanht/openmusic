@@ -115,6 +115,52 @@ describe('parseLyrics — the lyric script lock seam', () => {
 	});
 });
 
+describe('parseLyrics — a Chinese clause inside a Japanese or Korean line', () => {
+	const shown = async (script: 'off' | 'zh-Hant' | 'zh-Hans', ...rows: string[]) => {
+		const { parseLyrics } = await load(script);
+		const { reorderPairs, splitParenLines } = await import('$lib/services/lrc');
+		const lrc = rows.map((r, i) => `[00:${10 + i}.00]${r}`).join('\n');
+		return splitParenLines(reorderPairs(parseLyrics(lrc))).map((l) => l.text);
+	};
+
+	it('follows the lock in both directions, the Japanese is byte-identical', async () => {
+		expect(await shown('zh-Hant', '学園で愛してる (我爱你)', '国へ（回国）')).toEqual(['学園で愛してる', '我愛你', '国へ', '回國']);
+		vi.resetModules();
+		expect(await shown('zh-Hans', '愛してる (我愛你)')).toEqual(['愛してる', '我爱你']);
+	});
+
+	it('reaches a Korean line too', async () => {
+		expect(await shown('zh-Hant', '사랑해 (我爱你)')).toEqual(['사랑해', '我愛你']);
+	});
+
+	it('leaves kanji-only Japanese asides and quotations alone', async () => {
+		expect(await shown('zh-Hant', 'ねえ (学園天国)')).toEqual(['ねえ', '学園天国']);
+		vi.resetModules();
+		// the song has a translation, the quotation is still Japanese
+		expect(await shown('zh-Hant', 'あの「学園」で (我爱你)')).toEqual(['あので', '学園', '我愛你']);
+	});
+
+	it('is a no-op while the lock is off', async () => {
+		expect(await shown('off', '愛してる (我爱你)')).toEqual(['愛してる', '我爱你']);
+	});
+
+	it('keeps hand-set character timings on the converted line', async () => {
+		const { parseLyrics } = await load('zh-Hant');
+		const [l] = parseLyrics('[00:10.00]<00:10.00>愛<00:10.50>し<00:11.00>て (<00:11.50>爱<00:12.00>你)');
+		expect(l.text).toBe('愛して (愛你)');
+		expect(l.chars?.map((c) => c.text).join('')).toBe(l.text);
+	});
+
+	it('repaints on a flip', async () => {
+		const { parseLyrics, settings } = await load('zh-Hant');
+		const rendered = $derived(parseLyrics('[00:10.00]愛してる (我爱你)')[0].text);
+		const read = () => rendered;
+		expect(read()).toBe('愛してる (我愛你)');
+		settings.zhScript = 'off';
+		expect(read()).toBe('愛してる (我爱你)');
+	});
+});
+
 describe('lockLyricLines — the translation column', () => {
 	it('locks positionally and leaves non-Chinese alone', async () => {
 		const { lockLyricLines } = await load('zh-Hans');

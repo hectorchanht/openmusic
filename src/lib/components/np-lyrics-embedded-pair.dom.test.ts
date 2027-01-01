@@ -4,6 +4,7 @@ import NpLyrics from './NpLyrics.svelte';
 import Nowbar from './Nowbar.svelte';
 import { player } from '$lib/stores/player.svelte';
 import { settings } from '$lib/stores/settings.svelte';
+import { warmScript } from '$lib/services/zh-convert';
 import { setLyricOffset } from '$lib/stores/lyric-offset.svelte';
 import { TRANSLATION_DEFAULTS } from '$lib/config/defaults';
 import type { Track } from '$lib/sources/types';
@@ -23,6 +24,7 @@ describe('embedded translation pairs (mounted)', () => {
 	let apps: ReturnType<typeof mount>[] = [];
 	const set = (v: Partial<Record<(typeof KEYS)[number], unknown>>) => Object.assign(settings, v);
 	const nowbarWas = settings.nowbarLyrics;
+	const scriptWas = settings.zhScript;
 
 	beforeEach(() => {
 		vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
@@ -48,6 +50,7 @@ describe('embedded translation pairs (mounted)', () => {
 		host.remove();
 		for (const k of KEYS) set({ [k]: TRANSLATION_DEFAULTS[k] });
 		settings.nowbarLyrics = nowbarWas;
+		settings.zhScript = scriptWas;
 		vi.unstubAllGlobals();
 	});
 
@@ -79,6 +82,20 @@ describe('embedded translation pairs (mounted)', () => {
 		set({ lyricsLang: 'zh-Hant', translateMode: 'replace' });
 		expect(pane()).toHaveLength(2);
 		expect(bar()).not.toContain('愛してる');
+	});
+
+	it('the clause follows the Chinese script lock on the pane and the Nowbar', async () => {
+		await warmScript('zh-Hant');
+		settings.zhScript = 'zh-Hant';
+		pane();
+		const raw = host.textContent ?? '';
+		expect(raw).toContain('我愛你');
+		expect(raw).not.toContain('我爱你');
+		// Replace puts the clause itself on the Nowbar.
+		set({ lyricsLang: 'zh-Hant', translateMode: 'replace' });
+		const line = bar();
+		expect(line).toContain('我愛你');
+		expect(line).not.toContain('我爱你');
 	});
 
 	it('translation on + Show below: both lines', () => {
