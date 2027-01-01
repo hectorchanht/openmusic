@@ -1021,3 +1021,36 @@ describe('GLOSSARY-GATE: settings persistence — lyricsSectionLabels', () => {
 		expect(settings.lyricsSectionLabels).toBe(false);
 	});
 });
+
+// Dawn-Lang-Flow: static/dawn-lang.js puts the language the visitor came with (?lang=, then
+// localStorage "dawn-lang") behind DawnLang.pick(), already as one of this app's own codes.
+describe('appLang follows the visitor from another Dawn app', () => {
+	beforeEach(() => {
+		memStore.clear();
+		vi.stubGlobal('DawnLang', undefined);
+	});
+	const load = async () => {
+		const settings = await freshSettings();
+		settings.load();
+		return settings.appLang;
+	};
+
+	it('wins over the saved language', async () => {
+		memStore.set(KEY, JSON.stringify({ appLang: 'en' }));
+		vi.stubGlobal('DawnLang', { pick: () => 'zh-Hant' });
+		expect(await load()).toBe('zh-Hant');
+	});
+
+	it('wins over the browser language on a first visit', async () => {
+		vi.stubGlobal('DawnLang', { pick: () => 'zh-Hant' });
+		expect(await load()).toBe('zh-Hant');
+	});
+
+	it('changes nothing when the visitor brought none, or the script is missing', async () => {
+		memStore.set(KEY, JSON.stringify({ appLang: 'fr' }));
+		vi.stubGlobal('DawnLang', { pick: () => null });
+		expect(await load()).toBe('fr');
+		vi.stubGlobal('DawnLang', undefined);
+		expect(await load()).toBe('fr');
+	});
+});

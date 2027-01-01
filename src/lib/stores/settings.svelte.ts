@@ -725,6 +725,10 @@ class Settings {
 		} catch {
 			/* corrupt — keep defaults */
 		}
+		// The language the visitor came with from another Dawn app (?lang=, then dawn-lang) wins over the
+		// saved one. static/dawn-lang.js keeps dawn-lang equal to the last choice made here.
+		const came = (globalThis as { DawnLang?: { pick(): string | null } }).DawnLang?.pick();
+		if (came) this.appLang = came as AppLang;
 		// 39-D-40 / RESEARCH Pitfall 5: the save is REQUIRED. Without a persisted version, a user who
 		// re-enables Top hits would have it re-hidden on every load (T-39-36). Only a migrated load
 		// writes; a first visit and an already-current blob do not.
