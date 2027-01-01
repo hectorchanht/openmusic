@@ -114,7 +114,6 @@ describe('DOCS-DRIFT: shared primitives and gates', () => {
 		expect([...gates].filter((g) => !names.includes(g)).sort()).toEqual([
 			'ALBCOVER-GATE',
 			'PIPELINE-GATE',
-			'SCRIM-GATE',
 			'URL-STUB-GATE',
 			'VIRTUAL-GATE'
 		]);
