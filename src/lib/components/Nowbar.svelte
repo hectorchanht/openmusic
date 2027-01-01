@@ -58,7 +58,7 @@
     import { activeLineAt, lineProgressAt, lyricSongRate, type LyricLine } from "$lib/services/lrc";
     import { parseLyrics } from "$lib/stores/lyric-script.svelte";
     import { readLyrics } from "$lib/stores/lyric-pins.svelte";
-    import { splitParenLines, reorderPairs } from "$lib/services/lrc";
+    import { splitParenLines, reorderPairs, hiddenByReplace } from "$lib/services/lrc";
     // quick-260926-mzn: the EFFECTIVE offset (local ?? listeners' consensus ?? -0.5s preset), same as the pane.
     import { getEffectiveLyricOffset, ensureSharedLyricOffset, lyricOffsetVersion } from "$lib/stores/lyric-offset.svelte";
 
@@ -119,18 +119,20 @@
         // Filter hidden lines (same as NpLyrics's {#if} guards):
         // - lyricsHideParenLines ON → hide the entire paren/translation line
         // - lyricsHideParenTranslation ON → hide paren/translation lines (show parent instead)
-        // - translateMode === 'replace' → hide original when translation sibling exists
+        // - translateMode === 'replace' → hide original when translation sibling exists (hiddenByReplace)
         // quick-261020-lyr2: also catches isTranslation (separate-line translations).
         // quick-261020-lyr4: Replace mode for embedded translations.
         const rows: { line: LyricLine; fullIdx: number }[] = [];
+        const replace = {
+            mode: settings.translateMode,
+            translationOn: settings.lyricsLang !== "off",
+            siblingShown: !settings.lyricsHideParenLines && !settings.lyricsHideParenTranslation,
+        };
         all.forEach((l, i) => {
             const isTr = l.fromParen || l.isTranslation;
             if (isTr && settings.lyricsHideParenLines) return;
             if (isTr && settings.lyricsHideParenTranslation) return;
-            if (settings.translateMode === 'replace' && !isTr) {
-                const hasTrSibling = all.some((o, j) => j !== i && o.time === l.time && (o.fromParen || o.isTranslation));
-                if (hasTrSibling) return;
-            }
+            if (hiddenByReplace(all, i, replace)) return;
             rows.push({ line: l, fullIdx: i });
         });
         return rows;

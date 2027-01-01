@@ -553,6 +553,26 @@ export function splitParenLines(lines: LyricLine[]): LyricLine[] {
 }
 
 /**
+ * Does Replace mode hide line `i`, an original whose translation came WITH the lyric file (a
+ * bracketed clause or its own row at the same timestamp)? The one rule for the pane and the Nowbar.
+ *
+ * Only while lyrics translation is ON: the mode picker is on screen only then, so with translation
+ * off the stored mode (default 'replace') must do nothing, or a Japanese song shows its Chinese
+ * alone with no control to bring the Japanese back. And only when the translation itself is shown
+ * on that surface (`siblingShown`), or the moment would be blank.
+ */
+export function hiddenByReplace(
+	lines: LyricLine[],
+	i: number,
+	o: { mode: 'replace' | 'below'; translationOn: boolean; siblingShown: boolean }
+): boolean {
+	if (o.mode !== 'replace' || !o.translationOn || !o.siblingShown) return false;
+	const l = lines[i];
+	if (l.fromParen || l.isTranslation) return false;
+	return lines.some((s) => s.time === l.time && (s.fromParen || s.isTranslation));
+}
+
+/**
  * Pure seek-math helper (LYR-01): the fraction `time / duration` to pass to the player's
  * fraction-based seek, or `null` when the duration is unusable (≤ 0 or non-finite). DOM-free
  * and store-free so the seek math is node-testable; the component multiplies/guards via this.

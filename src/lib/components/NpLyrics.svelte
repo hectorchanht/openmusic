@@ -31,7 +31,7 @@
 	// quick-261121-trfix: + applyUniqueChunkFlags (the genuine-flag stitch).
 	import { chunkRanges, dedupeSendList, applyUniqueChunkResult, applyUniqueChunkFlags, initialPending, clearUniqueChunkPending, skeletonWidthPct, LYRICS_CHUNK_SIZE, LYRICS_CHUNK_CONCURRENCY } from '$lib/services/lyric-chunks';
 	import { shouldTranslate, majorityLang } from '$lib/i18n/detect';
-	import { reorderPairs, splitParenLines, serializeLRC, lineSeekFraction, activeLineAt, lineEndAt, lyricSongRate, lyricAnchorMetrics, formatLyricOffset, LYRIC_OFFSET_MAX, type LyricLine } from '$lib/services/lrc';
+	import { reorderPairs, splitParenLines, hiddenByReplace, serializeLRC, lineSeekFraction, activeLineAt, lineEndAt, lyricSongRate, lyricAnchorMetrics, formatLyricOffset, LYRIC_OFFSET_MAX, type LyricLine } from '$lib/services/lrc';
 	// quick-261123-lyricspin: the pure middle-pin scroll-target maths (see lyric-center.ts).
 	import { centeredScrollTop } from '$lib/services/lyric-center';
 	import { displayCharSpansFor, charFillAt, groupCharSpansBySurfaces, type TimedChar } from '$lib/services/lyric-chars';
@@ -1090,9 +1090,9 @@
 			{@const isHiddenParen = (l.fromParen || l.isTranslation) && settings.lyricsHideParenLines}
 			{@const isTr = l.fromParen || l.isTranslation}
 			<!-- quick-261020-lyr4: Replace mode for EMBEDDED translations — hide the original
-			     when a translation sibling shares its timestamp. The translation line itself
-			     (isTr) always shows in Replace mode. -->
-			{@const hideForReplace = settings.translateMode === 'replace' && !isTr && lines.some((o, j) => j !== i && o.time === l.time && (o.fromParen || o.isTranslation))}
+			     when a translation sibling shares its timestamp, while lyrics translation is
+			     on (hiddenByReplace). The translation line itself (isTr) always shows. -->
+			{@const hideForReplace = hiddenByReplace(lines, i, { mode: settings.translateMode, translationOn: settings.lyricsLang !== 'off', siblingShown: !settings.lyricsHideParenLines })}
 			<!-- quick-261201-lyinterlude: the bar became the InterludeRing (Hector 17:14 —
 			     download ring; countdown number opt-in, 17:19). Still a <div> slot. -->
 			<!-- quick-261125-cascade: the playing interlude's indicator, rendered in

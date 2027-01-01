@@ -6,6 +6,7 @@ import {
 	serializeLRC,
 	inferQualityFromUrl,
 	splitParenLines,
+	hiddenByReplace,
 	dominantScript,
 	reorderPairs,
 	lineSeekFraction,
@@ -537,5 +538,20 @@ describe('lyricAnchorMetrics', () => {
 				c.visTopWithin + c.visHeight / 2 - c.lineHeight / 2
 			);
 		}
+	});
+});
+
+describe('hiddenByReplace (openmusic-japanese-lines-hidden-behind-zh-2026-12-31)', () => {
+	const lines = splitParenLines(reorderPairs(parseLRC('[00:10.00]愛してる (我爱你)\n[00:20.00]さよなら\n[00:20.00]只有再见\n[00:30.00]ひとり')));
+	const hidden = (o: Partial<Parameters<typeof hiddenByReplace>[2]>) =>
+		lines.filter((_, i) => hiddenByReplace(lines, i, { mode: 'replace', translationOn: true, siblingShown: true, ...o })).map((l) => l.text);
+
+	it('hides only originals that have a translation at their stamp', () => {
+		expect(hidden({})).toEqual(['愛してる', 'さよなら']);
+	});
+	it('hides nothing with translation off, in below mode, or when the translation is not shown', () => {
+		expect(hidden({ translationOn: false })).toEqual([]);
+		expect(hidden({ mode: 'below' })).toEqual([]);
+		expect(hidden({ siblingShown: false })).toEqual([]);
 	});
 });
