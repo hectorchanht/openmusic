@@ -207,3 +207,118 @@ describe('first-sync review gate', () => {
 		expect(hooks.isPlaying()).toBe(true);
 	});
 });
+
+// The APK keeps its session as a stored bearer, so losing it means signing in again by email.
+// (coverage-270101)
+describe('native: the stored bearer across a restart', () => {
+	const saved = () => store.get(TOKEN_KEY);
+	beforeEach(() => {
+		h.native = true;
+		store.set(TOKEN_KEY, JSON.stringify({ token: TOKEN }));
+	});
+
+	it('is sent at boot and signs the user in', async () => {
+		const auth = await freshAuth();
+		await auth.load();
+		expect(callsTo('/api/auth/session')[0][1].headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
+		expect(auth.user).toEqual(USER);
+		expect(saved()).toBeDefined();
+	});
+
+	it('is dropped once the server says it is no session', async () => {
+		replies['/api/auth/session'] = json({ user: null });
+		const auth = await freshAuth();
+		await auth.load();
+		expect(auth.user).toBeNull();
+		expect(saved()).toBeUndefined();
+	});
+
+	it('outlives a boot with no network', async () => {
+		replies['/api/auth/session'] = network;
+		const auth = await freshAuth();
+		await auth.load();
+		expect(auth.ready).toBe(true);
+		expect(saved()).toBeDefined();
+	});
+
+	it.each(['{not json', '{"token":42}'])('a corrupt record (%s) is never sent', async (raw) => {
+		store.set(TOKEN_KEY, raw);
+		const auth = await freshAuth();
+		await auth.load();
+		expect(callsTo('/api/auth/session')[0][1].headers.get('authorization')).toBeNull();
+	});
+
+	// KNOWN BUGS. Each body states the correct behaviour; `it.fails` turns red once fixed: make it a
+	// plain `it` then. Both read "the server did not answer" as "the server does not know you".
+	it.fails('outlives a boot while the server is down (502 page)', async () => {
+		replies['/api/auth/session'] = () => new Response('<h1>Bad gateway</h1>', { status: 502 });
+		const auth = await freshAuth();
+		await auth.load();
+		expect(saved()).toBeDefined();
+	});
+
+	it.fails('a sign-in link opened with no network keeps its session: the link cannot be used twice', async () => {
+		store.clear();
+		replies['/api/auth/session'] = network;
+		const auth = await freshAuth();
+		await auth.adoptNativeToken(TOKEN);
+		expect(saved()).toBeDefined();
+	});
+});
+
+describe('verifyCode', () => {
+	const PATH = '/api/auth/verify-code';
+
+	it.each<[string, Reply, string]>([
+		['429', json({ err: 'x' }, 429), 'rate-limited'],
+		['too many attempts', json({ err: 'too-many-attempts' }, 401), 'too-many-attempts'],
+		['a wrong code', json({ err: 'invalid-code' }, 401), 'invalid-code'],
+		['a 200 without a user', json({}), 'invalid-code'],
+		['no network', network, 'network']
+	])('%s is told apart and never signs in', async (_name, reply, expected) => {
+		replies[PATH] = reply;
+		const auth = await freshAuth();
+		expect(await auth.verifyCode('a@b.co', '123456')).toBe(expected);
+		expect(auth.user).toBeNull();
+	});
+});
+
+describe('logout and "Sync now"', () => {
+	const engine = { stop: vi.fn(), syncNow: vi.fn(async () => {}) };
+	async function signedIn() {
+		h.startSyncEngine.mockReturnValue(engine);
+		const auth = await freshAuth();
+		await auth.load();
+		await vi.waitFor(() => expect(h.startSyncEngine).toHaveBeenCalledTimes(1));
+		return auth;
+	}
+	beforeEach(() => vi.clearAllMocks());
+
+	it('"Sync now" asks the running engine, and does nothing once signed out', async () => {
+		const auth = await signedIn();
+		await auth.syncNow();
+		expect(engine.syncNow).toHaveBeenCalledTimes(1);
+		await auth.logout();
+		await auth.syncNow();
+		expect(engine.syncNow).toHaveBeenCalledTimes(1);
+		expect(h.startSyncEngine).toHaveBeenCalledTimes(1);
+	});
+
+	it('logout stops the engine and signs out here even when the server is unreachable', async () => {
+		const auth = await signedIn();
+		replies['/api/auth/logout'] = network;
+		await auth.logout();
+		expect(engine.stop).toHaveBeenCalledTimes(1);
+		expect(auth.user).toBeNull();
+	});
+
+	// KNOWN BUG: the three buttons of the open review can still start the sync engine.
+	it.fails('logout closes an open first-sync review', async () => {
+		h.checkFirstSync.mockResolvedValue({ marker: 'preview' });
+		const auth = await freshAuth();
+		await auth.load();
+		await vi.waitFor(() => expect(auth.firstSyncPreview).not.toBeNull());
+		await auth.logout();
+		expect(auth.firstSyncPreview).toBeNull();
+	});
+});

@@ -1,5 +1,8 @@
-import { describe, it, expect } from 'vitest';
-import { pickLocaleName } from './musicbrainz';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
+const { apiFetch } = vi.hoisted(() => ({ apiFetch: vi.fn() }));
+vi.mock('$lib/services/api-base', () => ({ apiFetch }));
+import { mbAlbums, mbArtist, mbTracks, pickLocaleName } from './musicbrainz';
+import { __clearSearchCache } from './ttl-cache';
 import { isMbid, coverArtUrl, normalizeLocale } from '$lib/proxy/musicbrainz-shared';
 
 // quick-260831-re9 / spike 010. Fixtures are the REAL /api/musicbrainz/artist payloads measured
@@ -110,5 +113,33 @@ describe('normalizeLocale — MusicBrainz tags → app tags', () => {
 		expect(normalizeLocale('zh-Hant')).toBe('zh-Hant');
 		expect(normalizeLocale(null)).toBeNull();
 		expect(normalizeLocale('')).toBeNull();
+	});
+});
+
+// The client half: an artist page asks these first and goes to Deezer on a miss. (coverage-270101)
+describe.each([
+	['mbArtist', () => mbArtist('陳奕迅'), { mbid: 'm1', name: '陳奕迅', country: 'HK', names: {} }, { mbid: null, name: null, country: null, names: {} }],
+	['mbAlbums', () => mbAlbums('m1'), { albums: [{ id: 'r1' }] }, []],
+	['mbTracks', () => mbTracks('r1', '陳奕迅'), { tracks: [{ title: 'x' }] }, []]
+] as const)('%s', (_name, call, answer, empty) => {
+	const value = Object.values(answer).find(Array.isArray) ?? answer;
+	beforeEach(() => {
+		__clearSearchCache();
+		apiFetch.mockReset().mockImplementation(async () => Response.json(answer));
+	});
+
+	it('asks once, then answers from memory', async () => {
+		expect(await call()).toEqual(value);
+		expect(await call()).toEqual(value);
+		expect(apiFetch).toHaveBeenCalledTimes(1);
+	});
+
+	it.each<[string, () => Promise<Response>]>([
+		['a 503', async () => new Response('', { status: 503 })],
+		['no network', async () => Promise.reject(new TypeError('Failed to fetch'))]
+	])('%s is an empty answer now and is asked again next time', async (_n, bad) => {
+		apiFetch.mockImplementationOnce(bad);
+		expect(await call()).toEqual(empty);
+		expect(await call()).toEqual(value);
 	});
 });

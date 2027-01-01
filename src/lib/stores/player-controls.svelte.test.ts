@@ -1,5 +1,5 @@
-// Player controls with no test before: headphones pulled out, the sleep timer's backup alarm, and
-// shuffle.
+// Player controls with no test before: headphones pulled out, the sleep timer's backup alarm,
+// shuffle, lock-screen and headset keys, and a tap on a song while offline.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Track } from '$lib/sources/types';
 import { memStorage } from '$lib/testing/mem-storage';
@@ -17,6 +17,7 @@ vi.mock('$lib/services/blob-store', () => ({
 const { storage } = memStorage();
 vi.stubGlobal('localStorage', storage);
 
+import { library } from './library.svelte';
 import { player } from './player.svelte';
 import { sleepTimer } from './sleepTimer.svelte';
 
@@ -144,5 +145,93 @@ describe('shuffle', () => {
 		player.toggleShuffle();
 		expect(player.shuffle).toBe(true);
 		expect(order()).toEqual(before);
+	});
+});
+
+// The handlers the phone's lock screen, headset and car call. Every value comes from outside the app.
+// (coverage-270101)
+describe('lock-screen and headset keys', () => {
+	type Details = { seekTime?: number; seekOffset?: number };
+	let keys: Record<string, (d: Details) => void>;
+	const armed = (uid: string | null) => void ((player as unknown as { armedUid: string | null }).armedUid = uid);
+	function attachWithKeys(over: Record<string, unknown> = {}) {
+		keys = {};
+		vi.stubGlobal('navigator', {
+			onLine: true,
+			mediaSession: {
+				metadata: null,
+				playbackState: 'none',
+				setPositionState() {},
+				setActionHandler: (k: string, f: (d: Details) => void) => void (keys[k] = f)
+			}
+		});
+		return attachAudio(over);
+	}
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		vi.stubGlobal('localStorage', storage);
+	});
+
+	it('play resumes a loaded song, and loads one that never was (a bare resume would be silent)', () => {
+		const play = vi.spyOn(player, 'play').mockResolvedValue(undefined as never);
+		const el = attachWithKeys({ paused: true });
+		armed(player.current!.uid);
+		keys.play({});
+		expect(el.play).toHaveBeenCalledTimes(1);
+		expect(play).not.toHaveBeenCalled();
+		armed(null);
+		keys.play({});
+		expect(play).toHaveBeenCalledWith(player.current, { fresh: false });
+		expect(el.play).toHaveBeenCalledTimes(1);
+	});
+
+	it.each(['pause', 'stop'])('%s is a pause the player will not undo', (key) => {
+		const el = attachWithKeys();
+		keys[key]({});
+		expect(el.pause).toHaveBeenCalledTimes(1);
+		expect(deliberate()).toBe(true);
+	});
+
+	it.each<[string, Details, number]>([
+		['seekbackward', {}, 90],
+		['seekbackward', { seekOffset: 500 }, 0],
+		['seekforward', { seekOffset: NaN }, 110],
+		['seekforward', { seekOffset: 500 }, 200],
+		['seekto', { seekTime: 50 }, 50],
+		['seekto', { seekTime: 9_999 }, 200],
+		['seekto', { seekTime: Infinity }, 100],
+		['seekto', {}, 100]
+	])('%s %o from 1:40 of 3:20 lands at %i s', (key, details, expected) => {
+		const el = attachWithKeys({ currentTime: 100 });
+		keys[key](details);
+		expect(el.currentTime).toBe(expected);
+	});
+});
+
+// Offline, a tap on a shelf or chart song may only use what is on the phone. (coverage-270101)
+describe('tapping a name-only song while offline', () => {
+	beforeEach(() => {
+		vi.stubGlobal('navigator', { onLine: false });
+		vi.spyOn(player, 'play').mockResolvedValue(undefined as never);
+		library.downloads = [song(9)] as typeof library.downloads;
+	});
+	afterEach(() => {
+		library.downloads = [];
+		vi.unstubAllGlobals();
+		vi.stubGlobal('localStorage', storage);
+	});
+
+	it.each(['playStub', 'spliceStub'] as const)('%s plays the downloaded copy', async (method) => {
+		expect((await player[method]('A', 'Song 9'))?.uid).toBe('qq-9');
+		expect(player.play).toHaveBeenCalledTimes(1);
+	});
+
+	it.each(['playStub', 'spliceStub'] as const)('%s says "offline" for any other song and keeps the music', async (method) => {
+		const before = player.current;
+		expect(await player[method]('A', 'Not here')).toBeNull();
+		expect(player.error).toBe('offline.body');
+		expect([player.loading, player.pendingTrack]).toEqual([false, null]);
+		expect(player.play).not.toHaveBeenCalled();
+		expect(player.current).toEqual(before);
 	});
 });

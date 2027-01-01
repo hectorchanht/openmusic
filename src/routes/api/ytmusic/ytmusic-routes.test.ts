@@ -410,6 +410,59 @@ describe('GET /api/ytmusic/lyrics — next -> browse two-hop', () => {
 		expect(await res.json()).toEqual({});
 	});
 
+	// coverage-270101: which answers are kept for a day. A bot-gated one must not be: every listener
+	// of that edge would see "no lyrics" until tomorrow.
+	describe('with the edge cache', () => {
+		const LONG = 'The full text of the song as the label pasted it under the video.';
+		const answers: Record<string, unknown> = {};
+		let stored: Map<string, Response>;
+		const keys = () => [...stored.keys()].filter((k) => k.includes('/api/ytmusic/lyrics'));
+		async function lyrics() {
+			const res = await lyricsGet(ev('/api/ytmusic/lyrics', { videoId: 'abc' }) as never);
+			return { body: await res.json(), stage: res.headers.get('x-lyr-stage') };
+		}
+		beforeEach(() => {
+			stored = new Map();
+			vi.stubGlobal('caches', {
+				default: {
+					match: async (r: Request) => stored.get(r.url)?.clone(),
+					put: async (r: Request, res: Response) => void stored.set(r.url, res)
+				}
+			});
+			Object.assign(answers, {
+				[NEXT_URL]: NEXT_NO_LYRICS,
+				[SEARCH_URL]: { responseContext: { visitorData: 'VD' } },
+				[BROWSE_URL]: {},
+				[PLAYER_URL]: { playabilityStatus: { status: 'OK' }, videoDetails: { shortDescription: LONG } }
+			});
+			vi.stubGlobal('fetch', vi.fn(async (u: unknown) => jsonRes(answers[String(u)] ?? {})));
+		});
+
+		it('a bot-gated miss is not stored, so the next play finds the words', async () => {
+			const playable = answers[PLAYER_URL];
+			answers[PLAYER_URL] = { playabilityStatus: { status: 'LOGIN_REQUIRED' } };
+			expect(await lyrics()).toEqual({ body: {}, stage: 'gated' });
+			expect(keys()).toEqual([]);
+			answers[PLAYER_URL] = playable;
+			expect((await lyrics()).body).toEqual({ text: LONG, attribution: 'YouTube' });
+		});
+
+		it('a lyrics tab with no text falls back to the description, stored for the next listener', async () => {
+			answers[NEXT_URL] = NEXT_WITH_LYRICS;
+			expect(await lyrics()).toEqual({ body: { text: LONG, attribution: 'YouTube' }, stage: 'ok-desc' });
+			expect(keys()).toHaveLength(1);
+			vi.mocked(fetch).mockClear();
+			expect((await lyrics()).body).toEqual({ text: LONG, attribution: 'YouTube' });
+			expect(fetch).not.toHaveBeenCalled();
+		});
+
+		it('an upstream failure is not stored', async () => {
+			vi.stubGlobal('fetch', vi.fn(async () => jsonRes({}, 500)));
+			expect((await lyrics()).body).toEqual({});
+			expect(keys()).toEqual([]);
+		});
+	});
+
 	it('OPTIONS → 204 with allowlisted corsHeaders', async () => {
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		const res = await lyricsOptions(ev('/api/ytmusic/lyrics', {}) as any);

@@ -107,6 +107,51 @@ describe('readLyrics — community is the THIRD rung', () => {
 	});
 });
 
+// The three things a listener can do with a community version. (coverage-270101)
+describe('submit, pin and report change the list on screen', () => {
+	const ids = (tr: Track) => communityLyrics.versionsFor(tr.uid).map((v) => v.id);
+	async function songWith(...versions: unknown[]) {
+		const tr = mk(null);
+		vi.stubGlobal('fetch', vi.fn(async () => json({ ok: true, versions })));
+		await communityLyrics.ensure(tr);
+		return tr;
+	}
+	const send = (body: unknown, status = 200) => vi.fn(async (_p: string, _i?: RequestInit) => json(body, status));
+
+	it('a pin shows the order the server answers with; a failed one changes nothing', async () => {
+		const tr = await songWith(V('a'), V('b'));
+		await communityLyrics.pin(tr.uid, send({}, 500), 'b');
+		expect(ids(tr)).toEqual(['a', 'b']);
+		await communityLyrics.pin(tr.uid, send({ ok: true, versions: [V('b'), V('a')] }), 'b');
+		expect(ids(tr)).toEqual(['b', 'a']);
+	});
+
+	it('a reported version disappears at once, even when the report cannot be sent', async () => {
+		const tr = await songWith(V('a'), V('b'));
+		const down = vi.fn(async () => { throw new Error('offline'); });
+		await communityLyrics.report(tr.uid, down, 'a');
+		expect(down).toHaveBeenCalledTimes(1);
+		expect(ids(tr)).toEqual(['b']);
+	});
+
+	it('a song nobody looked up sends no vote', async () => {
+		const f = send({ ok: true, versions: [] });
+		await communityLyrics.pin('kuwo:never', f, 'a');
+		await communityLyrics.report('kuwo:never', f, 'a');
+		expect(f).not.toHaveBeenCalled();
+	});
+
+	it('a submitted version is readable at once; a refused one leaves the list alone', async () => {
+		const tr = await songWith();
+		const k = communityLyrics.keyFor(tr.uid)!;
+		const input = { k, lrc: COMMUNITY, estimated: true, title: tr.title, artist: tr.artist, duration: 1, token: 'tok' };
+		expect((await communityLyrics.submit(tr.uid, send({ ok: false, err: 'signin' }, 401), input)).ok).toBe(false);
+		expect(readLyrics(tr)).toBeNull();
+		await communityLyrics.submit(tr.uid, send({ ok: true, id: 'n', lrc: COMMUNITY, versions: [V('n')] }), input);
+		expect(readLyrics(tr)).toBe(COMMUNITY);
+	});
+});
+
 describe('client service', () => {
 	it('projectVersions drops malformed rows', () => {
 		expect(projectVersions([V('a'), { id: 1 }, null, { ...V('b'), cls: 'weird' }])).toEqual([V('a')]);
