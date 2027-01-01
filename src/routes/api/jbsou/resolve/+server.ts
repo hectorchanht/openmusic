@@ -1,8 +1,9 @@
 // JBSou fallback resolve edge route (quick-261101-jbs).
 //
-// GET /api/jbsou/resolve?type=netease|qq&id=<songid>&title=<t>&artist=<a>
+// GET /api/jbsou/resolve?type=netease|qq&id=<songid>&title=<t>&artist=<a>[&seconds=<length>]
 //   → 200 { url }          a playable CDN URL for the confidently-matched song
-//   → 200 { url: null }    JBSou answered but the song is not confidently in its rows
+//   → 200 { url: null }    JBSou answered but the song is not confidently in its rows,
+//                          or its file is only a preview clip
 //   → 503 { error }        the upstream chain (cookie / search / redirect) failed
 //
 // This is a RESOLVE-ONLY pipe, not a source: no search surface, no SourceId, no registry
@@ -13,6 +14,7 @@
 // no-store throughout — the signed paths and CDN URLs are short-lived.
 import type { RequestHandler } from './$types';
 import { corsHeaders, corsPreflight } from '$lib/proxy/http';
+import { secondsParam } from '$lib/proxy/clip';
 import { resolveViaJbsou, type JbsouType } from '$lib/proxy/jbsou';
 
 function jsonResult(body: unknown, origin: string | null, status = 200): Response {
@@ -35,7 +37,12 @@ export const GET: RequestHandler = async ({ url, request }) => {
 	if ((type !== 'netease' && type !== 'qq') || !title) {
 		return jsonResult({ error: 'bad params' }, origin, 400);
 	}
-	const result = await resolveViaJbsou(type as JbsouType, { id: id || undefined, title, artist });
+	const result = await resolveViaJbsou(type as JbsouType, {
+		id: id || undefined,
+		title,
+		artist,
+		seconds: secondsParam(url.searchParams.get('seconds'))
+	});
 	// The three outcomes stay distinct so the client health gate (jbsou-health.ts) can tell a
 	// dead pipe (503 → recordFail) from a live pipe with no match (200 {url:null} → recordOk).
 	if (result.kind === 'fail') return jsonResult({ error: 'jbsou upstream failed' }, origin, 503);

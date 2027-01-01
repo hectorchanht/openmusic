@@ -1,6 +1,6 @@
 // Stream-URL resolver for direct-first playback.
 //
-// GET /api/stream-url?source=<id>&id=<songid> → { url } | { error }
+// GET /api/stream-url?source=<id>&id=<songid>[&seconds=<length>] → { url } | { error }
 //
 // The edge follows the source's redirect server-side (Audius 302 → signed GCS mp3,
 // Meting 307 → music.126.net mp3) and returns ONLY the final URL as JSON. It NEVER
@@ -10,12 +10,17 @@
 // (/api/audius/stream/[id], /api/netease/url) stay as the client-side proxy fallback
 // when direct playback fails.
 //
+// Netease has two resolvers. The Meting host gives no link for a paid song (and for every song while it is
+// out), so the second one is asked then; `seconds` lets it refuse a preview clip.
+//
 // Per-source allowlist: `source` maps to a FIXED upstream template (mirrors the PROXIES
 // registry discipline) — a client-supplied URL is never fetched (threat T-01-01).
 // ytmusic is deliberately ABSENT: its edge-signed URLs are IP-locked to the caller's IP,
 // so a browser fetch 403s by construction — the client skips the direct leg for it.
 import type { RequestHandler } from './$types';
+import { secondsParam } from '$lib/proxy/clip';
 import { corsHeaders, fetchWithRetry, corsPreflight } from '$lib/proxy/http';
+import { resolveNeteaseSecond } from '$lib/proxy/netease';
 
 // Free-text identifier, NOT a key (mirrors the audius stream route).
 const AUDIUS_APP_NAME = 'musicsquare';
@@ -47,13 +52,20 @@ export const GET: RequestHandler = async ({ url, request }) => {
 	if (!build || !id) {
 		return jsonResult({ error: 'unsupported source' }, origin, 400);
 	}
+	const first = await followRedirect(build(id), origin);
+	if (first.ok || source !== 'netease') return first;
+	const second = await resolveNeteaseSecond(id, secondsParam(url.searchParams.get('seconds')));
+	return second ? jsonResult({ url: second }, origin) : first;
+};
+
+async function followRedirect(target: string, origin: string | null): Promise<Response> {
 	try {
 		// redirect:'manual' — we want the Location header, NOT the bytes. fetchWithRetry
 		// only retries 429/5xx (a 3xx returns immediately); the body is never read, just
 		// cancelled so the upstream connection can be reused.
 		const upstream = await fetchWithRetry(
-			build(id),
-			{ redirect: 'manual', signal: AbortSignal.timeout(10000) },
+			target,
+			{ redirect: 'manual', signal: AbortSignal.timeout(7000) },
 			1
 		);
 		await upstream.body?.cancel().catch(() => {});
@@ -79,6 +91,6 @@ export const GET: RequestHandler = async ({ url, request }) => {
 	} catch {
 		return jsonResult({ error: 'upstream failed' }, origin, 503);
 	}
-};
+}
 
 export const OPTIONS: RequestHandler = ({ request }) => corsPreflight(request);

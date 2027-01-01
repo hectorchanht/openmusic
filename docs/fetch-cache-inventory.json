@@ -301,7 +301,7 @@
   },
   {
    "file": "src/lib/services/stream-url.ts",
-   "call": "apiFetch(`/api/stream-url?source=${source}&id=${encodeURIComponent(id)}`, { sig…)",
+   "call": "apiFetch(`/api/stream-url?source=${source}&id=${encodeURIComponent(id)}${second…)",
    "cache": "opt-out",
    "reason": "signed url; kept with its own expiry in direct-url-cache"
   },

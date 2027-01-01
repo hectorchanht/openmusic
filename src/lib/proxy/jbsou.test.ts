@@ -169,6 +169,7 @@ function routedFetch(opts: {
 	homeHtml?: string;
 	location?: string | null;
 	searchStatus?: number;
+	fileBytes?: number;
 } = {}) {
 	const calls: string[] = [];
 	const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -188,6 +189,9 @@ function routedFetch(opts: {
 				status: 302,
 				headers: opts.location === null ? {} : { location: opts.location ?? FINAL_URL }
 			});
+		}
+		if (u === (opts.location ?? FINAL_URL) && opts.fileBytes) {
+			return new Response(null, { status: 200, headers: { 'content-length': String(opts.fileBytes) } });
 		}
 		throw new Error(`unexpected fetch ${u}`);
 	});
@@ -252,5 +256,15 @@ describe('resolveViaJbsou', () => {
 
 		const out = await resolveViaJbsou('qq', { id: '0039MnYb0qxYhV', title: '晴天', artist: '周杰伦' });
 		expect(out).toEqual({ kind: 'fail' });
+	});
+
+	// A paid Netease song: the row matches and the file is valid audio, but it is a 30 s clip.
+	it('WHOLE-SONG-GATE: refuses a netease clip as no match, and keeps the whole file', async () => {
+		const want = { id: '3440441479', title: '晴天', artist: 'Jay', seconds: 269 };
+		vi.stubGlobal('fetch', routedFetch({ searchBody: NETEASE_SEARCH_BODY, fileBytes: 481_115 }).fn);
+		expect(await resolveViaJbsou('netease', want)).toEqual({ kind: 'nomatch' });
+
+		vi.stubGlobal('fetch', routedFetch({ searchBody: NETEASE_SEARCH_BODY, fileBytes: 10_792_943 }).fn);
+		expect(await resolveViaJbsou('netease', want)).toEqual({ kind: 'ok', url: FINAL_URL });
 	});
 });

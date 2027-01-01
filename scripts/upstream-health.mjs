@@ -56,6 +56,7 @@ import tls from 'node:tls';
 export const CERT_CHECKS = /** @type {CertCheck[]} */ ([
 	{ host: 'api.deezer.com', severity: 'critical', why: 'covers, artist albums, similar artists, radio' },
 	{ host: 'api.qijieya.cn', severity: 'critical', why: 'netease audio + lyrics (its search is music.163.com now)' },
+	{ host: 'api.byfuns.top', severity: 'critical', why: 'netease audio of paid songs — the other resolvers give no link or a 30 s clip' },
 	{ host: 'www.jbsou.cn', severity: 'critical', why: 'qq audio (the only resolver) + qq search; netease search and audio fallback' },
 	{ host: 'u.y.qq.com', severity: 'critical', why: 'qq song detail — no qq song resolves without it' },
 	{ host: 'c.y.qq.com', severity: 'degraded', why: 'qq search second leg (smartbox) + qq lyrics; JBSou covers the search' },
@@ -128,6 +129,15 @@ export const PAYLOAD_CHECKS = /** @type {PayloadCheck[]} */ ([
 		severity: 'critical',
 		path: '/api/stream-url?source=netease&id=66285',
 		expects: 'an https *.music.126.net audio url',
+		assert: (b) => /^https:\/\/[a-z0-9-]+\.music\.126\.net\//.test(String(json(b)?.url ?? '')),
+		verify: (b, fetchImpl = fetch) => verifyFullLength(json(b)?.url, fetchImpl)
+	},
+	{
+		// A paid song: the first resolver gives no link, so this is the second one (netease.ts).
+		id: 'netease/audio-paid (via origin)',
+		severity: 'critical',
+		path: '/api/stream-url?source=netease&id=536622304&seconds=256',
+		expects: 'an https *.music.126.net audio url of a paid song (Lemon, 256 s)',
 		assert: (b) => /^https:\/\/[a-z0-9-]+\.music\.126\.net\//.test(String(json(b)?.url ?? '')),
 		verify: (b, fetchImpl = fetch) => verifyFullLength(json(b)?.url, fetchImpl)
 	},

@@ -24,6 +24,7 @@
 //      gate + ranking every other automatic path uses. JBSou's netease rows are cover-heavy
 //      (the live probe's first page for 晴天 was mostly covers): the artist gate refuses them,
 //      while a duet credit containing the wanted artist is accepted as the original.
+import { isClip } from './clip';
 import { fetchWithRetry } from './http';
 import { combinedSignal } from '$lib/services/abort-signal';
 import { foldScriptReady } from '$lib/services/zh-convert';
@@ -51,6 +52,8 @@ export interface JbsouWant {
 	artist: string;
 	/** Accept only the row whose songid is `id`, never a same-named one. */
 	idOnly?: boolean;
+	/** The song's length when known: a Netease file too small for it is a preview clip, refused. */
+	seconds?: number;
 }
 
 /**
@@ -235,7 +238,8 @@ export type JbsouResolveResult =
 
 /**
  * The full pipe: cookie → search by "title artist" → strict pick → follow the signed path →
- * final CDN URL. Never throws. Bounded: ≤2 homepage fetches, ≤2 search POSTs, 1 redirect fetch.
+ * final CDN URL. Never throws. Bounded: ≤2 homepage fetches, ≤2 search POSTs, 1 redirect fetch,
+ * 1 size check (netease only: its paid songs come back as a 30 s clip, which counts as no match).
  */
 export async function resolveViaJbsou(
 	type: JbsouType,
@@ -267,7 +271,9 @@ export async function resolveViaJbsou(
 		const final = normalizeJbsouLocation(res.headers.get('location'));
 		// A matched row whose signed path does not land on audio is an upstream failure
 		// shape (dead sign / login wall), not a no-match.
-		return final ? { kind: 'ok', url: final } : { kind: 'fail' };
+		if (!final) return { kind: 'fail' };
+		if (type === 'netease' && (await isClip(final, want.seconds))) return { kind: 'nomatch' };
+		return { kind: 'ok', url: final };
 	} catch {
 		return { kind: 'fail' };
 	}

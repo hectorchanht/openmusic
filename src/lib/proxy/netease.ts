@@ -1,5 +1,5 @@
-// Netease edge code: the search chain behind /api/netease/search, and the catch-all adapter for
-// /api/netease/url and /api/netease/lrc.
+// Netease edge code: the search chain behind /api/netease/search, the second audio resolver behind
+// /api/stream-url, and the catch-all adapter for /api/netease/url and /api/netease/lrc.
 //
 // WHY the search moved (2026-12-31): the Meting host (api.qijieya.cn) answers 200 `[]` to every
 // search, while its url, lrc and pic types still work. So only the search left it.
@@ -8,7 +8,8 @@
 // then JBSou's netease rows (names only) when that one fails or is refused.
 import { combinedSignal } from '$lib/services/abort-signal';
 import { fetchWithRetry } from './http';
-import { searchJbsouRows } from './jbsou';
+import { isClip } from './clip';
+import { normalizeJbsouLocation, searchJbsouRows } from './jbsou';
 import type { ProxyAdapter, Env } from './proxy-types';
 import { NETEASE_IMAGE_HOSTS, safeImageUrl } from './safe-image-url';
 
@@ -83,6 +84,27 @@ export async function searchNetease(query: string, limit = 10, signal?: AbortSig
 	return rows && rows.filter((r) => /^\d+$/.test(r.id)).slice(0, n);
 }
 
+/**
+ * The second audio resolver: api.byfuns.top answers a song id with the Netease CDN link as plain text.
+ * It has the whole file for paid songs, where the Meting host gives no link (measured 2027-01-01: 7 of 7,
+ * 320 kbit/s). null = no link, a link to somewhere else, or a clip. Never throws.
+ */
+export async function resolveNeteaseSecond(id: string, seconds?: number): Promise<string | null> {
+	if (!/^\d+$/.test(id)) return null;
+	try {
+		const res = await fetchWithRetry(
+			`https://api.byfuns.top/1/?id=${id}&level=exhigh`,
+			{ redirect: 'manual', signal: AbortSignal.timeout(6000) },
+			0
+		);
+		const url = res.ok ? normalizeJbsouLocation((await res.text()).trim()) : null;
+		if (!url || !new URL(url).hostname.endsWith('.music.126.net')) return null;
+		return (await isClip(url, seconds)) ? null : url;
+	} catch {
+		return null;
+	}
+}
+
 const METING_BASE = 'https://api.qijieya.cn/meting/';
 
 // The Meting `type` values the catch-all forwards. `path` is the [...path] segment after
@@ -91,6 +113,7 @@ const ALLOWED_TYPES = new Set(['url', 'lrc']);
 
 export const neteaseProxy: ProxyAdapter = {
 	id: 'netease',
+	streamsAudio: (type) => type === 'url',
 	buildUrl(path: string, searchParams: URLSearchParams, _env: Env | undefined): string {
 		const type = path.replace(/^\/+|\/+$/g, '');
 		if (!ALLOWED_TYPES.has(type)) {

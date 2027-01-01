@@ -135,6 +135,47 @@ describe('GET /api/stream-url', () => {
 		expect(res.headers.get('access-control-allow-origin')).toBe(ORIGIN);
 	});
 
+	describe('WHOLE-SONG-GATE: a paid netease song goes to the second resolver', () => {
+		const LINK = 'http://m701.music.126.net/20270102/abc/song.mp3';
+		/** Meting answers its PHP page (no Location), byfuns the given text, the CDN a file of `bytes`. */
+		const stub = (answer: string, bytes: number, status = 200) => {
+			const asked: string[] = [];
+			vi.stubGlobal('fetch', vi.fn(async (input: string) => {
+				const u = String(input);
+				asked.push(u);
+				if (u.includes('api.qijieya.cn')) return new Response('<br />Deprecated', { headers: { 'content-type': 'text/html' } });
+				if (u.includes('api.byfuns.top')) return new Response(answer, { status });
+				return new Response(null, { headers: { 'content-length': String(bytes) } });
+			}));
+			return asked;
+		};
+		const ask = () => GET(fakeGet({ source: 'netease', id: '536622304', seconds: '256' }) as never);
+
+		it('returns its whole file, over https', async () => {
+			const asked = stub(LINK, 10_242_133);
+			const res = await ask();
+			expect(res.status).toBe(200);
+			expect(await res.json()).toEqual({ url: LINK.replace('http:', 'https:') });
+			expect(asked[1]).toContain('api.byfuns.top/1/?id=536622304');
+		});
+
+		it('refuses a clip, a link to another host and an error text', async () => {
+			stub(LINK, 481_115);
+			expect((await ask()).status).toBe(404);
+			stub('https://evil.example/song.mp3', 10_242_133);
+			expect((await ask()).status).toBe(404);
+			stub('Resource Not Found. For id=1 error', 0, 404);
+			expect((await ask()).status).toBe(404);
+		});
+
+		it('never sends an id that is not a number there', async () => {
+			const asked = stub(LINK, 10_242_133);
+			const res = await GET(fakeGet({ source: 'netease', id: '1&level=x' }) as never);
+			expect(res.status).toBe(404);
+			expect(asked.some((u) => u.includes('byfuns'))).toBe(false);
+		});
+	});
+
 	it('OPTIONS answers the CORS preflight', async () => {
 		const res = await OPTIONS({
 			request: new Request(`${ORIGIN}/api/stream-url`, { headers: { origin: ORIGIN } })
