@@ -67,7 +67,3 @@ export function cacheLibraryBundles(tracks: readonly Track[], cap = 60): void {
 		setTimeout(warm, 3000);
 	}
 }
-
-export function __resetSongCache(): void {
-	done.clear();
-}
