@@ -52,6 +52,7 @@
 <button
 	type="button"
 	class="modal-scrim"
+	tabindex="-1"
 	style:z-index={z}
 	style:background="rgba(0,0,0,{opacity})"
 	aria-label={label}

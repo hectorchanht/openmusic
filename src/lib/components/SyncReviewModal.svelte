@@ -8,8 +8,7 @@
 	// do nothing; the three buttons are the only exits (they cover every outcome).
 	// Mounted ONCE in the root layout, ungated, driven one-way by auth.firstSyncPreview.
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
-	import ModalScrim from '$lib/components/ModalScrim.svelte';
-	import { focusTrap } from '$lib/actions/focusTrap';
+	import Sheet from '$lib/components/Sheet.svelte';
 	import { Button } from '@dawn-studio/astryx-svelte';
 	import { t } from '$lib/i18n';
 	import { auth } from '$lib/stores/auth.svelte';
@@ -143,14 +142,10 @@
 </script>
 
 {#if open && preview}
-	<ModalScrim label={t('menu.close')} onclose={() => {}} z={90} opacity={0.55} dismissible={false} />
+	<Sheet label={t('sync.review.title')} closeLabel={t('menu.close')} onclose={() => {}} z={90} opacity={0.55} dismissible={false} role="alertdialog">
 	<div
 		class="review-modal"
-		role="alertdialog"
-		aria-modal="true"
-		aria-label={t('sync.review.title')}
 		transition:fly={{ y: 240, duration: 200 }}
-		use:focusTrap
 	>
 		<div class="rm-title">{t('sync.review.title')}</div>
 		<p class="rm-desc">{t('sync.review.desc')}</p>
@@ -195,6 +190,7 @@
 			</div>
 		</div>
 	</div>
+	</Sheet>
 {/if}
 
 <style>

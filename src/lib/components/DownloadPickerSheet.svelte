@@ -10,10 +10,9 @@
 	import { Download, X } from '@lucide/svelte';
 	import { fly } from '$lib/motion';
 	import { dragClose } from '$lib/actions/dragClose';
-	import { focusTrap } from '$lib/actions/focusTrap';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import MenuActionButton from '$lib/components/MenuActionButton.svelte';
-	import ModalScrim from '$lib/components/ModalScrim.svelte';
+	import Sheet from '$lib/components/Sheet.svelte';
 	import QualityPicker from '$lib/components/QualityPicker.svelte';
 	import { t } from '$lib/i18n';
 	import { blobStore } from '$lib/services/blob-store';
@@ -129,8 +128,8 @@
 {/snippet}
 
 {#if job}
-	<ModalScrim label={t('menu.close')} onclose={close} />
-	<div class="menu" role="dialog" aria-modal="true" aria-label={t('menu.downloadFrom')} transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: close }} use:focusTrap>
+	<Sheet label={t('menu.downloadFrom')} closeLabel={t('menu.close')} onclose={close}>
+	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: close }}>
 		<div class="menu-head"><span>{t('menu.downloadFrom')}</span><button class="x" aria-label={t('menu.close')} onclick={close} use:tapBounce><X size={18} /></button></div>
 		<!-- On top, so rows arriving below never move it under a finger. -->
 		<div class="default">
@@ -146,6 +145,7 @@
 			<p class="wait" aria-busy="true"><span class="spinner motion-always"></span>{t('versions.loading')}</p>
 		{/if}
 	</div>
+	</Sheet>
 {/if}
 
 <style>

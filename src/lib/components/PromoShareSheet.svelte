@@ -10,11 +10,10 @@
 	// never authored here. Mounted ONCE in (app)/+layout.svelte (SupporterSheet precedent), driven
 	// by promoShare.sheetOpen; same dismiss convergence (scrim / drag / back → overlays.dismiss).
 	import { untrack } from 'svelte';
-	import ModalScrim from '$lib/components/ModalScrim.svelte';
+	import Sheet from '$lib/components/Sheet.svelte';
 	import { fly } from '$lib/motion';
 	import { Copy, Check, Link, X, Send } from '@lucide/svelte';
 	import { dragClose } from '$lib/actions/dragClose';
-	import { focusTrap } from '$lib/actions/focusTrap';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { overlays } from '$lib/stores/overlays.svelte';
 	import { promoShare } from '$lib/stores/promoShare.svelte';
@@ -62,17 +61,13 @@
 </script>
 
 {#if promoShare.sheetOpen}
-	<ModalScrim label={t('menu.close')} onclose={close} />
+	<Sheet label={t('promo.title')} closeLabel={t('menu.close')} onclose={close}>
 	<div
 		class="menu om-ax"
 		data-astryx-theme="dawn"
-		role="dialog"
-		aria-modal="true"
-		aria-label={t('promo.title')}
 		data-testid="promo-share-sheet"
 		transition:fly={{ y: 240, duration: 200 }}
 		use:dragClose={{ onclose: close }}
-		use:focusTrap
 	>
 		<div class="menu-head">
 			<span>{t('promo.title')}</span>
@@ -152,6 +147,7 @@
 			</Button>
 		{/if}
 	</div>
+	</Sheet>
 {/if}
 
 <style>

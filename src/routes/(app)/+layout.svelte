@@ -61,6 +61,7 @@ import { glossary } from '$lib/stores/glossary.svelte';
 	import { voice } from '$lib/stores/voice.svelte';
 	import { downloadSheets } from '$lib/stores/download-sheets.svelte';
 	// quick-261122-sharefeed: the ready-written share sheet (track ⋮ menu → Share).
+	import { overSheets } from '$lib/stores/sheet-stack.svelte';
 	import ToastHost from '$lib/components/ToastHost.svelte';
 
 	// Poteto slimming (2026-12-28): NowPlaying + the overlay sheets are NOT first
@@ -415,7 +416,7 @@ import { glossary } from '$lib/stores/glossary.svelte';
 				player.playing ||
 				downloads.activeCount > 0 ||
 				retagQueue.phase === 'running' ||
-				document.querySelector('[aria-modal="true"] :is(input, textarea)') !== null
+				document.querySelector(':is([aria-modal="true"], dialog[open]) :is(input:not([type="checkbox"], [type="radio"]), textarea)') !== null
 		);
 
 		// quick-260919-npfix (Fix 2) — GLOBAL transport keys: Space = play/pause, left/right =
@@ -666,6 +667,7 @@ import { glossary } from '$lib/stores/glossary.svelte';
 		<div
 			class="notice-toast toast-accent"
 			class:sticky={host.kind === 'stopped'}
+			{@attach overSheets()}
 			transition:fly={{ y: -20, duration: 180 }}
 		>
 			<span class="msg">{host.text}</span>

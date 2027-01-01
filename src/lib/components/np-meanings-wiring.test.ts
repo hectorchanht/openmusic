@@ -17,7 +17,8 @@ describe('GENIUS-MEANINGS: NowPlaying wiring', () => {
 		expect(np).toContain('id="np-tab-genius"');
 		expect(np).toContain("aria-selected={tab === 'genius'}");
 		expect(np).not.toContain('toggleMeanings');
-		expect(np).toContain("'queue', 'lyrics', 'genius', 'game'");
+		// The arrow keys follow the order of the tabs in the markup (arrowKeys).
+		expect([...np.matchAll(/id="np-tab-(\w+)"/g)].map((m) => m[1])).toEqual(['queue', 'lyrics', 'genius', 'game', 'comments', 'related', 'about']);
 	});
 	it('selecting Genius opens the phone sheet to full (reading room)', () => {
 		const fn = np.slice(np.indexOf('function selectTab'), np.indexOf('function selectTab') + 700);

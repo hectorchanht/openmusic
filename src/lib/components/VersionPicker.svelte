@@ -13,16 +13,15 @@
 	// Gap 4 (lazy contexts): an optional `loading` prop lets a non-search caller (26-10 menu / up-next)
 	// open the sheet and show a spinner while fetchVariants runs its single on-demand fan-out.
 	//
-	// Mirrors TrackMenu's sheet idiom EXACTLY (scrim + .menu + fly + dragClose + focusTrap + the
+	// Mirrors TrackMenu's sheet idiom EXACTLY (Sheet + .menu + fly + dragClose + the
 	// overlays open/dismiss $effect with untrack), so the OS/browser Back gesture closes the sheet
 	// via the SINGLE dismiss path (host $effect cleanup is the ONLY overlays.dismiss caller).
 	import { untrack } from 'svelte';
-	import ModalScrim from '$lib/components/ModalScrim.svelte';
+	import Sheet from '$lib/components/Sheet.svelte';
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
 	import { names } from '$lib/stores/names.svelte';
 	import { overlays } from '$lib/stores/overlays.svelte';
 	import { dragClose } from '$lib/actions/dragClose';
-	import { focusTrap } from '$lib/actions/focusTrap';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { marquee } from '$lib/actions/marquee';
 	import { t } from '$lib/i18n';
@@ -172,8 +171,8 @@
 </script>
 
 {#if open}
-	<ModalScrim label={t('menu.close')} onclose={onclose} />
-	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose }} use:focusTrap>
+	<Sheet label={t('versions.title')} closeLabel={t('menu.close')} {onclose}>
+	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose }}>
 		<div class="menu-head">{t('versions.title')}</div>
 		{#if loading}
 			<p class="loading" aria-busy="true"><span class="row-spinner motion-always"></span>{t('versions.loading')}</p>
@@ -219,6 +218,7 @@
 			{/each}
 		{/if}
 	</div>
+	</Sheet>
 {/if}
 
 <style>

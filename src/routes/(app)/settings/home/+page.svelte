@@ -50,6 +50,7 @@
 	import { dragReorder } from '$lib/actions/dragReorder';
 	import { chipReorder } from '$lib/actions/chipReorder';
 	import { tapBounce } from '$lib/actions/tapBounce';
+	import KitSwitch from '$lib/components/KitSwitch.svelte';
 	import { t, type TranslationKey } from '$lib/i18n';
 	import { resetWithUndo } from '$lib/services/undo-toast';
 
@@ -432,8 +433,7 @@
 				<span class="grip" data-reorder-handle aria-label={t('settings.dragToReorder')}><GripVertical size={18} /></span>
 				<span class="rtext"><span class="rlabel">{t(sectionLabel[id])}</span><span class="rsub">{sourceLine(id)}</span></span>
 				{@render densitySeg(id)}
-				<!-- UI-16: role=switch + aria-checked so the visibility state is announced. -->
-				<button class="home-sw btn-switch" class:on={!settings.homeHidden.includes(id)} role="switch" aria-checked={!settings.homeHidden.includes(id)} aria-label={t(sectionLabel[id])} onclick={() => toggleHidden(id)}></button>
+				<KitSwitch label={t(sectionLabel[id])} checked={!settings.homeHidden.includes(id)} onchange={() => toggleHidden(id)} />
 			</li>
 		{/each}
 	</ul>
@@ -514,7 +514,7 @@
 			<li class="rrow">
 				<span class="rtext"><span class="rlabel">{t(sectionLabel[id])}</span><span class="rsub">{sourceLine(id)}</span></span>
 				{@render densitySeg(id)}
-				<button class="home-sw btn-switch" class:on={!settings.homeHidden.includes(id)} role="switch" aria-checked={!settings.homeHidden.includes(id)} aria-label={t(sectionLabel[id])} onclick={() => toggleHidden(id)}></button>
+				<KitSwitch label={t(sectionLabel[id])} checked={!settings.homeHidden.includes(id)} onchange={() => toggleHidden(id)} />
 			</li>
 		{/each}
 	</ul>
@@ -718,7 +718,4 @@
 	   section-visibility switch inside the 44px drag-reorder rows, which is not a settings row and
 	   has no label of its own — SettingToggle does not fit there. */
 	.sub { display: flex; align-items: center; gap: 6px; font-size: 0.8125rem; font-weight: 600; margin: 16px 0 8px; position: relative; }
-	.home-sw { width: 40px; height: 22px; border-radius: 999px; position: relative; transition: background 0.15s ease; flex: none; cursor: pointer; padding: 0; }
-	.home-sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.15s ease; }
-	.home-sw.on::after { transform: translateX(18px); }
 </style>

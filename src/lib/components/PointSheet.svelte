@@ -6,10 +6,9 @@
 	import { untrack, type Snippet } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import { X } from '@lucide/svelte';
-	import ModalScrim from '$lib/components/ModalScrim.svelte';
+	import Sheet from '$lib/components/Sheet.svelte';
 	import { overlays } from '$lib/stores/overlays.svelte';
 	import { dragClose } from '$lib/actions/dragClose';
-	import { focusTrap } from '$lib/actions/focusTrap';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { t } from '$lib/i18n';
 
@@ -38,16 +37,12 @@
 </script>
 
 {#if open}
-	<ModalScrim label={t('menu.close')} {onclose} z={90} />
+	<Sheet label={title} closeLabel={t('menu.close')} {onclose} z={90}>
 	<div
 		class="sheet"
-		role="dialog"
-		aria-modal="true"
-		aria-label={title}
 		data-point-sheet={overlayId}
 		transition:fly={{ y: 240, duration: 200 }}
 		use:dragClose={{ onclose }}
-		use:focusTrap
 	>
 		<div class="sheet-head">
 			<span>{title}</span>
@@ -55,6 +50,7 @@
 		</div>
 		{@render children()}
 	</div>
+	</Sheet>
 {/if}
 
 <style>

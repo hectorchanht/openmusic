@@ -4,13 +4,11 @@
 	// Replaces every native window.confirm() in the settings reset buttons. A native confirm
 	// is a browser-chrome popup that breaks the app's visual language (and is blocked or
 	// ugly in some WebViews); this is a bottom-sheet modal in the app's own style, following
-	// the TrackMenu remove-download confirm precedent (scrim + fly transition + dragClose +
-	// focusTrap). Cancel and the scrim/drag/back all just close; only the explicit confirm
+	// the TrackMenu remove-download confirm precedent (Sheet + fly transition + dragClose). Cancel and the scrim/drag/back all just close; only the explicit confirm
 	// button fires onconfirm.
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
-	import ModalScrim from '$lib/components/ModalScrim.svelte';
+	import Sheet from '$lib/components/Sheet.svelte';
 	import { dragClose } from '$lib/actions/dragClose';
-	import { focusTrap } from '$lib/actions/focusTrap';
 	import { t } from '$lib/i18n';
 	import { Button } from '@dawn-studio/astryx-svelte';
 	import { Check, X } from '@lucide/svelte';
@@ -39,15 +37,11 @@
 </script>
 
 {#if open}
-	<ModalScrim label={t('tags.cancel')} onclose={onclose} />
+	<Sheet label={title} closeLabel={t('tags.cancel')} {onclose} role="alertdialog">
 	<div
 		class="confirm-modal"
-		role="alertdialog"
-		aria-modal="true"
-		aria-label={title}
 		transition:fly={{ y: 240, duration: 200 }}
 		use:dragClose={{ onclose }}
-		use:focusTrap
 	>
 		<div class="cm-title">{title}</div>
 		<p class="cm-body">{body}</p>
@@ -71,6 +65,7 @@
 			>
 		</div>
 	</div>
+	</Sheet>
 {/if}
 
 <style>

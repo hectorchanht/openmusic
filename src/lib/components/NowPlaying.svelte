@@ -63,6 +63,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 import NpAbout from '$lib/components/NpAbout.svelte';
 	import SeekBar from '$lib/components/SeekBar.svelte';
 	import { tapBounce } from '$lib/actions/tapBounce';
+	import { arrowKeys } from '$lib/actions/arrowKeys';
 	import { focusTrap } from '$lib/actions/focusTrap';
 	import { toast } from '$lib/stores/toast.svelte';
 	import { tick as hapticTick } from '$lib/util/haptics';
@@ -229,7 +230,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	let qualitySheetOpen = $state(false);
 	// quick-261213-geniustab (Hector 2026-12-13): Genius is a REAL tab beside Lyrics, not a
 	// toggle hiding inside the lyrics header ("kinda confusing as toggle"). Same tab contract
-	// as every other pane: data-tab, aria-selected, TAB_ORDER, selectTab.
+	// as every other pane: data-tab, aria-selected, selectTab.
 	function openMenu(t: Track | null, onremove?: () => void) {
 		menuTrack = t;
 		menuRemove = onremove;
@@ -1094,26 +1095,6 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 	}
 
 	/** Subnav item tap: switch tab; open to half from closed. Suppressed if it was a drag. */
-	// quick-261102-t5k: WAI-ARIA tabs keyboard contract for the phone tablist — one tab stop (roving
-	// tabindex on the selected tab), Left/Right step (mirrored under RTL), Home/End jump. Selecting on
-	// arrow ("automatic activation") matches a tap: selectTab also opens the sheet from closed.
-	// transport-keys already yields arrows to role="tab", so prev/next never double-fires here.
-	const TAB_ORDER: Tab[] = ['queue', 'lyrics', 'genius', 'game', 'comments', 'related', 'about'];
-	function tabKey(e: KeyboardEvent) {
-		const list = TAB_ORDER.filter((x) => x !== 'about' || canAbout);
-		const i = list.indexOf(tab);
-		const rtl = getComputedStyle(e.currentTarget as HTMLElement).direction === 'rtl';
-		const step = e.key === 'ArrowRight' ? (rtl ? -1 : 1) : e.key === 'ArrowLeft' ? (rtl ? 1 : -1) : 0;
-		let next: Tab | null = null;
-		if (step) next = list[(i + step + list.length) % list.length];
-		else if (e.key === 'Home') next = list[0];
-		else if (e.key === 'End') next = list[list.length - 1];
-		if (!next) return;
-		e.preventDefault();
-		selectTab(next);
-		(e.currentTarget as HTMLElement).querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus();
-	}
-
 	function selectTab(next: Tab) {
 		if (subnavMoved) {
 			subnavMoved = false;
@@ -1576,7 +1557,7 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 		{:else}
 			<!-- quick-261102-s5t: tablist/tab + aria-selected — the selected tab used to be conveyed by
 			     the `.active` class alone, so a screen reader heard five identical icon buttons. -->
-			<div class="subnav btn-group-tabs" role="tablist" tabindex="-1" onkeydown={tabKey}
+			<div class="subnav btn-group-tabs" role="tablist" tabindex="-1" use:arrowKeys
 				onpointerdown={gripDown} onpointermove={gripMove} onpointerup={gripUp} onpointercancel={gripUp}>
 				<button role="tab" id="np-tab-queue" aria-selected={tab === 'queue'} tabindex={tab === 'queue' ? 0 : -1} data-tab="queue" aria-label={t('nowplaying.upNext')} title={t('nowplaying.upNext')} class:active={tab === 'queue'} onclick={() => selectTab('queue')} use:tapBounce><ListMusic size={20} /></button>
 				<button role="tab" id="np-tab-lyrics" aria-selected={tab === 'lyrics'} tabindex={tab === 'lyrics' ? 0 : -1} data-tab="lyrics" aria-label={t('nowplaying.lyrics')} title={t('nowplaying.lyrics')} class:active={tab === 'lyrics'} onclick={() => selectTab('lyrics')} use:tapBounce><MicVocal size={20} /></button>

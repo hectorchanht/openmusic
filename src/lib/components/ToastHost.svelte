@@ -10,11 +10,12 @@
 	// keyboard-focusable and announced with the message as one utterance.
 	import { names } from '$lib/stores/names.svelte';
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
+	import { overSheets } from '$lib/stores/sheet-stack.svelte';
 	import { toast } from '$lib/stores/toast.svelte';
 	import { tapBounce } from '$lib/actions/tapBounce';
 </script>
 
-{#if toast.msg}<div class="toast toast-accent" role="status" aria-live="polite" transition:fly={{ y: -20, duration: 180 }}><span class="msg">{names.zhLock(toast.msg)}</span>{#if toast.action}<button type="button" class="act btn-primary" onclick={() => toast.act()} use:tapBounce>{toast.action.label}</button>{/if}</div>{/if}
+{#if toast.msg}<div class="toast toast-accent" role="status" aria-live="polite" {@attach overSheets()} transition:fly={{ y: -20, duration: 180 }}><span class="msg">{names.zhLock(toast.msg)}</span>{#if toast.action}<button type="button" class="act btn-primary" onclick={() => toast.act()} use:tapBounce>{toast.action.label}</button>{/if}</div>{/if}
 
 <style>
 	/* fast 2026-10-04: left/right + auto margins, not left:50%+translateX — that capped the width at 50vw (see +layout .notice-toast). */

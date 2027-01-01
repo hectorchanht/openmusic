@@ -85,10 +85,8 @@ describe('shared settings rows (quick-260919-ebi F2)', () => {
 	it('SettingToggle and SettingRow are the ONLY definitions of the two row kinds', () => {
 		const toggle = readCode('src/lib/components/SettingToggle.svelte');
 		const row = readCode('src/lib/components/SettingRow.svelte');
-		// The boolean kind: a real switch, the carried-over 40x22 pill, and the accent left edge.
-		expect(toggle).toMatch(/role="switch"/);
-		expect(toggle).toMatch(/aria-checked=\{checked\}/);
-		expect(declaresRule(toggle, 'sw')).toBe(true);
+		// The boolean kind: the one switch (KitSwitch, the kit's control) and the accent left edge.
+		expect(toggle).toMatch(/<KitSwitch \{label\} \{checked\}/);
 		// quick-261102-wl9: logical property so the accent edge follows the reading direction (RTL).
 		expect(toggle).toMatch(/border-inline-start-color: var\(--color-primary\)/);
 		// The config kind: chevron ALWAYS present (never inside an {#if}), raised surface.

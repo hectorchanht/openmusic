@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { tick, untrack, onDestroy } from 'svelte';
 	import InlineTextForm from '$lib/components/InlineTextForm.svelte';
-	import ModalScrim from '$lib/components/ModalScrim.svelte';
+	import Sheet from '$lib/components/Sheet.svelte';
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
 	import { goto } from '$app/navigation';
 	import { ListStart, ListEnd, ListX, Download, Check, Heart, ListPlus, User, Share2, Info, X, Plus, Shuffle, Repeat, Repeat1, Trash2, Moon, Sparkles, Layers, Image as ImageIcon, ChevronDown, Tags, Mic2, EyeOff, Pencil, Disc3, Radio, MessageCircle, ListMusic, ArrowDownToLine, RotateCcw } from '@lucide/svelte';
@@ -16,7 +16,6 @@
 	// timer (longpress.ts `move`) and is the only thing that starts a drag (dragClose.ts, `rawDy >
 	// DRAG_START`), so a stationary hold never drags and a drag never opens the picker.
 	import { longpress } from '$lib/actions/longpress';
-	import { focusTrap } from '$lib/actions/focusTrap';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	// quick-261102-menudrag: the shared spring pump drives the edit-grid drop settle.
 	import { createSpringSnap } from '$lib/gestures/springSnap';
@@ -1481,12 +1480,12 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 </script>
 
 {#if open && track}
-	<ModalScrim label={t('menu.closeMenu')} onclose={close} />
+	<Sheet label={track?.title ? names.dnTitle(track.title, track.artist) : t('menu.options')} closeLabel={t('menu.closeMenu')} onclose={close}>
 	<!-- quick-261006-mnu: dragClose is disabled while editing — a reorder drag starts with a
 	     downward-ish finger move on a cell, which the sheet would otherwise read as a close
 	     drag (DRAG_START is 8px, same as the reorder SLOP scale). The action's update() swaps
 	     `enabled` reactively, so no remount is needed. -->
-	<div class="menu" role="dialog" aria-modal="true" aria-label={track?.title ? names.dnTitle(track.title, track.artist) : t('menu.options')} transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: close, enabled: !editing }} use:focusTrap>
+	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: close, enabled: !editing }}>
 		<!-- D-08/D-09/D-10: two-row marquee header (song/artist, display-only) + a compact
 		     top-right icon cluster (Like / Download / Close, left to right). Replaces the old
 		     single ellipsised `{title} · {artist}` line, and (user call 2026-10-06) the
@@ -1868,11 +1867,12 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 			</div><!-- /quick-261006-grd .acts grid -->
 		{/if}
 	</div>
+	</Sheet>
 {/if}
 
 {#if pickerOpen && track}
-	<ModalScrim label={t('menu.close')} onclose={() => (pickerOpen = false)} />
-	<div class="menu" role="dialog" aria-modal="true" aria-label={t('menu.addToPlaylist')} transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: () => (pickerOpen = false) }} use:focusTrap>
+	<Sheet label={t('menu.addToPlaylist')} closeLabel={t('menu.close')} onclose={() => (pickerOpen = false)}>
+	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: () => (pickerOpen = false) }}>
 		<div class="menu-head">{t('menu.addToPlaylist')}</div>
 		{#each library.playlists as pl (pl.id)}
 			<MenuActionButton icon={ListPlus} onclick={() => addToPlaylist(pl.id)}>{names.zhLock(pl.name)} <span class="count">{pl.tracks.length}</span></MenuActionButton>
@@ -1883,11 +1883,12 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 			<button class="mi accent" aria-label={t('menu.newPlaylist')} title={t('menu.newPlaylist')} onclick={() => (namingPlaylist = true)} use:tapBounce><Plus size={18} /></button>
 		{/if}
 	</div>
+	</Sheet>
 {/if}
 
 {#if detailTrack}
-	<ModalScrim label={t('menu.close')} onclose={() => (detailTrack = null)} />
-	<div class="modal" role="dialog" aria-modal="true" aria-label={t('menu.trackDetail')} transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: () => (detailTrack = null) }} use:focusTrap>
+	<Sheet label={t('menu.trackDetail')} closeLabel={t('menu.close')} onclose={() => (detailTrack = null)}>
+	<div class="modal" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: () => (detailTrack = null) }}>
 		<div class="menu-head row"><span>{t('menu.trackDetail')}</span><button class="x" aria-label={t('menu.close')} onclick={() => (detailTrack = null)} use:tapBounce><X size={18} /></button></div>
 		<dl class="detail">
 			<dt>{t('menu.detailTitle')}</dt><dd>{names.dnTitle(detailTrack.title, detailTrack.artist)}</dd>
@@ -1934,6 +1935,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 			<dt>{t('menu.detailCoverUrl')}</dt><dd class="mono break">{detailTrack.cover || t('menu.detailNotResolved')}</dd>
 		</dl>
 	</div>
+	</Sheet>
 {/if}
 
 <!-- quick-260915-w4f: the cover picker. Mounted OUTSIDE the {#if open && track} block (like the
@@ -1941,8 +1943,8 @@ import CoverArt from '$lib/components/CoverArt.svelte';
      `<img src>` ATTRIBUTES, never CSS url() (T-rvy-01); every candidate already passed the https
      gate in collectCoverCandidates (T-w4f-01). -->
 {#if coverOpen && track}
-	<ModalScrim label={t('menu.close')} onclose={closeCoverPicker} />
-	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: closeCoverPicker }} use:focusTrap>
+	<Sheet label={t('menu.changeCover')} closeLabel={t('menu.close')} onclose={closeCoverPicker}>
+	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: closeCoverPicker }}>
 		<div class="menu-head row"><span>{t('menu.changeCover')}</span><button class="x" aria-label={t('menu.close')} onclick={closeCoverPicker} use:tapBounce><X size={18} /></button></div>
 		{#if coverLoading && !coverCandidates.length}
 			<div class="cover-wait"><span class="row-spinner motion-always"></span></div>
@@ -1961,6 +1963,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		{/if}
 		<MenuActionButton icon={RotateCcw} label={t('menu.refreshCover')} onclick={refreshCover} />
 	</div>
+	</Sheet>
 {/if}
 
 <!-- quick-260919-1we: the lyrics picker. Mounted OUTSIDE the {#if open && track} block (like the cover
@@ -1973,8 +1976,8 @@ import CoverArt from '$lib/components/CoverArt.svelte';
      feature (T-1we-02). -->
 {#if lyricsOpen && track}
 	{@const pinnedNow = readLyrics(track)}
-	<ModalScrim label={t('menu.close')} onclose={closeLyricsPicker} />
-	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: closeLyricsPicker }} use:focusTrap>
+	<Sheet label={t('menu.fixLyrics')} closeLabel={t('menu.close')} onclose={closeLyricsPicker}>
+	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: closeLyricsPicker }}>
 		<div class="menu-head row"><span>{t('menu.fixLyrics')}</span><button class="x" aria-label={t('menu.close')} onclick={closeLyricsPicker} use:tapBounce><X size={18} /></button></div>
 		{#if lyricsLoading && !lyricCandidates.length}
 			<div class="cover-wait"><span class="row-spinner motion-always"></span></div>
@@ -2027,6 +2030,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 		     every upstream one, not only a fallback. Opens the ONE shared LyricsEditor. -->
 		<MenuActionButton icon={Pencil} label={t('menu.writeOwnLyrics')} onclick={openLyricsEditor} />
 	</div>
+	</Sheet>
 {/if}
 
 <!-- Gap 4 (26-10): the Play-from-source VersionPicker. Mounted OUTSIDE the {#if open && track} menu

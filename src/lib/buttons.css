@@ -31,8 +31,6 @@
 /* one choice of a segmented control; the frame belongs to the group */
 .btn-seg { background: none; color: var(--color-text-muted); border: none; }
 .btn-seg.on { background: var(--color-primary); color: var(--color-on-primary); }
-.btn-switch { background: var(--color-border); border: none; }
-.btn-switch.on { background: var(--color-primary); }
 /* a picture you pick */
 .btn-cover { background: var(--color-surface); border: 2px solid transparent; }
 /* an editable part of a preview */
@@ -65,7 +63,6 @@
 .btn-accent { color: var(--color-primary); border-color: var(--color-primary); }
 .btn-edge-accent { border-color: var(--color-primary); }
 .btn-strong { border-width: 2px; }
-.btn-chosen { background: var(--color-surface); color: var(--color-primary); border-color: var(--color-primary); }
 .btn-danger { color: var(--color-danger-text); border-color: var(--color-danger-text); }
 .btn-right { background: color-mix(in srgb, var(--color-primary) 18%, transparent); border: 2px solid var(--color-primary); }
 .btn-wrong { color: var(--color-danger-text); border: 2px dashed var(--color-danger-text); }

@@ -36,6 +36,7 @@
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import PackHero from '$lib/components/PackHero.svelte';
 	import CoverArt from '$lib/components/CoverArt.svelte';
+	import { arrowKeys } from '$lib/actions/arrowKeys';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { marquee } from '$lib/actions/marquee';
 	import { loadDiscography } from '$lib/services/discography-source';
@@ -305,7 +306,7 @@
 	{/snippet}
 </PackHero>
 
-<div class="chips" role="tablist">
+<div class="chips" role="tablist" use:arrowKeys>
 	{#each FILTERS as f (f.id)}
 		{@const FIcon = f.icon}
 		<button
@@ -313,6 +314,7 @@
 			class:on={filter === f.id}
 			role="tab"
 			aria-selected={filter === f.id}
+			tabindex={filter === f.id ? 0 : -1}
 			aria-label={t(f.key)}
 			title={t(f.key)}
 			onclick={() => { filter = f.id; syncTabUrl('tab', f.id, 'main'); }}

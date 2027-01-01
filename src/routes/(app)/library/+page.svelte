@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import VirtualList from '$lib/components/VirtualList.svelte';
-	import ModalScrim from '$lib/components/ModalScrim.svelte';
+	import Sheet from '$lib/components/Sheet.svelte';
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
@@ -20,7 +20,6 @@
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import StatusCard from '$lib/components/StatusCard.svelte';
 	import { dragClose } from '$lib/actions/dragClose';
-	import { focusTrap } from '$lib/actions/focusTrap';
 	import { overlays } from '$lib/stores/overlays.svelte';
 	import { toast } from '$lib/stores/toast.svelte';
 	import { healDownloads, missingDownloads } from '$lib/stores/heal.svelte';
@@ -746,8 +745,8 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 
 <!-- quick-260915-vb9: per-tab list sheet (⋯). Only applicable rows render — no dead entries. -->
 {#if listMenuOpen}
-	<ModalScrim label={t('menu.close')} onclose={() => (listMenuOpen = false)} />
-	<div class="sheet" role="dialog" aria-modal="true" aria-label={tabLabel} transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: () => (listMenuOpen = false) }} use:focusTrap>
+	<Sheet label={tabLabel} closeLabel={t('menu.close')} onclose={() => (listMenuOpen = false)}>
+	<div class="sheet" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: () => (listMenuOpen = false) }}>
 		<div class="sheet-head">{tabLabel}</div>
 		{#if tabList.length}
 			<button class="mi" aria-label={t('menu.addToQueue')} title={t('menu.addToQueue')} onclick={queueWholeList} use:tapBounce><ListEnd size={18} /></button>
@@ -761,6 +760,7 @@ import { navSignals } from '$lib/stores/nav-signals.svelte';
 		{/if}
 		<button class="mi close" aria-label={t('menu.close')} title={t('menu.close')} onclick={() => (listMenuOpen = false)} use:tapBounce><X size={18} /></button>
 	</div>
+	</Sheet>
 {/if}
 
 <TrackMenu track={menuTrack} open={menuOpen} onclose={() => (menuOpen = false)} />

@@ -3,7 +3,7 @@
 	// (quick-261214-pipe). Compact pill above the tab bar (left side; the download
 	// chip owns the right), persists across every page switch because it mounts in
 	// the (app) layout, auto-hides when idle. Tap → sheet listing every job with
-	// cancel/retry/clear. Scrim is ModalScrim (swallow contract). Progressive
+	// cancel/retry/clear. The sheet is the shared Sheet. Progressive
 	// disclosure: pill shows headline + count; detail lives in the sheet.
 	import { names } from '$lib/stores/names.svelte';
 	import { Play, Download, Heart, ListChecks, X, RotateCcw, Check, CircleAlert, WifiOff } from '@lucide/svelte';
@@ -11,7 +11,7 @@
 	import { downloads } from '$lib/stores/downloads.svelte';
 	import { player } from '$lib/stores/player.svelte';
 	import { online } from '$lib/stores/online.svelte';
-	import ModalScrim from '$lib/components/ModalScrim.svelte';
+	import Sheet from '$lib/components/Sheet.svelte';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { t } from '$lib/i18n';
 
@@ -49,8 +49,8 @@
 {/if}
 
 {#if actionPipeline.sheetOpen}
-	<ModalScrim label={t('menu.close')} onclose={() => (actionPipeline.sheetOpen = false)} />
-	<div class="pipe-sheet" role="dialog" aria-modal="true" aria-label={t('pipeline.title')}>
+	<Sheet label={t('pipeline.title')} closeLabel={t('menu.close')} onclose={() => (actionPipeline.sheetOpen = false)}>
+	<div class="pipe-sheet">
 		<div class="pipe-head">
 			<span>{t('pipeline.title')}</span>
 			{#if nextReady}<span class="pipe-ready-label"><Check size={13} />{t('pipeline.nextReady')}</span>{/if}
@@ -100,6 +100,7 @@
 			{t('pipeline.clearFinished')}
 		</button>
 	</div>
+	</Sheet>
 {/if}
 
 <style>

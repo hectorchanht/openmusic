@@ -1,6 +1,6 @@
 <script module lang="ts">
 	import { scrollBehavior } from '$lib/motion';
-	import ModalScrim from '$lib/components/ModalScrim.svelte';
+	import Sheet from '$lib/components/Sheet.svelte';
 	// quick-260625-pzs-03: module-scoped (NOT per-instance) cache of COMPLETE lyric translations,
 	// keyed by the SAME `key` string the translate $effect computes (`${uid}:${lang}:${n}:${skip}`).
 	// Living at module scope means it survives a component remount / re-subscribe, so blurring and
@@ -1193,8 +1193,8 @@
      every plausible reading is listed; the tap pins it for this song). Sheet
      idiom copied from LyricsSettingsSheet (scrim + sheet tokens). -->
 {#if furiPick}
-	<ModalScrim label={t('menu.close')} onclose={() => (furiPick = null)} z={92} />
-	<div class="furi-sheet" role="dialog" aria-modal="true" aria-label={t('lyrics.furiganaChoose')}>
+	<Sheet label={t('lyrics.furiganaChoose')} closeLabel={t('menu.close')} onclose={() => (furiPick = null)} z={92}>
+	<div class="furi-sheet">
 		<div class="furi-head">
 			<span class="furi-word">{furiPick.span.surface}</span>
 			<span class="furi-title">{t('lyrics.furiganaChoose')}</span>
@@ -1209,6 +1209,7 @@
 		{/each}
 		<p class="furi-hint">{t('lyrics.furiganaHint')}</p>
 	</div>
+	</Sheet>
 {/if}
 
 <LyricsEditor track={player.current} open={editorOpen} onclose={() => (editorOpen = false)} />

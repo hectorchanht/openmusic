@@ -22,11 +22,11 @@ describe('SCRIM-GATE modal scrim swallow', () => {
 	});
 	it('ConfirmModal outside tap is the cancel path only', () => {
 		const src = readFileSync(join(compDir, 'ConfirmModal.svelte'), 'utf8');
-		expect(src).toMatch(/<ModalScrim[^>]*onclose=\{onclose\}/);
-		expect(src.split('\n').find((l) => l.includes('<ModalScrim'))).not.toContain('onconfirm');
+		expect(src).toMatch(/<Sheet[^>]*\{onclose\}/);
+		expect(src.split('\n').find((l) => l.includes('<Sheet'))).not.toContain('onconfirm');
 	});
-	it('TrackMenu + pipeline sheet use ModalScrim', () => {
-		expect(readFileSync(join(compDir, 'TrackMenu.svelte'), 'utf8')).toContain('<ModalScrim');
-		expect(readFileSync(join(compDir, 'ActionPipelineBar.svelte'), 'utf8')).toContain('<ModalScrim');
+	it('the scrim is rendered by Sheet and by nobody else', () => {
+		const users = readdirSync(compDir).filter((f) => f.endsWith('.svelte') && readFileSync(join(compDir, f), 'utf8').includes('<ModalScrim'));
+		expect(users).toEqual(['Sheet.svelte']);
 	});
 });

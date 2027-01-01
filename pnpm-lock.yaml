@@ -61,6 +61,9 @@ dependencies:
   capacitor-blob-writer:
     specifier: 1.1.20
     version: 1.1.20(@capacitor/core@8.5.2)(@capacitor/filesystem@8.1.4)
+  tabbable:
+    specifier: ^6.5.3
+    version: 6.5.3
   taglib-wasm:
     specifier: 2.3.0
     version: 2.3.0(typescript@5.9.3)
@@ -2241,6 +2244,10 @@ packages:
       zimmerframe: 1.1.4
     transitivePeerDependencies:
       - '@typescript-eslint/types'
+
+  /tabbable@6.5.3:
+    resolution: {integrity: sha512-j4SIctxVKG30ZFqT+NETm1f6NS5fiE6WGCXvwvwnUTKB1GptoRzY1oHbBroG2B7aAalbCOVwXZouUXqgbwnEAQ==}
+    dev: false
 
   /taglib-wasm@2.3.0(typescript@5.9.3):
     resolution: {integrity: sha512-opyWCJR7Ccmzuh76joPH5FWf+jUGQ1OpuEe1NFFKOO/JE6pXuWPszIQ63WcE3qGVaJHllI4NWAs4eZQ/q86rEg==}
