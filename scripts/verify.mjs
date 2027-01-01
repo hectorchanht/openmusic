@@ -272,6 +272,15 @@ try {
 	await shot('99-failure').catch(() => {});
 }
 
+// ---------- 6. dialogs, switches, tabs by keyboard at 320px (its own Chrome, same build) ----------
+const controls = await new Promise((done) => {
+	let text = '';
+	const child = spawn(process.execPath, [join(root, 'scripts', 'kit-controls-live-check.mjs'), origin, evidenceDir], { stdio: ['ignore', 'pipe', 'inherit'] });
+	child.stdout.on('data', (d) => (text += d));
+	child.on('close', (code) => done({ code, text }));
+});
+check('kit controls: focus, Tab, Escape, arrows, accent', controls.code === 0, controls.code === 0 ? 'dark + light, 320px' : controls.text.slice(-900));
+
 const failed = items.filter((i) => !i.ok);
 const report = {
 	at: new Date().toISOString(),

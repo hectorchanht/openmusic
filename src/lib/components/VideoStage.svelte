@@ -13,6 +13,7 @@
 	import { t } from '$lib/i18n';
 	import { VideoFeeder, syncDecision, probeDirectVideo, type VideoStageError } from '$lib/services/video-stage';
 	import { videoAvailability } from '$lib/services/video-availability.svelte';
+	import { arrowKeys } from '$lib/actions/arrowKeys';
 	import { dismissOnOutside } from '$lib/actions/dismissOnOutside';
 	import { float } from '$lib/actions/float';
 
@@ -196,6 +197,7 @@
 
 	function pickQuality(q: VideoQuality) {
 		closeQuality();
+		stageEl?.querySelector<HTMLElement>('.v-qbtn')?.focus({ preventScroll: true });
 		if (q === settings.videoQuality) return;
 		settings.videoQuality = q;
 		settings.save();
@@ -324,9 +326,9 @@
 				{height > 0 ? `${height}p` : t('video.quality')}<ChevronDown size={14} />
 			</button>
 			{#if qualityOpen}
-				<div class="v-menu" role="menu" use:float={{ anchor: 'previous', placement: 'top-end', gap: 6, open: true }}>
+				<div class="v-menu" role="menu" aria-label={t('video.quality')} use:arrowKeys use:float={{ anchor: 'previous', placement: 'top-end', gap: 6, open: true }}>
 					{#each VIDEO_QUALITIES as q (q)}
-						<button role="menuitemradio" aria-checked={settings.videoQuality === q} onclick={() => pickQuality(q)}>
+						<button role="menuitemradio" tabindex="-1" aria-checked={settings.videoQuality === q} onclick={() => pickQuality(q)}>
 							{q}p {#if settings.videoQuality === q}<Check size={14} />{/if}
 						</button>
 					{/each}

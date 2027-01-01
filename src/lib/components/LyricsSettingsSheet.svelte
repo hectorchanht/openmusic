@@ -21,11 +21,11 @@
           the existing shared offset store; per-line timing routes to the editor.
 
      Sheet idiom copied from TrackMenu's sub-sheets (scrim + fly + dragClose +
-     focusTrap + --radius-sheet family). All controls write the settings store
+     Sheet + --radius-sheet family). All controls write the settings store
      and save() immediately, exactly as the old Settings page did. -->
 <script lang="ts">
 	import { fly } from 'svelte/transition';
-	import ModalScrim from '$lib/components/ModalScrim.svelte';
+	import Sheet from '$lib/components/Sheet.svelte';
 	import { Check, ChevronLeft, ChevronRight, Mic2, Pencil, RefreshCw, RotateCcw, Sparkles, X } from '@lucide/svelte';
 	import { t } from '$lib/i18n';
 	import { settings, effectiveTarget, FONT_SCALE_MIN, FONT_SCALE_MAX, type LyricsLang, type SourceLang, type TranslateMode } from '$lib/stores/settings.svelte';
@@ -50,7 +50,6 @@
 	import { lyricSyncOpen, setLyricSyncOpen } from '$lib/stores/lyric-offset.svelte';
 	import { formatLyricOffset } from '$lib/services/lrc';
 	import { dragClose } from '$lib/actions/dragClose';
-	import { focusTrap } from '$lib/actions/focusTrap';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import type { Track } from '$lib/sources/types';
 	import MenuActionButton from '$lib/components/MenuActionButton.svelte';
@@ -258,15 +257,11 @@
 </script>
 
 {#if open && track}
-	<ModalScrim label={t('menu.close')} onclose={onclose} z={90} />
+	<Sheet label={level === 'source' ? t('menu.fixLyrics') : t('lyricsSettings.title')} closeLabel={t('menu.close')} {onclose} z={90}>
 	<div
 		class="sheet"
-		role="dialog"
-		aria-modal="true"
-		aria-label={level === 'source' ? t('menu.fixLyrics') : t('lyricsSettings.title')}
 		transition:fly={{ y: 240, duration: 200 }}
 		use:dragClose={{ onclose }}
-		use:focusTrap
 	>
 		<div class="sheet-head">
 			{#if level === 'source'}
@@ -426,6 +421,7 @@
 			<p class="hint">{t('lyricsSettings.perLineHint')}</p>
 		{/if}
 	</div>
+	</Sheet>
 {/if}
 
 <LyricsEditor

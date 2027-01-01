@@ -7,11 +7,10 @@
 	// It is mounted ONCE (ungated) in (app)/+layout.svelte so it is reachable whether the
 	// now-playing is collapsed (nowbar) or expanded (NowPlaying).
 	import { untrack } from 'svelte';
-	import ModalScrim from '$lib/components/ModalScrim.svelte';
+	import Sheet from '$lib/components/Sheet.svelte';
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
 	import { Moon, MoonStar, X } from '@lucide/svelte';
 	import { dragClose } from '$lib/actions/dragClose';
-	import { focusTrap } from '$lib/actions/focusTrap';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { overlays } from '$lib/stores/overlays.svelte';
 	import { sleepTimer } from '$lib/stores/sleepTimer.svelte';
@@ -60,8 +59,8 @@
 </script>
 
 {#if sleepTimer.sheetOpen}
-	<ModalScrim label={t('menu.close')} onclose={close} />
-	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: close }} use:focusTrap>
+	<Sheet label={t('menu.sleepTimer')} closeLabel={t('menu.close')} onclose={close}>
+	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: close }}>
 		<div class="menu-head">
 			{t('menu.sleepTimer')}{#if sleepTimer.active && sleepTimer.mode === 'minutes'} · {fmtTime(sleepTimer.remaining / 1000)}{/if}
 		</div>
@@ -84,6 +83,7 @@
 			</button>
 		{/if}
 	</div>
+	</Sheet>
 {/if}
 
 <style>

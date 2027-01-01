@@ -7,6 +7,7 @@
 	import SettingPicker from '$lib/components/SettingPicker.svelte';
 	import SettingHint from '$lib/components/SettingHint.svelte';
 	import { settings, type LyricsLang, type SourceLang, type ZhScriptSetting } from '$lib/stores/settings.svelte';
+	import { arrowKeys } from '$lib/actions/arrowKeys';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { t, type TranslationKey } from '$lib/i18n';
 	import { resetWithUndo } from '$lib/services/undo-toast';
@@ -200,11 +201,11 @@
 <section>
 	<h2><Languages size={15} /> {t('settings.translateTargets')}</h2>
 
-	<div class="tabs" role="tablist">
-		<button role="tab" aria-selected={tabState === 'all'} class="tab" class:on={tabState === 'all'} aria-label={t('settings.translateApplyAll')} title={t('settings.translateApplyAll')} onclick={() => (tabState = 'all')} use:tapBounce><Layers size={16} /></button>
+	<div class="tabs" role="tablist" aria-label={t('settings.translateTargets')} use:arrowKeys>
+		<button role="tab" aria-selected={tabState === 'all'} tabindex={tabState === 'all' ? 0 : -1} class="tab" class:on={tabState === 'all'} aria-label={t('settings.translateApplyAll')} title={t('settings.translateApplyAll')} onclick={() => (tabState = 'all')} use:tapBounce><Layers size={16} /></button>
 		{#each parts as part (part.key)}
 			{@const PIcon = part.icon}
-			<button role="tab" aria-selected={tabState === part.key} class="tab" class:on={tabState === part.key} aria-label={t(part.headingKey)} title={t(part.headingKey)} onclick={() => (tabState = part.key)} use:tapBounce><PIcon size={16} /></button>
+			<button role="tab" aria-selected={tabState === part.key} tabindex={tabState === part.key ? 0 : -1} class="tab" class:on={tabState === part.key} aria-label={t(part.headingKey)} title={t(part.headingKey)} onclick={() => (tabState = part.key)} use:tapBounce><PIcon size={16} /></button>
 		{/each}
 	</div>
 

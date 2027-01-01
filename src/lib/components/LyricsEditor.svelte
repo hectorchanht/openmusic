@@ -1,7 +1,7 @@
 <script lang="ts">
 	import GlossaryText from '$lib/components/GlossaryText.svelte';
 	import InterludeRing from '$lib/components/InterludeRing.svelte';
-	import ModalScrim from '$lib/components/ModalScrim.svelte';
+	import Sheet from '$lib/components/Sheet.svelte';
 	import { fly } from 'svelte/transition';
 	import { X, Clock, Type, FileUp, Eye, Check, ChevronLeft, AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, Link, Unlink, Anchor, LoaderCircle, Trash2, Plus } from '@lucide/svelte';
 	import type { Track } from '$lib/sources/types';
@@ -9,7 +9,6 @@
 	import { player } from '$lib/stores/player.svelte';
 	import { toast } from '$lib/stores/toast.svelte';
 	import { dragClose } from '$lib/actions/dragClose';
-	import { focusTrap } from '$lib/actions/focusTrap';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { pinLyrics } from '$lib/stores/lyric-pins.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
@@ -557,8 +556,8 @@ import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 </script>
 
 {#if open && track}
-	<ModalScrim label={t('menu.close')} onclose={onclose} z={90} />
-	<div class="sheet" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose }} use:focusTrap onfocusin={onEditorFocusIn}>
+	<Sheet label={t('lyricsEditor.title')} closeLabel={t('menu.close')} {onclose} z={90}>
+	<div class="sheet" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose }} onfocusin={onEditorFocusIn}>
 		<div class="head row">
 			<span>{t('lyricsEditor.title')}</span>
 			<button class="x" aria-label={t('menu.close')} onclick={onclose} use:tapBounce><X size={18} /></button>
@@ -762,6 +761,7 @@ import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 			</AxScope>
 		{/if}
 	</div>
+	</Sheet>
 {/if}
 
 <style>

@@ -10,22 +10,18 @@
 	// tap would flip something or move them. The two kinds now differ in fill, edge and chevron,
 	// so the row KIND reads before the label does.
 	//
-	// The switch geometry (.sw, 40x22 pill with an 18px knob translating 18px) is carried VERBATIM
-	// from the six per-page copies this replaces, so nothing visibly jumps on adoption.
+	// The switch itself is KitSwitch (the kit's control at the app's 40x22 size).
 	//
-	// A11y, not a nicety: this renders a real <button role="switch" aria-checked>. Most of the
-	// call sites it replaces exposed NO state to assistive tech at all — the switch pill was a
-	// decorative <span> inside a plain button. Free correctness fix.
-	//
-	// WHY THE ROW IS A DIV WITH A STRETCHED HIT BUTTON (quick-260919-ebi follow-up): `hint` puts a
+	// WHY THE ROW IS A DIV WITH A STRETCHED INPUT (quick-260919-ebi follow-up): `hint` puts a
 	// SettingHint (i) — itself a <button> — directly after the label text, and a button inside a
 	// button is invalid HTML that browsers resolve by making the inner one unreachable. So the box
-	// is a plain div and `.hit` is a transparent button stretched over it: the whole row still
+	// is a plain div and the switch's transparent input is stretched over it: the whole row still
 	// toggles, the (i) is still clickable, and the bounce moved to the wrapper so the row presses
-	// exactly as it did before. `.lbl`/`.sw` are pointer-events:none so they never swallow a tap
-	// meant for `.hit`; the (i) opts back in.
+	// exactly as it did before. `.lbl` is pointer-events:none so it never swallows a tap meant for
+	// the input; the (i) opts back in.
 	import type { Component } from 'svelte';
 	import { tapBounce } from '$lib/actions/tapBounce';
+	import KitSwitch from './KitSwitch.svelte';
 	import SettingHint from './SettingHint.svelte';
 
 	let {
@@ -46,30 +42,22 @@
 	} = $props();
 </script>
 
-<!-- quick-260919-l9e — `only: '.hit'` for the same reason SongRow needs it: pointerdown BUBBLES,
+<!-- quick-260919-l9e — `only: 'input'` for the same reason SongRow needs it: pointerdown BUBBLES,
      so an ungated container bounce scaled this row for a press on ANY descendant, and a scale
      moves children. The browser hit-tests pointerup at the ORIGINAL coordinates, so a control
      that slid inward loses its outer edge and the click retargets to this inert div. That is not
      hypothetical here — `.lbl` carries SettingHint's own 28px (i) button, which is small enough
-     that the displacement eats a real share of it. Gating on `.hit` keeps the row's own bounce
-     (a press anywhere on the row still toggles and still bounces, because `.lbl`/`.sw` are
-     pointer-events:none) while leaving the (i) at rest so it keeps its full tap target. -->
-<div class="setting-toggle" class:on={checked} class:disabled use:tapBounce={{ only: '.hit' }}>
-	<button
-		class="hit"
-		role="switch"
-		aria-checked={checked}
-		aria-label={label}
-		{disabled}
-		onclick={onchange}
-	></button>
+     that the displacement eats a real share of it. Gating on the input keeps the row's own bounce
+     (a press anywhere on the row still toggles and still bounces, because `.lbl` and the pill
+     are pointer-events:none) while leaving the (i) at rest so it keeps its full tap target. -->
+<div class="setting-toggle" class:on={checked} class:disabled use:tapBounce={{ only: 'input' }}>
+	<!-- First in the markup so the (i) paints over its input; `order` puts the pill on the right. -->
+	<KitSwitch {label} {checked} {onchange} {disabled} />
 	<span class="lbl">
 		{#if Icon}<Icon size={16} />{/if}
 		{label}
 		{#if hint}<SettingHint text={hint} {label} />{/if}
 	</span>
-	<!-- The pill is pure decoration; aria-checked on the button carries the state. -->
-	<span class="sw" class:on={checked} aria-hidden="true"></span>
 </div>
 
 <style>
@@ -102,23 +90,16 @@
 		opacity: 0.5;
 		cursor: default;
 	}
-	/* Transparent, covers the row, carries the whole switch semantics. */
-	.hit {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		background: none;
-		border: none;
-		border-radius: inherit;
-		padding: 0;
-		cursor: inherit;
-	}
+	/* The switch's own (invisible) input covers the whole row, so a press anywhere flips it. */
+	.setting-toggle :global(:is(.ax-switch, .ax-switch__control)) { position: static; order: 1; }
+	.setting-toggle :global(.ax-switch__track) { position: relative; display: block; width: 100%; height: 100%; }
+	.setting-toggle :global(.ax-switch__input) { border-radius: inherit; cursor: inherit; }
 	.lbl {
 		display: inline-flex;
 		align-items: center;
 		gap: 10px;
 		min-width: 0;
-		/* Painted over `.hit`, so it must not intercept the row's tap. */
+		/* Painted over the input, so it must not intercept the row's tap. */
 		position: relative;
 		pointer-events: none;
 		/* Being positioned makes this the hint panel's anchor, so it stretches to the switch —
@@ -129,39 +110,5 @@
 	/* …except the (i), which is the one thing in the row that is NOT the switch. */
 	.lbl :global(.hint) {
 		pointer-events: auto;
-	}
-	/* Carried verbatim from the six per-page `.sw` copies. */
-	.sw {
-		pointer-events: none;
-		width: 40px;
-		height: 22px;
-		border-radius: 999px;
-		background: var(--color-border);
-		position: relative;
-		transition: background 0.15s ease;
-		flex: none;
-	}
-	.sw::after {
-		content: '';
-		position: absolute;
-		top: 2px;
-		left: 2px;
-		width: 18px;
-		height: 18px;
-		border-radius: 50%;
-		background: #fff;
-		transition: transform 0.15s ease;
-	}
-	.sw.on {
-		background: var(--color-primary);
-	}
-	.sw.on::after {
-		transform: translateX(18px);
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.sw,
-		.sw::after {
-			transition: none;
-		}
 	}
 </style>

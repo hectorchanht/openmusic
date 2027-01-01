@@ -9,14 +9,13 @@
 	// 2), so a song can never be "failed" here while ✓ elsewhere.
 	//
 	// Built on the app's shared sub-sheet idiom (SleepTimerSheet / TrackMenu pickerOpen): scrim +
-	// .menu, dragClose, focusTrap, one overlays entry for the back gesture.
+	// .menu, dragClose, Sheet, one overlays entry for the back gesture.
 	import { untrack } from 'svelte';
 	import VirtualList from '$lib/components/VirtualList.svelte';
-	import ModalScrim from '$lib/components/ModalScrim.svelte';
+	import Sheet from '$lib/components/Sheet.svelte';
 	import { fly } from '$lib/motion';
 	import { X, RotateCcw, Check, CircleAlert, Download, Loader, Ban, BrushCleaning } from '@lucide/svelte';
 	import { dragClose } from '$lib/actions/dragClose';
-	import { focusTrap } from '$lib/actions/focusTrap';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { overlays } from '$lib/stores/overlays.svelte';
 	import { downloads } from '$lib/stores/downloads.svelte';
@@ -72,16 +71,12 @@
 </script>
 
 {#if downloads.centreOpen}
-	<ModalScrim label={t('menu.close')} onclose={close} />
+	<Sheet label={t('downloads.title')} closeLabel={t('menu.close')} onclose={close}>
 	<div
 		bind:this={menuEl}
 		class="menu"
-		role="dialog"
-		aria-modal="true"
-		aria-label={t('downloads.title')}
 		transition:fly={{ y: 240, duration: 220 }}
 		use:dragClose={{ onclose: close }}
-		use:focusTrap
 	>
 		<div class="head">
 			<div class="head-text">
@@ -148,6 +143,7 @@
 			</ul>
 		{/if}
 	</div>
+	</Sheet>
 {/if}
 
 <style>

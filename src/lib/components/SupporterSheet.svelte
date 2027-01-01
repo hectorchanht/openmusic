@@ -19,13 +19,12 @@
 	// Labels in the verify section are English literals — same as the old sponsored page
 	// (the tip-jar button itself is English-only too).
 	import { untrack } from 'svelte';
-	import ModalScrim from '$lib/components/ModalScrim.svelte';
+	import Sheet from '$lib/components/Sheet.svelte';
 	import BusyIcon from '$lib/components/BusyIcon.svelte';
 	import { onMount } from 'svelte';
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
 	import { Heart, HandCoins, Copy, Check, ShieldCheck } from '@lucide/svelte';
 	import { dragClose } from '$lib/actions/dragClose';
-	import { focusTrap } from '$lib/actions/focusTrap';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { overlays } from '$lib/stores/overlays.svelte';
 	import { support } from '$lib/stores/support.svelte';
@@ -217,8 +216,8 @@
 </script>
 
 {#if support.sheetOpen}
-	<ModalScrim label={t('menu.close')} onclose={close} />
-	<div class="menu om-ax" data-astryx-theme="dawn" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: close }} use:focusTrap>
+	<Sheet label={t('support.title')} closeLabel={t('menu.close')} onclose={close}>
+	<div class="menu om-ax" data-astryx-theme="dawn" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: close }}>
 		<div class="menu-head">
 			<Heart size={18} fill="currentColor" /> {t('support.title')}
 		</div>
@@ -350,6 +349,7 @@
 			<p class="wall-hint"><a class="wall-link" href="/supporters">See the public Supporters wall →</a></p>
 		</div>
 	</div>
+	</Sheet>
 {/if}
 
 <style>

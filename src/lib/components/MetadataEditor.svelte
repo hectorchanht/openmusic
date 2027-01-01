@@ -6,11 +6,11 @@
 	// READ them back; the missing verb is EDIT. A downloaded file has to be self-describing offline —
 	// a wall of `Unknown - track01.m4a` in the phone's music app is the bug this closes.
 	//
-	// Chrome mirrors VersionPicker EXACTLY (scrim + .menu + fly + dragClose + focusTrap + the
+	// Chrome mirrors VersionPicker EXACTLY (Sheet + .menu + fly + dragClose + the
 	// overlays open/dismiss $effect with untrack), so the OS/browser Back gesture closes this sheet
 	// through the SINGLE dismiss path — the host $effect cleanup is the only overlays.dismiss caller.
 	import { untrack } from 'svelte';
-	import ModalScrim from '$lib/components/ModalScrim.svelte';
+	import Sheet from '$lib/components/Sheet.svelte';
 	import { Check, X } from '@lucide/svelte';
 	import { Button, TextInput } from '@dawn-studio/astryx-svelte';
 	import { fly } from '$lib/motion'; // quick-261102-u4t: reduce-motion aware
@@ -18,7 +18,6 @@
 	import { overlays } from '$lib/stores/overlays.svelte';
 	import { toast } from '$lib/stores/toast.svelte';
 	import { dragClose } from '$lib/actions/dragClose';
-	import { focusTrap } from '$lib/actions/focusTrap';
 	import { t } from '$lib/i18n';
 	import { Capacitor } from '@capacitor/core';
 	// quick-260919-3j1: the save goes through the app-wide SERIALIZER, not straight to retagOne. The
@@ -160,10 +159,10 @@
 </script>
 
 {#if open}
-	<ModalScrim label={t('menu.close')} onclose={onclose} />
+	<Sheet label={t('tags.title')} closeLabel={t('menu.close')} {onclose}>
 	<!-- use:dragClose lives on the sheet ROOT only, never on the inputs — a drag inside a text field
 	     is text selection, not a dismiss gesture. -->
-	<div class="menu om-ax" data-astryx-theme="dawn" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose }} use:focusTrap>
+	<div class="menu om-ax" data-astryx-theme="dawn" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose }}>
 		<div class="menu-head">{t('tags.title')}</div>
 		<!-- Real labels, not placeholders: a placeholder disappears the moment the field has
 		     content, which is exactly the state this sheet opens in (every field is prefilled).
@@ -195,6 +194,7 @@
 			</Button>
 		</div>
 	</div>
+	</Sheet>
 {/if}
 
 <style>

@@ -8,10 +8,9 @@
 	import { Trash2, X } from '@lucide/svelte';
 	import { fly } from '$lib/motion';
 	import { dragClose } from '$lib/actions/dragClose';
-	import { focusTrap } from '$lib/actions/focusTrap';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import MenuActionButton from '$lib/components/MenuActionButton.svelte';
-	import ModalScrim from '$lib/components/ModalScrim.svelte';
+	import Sheet from '$lib/components/Sheet.svelte';
 	import { t } from '$lib/i18n';
 	import { blobStore } from '$lib/services/blob-store';
 	import { trackQualityLabel, trackSourceLabel } from '$lib/services/display-quality';
@@ -51,8 +50,8 @@
 </script>
 
 {#if job}
-	<ModalScrim label={t('menu.close')} onclose={close} />
-	<div class="menu" role="dialog" aria-modal="true" aria-label={t('menu.removeDownload')} transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: close }} use:focusTrap>
+	<Sheet label={t('menu.removeDownload')} closeLabel={t('menu.close')} onclose={close}>
+	<div class="menu" transition:fly={{ y: 240, duration: 200 }} use:dragClose={{ onclose: close }}>
 		<div class="menu-head">{t('menu.removeDownload')}</div>
 		<p class="hint">{t('menu.removeDownloadBody')}</p>
 		{#if copies.length > 1}<p class="hint count">{t('menu.removeDownloadVersions', { count: copies.length })}</p>{/if}
@@ -76,6 +75,7 @@
 			{/if}
 		</div>
 	</div>
+	</Sheet>
 {/if}
 
 <style>

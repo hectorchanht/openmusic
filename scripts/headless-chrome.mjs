@@ -13,7 +13,7 @@ export function launchChrome(name, { flags = [], onEvent } = {}) {
 	const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 	const port = 9300 + Math.floor(Math.random() * 500);
 	const prof = mkdtempSync(join(tmpdir(), `${name}-`));
-	const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, '--no-first-run', '--window-size=390,844', ...flags, 'about:blank'], { stdio: 'ignore' });
+	const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, '--no-first-run', '--window-size=390,844', ...(process.env.CI ? ['--no-sandbox'] : []), ...flags, 'about:blank'], { stdio: 'ignore' });
 	const waits = new Map();
 	let ws, id = 0;
 

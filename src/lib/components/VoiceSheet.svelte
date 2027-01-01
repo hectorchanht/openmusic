@@ -7,10 +7,10 @@
 	// Elderly-first shape: huge type, one decision per screen, two giant buttons (OK / No),
 	// words appear live while speaking, the card is spoken aloud, and nothing plays until OK.
 	import { untrack } from 'svelte';
-	import ModalScrim from '$lib/components/ModalScrim.svelte';
+	import { RadioList } from '@dawn-studio/astryx-svelte';
+	import Sheet from '$lib/components/Sheet.svelte';
 	import { fly, fade } from '$lib/motion';
 	import { Mic, Check, RotateCcw, X, Loader, Play, Pause, SkipForward, SkipBack, ChevronDown, Heart, Clock, MessageCircle, SendHorizontal } from '@lucide/svelte';
-	import { focusTrap } from '$lib/actions/focusTrap';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { overlays } from '$lib/stores/overlays.svelte';
 	import { voice } from '$lib/stores/voice.svelte';
@@ -139,14 +139,10 @@
 </script>
 
 {#if voice.open}
-	<ModalScrim label={t('voice.close')} onclose={() => voice.close()} opacity={0.6} />
+	<Sheet label={t('voice.button')} closeLabel={t('voice.close')} onclose={() => voice.close()} opacity={0.6}>
 	<div
 		class="sheet"
-		role="dialog"
-		aria-modal="true"
-		aria-label={t('voice.button')}
 		transition:fly={{ y: 320, duration: 220 }}
-		use:focusTrap
 	>
 		<button class="x btn-soft" aria-label={t('voice.close')} onclick={() => voice.close()} use:tapBounce><X size={26} /></button>
 
@@ -158,18 +154,14 @@
 			</button>
 			<p class="heard" aria-live="polite">{names.zhLock(voice.transcript) || t('voice.hint')}</p>
 			<button class="done btn-surface btn-strong" aria-label={t('voice.done')} title={t('voice.done')} onclick={() => voice.finishListening()} use:tapBounce><Check size={20} /></button>
-			<div class="langs" role="radiogroup" aria-label={t('settings.voiceLang')}>
-				{#each VOICE_LANGS as l (l)}
-					<button
-						role="radio"
-						aria-checked={voice.lang === l}
-						class="lang btn-ghost btn-muted"
-						class:on={voice.lang === l}
-						class:btn-chosen={voice.lang === l}
-						onclick={() => pickLang(l)}
-					>{LANG_LABEL[l]}</button>
-				{/each}
-			</div>
+			<RadioList
+				class="langs"
+				label={t('settings.voiceLang')}
+				isLabelHidden
+				options={VOICE_LANGS.map((l) => ({ value: l, label: LANG_LABEL[l] }))}
+				value={voice.lang}
+				onchange={(l) => pickLang(l as VoiceLang)}
+			/>
 		{:else if voice.phase === 'thinking'}
 			{#if voice.transcript}<p class="said"><span>{t('voice.heard')}</span> “{names.zhLock(voice.transcript)}”</p>{/if}
 			<div class="spinner" aria-live="polite"><Loader size={48} class="spin" /> <span>{t('voice.thinking')}</span></div>
@@ -237,6 +229,7 @@
 			</div>
 		{/if}
 	</div>
+	</Sheet>
 {/if}
 
 <style>
@@ -263,9 +256,16 @@
 	@keyframes voice-pulse { from { transform: scale(0.92); opacity: 0.7; } to { transform: scale(1.25); opacity: 0; } }
 	.heard { font-size: 1.6rem; font-weight: 600; min-height: 2.2em; margin: 0; color: var(--color-text); word-break: break-word; }
 	.done { min-height: 56px; padding: 0 32px; border-radius: 28px; font-size: 1.2rem; font-weight: 700; cursor: pointer; }
-	.langs { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-	.lang { min-height: 44px; padding: 0 18px; border-radius: 22px; font-size: 1.05rem; cursor: pointer; }
-	.lang.on { font-weight: 700; }
+	/* The kit's radio list drawn as chips: the circle is hidden, its input covers the chip. */
+	.sheet :global(.langs.langs) { font: inherit; }
+	.sheet :global(.langs.langs .ax-radio__list) { flex-flow: row wrap; gap: 8px; justify-content: center; }
+	.sheet :global(.langs.langs .ax-radio__row) { position: relative; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 22px; border: 1px solid var(--color-border); }
+	.sheet :global(.langs.langs .ax-radio__control) { position: static; width: 0; margin-inline-end: -0.625rem; }
+	.sheet :global(.langs.langs .ax-radio__circle) { display: none; }
+	.sheet :global(.langs.langs .ax-radio__item-label) { font-size: 1.05rem; font-weight: 400; color: var(--color-text-muted); }
+	.sheet :global(.langs.langs .ax-radio__row:has(:checked)) { background: var(--color-surface); border-color: var(--color-primary); }
+	.sheet :global(.langs.langs .ax-radio__row:has(:checked) .ax-radio__item-label) { font-weight: 700; color: var(--color-primary); }
+	.sheet :global(.langs.langs .ax-radio__row:has(:focus-visible)) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 	.said { margin: 12px 40px 0; font-size: 1.15rem; color: var(--color-text-muted); }
 	.said span { display: block; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; }
 	.spinner { display: flex; flex-direction: column; align-items: center; gap: 12px; font-size: 1.4rem; font-weight: 600; color: var(--color-text); padding: 24px 0; }
