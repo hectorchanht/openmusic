@@ -64,6 +64,13 @@ export const GENERAL_DEFAULTS = {
 	theme: 'dark' as Theme
 } as const;
 
+// ---- Voice assistant ---------------------------------------------------------------------
+export const VOICE_DEFAULTS = {
+	/** How sure a spoken or typed request must be (0..1, voice-confidence.ts) to play at once.
+	 *  Lower = fewer questions and more wrong songs; higher = more choice lists. */
+	autoApply: 0.6
+} as const;
+
 // ---- Appearance (per-part sizing) ------------------------------------------------------
 export const APPEARANCE_DEFAULTS = {
 	/** quick-260920-kxz: GLOBAL text scale, percent. Drives `--fs-app`, which multiplies the ROOT

@@ -21,8 +21,9 @@ export type CaptureMode = 'speech' | 'record' | 'none';
 export type CaptureError = 'denied' | 'no-speech' | 'network' | 'unsupported';
 
 export interface CaptureCallbacks {
-	onInterim(text: string): void;
-	onFinal(text: string): void;
+	/** `confidence` is the recogniser's own (0..1), when it gives one. */
+	onInterim(text: string, confidence?: number): void;
+	onFinal(text: string, confidence?: number): void;
 	onError(code: CaptureError): void;
 	/** Fired when a record-mode clip stops and is uploading (UI → "thinking"). */
 	onUploading?(): void;
@@ -40,7 +41,7 @@ interface SpeechRecognitionLike {
 	interimResults: boolean;
 	continuous: boolean;
 	maxAlternatives: number;
-	onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
+	onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string; confidence?: number }> & { isFinal: boolean }> }) => void) | null;
 	onerror: ((e: { error: string }) => void) | null;
 	onend: (() => void) | null;
 	start(): void;
@@ -91,6 +92,7 @@ function startSpeech(lang: VoiceLang, appLang: string, cb: CaptureCallbacks, ai:
 	rec.maxAlternatives = 1;
 	let done = false;
 	let heard = '';
+	let sure: number | undefined;
 	let fallback: CaptureHandle | null = null;
 	const finish = (fn: () => void) => {
 		if (done) return;
@@ -102,11 +104,12 @@ function startSpeech(lang: VoiceLang, appLang: string, cb: CaptureCallbacks, ai:
 		let final = false;
 		for (let i = 0; i < e.results.length; i++) {
 			text += e.results[i][0]?.transcript ?? '';
+			sure = e.results[i][0]?.confidence || undefined;
 			if (e.results[i].isFinal) final = true;
 		}
 		heard = text.trim();
-		if (final && heard) finish(() => cb.onFinal(heard));
-		else if (!done) cb.onInterim(heard);
+		if (final && heard) finish(() => cb.onFinal(heard, sure));
+		else if (!done) cb.onInterim(heard, sure);
 	};
 	rec.onerror = (e) => {
 		if (done) return;
@@ -117,10 +120,10 @@ function startSpeech(lang: VoiceLang, appLang: string, cb: CaptureCallbacks, ai:
 			fallback = startRecord(lang, cb, ai);
 			return;
 		}
-		if (e.error === 'no-speech' || e.error === 'aborted') return finish(() => (heard ? cb.onFinal(heard) : cb.onError('no-speech')));
+		if (e.error === 'no-speech' || e.error === 'aborted') return finish(() => (heard ? cb.onFinal(heard, sure) : cb.onError('no-speech')));
 		finish(() => cb.onError(e.error === 'network' ? 'network' : 'no-speech'));
 	};
-	rec.onend = () => finish(() => (heard ? cb.onFinal(heard) : cb.onError('no-speech')));
+	rec.onend = () => finish(() => (heard ? cb.onFinal(heard, sure) : cb.onError('no-speech')));
 	try {
 		rec.start();
 	} catch {
@@ -132,7 +135,7 @@ function startSpeech(lang: VoiceLang, appLang: string, cb: CaptureCallbacks, ai:
 			try {
 				rec.stop(); // onend/onresult deliver what was heard
 			} catch {
-				finish(() => (heard ? cb.onFinal(heard) : cb.onError('no-speech')));
+				finish(() => (heard ? cb.onFinal(heard, sure) : cb.onError('no-speech')));
 			}
 		},
 		abort() {

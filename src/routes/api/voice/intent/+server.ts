@@ -25,7 +25,7 @@ import {
 } from '$lib/services/voice-intent';
 
 /** Bump when the prompt / model / schema output changes. */
-const INTENT_CACHE_VER = 'v1';
+const INTENT_CACHE_VER = 'v2';
 /** 30 days — Q&A answers are evergreen-ish; a stale one costs a re-ask, nothing more. */
 const INTENT_CACHE_TTL = 60 * 60 * 24 * 30;
 

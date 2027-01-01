@@ -291,6 +291,22 @@ interface NsSavedQueue {
 	resumeIndex: number;
 }
 
+/** What snapshotPlayback() captures and restorePlayback() puts back. */
+export interface PlaybackSnapshot {
+	current: Track | null;
+	queue: Track[];
+	context: QueueContext;
+	anchorUid: string | null;
+	cover: AttachedCover | null;
+	manual: Set<string>;
+	removed: Set<string>;
+	generatedTail: boolean;
+	time: number;
+	playing: boolean;
+	shuffle: boolean;
+	repeatMode: 'off' | 'one';
+}
+
 class Player {
 	current = $state<Track | null>(null);
 	/**
@@ -4211,6 +4227,111 @@ class Player {
 		this.playNext(t, { pin: false });
 		if (this.current?.uid !== t.uid) void this.play(t, { fresh: false });
 		return true;
+	}
+
+	/**
+	 * VOICE-DIRECT-GATE (Hector 2026-11-23): the first of `tracks` that can sound RIGHT NOW, fully
+	 * resolved, while the current song keeps playing untouched. The caller then play()s it: a ready
+	 * track skips the resolve inside play(), so the old song is cut only when the new one can start.
+	 * Reads only — no queue, `current`, `audio.src` or playGen change. Null = none of them plays.
+	 */
+	async firstReady(tracks: Track[], signal?: AbortSignal): Promise<Track | null> {
+		for (const t of tracks.slice(0, Player.PREFETCH_MAX_CANDIDATES)) {
+			if (signal?.aborted) return null;
+			if (library.downloadUidFor(t)) return t; // the file is on this device
+			const own = await this.soundingCopy(t, signal);
+			if (own) return own;
+			if (signal?.aborted) return null;
+			// The same song from another source, with the budget a failing play() gives it.
+			const other = await tryFallback(t, settings.preferredSource, combinedSignal(Player.FALLBACK_BUDGET_MS, signal), new Set([t.source]));
+			const swap = other && (await this.soundingCopy(other, signal));
+			if (swap) return hasHttpsScheme(t.cover) ? { ...swap, cover: t.cover } : swap;
+		}
+		return null;
+	}
+
+	/** `t` with a url the browser can load, else null. A probe that merely times out counts as
+	 *  playable: iOS buffers nothing before play(), and play() keeps its own failover. */
+	private async soundingCopy(t: Track, signal?: AbortSignal): Promise<Track | null> {
+		try {
+			let r = isTrackReady(t) ? t : await ensureTrackDetails(t, combinedSignal(Player.RESOLVE_WATCHDOG_MS, signal), undefined, { deferLyrics: true });
+			if (isCutSuspect(r)) r = await this.fullVersionOf(r, signal);
+			if (!r.audioUrl || signal?.aborted) return null;
+			const probe = await this.probePlayable(r.audioUrl);
+			return probe.errored ? null : r;
+		} catch {
+			return null;
+		}
+	}
+
+	/** Everything `restorePlayback` needs to put the session back as it is now. */
+	snapshotPlayback(): PlaybackSnapshot {
+		return {
+			current: this.current,
+			queue: [...this.queue],
+			context: this.queueContext,
+			anchorUid: this.upNextAnchorUid,
+			cover: this.attachedCover,
+			manual: new Set(this.manualUids),
+			removed: new Set(this.removedUids),
+			generatedTail: this.pendingGeneratedTail,
+			time: this.audio?.currentTime ?? this.currentTime,
+			playing: this.playing,
+			shuffle: this.shuffle,
+			repeatMode: this.repeatMode
+		};
+	}
+
+	/**
+	 * A real undo: the song, its position, the queue and the play/pause state come back. When the song
+	 * never changed (shuffle, repeat) the audio is left alone; `seek` also returns to the position
+	 * (Previous restarts the same song).
+	 */
+	restorePlayback(s: PlaybackSnapshot, opts: { seek?: boolean } = {}): void {
+		this.queueGen++; // any tail still being built belongs to the undone play
+		this.regenGen++;
+		this.upNextPending = false;
+		this.pendingHistory = this.pendingManual = null;
+		const install = () => {
+			this.queue = s.queue;
+			this.queueContext = s.context;
+			this.upNextAnchorUid = s.anchorUid;
+			this.attachedCover = s.cover;
+			this.manualUids = new Set(s.manual);
+			this.removedUids = new Set(s.removed);
+			this.pendingGeneratedTail = s.generatedTail;
+			this.shuffle = s.shuffle;
+			this.repeatMode = s.repeatMode;
+		};
+		logAction('playback.restore', { uid: s.current?.uid, at: Math.round(s.time) });
+		if (!s.current) {
+			this.playGen++; // a resolve still running must not start the undone song
+			this.pauseAudio();
+			this.disarmStall();
+			this.current = null;
+			this.armedUid = null;
+			this.loading = false;
+			this.expanded = false;
+			install();
+			this.clearMedia();
+		} else if (this.current?.uid === s.current.uid) {
+			install();
+			if (opts.seek && this.audio) this.audio.currentTime = s.time;
+			if (s.playing !== this.playing) this.toggle();
+		} else {
+			install();
+			if (s.playing) void this.play(s.current);
+			else {
+				this.playGen++;
+				this.pauseAudio();
+				this.disarmStall();
+				void this.armTrack(s.current);
+				install(); // armTrack splices synchronously; the old order wins
+			}
+			this.pendingSeek = s.time > 0 ? s.time : null;
+			this.pendingSeekUid = this.pendingSeek === null ? null : s.current.uid;
+		}
+		this.persist();
 	}
 
 	/** Append a track to the end of the queue (de-duped). Plays it if nothing is playing. */

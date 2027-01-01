@@ -1,15 +1,18 @@
 <script lang="ts">
-	// quick-261122-voice — the voice assistant sheet: listening → thinking → action card.
+	// quick-261122-voice — the voice assistant sheet: say it or type it, and it happens.
 	// Mounted ONCE (ungated) by the (app) layout, driven by `voice.open`. The store owns the
-	// flow; this host only renders and localizes (stores never localize — house rule), reads
-	// the card aloud, and wires the overlays Back gesture (SleepTimerSheet's $effect idiom).
+	// flow; this host only renders and localizes (stores never localize — house rule), shows the
+	// Undo toast, and wires the overlays Back gesture (SleepTimerSheet's $effect idiom).
 	//
-	// Elderly-first shape: huge type, one decision per screen, two giant buttons (OK / No),
-	// words appear live while speaking, the card is spoken aloud, and nothing plays until OK.
-	import { untrack } from 'svelte';
+	// VOICE-DIRECT-GATE (Hector 2026-11-23): no "I will play X" card and no OK button, anywhere.
+	// The sheet stops only to offer real choices, or to say why nothing could be done.
+	//
+	// Elderly-first shape: one huge button, words appear live while speaking. Typing is the second
+	// door, behind that same button; its icon says which mode is on.
+	import { flushSync, untrack } from 'svelte';
 	import ModalScrim from '$lib/components/ModalScrim.svelte';
 	import { fly, fade } from '$lib/motion';
-	import { Mic, Check, RotateCcw, X, Loader, Play, Pause, SkipForward, SkipBack, ChevronDown, Heart, Clock, MessageCircle, SendHorizontal } from '@lucide/svelte';
+	import { Mic, Keyboard, Check, X, Loader, Play, Plus, ListMusic, ChevronDown, MessageCircle } from '@lucide/svelte';
 	import { focusTrap } from '$lib/actions/focusTrap';
 	import { tapBounce } from '$lib/actions/tapBounce';
 	import { overlays } from '$lib/stores/overlays.svelte';
@@ -21,6 +24,11 @@
 	import { ttsLang, VOICE_LANGS, type VoiceLang } from '$lib/services/voice-intent';
 	import { speak } from '$lib/services/voice-capture';
 	import type { VoiceProposal } from '$lib/services/voice-plan';
+	import { examplesFor } from '$lib/services/voice-examples';
+	import { undoToast } from '$lib/services/undo-toast';
+	import { KEYBOARD_MIN_PX } from '$lib/services/keyboard-open';
+	import { library } from '$lib/stores/library.svelte';
+	import InlineTextForm from '$lib/components/InlineTextForm.svelte';
 	import CoverArt from '$lib/components/CoverArt.svelte';
 	import AiEnginePicker from '$lib/components/AiEnginePicker.svelte';
 	import { aiEngine } from '$lib/stores/ai-engine.svelte';
@@ -29,7 +37,32 @@
 
 	const LANG_LABEL: Record<VoiceLang, string> = { yue: '廣東話', cmn: '普通話', en: 'English' };
 
-	let typed = $state('');
+	let input = $state<HTMLInputElement | null>(null);
+	let naming = $state(false); // the playlist list shows the name field
+	$effect(() => {
+		if (voice.phase !== 'choose') naming = false;
+	});
+	const examples = $derived(voice.open ? examplesFor(voice.lang, voice.can, voice.visits) : []);
+
+	// The on-screen keyboard covers the bottom of the page without shrinking it: lift the sheet by
+	// what is covered, and tighten it so the button, the words and Done all stay in view.
+	let covered = $state(0);
+	$effect(() => {
+		const vv = window.visualViewport;
+		if (!voice.open || !vv) return;
+		const measure = () => (covered = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
+		measure();
+		vv.addEventListener('resize', measure);
+		vv.addEventListener('scroll', measure);
+		return () => {
+			vv.removeEventListener('resize', measure);
+			vv.removeEventListener('scroll', measure);
+			covered = 0;
+		};
+	});
+	/** Typing on a short screen, whether the keyboard covers the page or shrinks it. */
+	let screenH = $state(0);
+	const tight = $derived(voice.phase === 'typing' && (covered >= KEYBOARD_MIN_PX || (screenH > 0 && screenH < 480)));
 
 	// conv-685: the engine that answers, closed to one quiet line (one decision per screen); it opens
 	// by itself when the picked engine failed, because the reason is in there.
@@ -47,6 +80,7 @@
 	function genreLabel(q: string): string {
 		if (q === '粤剧') return t('voice.genreOpera');
 		if (q === '80年代 粤语 金曲') return t('voice.genreGoldies');
+		if (q === '轻松 音乐') return t('voice.genreRelax');
 		return names.dnTitle(q, '');
 	}
 
@@ -55,7 +89,8 @@
 		'not-understood': 'voice.notUnderstood',
 		'no-liked': 'voice.noLiked',
 		'no-history': 'voice.noHistory',
-		'nothing-playing': 'voice.nothingPlaying'
+		'nothing-playing': 'voice.nothingPlaying',
+		'no-volume': 'voice.noVolume'
 	};
 	const ERROR_KEY: Record<string, TranslationKey> = {
 		denied: 'voice.errDenied',
@@ -64,27 +99,45 @@
 		unsupported: 'voice.errUnsupported'
 	};
 
-	/** The card's one sentence — also what is read aloud and toasted after OK. */
-	function cardText(p: VoiceProposal | null): string {
+	const DID: Record<Extract<VoiceProposal, { kind: 'control' }>['action'], TranslationKey> = {
+		pause: 'voice.didPause',
+		resume: 'voice.didResume',
+		next: 'voice.didNext',
+		previous: 'voice.didPrevious',
+		shuffle_on: 'toast.shuffleOn',
+		shuffle_off: 'toast.shuffleOff',
+		repeat_one: 'toast.repeatOneOn',
+		repeat_off: 'toast.repeatOff',
+		volume_up: 'voice.didVolumeUp',
+		volume_down: 'voice.didVolumeDown'
+	};
+
+	/** One sentence: what was just done (the toast), or what the card says. */
+	function sentenceOf(p: VoiceProposal | null): string {
 		if (!p) return '';
 		switch (p.kind) {
 			case 'play-song':
-				return t('voice.willPlaySong', {
+				return t('voice.didPlaySong', {
 					title: names.dnTitle(p.track.title, p.track.artist),
 					artist: names.dnArtist(p.track.artist)
 				});
 			case 'play-list':
-				if (p.source === 'liked') return t('voice.willPlayLiked');
-				if (p.source === 'history') return t('voice.willPlayHistory');
-				if (p.source === 'artist') return t('voice.willPlayArtist', { artist: names.dnArtist(p.label) });
-				return t('voice.willPlayGenre', { genre: genreLabel(p.label) });
+				if (p.source === 'liked') return t('voice.didPlayLiked');
+				if (p.source === 'history') return t('voice.didPlayHistory');
+				if (p.source === 'artist') return t('voice.didPlay', { what: names.dnArtist(p.label) });
+				return t('voice.didPlay', { what: genreLabel(p.label) });
 			case 'control':
-				return t(
-					p.action === 'pause' ? 'voice.willPause'
-						: p.action === 'resume' ? 'voice.willResume'
-						: p.action === 'next' ? 'voice.willNext'
-						: 'voice.willPrevious'
-				);
+				return t(DID[p.action]);
+			case 'like':
+				return t('toast.liked');
+			case 'download':
+				return t('toast.downloading', { label: names.dnTitle(p.track.title, p.track.artist) });
+			case 'playlist-added':
+				return t('toast.addedToPlaylist');
+			case 'choose':
+				return t(p.why === 'several' ? 'voice.chooseSeveral' : 'voice.chooseUnsure');
+			case 'choose-playlist':
+				return t('menu.addToPlaylist');
 			case 'answer':
 				return names.zhLock(p.text);
 			case 'none':
@@ -92,56 +145,53 @@
 		}
 	}
 
-	const sentence = $derived(cardText(voice.proposal));
-	const actionable = $derived(
-		!!voice.proposal && voice.proposal.kind !== 'none' && voice.proposal.kind !== 'answer'
-	);
-	const listCover = $derived(
-		voice.proposal?.kind === 'play-list' ? (voice.proposal.tracks.find((tr) => tr.cover)?.cover ?? null) : null
-	);
+	const sentence = $derived(sentenceOf(voice.proposal));
 
-	// Read the card aloud once per proposal (a new proposal object = a new card).
+	// Read an answer aloud once (a new proposal object = a new card). What is done is not announced.
 	let spokenFor: VoiceProposal | null = null;
 	$effect(() => {
 		const p = voice.proposal;
-		const phase = voice.phase;
-		if (phase !== 'card' || !p || p === spokenFor) return;
+		if (voice.phase !== 'card' || !p || p === spokenFor) return;
 		spokenFor = p;
 		if (settings.voiceReadAloud) untrack(() => speak(sentence, ttsLang(voice.lang, settings.appLang)));
 	});
 
-	// After OK: a toast repeating what happened, with "Ask again" — the undo path for a
-	// mis-heard request that only shows up once the music starts.
+	// After it happened: say what, and offer the way back. No Undo when nothing changed.
 	let lastExecuted = 0;
 	$effect(() => {
 		const e = voice.executed;
 		if (e.n === lastExecuted) return;
 		lastExecuted = e.n;
-		untrack(() =>
-			toast.show(cardText(e.proposal), {
-				action: { label: t('voice.askAgain'), run: () => voice.start() },
-				duration: 6000
-			})
-		);
+		untrack(() => (e.undo ? undoToast(sentenceOf(e.proposal), e.undo) : toast.show(sentenceOf(e.proposal))));
 	});
 
-	function pickLang(l: VoiceLang) {
-		settings.voiceLang = l;
-		settings.save();
-		voice.listen();
+	function toggleInput() {
+		voice.toggleInput();
+		// iOS opens the keyboard only for a focus() inside the tap itself, so render the field now.
+		flushSync();
+		input?.focus();
 	}
 
 	function submitTyped(e: SubmitEvent) {
 		e.preventDefault();
-		voice.submitText(typed);
-		typed = '';
+		voice.submit();
 	}
 </script>
+
+<svelte:window bind:innerHeight={screenH} />
+
+{#snippet field()}
+	<form class="type" id="voice-type" onsubmit={submitTyped}>
+		<input bind:this={input} bind:value={voice.transcript} lang={ttsLang(voice.lang, settings.appLang)} placeholder={t('voice.typePlaceholder')} aria-label={t('voice.typePlaceholder')} autocomplete="off" enterkeyhint="go" />
+	</form>
+{/snippet}
 
 {#if voice.open}
 	<ModalScrim label={t('voice.close')} onclose={() => voice.close()} opacity={0.6} />
 	<div
 		class="sheet"
+		class:tight
+		style:--covered="{covered}px"
 		role="dialog"
 		aria-modal="true"
 		aria-label={t('voice.button')}
@@ -150,14 +200,23 @@
 	>
 		<button class="x btn-soft" aria-label={t('voice.close')} onclick={() => voice.close()} use:tapBounce><X size={26} /></button>
 
-		{#if voice.phase === 'listening'}
-			<p class="prompt" aria-live="polite">{t('voice.listening')}</p>
-			<button class="mic live btn-primary" aria-label={t('voice.done')} onclick={() => voice.finishListening()} use:tapBounce>
-				<span class="ring"></span>
-				<Mic size={56} strokeWidth={2} />
+		{#if voice.phase === 'listening' || voice.phase === 'typing'}
+			{@const typing = voice.phase === 'typing'}
+			<p class="prompt" aria-live="polite">{t(typing ? 'voice.typing' : 'voice.listening')}</p>
+			<button class="mic btn-primary" class:live={!typing} aria-label={t(typing ? 'voice.speakInstead' : 'voice.typeInstead')} title={t(typing ? 'voice.speakInstead' : 'voice.typeInstead')} onclick={toggleInput} use:tapBounce>
+				{#if typing}<Keyboard size={tight ? 32 : 56} strokeWidth={2} />{:else}<span class="ring"></span><Mic size={56} strokeWidth={2} />{/if}
 			</button>
-			<p class="heard" aria-live="polite">{names.zhLock(voice.transcript) || t('voice.hint')}</p>
-			<button class="done btn-surface btn-strong" aria-label={t('voice.done')} title={t('voice.done')} onclick={() => voice.finishListening()} use:tapBounce><Check size={20} /></button>
+			{#if typing}
+				{@render field()}
+			{:else if voice.transcript}
+				<p class="heard" aria-live="polite">{names.zhLock(voice.transcript)}</p>
+			{:else}
+				<div class="examples">
+					<p>{t('voice.hint')}</p>
+					<ul>{#each examples as x (x.text)}<li>{names.zhLock(x.text)}</li>{/each}</ul>
+				</div>
+			{/if}
+			<button class="done btn-surface btn-strong" aria-label={t('voice.done')} title={t('voice.done')} disabled={typing && !voice.transcript.trim()} onclick={() => voice.submit()} use:tapBounce><Check size={20} /></button>
 			<div class="langs" role="radiogroup" aria-label={t('settings.voiceLang')}>
 				{#each VOICE_LANGS as l (l)}
 					<button
@@ -166,69 +225,68 @@
 						class="lang btn-ghost btn-muted"
 						class:on={voice.lang === l}
 						class:btn-chosen={voice.lang === l}
-						onclick={() => pickLang(l)}
+						onclick={() => voice.setLang(l)}
 					>{LANG_LABEL[l]}</button>
 				{/each}
 			</div>
 		{:else if voice.phase === 'thinking'}
 			{#if voice.transcript}<p class="said"><span>{t('voice.heard')}</span> “{names.zhLock(voice.transcript)}”</p>{/if}
 			<div class="spinner" aria-live="polite"><Loader size={48} class="spin" /> <span>{t('voice.thinking')}</span></div>
-		{:else if voice.phase === 'card' && voice.proposal}
+		{:else if voice.phase === 'choose' && voice.proposal}
 			{@const p = voice.proposal}
 			{#if voice.transcript}<p class="said"><span>{t('voice.heard')}</span> “{names.zhLock(voice.transcript)}”</p>{/if}
-			<div class="card" class:muted={!actionable}>
-				{#if p.kind === 'play-song'}
-					<div class="art"><CoverArt src={p.track.cover} fallback={coverGradient(p.track.uid)} heal={p.track} /></div>
-				{:else if p.kind === 'play-list'}
-					<div class="art">
-						{#if p.source === 'liked'}<span class="glyph"><Heart size={56} fill="currentColor" /></span>
-						{:else if p.source === 'history'}<span class="glyph"><Clock size={56} /></span>
-						{:else}<CoverArt src={listCover} fallback={coverGradient(p.label)} />{/if}
-					</div>
-				{:else if p.kind === 'control'}
-					<div class="art glyph-box">
-						{#if p.action === 'pause'}<Pause size={64} />{:else if p.action === 'resume'}<Play size={64} />{:else if p.action === 'next'}<SkipForward size={64} />{:else}<SkipBack size={64} />{/if}
-					</div>
-				{:else if p.kind === 'answer'}
-					<div class="art glyph-box small"><MessageCircle size={40} /></div>
+			<p class="prompt" aria-live="assertive">{sentence}</p>
+			{#if p.kind === 'choose'}
+				{#if p.why === 'several'}
+					<button class="all btn-primary" onclick={() => voice.chooseAll()} use:tapBounce><Play size={24} fill="currentColor" /> {t('library.playAll')}</button>
 				{/if}
-				<p class="sentence" aria-live="assertive">{sentence}</p>
-			</div>
-
-			{#if actionable}
-				<div class="actions">
-					<button class="ok btn-primary" aria-label={t('voice.ok')} title={t('voice.ok')} onclick={() => voice.confirm()} use:tapBounce><Check size={34} strokeWidth={3} /></button>
-					<button class="no btn-ghost btn-strong" aria-label={t('voice.no')} title={t('voice.no')} onclick={() => voice.listen()} use:tapBounce><RotateCcw size={26} /></button>
+				<div class="rows">
+					{#each p.tracks as tr (tr.uid)}
+						<button class="row btn-surface" onclick={() => voice.choose(tr.uid)} use:tapBounce>
+							<span class="row-art"><CoverArt src={tr.cover} fallback={coverGradient(tr.uid)} heal={tr} /></span>
+							<span class="row-text"><b>{names.dnTitle(tr.title, tr.artist)}</b><small>{names.dnArtist(tr.artist)}</small></span>
+						</button>
+					{/each}
 				</div>
-				{#if p.kind === 'play-song' && p.alternates.length}
-					<p class="alt-head">{t('voice.orOneOf')}</p>
-					<div class="alts">
-						{#each p.alternates as alt (alt.uid)}
-							<button class="alt btn-surface" onclick={() => voice.pickAlternate(alt.uid)} use:tapBounce>
-								<span class="alt-art"><CoverArt src={alt.cover} fallback={coverGradient(alt.uid)} heal={alt} /></span>
-								<span class="alt-text"><b>{names.dnTitle(alt.title, alt.artist)}</b><small>{names.dnArtist(alt.artist)}</small></span>
-							</button>
-						{/each}
-					</div>
-				{/if}
-			{:else}
-				<div class="actions">
-					<button class="ok btn-primary" aria-label={t('voice.askAgain')} title={t('voice.askAgain')} onclick={() => voice.listen()} use:tapBounce><Mic size={30} /></button>
-					<button class="no btn-ghost btn-strong" aria-label={t('voice.close')} title={t('voice.close')} onclick={() => voice.close()} use:tapBounce><X size={26} /></button>
+			{:else if p.kind === 'choose-playlist'}
+				<div class="rows">
+					{#each library.playlists as pl (pl.id)}
+						<button class="row btn-surface" onclick={() => voice.addToPlaylist(pl.id)} use:tapBounce>
+							<span class="row-art glyph"><ListMusic size={24} /></span>
+							<span class="row-text"><b>{names.zhLock(pl.name)}</b></span>
+						</button>
+					{/each}
+					{#if naming}
+						<InlineTextForm label={t('menu.newPlaylistPrompt')} submitLabel={t('menu.newPlaylist')} onsubmit={(name) => { naming = false; voice.addToPlaylist(null, name); }} oncancel={() => (naming = false)} />
+					{:else}
+						<button class="row btn-surface" onclick={() => (naming = true)} use:tapBounce>
+							<span class="row-art glyph"><Plus size={24} /></span>
+							<span class="row-text"><b>{t('menu.newPlaylist')}</b></span>
+						</button>
+					{/if}
 				</div>
 			{/if}
+			<button class="again btn-ghost btn-strong" aria-label={t('voice.askAgain')} title={t('voice.askAgain')} onclick={() => voice.listen()} use:tapBounce><Mic size={26} /></button>
+		{:else if voice.phase === 'card' && voice.proposal}
+			{#if voice.transcript}<p class="said"><span>{t('voice.heard')}</span> “{names.zhLock(voice.transcript)}”</p>{/if}
+			<div class="card">
+				{#if voice.proposal.kind === 'answer'}<span class="glyph"><MessageCircle size={40} /></span>{/if}
+				<p class="sentence" aria-live="assertive">{sentence}</p>
+			</div>
+			<div class="actions">
+				<button class="again btn-primary" aria-label={t('voice.askAgain')} title={t('voice.askAgain')} onclick={() => voice.listen()} use:tapBounce><Mic size={30} /></button>
+				<button class="again btn-ghost btn-strong" aria-label={t('voice.close')} title={t('voice.close')} onclick={() => voice.close()} use:tapBounce><X size={26} /></button>
+			</div>
 		{:else if voice.phase === 'error'}
 			<p class="prompt err" aria-live="assertive">{t(ERROR_KEY[voice.error ?? 'no-speech'])}</p>
 			{#if voice.error !== 'unsupported' && voice.error !== 'denied'}
-				<button class="mic btn-primary" aria-label={t('voice.askAgain')} onclick={() => voice.listen()} use:tapBounce><Mic size={56} /></button>
+				<button class="mic btn-primary" aria-label={t('voice.askAgain')} title={t('voice.askAgain')} onclick={() => voice.listen()} use:tapBounce><Mic size={56} /></button>
 			{/if}
-			<form class="type" onsubmit={submitTyped}>
-				<input bind:value={typed} placeholder={t('voice.typePlaceholder')} aria-label={t('voice.typePlaceholder')} enterkeyhint="go" />
-				<button type="submit" class="btn-primary" aria-label={t('voice.ok')} disabled={!typed.trim()}><SendHorizontal size={22} /></button>
-			</form>
+			{@render field()}
+			<button class="done btn-surface btn-strong" aria-label={t('voice.done')} title={t('voice.done')} disabled={!voice.transcript.trim()} onclick={() => voice.submit()} use:tapBounce><Check size={20} /></button>
 		{/if}
 
-		{#if voice.phase !== 'thinking'}
+		{#if voice.phase !== 'thinking' && !tight}
 			<div class="ai">
 				<button type="button" class="ai-line btn-ghost btn-muted" aria-expanded={aiShown} onclick={() => (aiOpen = !aiShown)}>
 					{t('ai.engine')}: {aiName} <ChevronDown size={16} />
@@ -241,9 +299,9 @@
 
 <style>
 	.sheet {
-		position: fixed; left: 0; right: 0; bottom: 0; z-index: 81;
+		position: fixed; left: 0; right: 0; bottom: var(--covered, 0px); z-index: 81;
 		max-width: 560px; margin: 0 auto;
-		max-height: 92dvh; overflow-y: auto;
+		max-height: calc(92dvh - var(--covered, 0px)); overflow-y: auto; overscroll-behavior: contain;
 		background: var(--color-surface-2);
 		border: 1px solid var(--color-border); border-bottom: none;
 		border-radius: 24px 24px 0 0;
@@ -271,30 +329,31 @@
 	.spinner { display: flex; flex-direction: column; align-items: center; gap: 12px; font-size: 1.4rem; font-weight: 600; color: var(--color-text); padding: 24px 0; }
 	.spinner :global(.spin) { animation: voice-spin 1s linear infinite; color: var(--color-primary); }
 	@keyframes voice-spin { to { transform: rotate(360deg); } }
-	.card { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px; border-radius: 20px; background: var(--color-surface); border: 2px solid var(--color-primary); }
-	.card.muted { border-color: var(--color-border); }
-	.art { width: 168px; height: 168px; border-radius: 16px; overflow: hidden; position: relative; background: var(--color-surface-2); display: grid; place-items: center; }
-	.art :global(img) { width: 100%; height: 100%; object-fit: cover; }
-	.glyph, .glyph-box { color: var(--color-primary); display: grid; place-items: center; }
-	.glyph-box.small { width: 80px; height: 80px; border-radius: 50%; }
-	.sentence { font-size: 1.6rem; font-weight: 800; line-height: 1.3; margin: 0; color: var(--color-text); word-break: break-word; }
-	.card.muted .sentence { font-weight: 600; font-size: 1.4rem; }
+	.sheet > * { flex: none; }
+	.done:disabled { opacity: 0.4; }
+	.examples { color: var(--color-text-muted); font-size: 1rem; }
+	.examples p, .examples ul { margin: 0; padding: 0; list-style: none; }
+	.examples li { color: var(--color-text); font-size: 1.25rem; font-weight: 600; line-height: 1.6; }
+	.card { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px; border-radius: 20px; background: var(--color-surface); border: 2px solid var(--color-border); }
+	.glyph { color: var(--color-primary); display: grid; place-items: center; }
+	.sentence { font-size: 1.4rem; font-weight: 600; line-height: 1.3; margin: 0; color: var(--color-text); word-break: break-word; }
 	.actions { width: 100%; display: flex; flex-direction: column; gap: 12px; }
-	.ok, .no { width: 100%; min-height: 72px; border-radius: 20px; display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 1.6rem; font-weight: 800; cursor: pointer; }
-	.no { min-height: 60px; font-size: 1.25rem; }
-	.alt-head { margin: 4px 0 0; color: var(--color-text-muted); font-size: 1rem; align-self: flex-start; }
-	.alts { width: 100%; display: flex; flex-direction: column; gap: 8px; }
-	.alt { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px; border-radius: 14px; text-align: start; cursor: pointer; }
-	.alt-art { width: 48px; height: 48px; border-radius: 8px; overflow: hidden; flex: none; position: relative; }
-	.alt-art :global(img) { width: 100%; height: 100%; object-fit: cover; }
-	.alt-text { display: flex; flex-direction: column; min-width: 0; }
-	.alt-text b { font-size: 1.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-	.alt-text small { font-size: 0.95rem; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.again, .all { width: 100%; min-height: 60px; border-radius: 20px; display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 1.25rem; font-weight: 800; cursor: pointer; }
+	.rows { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+	.row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px; border-radius: 14px; text-align: start; cursor: pointer; }
+	.row-art { width: 48px; height: 48px; border-radius: 8px; overflow: hidden; flex: none; position: relative; }
+	.row-art :global(img) { width: 100%; height: 100%; object-fit: cover; }
+	.row-text { display: flex; flex-direction: column; min-width: 0; }
+	.row-text b { font-size: 1.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.row-text small { font-size: 0.95rem; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	/* Keyboard up: everything shrinks and stacks; nothing overlaps, and the rest scrolls. */
+	.sheet.tight { gap: 8px; padding-top: 12px; padding-bottom: 12px; }
+	.tight .prompt { font-size: 1.05rem; margin-top: 0; }
+	.tight .mic { width: 64px; height: 64px; }
+	.tight .done { min-height: 48px; }
 	.type { width: 100%; display: flex; gap: 8px; }
 	.ai { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 	.ai-line { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 22px; font-size: 0.95rem; cursor: pointer; }
 	.ai-line[aria-expanded='true'] :global(svg) { transform: rotate(180deg); }
 	.type input { flex: 1; min-width: 0; min-height: 56px; border-radius: 16px; border: 2px solid var(--color-border); background: var(--color-surface); color: var(--color-text); font-size: 1.2rem; padding: 0 16px; }
-	.type button { width: 56px; min-height: 56px; border-radius: 16px; display: grid; place-items: center; cursor: pointer; }
-	.type button:disabled { opacity: 0.4; }
 </style>

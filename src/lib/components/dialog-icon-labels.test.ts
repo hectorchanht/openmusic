@@ -73,11 +73,7 @@ describe('H batch 5 — sheet + menu action buttons are icon-only', () => {
 		expect(sleep).toContain("{t('timer.minutes', { n: min })}");
 	});
 	it('voice sheet actions are icon-only', () => {
-		expect(voice).toContain("aria-label={t('voice.done')}");
-		expect(voice).toContain("aria-label={t('voice.ok')}");
-		expect(voice).toContain("aria-label={t('voice.no')}");
-		expect(voice).toContain("aria-label={t('voice.askAgain')}");
-		expect(voice).not.toContain("<Check size={34} strokeWidth={3} /> {t('voice.ok')}");
+		for (const key of ['voice.done', 'voice.askAgain', 'voice.close']) expect(voice).toContain(`aria-label={t('${key}')}`);
 		expect(voice).not.toContain("use:tapBounce>{t('voice.done')}</button>");
 	});
 	it('supporter verify is a ShieldCheck glyph (hardcoded EN label kept as aria-label)', () => {

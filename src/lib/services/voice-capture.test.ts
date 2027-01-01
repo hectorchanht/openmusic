@@ -56,7 +56,7 @@ class FakeAudioContext {
 	close = async () => {};
 }
 const cb = { onInterim: vi.fn(), onFinal: vi.fn(), onError: vi.fn(), onUploading: vi.fn() };
-const outcome = () => ({ final: cb.onFinal.mock.calls.flat(), error: cb.onError.mock.calls.flat() });
+const outcome = () => ({ final: cb.onFinal.mock.calls.map((c) => c[0]), error: cb.onError.mock.calls.flat() });
 const run = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 let handle: CaptureHandle | null = null;
 
@@ -116,7 +116,7 @@ describe('built-in recogniser', () => {
 		rec.say('play', false);
 		rec.say('play Adele', true);
 		rec.onend?.();
-		expect(cb.onInterim).toHaveBeenCalledWith('play');
+		expect(cb.onInterim).toHaveBeenCalledWith('play', undefined);
 		expect(outcome()).toEqual({ final: ['play Adele'], error: [] });
 		expect(rec.lang.toLowerCase()).toContain('yue');
 	});

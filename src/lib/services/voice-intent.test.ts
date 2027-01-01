@@ -3,6 +3,7 @@ import {
 	normalizeIntent,
 	parseIntentLocal,
 	isConfidentLocal,
+	wantsSeveral,
 	resolveVoiceLang,
 	speechRecognitionLang,
 	whisperLanguage,
@@ -26,6 +27,36 @@ describe('parseIntentLocal — quick-261122-voice rule fallback', () => {
 		['previous track', 'previous']
 	])('%s → %s', (text, kind) => {
 		expect(parseIntentLocal(text).kind).toBe(kind);
+	});
+
+	it.each([
+		['隨機播放', 'shuffle_on'], ['shuffle off', 'shuffle_off'], ['取消隨機播放', 'shuffle_off'],
+		['repeat this song', 'repeat_one'], ['唔好重播', 'repeat_off'], ['turn it up', 'volume_up'], ['細聲啲', 'volume_down'],
+		['我鍾意呢首歌', 'like'], ['add this to my favourites', 'like'], ['將呢首加去我鍾意嘅歌', 'like'],
+		['下載這首', 'download'], ['add this song to a playlist', 'add_to_playlist'], ['将这首歌加入歌单', 'add_to_playlist']
+	])('%s → %s, without asking the AI', (text, kind) => {
+		const intent = parseIntentLocal(text);
+		expect(intent.kind).toBe(kind);
+		expect(isConfidentLocal(text, intent)).toBe(true);
+	});
+
+	it.each(['Next To You', 'play Next To Me', 'Shake It Off', 'download hello', 'Loud', 'Pause Button Blues', 'Repeat After Me'])(
+		'a title is not a command: %s',
+		(text) => expect(isConfidentLocal(text, parseIntentLocal(text))).toBe(false)
+	);
+
+	it('several songs by one singer name the singer; a style stays a genre', () => {
+		for (const text of ['播幾首張學友', '播張學友嗰幾首名曲', '張學友金曲', '播放几首張學友的歌']) {
+			expect(parseIntentLocal(text)).toMatchObject({ kind: 'play_artist', query: '張學友' });
+			expect(wantsSeveral(text)).toBe(true);
+		}
+		expect(parseIntentLocal('play greatest hits of Queen')).toMatchObject({ kind: 'play_artist', query: 'Queen' });
+		expect(parseIntentLocal('播粵語金曲').kind).toBe('play_genre');
+		expect(wantsSeveral('播張學友嘅歌')).toBe(false);
+	});
+
+	it('singer 嘅 title searches both words', () => {
+		expect(parseIntentLocal('播張學友嘅吻別')).toMatchObject({ kind: 'play_song', query: '張學友 吻別' });
 	});
 
 	it('liked / history', () => {

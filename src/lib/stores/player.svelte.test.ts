@@ -11662,3 +11662,123 @@ describe('SEEKBAR-GATE player.buffered follows the audio element', () => {
 		expect(() => fake.fire('progress')).not.toThrow();
 	});
 });
+
+describe('VOICE-DIRECT-GATE: a requested song cuts in only when it can sound, and undo really goes back', () => {
+	const now = () => mk('kuwo', 'V1', 'Coldplay', 'Yellow');
+	const next = () => mk('kuwo', 'V2', 'Coldplay', 'Trouble');
+	const asked = () => stub('kuwo', 'V9', '方大同', '三人遊');
+	const settled = (t: Track): Track => ({ ...t, audioUrl: 'https://cdn.example.com/new.mp3', detailsLoaded: true, resolvedAt: Date.now() });
+	let el: ReturnType<typeof makeFakeAudio>;
+
+	beforeEach(async () => {
+		(player.play as unknown as { mockRestore(): void }).mockRestore?.();
+		mockEnsure.mockReset().mockImplementation(async (t: Track) => t);
+		mockSimilar.mockReset().mockResolvedValue([]);
+		mockPicks.mockReset().mockResolvedValue([]);
+		vi.mocked(tryFallback).mockReset().mockResolvedValue(null);
+		player.current = null;
+		player.queue = [];
+		player.shuffle = false;
+		player.repeatMode = 'off';
+		el = makeFakeAudio();
+		el.play.mockImplementation(async () => {
+			el.paused = false;
+			el.fire('playing');
+		});
+		el.pause.mockImplementation(() => {
+			el.paused = true;
+			el.fire('pause');
+		});
+		player.attach(el as unknown as HTMLAudioElement);
+		player.setQueue([now(), next()], 'search');
+		await player.play(player.queue[0]);
+		await flush();
+		el.currentTime = 42;
+		el.pause.mockClear();
+	});
+	afterEach(() => vi.unstubAllGlobals());
+
+	it('while the new song is being fetched the old one plays on: no pause, no new src', async () => {
+		const d = deferred<Track>();
+		mockEnsure.mockImplementationOnce(() => d.promise);
+		const src = el.src;
+		const ready = player.firstReady([asked()]);
+		await flush();
+		expect([el.src, el.paused, player.current?.uid]).toEqual([src, false, now().uid]);
+
+		d.resolve(settled(asked()));
+		const song = (await ready)!;
+		expect([el.src, el.paused, player.current?.uid]).toEqual([src, false, now().uid]);
+
+		player.setQueue([song], 'search');
+		await player.play(song, { fresh: true });
+		expect([el.src, player.current?.uid]).toEqual([song.audioUrl, song.uid]);
+		expect(el.pause).not.toHaveBeenCalled();
+	});
+
+	it('a song whose url does not load is replaced before the cut, never after it', async () => {
+		vi.stubGlobal('Audio', class {
+			handlers: Record<string, () => void> = {};
+			src = '';
+			addEventListener(type: string, cb: () => void) { this.handlers[type] = cb; }
+			removeEventListener() {}
+			setAttribute() {}
+			removeAttribute() {}
+			pause() {}
+			load() { queueMicrotask(() => this.handlers[this.src.includes('dead') ? 'error' : 'canplay']?.()); }
+		});
+		const dead = { ...settled(asked()), audioUrl: 'https://cdn.example.com/dead.mp3' };
+		const twin = mk('qq', 'V9q', '方大同', '三人遊');
+		mockEnsure.mockResolvedValueOnce(dead);
+		vi.mocked(tryFallback).mockResolvedValueOnce(twin);
+		expect((await player.firstReady([asked()]))?.uid).toBe(twin.uid);
+		expect(player.current?.uid).toBe(now().uid);
+	});
+
+	it('nothing playable: null, and the old song is still on', async () => {
+		mockEnsure.mockResolvedValue({ ...asked(), detailsLoaded: true });
+		expect(await player.firstReady([asked()])).toBeNull();
+		expect([player.current?.uid, el.paused]).toEqual([now().uid, false]);
+	});
+
+	it('undo brings back the song, its queue and its position, playing', async () => {
+		const before = player.snapshotPlayback();
+		const song = settled(asked());
+		player.setQueue([song], 'search');
+		await player.play(song, { fresh: true });
+		await flush();
+		player.restorePlayback(before);
+		await flush();
+		expect(player.current?.uid).toBe(now().uid);
+		expect(player.queue.map((t) => t.uid)).toEqual([now().uid, next().uid]);
+		el.duration = 200;
+		el.fire('loadedmetadata');
+		expect([el.currentTime, el.paused]).toEqual([42, false]);
+	});
+
+	it('undo of a song asked for while paused comes back paused', async () => {
+		player.toggle();
+		const before = player.snapshotPlayback();
+		const song = settled(asked());
+		player.setQueue([song], 'search');
+		await player.play(song, { fresh: true });
+		await flush();
+		player.restorePlayback(before);
+		await flush();
+		expect([player.current?.uid, el.paused, player.queue.length]).toEqual([now().uid, true, 2]);
+	});
+
+	it('undo of the very first song leaves nothing playing', async () => {
+		const before = { ...player.snapshotPlayback(), current: null, queue: [], playing: false };
+		player.restorePlayback(before);
+		expect([player.current, player.queue.length, el.paused]).toEqual([null, 0, true]);
+	});
+
+	it('undo of shuffle restores the order without touching the sound', () => {
+		const before = player.snapshotPlayback();
+		player.toggleShuffle();
+		player.restorePlayback(before);
+		expect([player.shuffle, el.currentTime, el.paused]).toEqual([false, 42, false]);
+		expect(el.pause).not.toHaveBeenCalled();
+	});
+});

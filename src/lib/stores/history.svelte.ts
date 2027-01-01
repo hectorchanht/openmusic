@@ -52,6 +52,16 @@ class History {
 		this.save();
 	}
 
+	/** Undo of a play nobody wanted: back to `before`; songs only the undone play added are
+	 *  tombstoned, so another device's copy does not bring them back. */
+	rewind(before: HistoryEntry[]) {
+		const kept = new Set(before.map((e) => e.uid));
+		const added = this.entries.filter((e) => e.uid && !kept.has(e.uid));
+		if (added.length) library.tombstone(added.map((e) => tombHistory(e.uid)));
+		this.entries = before;
+		this.save();
+	}
+
 	/** Wipe history — and tombstone every entry so the wipe survives the next merge
 	 *  (quick-261023-syncmerge: a bare [] would be resurrected by another device's copy). */
 	clear() {
