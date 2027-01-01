@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
-	WEB_REMIX_KEY,
 	SONGS_FILTER,
 	SEARCH_URL,
 	NEXT_URL,
@@ -37,17 +38,30 @@ afterEach(() => {
 });
 
 describe('ytmusic edge constants (verified, spikes 005/006/007 — one rotation point)', () => {
-	it('exposes the verified WEB_REMIX key + songs filter + endpoint URLs', () => {
-		expect(WEB_REMIX_KEY).toBe('AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30');
+	it('exposes the verified songs filter + endpoint URLs', () => {
 		expect(SONGS_FILTER).toBe('EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D');
-		// URLs carry the key SERVER-side only (never sent to the client).
-		expect(SEARCH_URL).toContain(WEB_REMIX_KEY);
+		// InnerTube answers without an API key, so no URL carries one.
+		for (const u of [SEARCH_URL, NEXT_URL, BROWSE_URL, PLAYER_URL]) {
+			expect(new URL(u).searchParams.has('key')).toBe(false);
+		}
 		expect(SEARCH_URL).toContain('music.youtube.com/youtubei/v1/search');
 		expect(NEXT_URL).toContain('music.youtube.com/youtubei/v1/next');
 		expect(BROWSE_URL).toContain('music.youtube.com/youtubei/v1/browse');
 		// player endpoint (27-03) lives on www.youtube.com
 		expect(PLAYER_URL).toContain('www.youtube.com/youtubei/v1/player');
 		expect(WEB_REMIX_CONTEXT.client.clientName).toBe('WEB_REMIX');
+	});
+
+	// GitHub secret scanning alert #1: a Google API key literal in this public repo raises a
+	// publicly-leaked alert, even when the key is YouTube Music's own public web key.
+	it('no Google API key literal anywhere in src/ or scripts/', () => {
+		const files = ['src', 'scripts'].flatMap((dir) =>
+			readdirSync(dir, { recursive: true, withFileTypes: true })
+				.filter((e) => e.isFile() && /\.(ts|js|mjs|svelte|json|html|css|md)$/.test(e.name))
+				.map((e) => join(e.parentPath, e.name))
+		);
+		expect(files.length).toBeGreaterThan(100);
+		expect(files.filter((f) => /AIza[\w-]{35}/.test(readFileSync(f, 'utf8')))).toEqual([]);
 	});
 });
 
@@ -87,11 +101,11 @@ describe('innerTubePost', () => {
 		await expect(
 			innerTubePost(SEARCH_URL, { context: WEB_REMIX_CONTEXT, query: 'x' })
 		).rejects.toThrow();
-		// the error message must not carry the query-string (which holds the key)
+		// the error message must not carry the query-string (it can carry caller params)
 		try {
 			await innerTubePost(SEARCH_URL, { context: WEB_REMIX_CONTEXT, query: 'x' });
 		} catch (e) {
-			expect(String((e as Error).message)).not.toContain(WEB_REMIX_KEY);
+			expect(String((e as Error).message)).not.toContain('prettyPrint');
 		}
 	});
 });

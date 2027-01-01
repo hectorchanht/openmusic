@@ -8,9 +8,8 @@
 // the hooks.server.ts seam, OPTIONS 204 preflight, edge-cacheable.
 //
 // SECURITY (threats T-27-02-01/02/04): `q` is placed ONLY into the FIXED SEARCH_URL request body —
-// never used to build an arbitrary upstream host/path (POST-to-fixed-URL, no open relay). The
-// WEB_REMIX key lives only in SEARCH_URL (server -> upstream); it is NEVER echoed into a response
-// body. CORS is allowlisted (never '*').
+// never used to build an arbitrary upstream host/path (POST-to-fixed-URL, no open relay). No API
+// key is sent. CORS is allowlisted (never '*').
 import type { RequestHandler } from './$types';
 import { corsHeaders, jsonResponse, corsPreflight } from '$lib/proxy/http';
 import { edgeCache, ownOriginCacheKey } from '$lib/proxy/edge-cache';

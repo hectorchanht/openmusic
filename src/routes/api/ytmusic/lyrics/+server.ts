@@ -2,7 +2,7 @@
 //
 // Does the InnerTube next -> browse two-hop EDGE-side and returns plain { text, attribution } for a
 // track's lyrics tab. Metadata endpoints are NOT bot-gated (spike 007), so no visitorData/auth —
-// only the public WEB_REMIX key + client context, all edge-side. Own-origin, CORS via corsHeaders +
+// no API key, only the client context, all edge-side. Own-origin, CORS via corsHeaders +
 // the hooks.server.ts seam, OPTIONS 204, edge-cacheable.
 //
 // Degrades to {} (never a 500 to the client): a genuine no-lyrics track (cacheable) and an upstream
@@ -10,8 +10,7 @@
 // crossSourceLyric(name, artist) fallback covers that, wired in Plan 27-04.
 //
 // SECURITY (threats T-27-02-01/02/04): `videoId` is placed ONLY into the FIXED NEXT_URL/BROWSE_URL
-// request bodies (POST-to-fixed-URL, no open relay). The WEB_REMIX key lives only in those URLs
-// (server -> upstream) and is never echoed to a response body. CORS allowlisted (never '*').
+// request bodies (POST-to-fixed-URL, no open relay). No API key is sent. CORS allowlisted (never '*').
 import type { RequestHandler } from './$types';
 import { corsHeaders, jsonResponse, corsPreflight } from '$lib/proxy/http';
 import { edgeCache, ownOriginCacheKey } from '$lib/proxy/edge-cache';
