@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { classify, diagnoseTubehausDown, firewallAppPath, legState, needsSettle, settleLeg, SETTLE_MS, ticketMarkdown, ticketTarget, type LegResult, type TubehausHostFacts } from './yt-doctor';
-import { PLAYER_URL, SEARCH_URL, WEB_REMIX_KEY } from '$lib/proxy/ytmusic-innertube';
+import { PLAYER_URL, SEARCH_URL } from '$lib/proxy/ytmusic-innertube';
 
 const ok = (videoId = 'v1') => ({ videoId, ok: true, bytes: 2_097_152 });
 const fail = (videoId = 'v1', error = 'LOGIN_REQUIRED: Sign in to confirm you are not a bot') => ({ videoId, ok: false, error });
@@ -260,12 +260,11 @@ describe('yt-doctor names a host-side TubeHaus outage, never a bare `fetch faile
 });
 
 describe('yt-doctor script mirrors the shared InnerTube constants', () => {
-	it('key / player / search URLs in scripts/yt-doctor.mjs equal ytmusic-innertube.ts', () => {
+	it('player / search URLs in scripts/yt-doctor.mjs equal ytmusic-innertube.ts', () => {
 		const src = readFileSync(new URL('../../../scripts/yt-doctor.mjs', import.meta.url), 'utf8');
-		expect(src).toContain(`const WEB_REMIX_KEY = '${WEB_REMIX_KEY}'`);
-		expect(PLAYER_URL).toBe('https://www.youtube.com/youtubei/v1/player?prettyPrint=false&key=' + WEB_REMIX_KEY);
-		expect(SEARCH_URL).toBe('https://music.youtube.com/youtubei/v1/search?prettyPrint=false&key=' + WEB_REMIX_KEY);
-		expect(src).toContain("'https://www.youtube.com/youtubei/v1/player?prettyPrint=false&key=' + WEB_REMIX_KEY");
-		expect(src).toContain("'https://music.youtube.com/youtubei/v1/search?prettyPrint=false&key=' + WEB_REMIX_KEY");
+		expect(PLAYER_URL).toBe('https://www.youtube.com/youtubei/v1/player?prettyPrint=false');
+		expect(SEARCH_URL).toBe('https://music.youtube.com/youtubei/v1/search?prettyPrint=false');
+		expect(src).toContain(`'${PLAYER_URL}'`);
+		expect(src).toContain(`'${SEARCH_URL}'`);
 	});
 });

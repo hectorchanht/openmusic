@@ -52,9 +52,8 @@ const SKIP = new Set((arg('skip', '') || '').split(',').filter(Boolean));
 const skipped = (leg) => ({ leg, probed: false, samples: [] });
 
 // Mirrors of ytmusic-innertube.ts (src/lib/services/yt-doctor.test.ts asserts they stay equal).
-const WEB_REMIX_KEY = 'AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30';
-const SEARCH_URL = 'https://music.youtube.com/youtubei/v1/search?prettyPrint=false&key=' + WEB_REMIX_KEY;
-const PLAYER_URL = 'https://www.youtube.com/youtubei/v1/player?prettyPrint=false&key=' + WEB_REMIX_KEY;
+const SEARCH_URL = 'https://music.youtube.com/youtubei/v1/search?prettyPrint=false';
+const PLAYER_URL = 'https://www.youtube.com/youtubei/v1/player?prettyPrint=false';
 const IT_HEADERS = { 'content-type': 'application/json', origin: 'https://music.youtube.com', referer: 'https://music.youtube.com/' };
 
 const errText = (e) => String(e?.message ?? e).replace(/key=[\w-]+/g, 'key=…').slice(0, 300);

@@ -30,13 +30,6 @@ export const YT_CLIENTS: YtClientTable = clientTable;
 
 // --- Verified InnerTube constants (spikes 005/006/007) — SCREAMING_SNAKE, one rotation point. ---
 
-/** WEB_REMIX key — PUBLIC: it ships in YouTube Music's own web client JS, so it is not a secret and
- *  carries no account/user identity. As of quick-260915-3ng it also ships in the NATIVE bundle,
- *  because on the APK the device itself is the InnerTube client (see services/ytmusic-native.ts).
- *  What holds regardless: (a) no /api/ytmusic response body ever echoes the key or visitorData,
- *  (b) ZERO auth — anonymous visitor token only, no OAuth/cookie/PoToken, (c) ONE rotation point. */
-export const WEB_REMIX_KEY = 'AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30';
-
 /** InnerTube client context interface — WEB_REMIX for metadata; the optional fields (visitorData /
  *  androidSdkVersion / deviceModel) let the player context be built with the same shape. */
 export interface InnerTubeContext {
@@ -75,13 +68,16 @@ export function innerTubeLocale(hl: string | null | undefined): { hl: string; gl
 	return { hl: 'en', gl: 'US' };
 }
 
-// Endpoint URLs (key appended in the URL). music.youtube.com for the metadata endpoints
+// Endpoint URLs. No `key=`: InnerTube answers without one (checked keyed vs keyless on every endpoint,
+// 2026-12-31), and a Google key literal in this public repo raises a leaked-secret alert. Anonymous only:
+// no OAuth / cookie / PoToken, and no response body echoes visitorData.
+// music.youtube.com for the metadata endpoints
 // (spikes 005/007); www.youtube.com for the player/stream endpoint (spike 006).
 export const SEARCH_URL =
-	'https://music.youtube.com/youtubei/v1/search?prettyPrint=false&key=' + WEB_REMIX_KEY;
+	'https://music.youtube.com/youtubei/v1/search?prettyPrint=false';
 /** Player endpoint (spike 006) — used by the edge stream route AND the native resolver. */
 export const PLAYER_URL =
-	'https://www.youtube.com/youtubei/v1/player?prettyPrint=false&key=' + WEB_REMIX_KEY;
+	'https://www.youtube.com/youtubei/v1/player?prettyPrint=false';
 
 /** Base headers every InnerTube POST carries (origin/referer make the request look like the web
  *  client). A caller may add/override (e.g. the ANDROID_VR user-agent) on top of this spread. */

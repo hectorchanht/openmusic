@@ -2,7 +2,6 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { GET as searchGet, OPTIONS as searchOptions } from './search/+server';
 import { GET as lyricsGet, OPTIONS as lyricsOptions } from './lyrics/+server';
 import {
-	WEB_REMIX_KEY,
 	SEARCH_URL,
 	NEXT_URL,
 	BROWSE_URL,
@@ -17,6 +16,7 @@ import { useAutoAdvancingTimers } from '$lib/testing/auto-timers';
 useAutoAdvancingTimers();
 
 const ORIGIN = 'https://openmusic.lol';
+const GOOGLE_API_KEY = /AIza[\w-]{35}/;
 
 // Minimal RequestEvent stub — the routes only read `url` + `request` (like the audius route).
 function ev(path: string, params: Record<string, string>, origin: string | null = ORIGIN) {
@@ -147,7 +147,7 @@ describe('GET /api/ytmusic/search — edge InnerTube songs+videos merge (quick-2
 		expect(fetchSpy).not.toHaveBeenCalled();
 	});
 
-	it('never leaks the WEB_REMIX key into the client-facing response body', async () => {
+	it('never leaks a Google API key into the client-facing response body', async () => {
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async () => jsonRes(SONGS_SHELF))
@@ -155,9 +155,9 @@ describe('GET /api/ytmusic/search — edge InnerTube songs+videos merge (quick-2
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		const res = await searchGet(ev('/api/ytmusic/search', { q: 'x' }) as any);
 		const body = await res.text();
-		expect(body).not.toContain(WEB_REMIX_KEY);
+		expect(body).not.toMatch(GOOGLE_API_KEY);
 		const headerBlob = JSON.stringify([...res.headers.entries()]);
-		expect(headerBlob).not.toContain(WEB_REMIX_KEY);
+		expect(headerBlob).not.toMatch(GOOGLE_API_KEY);
 	});
 
 	it('OPTIONS → 204 with allowlisted corsHeaders', async () => {
@@ -234,7 +234,7 @@ describe('GET /api/ytmusic/lyrics — next -> browse two-hop', () => {
 		expect(res.headers.get('access-control-allow-origin')).toBe(ORIGIN);
 		// key never leaks into the response body
 		const raw = JSON.stringify(body);
-		expect(raw).not.toContain(WEB_REMIX_KEY);
+		expect(raw).not.toMatch(GOOGLE_API_KEY);
 	});
 
 	it('a track with NO lyrics tab returns {} and issues no browse fetch', async () => {

@@ -7,7 +7,7 @@
 // edgeCache into the client bundle. They are RE-EXPORTED below, so every existing
 // `$lib/proxy/ytmusic` importer keeps working unchanged.
 //
-// ZERO auth: only the PUBLIC WEB_REMIX key + the anonymous client context. `getVisitorData()` grabs
+// ZERO auth: no API key, only the anonymous client context. `getVisitorData()` grabs
 // an ANONYMOUS InnerTube visitor token (responseContext.visitorData) — NOT a user credential, NOT
 // account auth. No OAuth / device-flow / cookie / user-token / library-sync code lives here or
 // anywhere in Plan 27 (spike 008 is a separate, later, legal-gated milestone).
@@ -24,7 +24,6 @@ import {
 	INNERTUBE_HEADERS,
 	SEARCH_URL,
 	WEB_REMIX_CONTEXT,
-	WEB_REMIX_KEY,
 	PLAYER_URL,
 	PLAYER_UA,
 	playerBody,
@@ -54,9 +53,9 @@ export const VIDEOS_FILTER = 'EgWKAQIQAWoKEAkQChAFEAMQBBAV';
 
 // Metadata endpoint URLs local to this module (SEARCH_URL / PLAYER_URL live in ./ytmusic-innertube).
 export const NEXT_URL =
-	'https://music.youtube.com/youtubei/v1/next?prettyPrint=false&key=' + WEB_REMIX_KEY;
+	'https://music.youtube.com/youtubei/v1/next?prettyPrint=false';
 export const BROWSE_URL =
-	'https://music.youtube.com/youtubei/v1/browse?prettyPrint=false&key=' + WEB_REMIX_KEY;
+	'https://music.youtube.com/youtubei/v1/browse?prettyPrint=false';
 const INNERTUBE_TIMEOUT_MS = 12000;
 // Adversarial upstream (spike 006 note): one retry on 429/5xx is enough for a metadata hop; the
 // route maps a final failure to its own sentinel (empty envelope / {} / null visitorData).
@@ -121,7 +120,7 @@ export async function innerTubePost(
 	);
 	if (!res.ok) {
 		// Drain so the connection can be reused, then surface. Strip the query-string from the
-		// message so the key in `?key=` never lands in a log (threat T-27-02-02).
+		// message so request params never land in a log (threat T-27-02-02).
 		await res.body?.cancel().catch(() => {});
 		throw new Error(`ytmusic: InnerTube POST ${url.split('?')[0]} -> HTTP ${res.status}`);
 	}
