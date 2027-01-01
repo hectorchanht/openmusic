@@ -49,7 +49,7 @@ export const GENERAL_DEFAULTS = {
 	 *  toggle lives in General because it gates a home-shell affordance, like haptics
 	 *  gates a shell-wide behaviour. */
 	showCarModeButton: false,
-	/** quick-261122-voice: the floating AI voice button (speak a request → action card → OK).
+	/** quick-261122-voice: the floating AI voice button (say or type a request → it happens, with Undo).
 	 *  Default ON — the design target (a 90-year-old who cannot type) must find it untaught,
 	 *  so it cannot hide behind an opt-in. Settings → General turns it off. */
 	showVoiceButton: true,
