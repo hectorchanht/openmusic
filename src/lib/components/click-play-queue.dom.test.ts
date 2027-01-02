@@ -1,23 +1,23 @@
 // CLICK-PLAY-QUEUE-GATE (Hector 2026-11-03, conv-752), on the real pages with the real player:
 // clicking a song anywhere does what a tap in the Related list does. The song lands right after the one
 // that was playing, what was lined up stays, and every song already played stays visible in Up Next.
+import type { Track } from '$lib/sources/types';
 import { flushSync, mount, unmount, type Component } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Track } from '$lib/sources/types';
 
 const m = vi.hoisted(() => ({
-	page: { params: {} as Record<string, string>, url: new URL('http://localhost/') },
-	resolveStub: vi.fn(),
-	searchAll: vi.fn(),
 	similar: vi.fn(),
 	picks: vi.fn(),
+	resolveStub: vi.fn(),
+	searchAll: vi.fn(),
+	page: { params: {} as Record<string, string>, url: new URL('http://localhost/') },
 	ready: 4,
 	dead: '',
 	swap: vi.fn(),
 	tracklist: [] as { artist: string; title: string }[]
 }));
 vi.mock('$app/state', () => ({ page: m.page }));
-vi.mock('$app/navigation', () => ({ goto: vi.fn(), replaceState: vi.fn(), pushState: vi.fn(), afterNavigate: vi.fn(), beforeNavigate: vi.fn() }));
+vi.mock('$app/navigation', async () => (await import('$lib/testing/page-test')).navigation());
 vi.mock('$lib/config/sponsored', async (orig) => ({ ...(await orig<object>()), isSupporter: () => true }));
 vi.mock('$lib/services/discovery', async (orig) => ({ ...(await orig<object>()), resolveStub: m.resolveStub }));
 vi.mock('$lib/services/catalog', async (orig) => ({ ...(await orig<object>()), searchAll: m.searchAll, ensureTrackDetails: async (x: Track) => (x.uid === m.dead ? { ...x, audioUrl: null } : x) }));
