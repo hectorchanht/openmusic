@@ -2096,6 +2096,12 @@ class Player {
 	 */
 	private pendingManual: Track[] | null = null;
 	/**
+	 * CLICK-PLAY-QUEUE-GATE (conv-752): the played songs the fresh play now running put above its song.
+	 * A list button (pack, album, radio) starts its song first and installs the rest of the list
+	 * afterwards; that install replaces the queue, so setListQueue puts these back on top.
+	 */
+	private playedAbove: { seed: Track; songs: Track[] } | null = null;
+	/**
 	 * PLAY-RESILIENCE: uids confirmed UNPLAYABLE this session by the prefetchNext probe walk — a track
 	 * that resolved without an audioUrl, or whose audio URL fired a hard `error` during the silent
 	 * probe. nextPlayableIndex() routes past these, so next()/track-end advance never lands on a
@@ -4142,6 +4148,14 @@ class Player {
 		this.queueContext = context;
 		// quick-260618-lsw (LSW-03): installing a new list re-anchors the Up-Next list to current.
 		this.upNextAnchorUid = current.uid;
+		// conv-752: this list is being installed around the song its button just started, so the songs
+		// played before it (and the user's own Play-next picks) keep their place.
+		const above = this.playedAbove;
+		if (above && (above.seed.uid === current.uid || sameSongKey(above.seed, current))) {
+			this.queue = this.queueWithAnchor([...above.songs, ...this.queue], current);
+			this.weaveManualAfterSeed(current);
+			this.upNextAnchorUid = this.queue[0].uid;
+		}
 		this.persist();
 	}
 
@@ -5459,6 +5473,18 @@ class Player {
 		// fallback continuation — the fallback IS the continuation of the user's original intent
 		// and must not invalidate itself.
 		if (!opts?.fromFallback) this.playGen++;
+		// conv-752: the played songs go back above a fresh play's song NOW, not after the resolve and the
+		// buffer gate (up to 12 s): until then Up Next showed the new song alone, and a Next, a skip or a
+		// source swap in that window lost them for good. postPlayQueue then only builds the tail.
+		if (!opts?.fromFallback) {
+			this.playedAbove = null;
+			if (opts?.fresh) {
+				this.weaveFreshHistory(track);
+				this.upNextAnchorUid = this.queue[0]?.uid ?? track.uid;
+				// A source swap lands non-fresh: this is how it still builds the similar songs after this one.
+				this.pendingGeneratedTail = this.tailIsGenerated(opts);
+			} else this.pendingHistory = this.pendingManual = null;
+		}
 		// quick-261019-lyrspin: a new play takes over — drop any stale backfill signal; the new
 		// track's own backfill (if it needs one) re-asserts it. Fallback continuations pass
 		// through here too (fromFallback), so a swap never inherits the old track's spinner.
@@ -6067,7 +6093,7 @@ class Player {
 			// quick-261103-tapsplice: `forceGenerated` is the tap setting's Generate mode —
 			// the user's global tap choice wins over the queue's born-context sourcing for
 			// THIS play (a same-list-born queue still regenerates its tail around a tap).
-			if (!opts?.sameList && (settings.effectiveUpnextMode(this.queueContext) === 'generated' || opts?.forceGenerated)) {
+			if (this.tailIsGenerated(opts)) {
 				// generated: regenerate (now history-aware) replaces only the tail after the seed.
 				// quick-261103-upnext: record the INTENT so a non-fresh landing can repair the
 				// tail if this build is superseded before it lands (see the else branch).
@@ -6109,6 +6135,11 @@ class Player {
 				void this.primeNext();
 			}
 		}
+	}
+
+	/** Does this fresh play end in similar songs (true), or in the list its caller installed? */
+	private tailIsGenerated(opts: { sameList?: boolean; forceGenerated?: boolean }): boolean {
+		return !opts.sameList && (settings.effectiveUpnextMode(this.queueContext) === 'generated' || !!opts.forceGenerated);
 	}
 
 	/** quick-261103-upnext: the ONE regenerate launcher — marks the in-flight seed so a
@@ -6479,6 +6510,7 @@ class Player {
 		this.queueGen++; // WR-06: explicit re-install supersedes any stale in-flight regen/grow
 		this.queue = this.queueWithAnchor([...prefix, ...baseline], seed);
 		this.pendingHistory = null; // consumed
+		if (prefix.length) this.playedAbove = { seed, songs: prefix };
 		// quick-260618-fiz (Fix 4): re-insert the user's explicit manual entries (captured before the
 		// queue wipe) right AFTER the seed, so a fresh-play context switch preserves play-next/
 		// add-to-queue picks while the prior AUTO/context tail (the rest of `baseline`) is replaced by

@@ -11,6 +11,7 @@ const m = vi.hoisted(() => ({
 		next: vi.fn(),
 		play: vi.fn(),
 		tapStub: vi.fn(),
+		tapPlay: vi.fn(),
 		playRandomPoolTrack: vi.fn()
 	},
 	history: { entries: [] as { artist: string; title: string }[] },
@@ -78,7 +79,7 @@ describe('playRandomDiscovery', () => {
 		m.picks.mockResolvedValue([song('Fresh', 'Y'), song('Recent', 'X')]);
 		expect(await playRandomDiscovery(rng)).toEqual({ kind: 'any' });
 		expect(m.player.tapStub).toHaveBeenCalledTimes(9);
-		expect(m.player.play).toHaveBeenCalledWith(expect.objectContaining({ artist: 'Fresh' }), { fresh: true });
+		expect(m.player.tapPlay).toHaveBeenCalledWith(expect.objectContaining({ artist: 'Fresh' }));
 	});
 
 	it('says nothing was found instead of throwing', async () => {

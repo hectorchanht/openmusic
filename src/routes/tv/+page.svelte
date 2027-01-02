@@ -16,21 +16,22 @@
 	//   sheets) is mounted, but INSIDE the root layout, so it drives the one app-wide <audio>
 	//   and the same player store — nothing about playback is forked for TV.
 	// - Data is the phone app's own: the five free 2026 packs (zero network to list; each OK
-	//   resolves through playStub, exactly like the pack pages) and the same searchAll().
+	//   resolves through tapStub, exactly like a pack row) and the same searchAll().
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { player } from '$lib/stores/player.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
 	import { library } from '$lib/stores/library.svelte';
 	import { names } from '$lib/stores/names.svelte';
+	import { toast } from '$lib/stores/toast.svelte';
 	import { t } from '$lib/i18n';
 	import { searchAll } from '$lib/services/catalog';
-	import { nameStub } from '$lib/services/similar';
 	import { coverGradient } from '$lib/services/cover-gradient';
 	import SeekBar from '$lib/components/SeekBar.svelte';
 	import { keyToAction, pickNext, TV_OPTOUT_KEY, type TvDirection } from '$lib/services/tv-nav';
 	import CoverArt from '$lib/components/CoverArt.svelte';
 	import TvShell from '$lib/components/TvShell.svelte';
+	import ToastHost from '$lib/components/ToastHost.svelte';
 	import type { Track } from '$lib/sources/types';
 	import type { QueueContext } from '$lib/config/defaults';
 	import { CANTOPOP_2026, PACK_META, type PackSong } from '$lib/data/cantopop-2026';
@@ -62,23 +63,12 @@
 	const np = $derived(player.current ?? player.pendingTrack);
 	const cover = $derived(player.displayCover ?? np?.cover ?? null);
 
-	function packQueue(list: PackSong[], at: number, real: Track): Track[] {
-		return list
-			.map((s, i) => (i === at ? real : nameStub(s.artist, s.title)))
-			.filter((tr): tr is Track => tr !== null);
-	}
-
+	// conv-752 (Hector 2026-11-03): pressing a song is a song tap, as on the phone — it lands after the
+	// current song, and both the played songs and the lined-up ones stay in Up Next.
 	async function playPackSong(shelf: Shelf, i: number) {
 		const s = shelf.songs[i];
-		const first = await player.playStub(s.artist, s.title, undefined, shelf.id, { sameList: true });
-		if (first) player.setListQueue(packQueue(shelf.songs, i, first), shelf.id);
-	}
-
-	function playResult(i: number) {
-		const tr = results[i];
-		if (!tr) return;
-		player.setListQueue(results, 'search');
-		void player.play(tr, { fresh: true, context: 'search' });
+		const tr = await player.tapStub(s.artist, s.title, undefined, shelf.id);
+		if (tr === null && player.pendingTrack == null) toast.show(t('home.unplayable'));
 	}
 
 	async function runSearch() {
@@ -291,8 +281,8 @@
 				<p class="tv-empty">{t('tv.noResults')}</p>
 			{/if}
 			<div class="tv-row">
-				{#each results as tr, i (tr.uid)}
-					<button type="button" class="tv-tile" data-tv-focus onclick={() => playResult(i)}>
+				{#each results as tr (tr.uid)}
+					<button type="button" class="tv-tile" data-tv-focus onclick={() => player.tapPlay(tr)}>
 						<span class="tv-tile-art" style:background-image={coverGradient(`${tr.artist}${tr.title}`)}>
 							{#if tr.cover}<CoverArt src={tr.cover} heal={tr} />{/if}
 						</span>
@@ -322,8 +312,10 @@
 	{/each}
 	</TvShell>
 </main>
+<ToastHost />
 
 <style>
+	:global(html.tv-mode .toast) { font-size: 2.6vh; } /* readable from the sofa */
 	/* 10-foot tokens: sizes scale with the viewport so 720p, 1080p and 4K TVs all read the
 	   same from the sofa; the base unit (--u) is 1/100 of the viewport height. */
 	.tv {

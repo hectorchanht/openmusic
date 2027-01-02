@@ -211,7 +211,7 @@ export async function playRandomDiscovery(
 		);
 		const pick = pickOne(fresh.length > 0 ? fresh : picks, rng);
 		if (pick) {
-			await player.play(pick, { fresh: true });
+			player.tapPlay(pick); // conv-752: like any song tap — what was played stays in Up Next
 			logAction('dtap.any', { uid: pick.uid });
 			return { kind: 'any' };
 		}
