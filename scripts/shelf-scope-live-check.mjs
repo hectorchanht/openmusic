@@ -15,9 +15,12 @@ const check = (name, ok, detail) => { out.checks[name] = ok ? true : (detail ?? 
 const go = (path) => send('Page.navigate', { url: `${origin}${path}` });
 const press = (label) => ev(`document.querySelector('main button[aria-label="${label}"]').click()`);
 const count = () => ev(`document.querySelector('[data-pack-progress]')?.textContent ?? null`);
-// The whole queue but the song that was playing before the press: that one stays in front as history. (Not
+const saved = async () => JSON.parse(await ev(`JSON.stringify(JSON.parse(localStorage.getItem('openmusic:player:v1')).queue.map((t) => ({ uid: t.uid, title: t.title, artist: t.artist })))`));
+// What a press added. The songs played before it stay in front as history (conv-752), so they are left out. (Not
 // "from the playing song on": offline the player skips songs it cannot fetch, so they turn into history too.)
-const queue = async () => JSON.parse(await ev(`JSON.stringify(JSON.parse(localStorage.getItem('openmusic:player:v1')).queue.filter((t) => t.uid !== 'ytmusic:popupprobe1').map((t) => ({ title: t.title, artist: t.artist })))`));
+let before = new Set();
+const shuffleShelf = async () => { before = new Set((await saved()).map((t) => t.uid)); await press('Shuffle'); };
+const queue = async () => (await saved()).filter((t) => !before.has(t.uid));
 /** From now until the next full page load, a request that would fetch a song gets no answer, so a download stays under way. */
 const hold = () => ev(`(() => { const real = fetch; window.fetch = (u, o) => { const x = new URL(String(u?.url ?? u), location.href); return x.origin === location.origin && !x.pathname.startsWith('/api/') ? real(u, o) : new Promise(() => {}); }; })()`);
 const seen = (s) => waitFor(`"${s}"`, `!!document.body?.innerText.includes(${JSON.stringify(s)})`, 25_000);
@@ -47,7 +50,7 @@ try {
 	const rows = await ev(`[...document.querySelectorAll('main *')].filter((e) => !e.children.length && e.textContent.trim() === 'Hello').length`);
 	check('Liked: a song saved from two sources is one row', rows === 1, rows);
 	await shot('liked');
-	await press('Shuffle');
+	await shuffleShelf();
 	await sleep(1500);
 	const q = (await queue()).map((t) => t.title).sort().join(', ');
 	check('Liked: Shuffle queues the Liked songs only', q === 'Hello, Skyfall, Yellow', q);
@@ -84,8 +87,8 @@ try {
 	await send('Fetch.disable');
 	await go('/artist/Adele/albums');
 	await waitFor('the albums', `document.querySelectorAll('main .list .al-name').length > 2`, 30_000);
-	await press('Shuffle');
-	await waitFor('the queue', `JSON.parse(localStorage.getItem('openmusic:player:v1')).queue.length > 20`, 60_000).catch(() => {});
+	await shuffleShelf();
+	await waitFor('the queue', `JSON.parse(localStorage.getItem('openmusic:player:v1')).queue.length > ${before.size + 20}`, 60_000).catch(() => {});
 	const all = await queue();
 	const strangers = all.filter((t) => !/adele/i.test(t.artist));
 	const names = all.map((t) => `${t.artist} ${t.title}`.toLowerCase());
