@@ -94,9 +94,9 @@ describe('ICON-STATE-GATE: a state shown by an icon is also in its name', () => 
 		const current = [...host.querySelectorAll('.q-row')].filter((e) => e.getAttribute('aria-current') === 'true');
 		expect(host.querySelectorAll('.q-row').length).toBeGreaterThan(1);
 		expect(current.map((e) => e.querySelector('.r-title')?.textContent)).toEqual(['Song 1']);
-		for (const i of [0, 1]) show(CompactRow as unknown as Component<Record<string, unknown>>, { track: rows[i], title: rows[i].title });
+		for (const i of [0, 1]) show(CompactRow as unknown as Component<Record<string, unknown>>, { track: rows[i], title: rows[i].title, seed: rows[i].uid });
 		expect([...host.querySelectorAll('.crow')].map((e) => e.getAttribute('aria-current'))).toEqual([null, 'true']);
-		for (const isActive of [false, true]) show(SongRow as unknown as Component<Record<string, unknown>>, { track: rows[0], isActive, onplay: () => {} });
+		for (const i of [0, 1]) show(SongRow as unknown as Component<Record<string, unknown>>, { track: rows[i], onplay: () => {}, onrequestmenu: () => {} });
 		expect([...host.querySelectorAll('.srow .hit')].map((e) => e.getAttribute('aria-current'))).toEqual([null, 'true']);
 	});
 });
