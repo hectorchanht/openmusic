@@ -98,6 +98,13 @@ describe('embedded translation pairs (mounted)', () => {
 		expect(line).not.toContain('我爱你');
 	});
 
+	it('the credit label of a Japanese writer follows the script lock on the pane', async () => {
+		await warmScript('zh-Hant');
+		settings.zhScript = 'zh-Hant';
+		player.current = { ...player.current, lrc: `[00:00.00]作词 : Billy Choi/茉ひる\n${LRC}` } as unknown as Track;
+		expect(pane()[0]).toBe('作詞 : Billy Choi/茉ひる');
+	});
+
 	it('translation on + Show below: both lines', () => {
 		set({ lyricsLang: 'zh-Hant', translateMode: 'below' });
 		expect(pane()).toHaveLength(4);
