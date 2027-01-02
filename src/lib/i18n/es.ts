@@ -1011,6 +1011,8 @@ const es: Dict = {
 	"free.honestTitle": "El rincón honesto",
 	"free.honestBody": "Una sola persona mantiene OpenMusic gratis para todos. Solo una comodidad la sostienen los colaboradores: las descargas masivas en ZIP de álbumes y discografías se desbloquean con una pequeña propina. Las descargas masivas son lo único en lo que aportan los colaboradores.",
 	"free.honestRail": "El botón del bote de propinas en el encabezado de Inicio es nuestro único canal de apoyo.",
+	"support.tipJar": "Tip jar",
+	"support.tipJarTitle": "Support OpenMusic — tip jar",
 	"free.honestThemes": "Dos temas estéticos, Gold y Sakura, son un detalle de agradecimiento para los colaboradores.",
 	"free.honestPlain": "Todo lo que necesitas para escuchar sigue siendo gratis. Siempre.",
 	"free.flexTitle": "Hecho por una persona + IA",

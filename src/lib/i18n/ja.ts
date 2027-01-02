@@ -1043,6 +1043,8 @@ const ja: Dict = {
 	"free.honestTitle": "正直にお話しします",
 	"free.honestBody": "OpenMusic は、一人の運営者が誰でも無料で使えるように維持しています。サポーター向けの便利機能は1つだけ。アルバムとディスコグラフィーの ZIP 一括ダウンロードは、少額のチップで使えるようになります。負荷の大きい一括ダウンロードだけは、サポーターの皆さまに支えていただいています。",
 	"free.honestRail": "支援の窓口は、ホーム上部のチップボタンだけです。",
+	"support.tipJar": "チップ",
+	"support.tipJarTitle": "OpenMusic をチップで支援する",
 	"free.honestThemes": "見た目を変える2つのテーマ「ゴールド」と「サクラ」は、サポーターへのお礼です。",
 	"free.honestPlain": "聴くために必要なものは、すべて無料のまま。これからもずっと。",
 	"free.flexTitle": "一人 + AI で開発",

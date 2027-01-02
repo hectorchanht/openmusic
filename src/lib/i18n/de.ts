@@ -1011,6 +1011,8 @@ const de: Dict = {
 	"free.honestTitle": "Die ehrliche Ecke",
 	"free.honestBody": "Eine einzelne Person hält OpenMusic für alle kostenlos. Genau eine Komfortfunktion wird von Unterstützern getragen: Album- und Diskografie-Downloads als ZIP werden mit einem kleinen Trinkgeld freigeschaltet. Große Sammel-Downloads sind das Einzige, wofür Unterstützer etwas beisteuern.",
 	"free.honestRail": "Der Tip-jar-Button in der Kopfzeile auf der Startseite ist unser einziger Unterstützungsweg.",
+	"support.tipJar": "Tip jar",
+	"support.tipJarTitle": "Support OpenMusic — tip jar",
 	"free.honestThemes": "Zwei kosmetische Designs, Gold und Sakura, sind ein Dankeschön für Unterstützer.",
 	"free.honestPlain": "Alles, was du zum Hören brauchst, bleibt kostenlos. Immer.",
 	"free.flexTitle": "Gebaut von einer Person + KI",

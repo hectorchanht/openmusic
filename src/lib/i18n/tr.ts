@@ -1011,6 +1011,8 @@ const tr: Dict = {
 	"free.honestTitle": "Dürüst köşe",
 	"free.honestBody": "Tek bir kişi OpenMusic'i herkes için ücretsiz tutuyor. Yalnızca bir kolaylık destekçilerle ayakta: albüm ve diskografi toplu ZIP indirmeleri küçük bir bahşişle açılır. Ağır toplu indirmeler, destekçilerin katkı verdiği tek şey.",
 	"free.honestRail": "Ana sayfa üstbilgisindeki bahşiş kavanozu düğmesi tek destek kanalımızdır.",
+	"support.tipJar": "Tip jar",
+	"support.tipJarTitle": "Support OpenMusic — tip jar",
 	"free.honestThemes": "İki görsel tema, Gold ve Sakura, destekçilere küçük bir teşekkürdür.",
 	"free.honestPlain": "Dinlemek için gereken her şey ücretsiz kalır. Her zaman.",
 	"free.flexTitle": "Bir kişi + yapay zekâ tarafından yapıldı",

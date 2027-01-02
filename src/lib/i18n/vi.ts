@@ -1011,6 +1011,8 @@ const vi: Dict = {
 	"free.honestTitle": "Góc thật lòng",
 	"free.honestBody": "Một người duy trì OpenMusic miễn phí cho tất cả. Chỉ đúng một tiện ích do người ủng hộ góp sức: tải hàng loạt album và toàn bộ discography dạng ZIP được mở khóa bằng một khoản tip nhỏ. Tải hàng loạt nặng là điều duy nhất người ủng hộ chung tay.",
 	"free.honestRail": "Nút hũ tip ở đầu Trang chủ là kênh hỗ trợ duy nhất của chúng tôi.",
+	"support.tipJar": "Tip jar",
+	"support.tipJarTitle": "Support OpenMusic — tip jar",
 	"free.honestThemes": "Hai giao diện trang trí, Gold và Sakura, là món quà cảm ơn dành cho người ủng hộ.",
 	"free.honestPlain": "Mọi thứ bạn cần để nghe nhạc đều miễn phí. Luôn luôn.",
 	"free.flexTitle": "Một người + AI làm nên",

@@ -1043,6 +1043,8 @@ const zhHans: Dict = {
 	"free.honestTitle": "坦白角落",
 	"free.honestBody": "一个人让 OpenMusic 对所有人保持免费。只有一项便利功能靠支持者赞助:专辑及全集 ZIP 批量下载,打赏一点点即可解锁。大量批量下载,就是支持者帮忙分担的那一件事。",
 	"free.honestRail": "首页顶部那个打赏罐按钮是我们唯一的支持渠道。",
+	"support.tipJar": "Tip jar",
+	"support.tipJarTitle": "Support OpenMusic — tip jar",
 	"free.honestThemes": "金色和樱色两款外观主题,是送给支持者的小谢礼。",
 	"free.honestPlain": "听歌需要的一切都保持免费。永远如此。",
 	"free.flexTitle": "一个人 + AI 打造",

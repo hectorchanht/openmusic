@@ -1059,6 +1059,8 @@ const en = {
 	"free.honestTitle": "The honest corner",
 	"free.honestBody": "One person keeps OpenMusic free for everyone. Exactly one convenience is supporter-backed: album and discography bulk ZIP downloads unlock with a small tip. Heavy bulk downloads are the one thing supporters chip in for.",
 	"free.honestRail": "The Tip jar button in the Home header is our only support rail.",
+	"support.tipJar": "Tip jar",
+	"support.tipJarTitle": "Support OpenMusic — tip jar",
 	"free.honestThemes": "Two cosmetic themes, Gold and Sakura, are a thank-you extra for supporters.",
 	"free.honestPlain": "Everything you need to listen stays free. Always.",
 	"free.flexTitle": "Built by one person + AI",

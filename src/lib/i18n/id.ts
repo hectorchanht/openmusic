@@ -1011,6 +1011,8 @@ const id: Dict = {
 	"free.honestTitle": "Pojok jujur",
 	"free.honestBody": "Satu orang menjaga OpenMusic tetap gratis untuk semua. Hanya satu kemudahan yang didukung pendukung: unduhan massal ZIP album dan diskografi terbuka dengan tip kecil. Unduhan massal yang berat adalah satu-satunya hal yang dibantu para pendukung.",
 	"free.honestRail": "Tombol toples tip di header Beranda adalah satu-satunya jalur dukungan kami.",
+	"support.tipJar": "Tip jar",
+	"support.tipJarTitle": "Support OpenMusic — tip jar",
 	"free.honestThemes": "Dua tema kosmetik, Gold dan Sakura, adalah hadiah terima kasih untuk pendukung.",
 	"free.honestPlain": "Semua yang kamu butuhkan untuk mendengarkan tetap gratis. Selalu.",
 	"free.flexTitle": "Dibuat oleh satu orang + AI",

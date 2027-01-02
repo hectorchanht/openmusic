@@ -35,7 +35,8 @@ describe('tip-jar-only rail (quick-261119-tiponly)', () => {
 	const config = stripComments(read(CONFIG));
 
 	it('the component renders ONE element: the gold ☕ Tip jar pill', () => {
-		expect(strip).toContain('☕ Tip jar');
+		expect(strip).toContain("☕ {t('support.tipJar')}");
+		expect(readFileSync('src/lib/i18n/en.ts', 'utf-8')).toContain('"support.tipJar": "Tip jar"');
 		expect(strip).toContain('#F0A832');
 		expect(strip).toContain('TIP_JAR_URL');
 		expect(strip).toMatch(/target="_blank"/);

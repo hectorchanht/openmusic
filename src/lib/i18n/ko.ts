@@ -1043,6 +1043,8 @@ const ko: Dict = {
 	"free.honestTitle": "솔직하게 말할게요",
 	"free.honestBody": "한 사람이 OpenMusic을 모두에게 무료로 운영하고 있어요. 후원으로 운영하는 편의 기능은 딱 하나예요. 앨범과 전체 음반을 ZIP으로 한꺼번에 받는 기능은 소액 후원으로 열려요. 부담이 큰 대량 다운로드만 후원자들이 비용을 나눠요.",
 	"free.honestRail": "홈 상단의 후원함 버튼이 유일한 후원 창구예요.",
+	"support.tipJar": "후원함",
+	"support.tipJarTitle": "OpenMusic 후원하기",
 	"free.honestThemes": "골드와 벚꽃, 두 가지 꾸미기 테마는 후원자에게 드리는 감사 선물이에요.",
 	"free.honestPlain": "음악을 듣는 데 필요한 것은 모두 무료예요. 언제나요.",
 	"free.flexTitle": "한 사람 + AI가 만들었어요",

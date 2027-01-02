@@ -22,6 +22,7 @@
 	// quick-261010-posthog, location updated quick-261119-tiponly: the pill now
 	// sits in the header, so the click tracks tip_jar_opened(location:'header').
 	import { track } from '$lib/posthog';
+	import { t } from '$lib/i18n';
 
 	let hidden = $state(false);
 
@@ -40,9 +41,9 @@
 		href={TIP_JAR_URL}
 		target="_blank"
 		rel="noopener"
-		title="Support OpenMusic — tip jar"
+		title={t('support.tipJarTitle')}
 		onclick={() => track('tip_jar_opened', { location: 'header' })}
-	>☕ Tip jar</a>
+	>☕ {t('support.tipJar')}</a>
 {/if}
 
 <style>
