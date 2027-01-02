@@ -1452,8 +1452,8 @@ import NpAbout from '$lib/components/NpAbout.svelte';
 		     `@media (hover: hover)` — nothing changes on touch. -->
 		<button class="t" class:on={currentLiked} aria-pressed={currentLiked} aria-label={currentLiked ? t('menu.liked') : t('menu.like')} onclick={toggleCurrentLike} use:tapBounce><Heart size={20} fill={currentLiked ? 'currentColor' : 'none'} /></button>
 		<button class="t tip-host" aria-label={t('nowplaying.previous')} onclick={() => player.prev()} use:tapBounce><SkipBack size={26} /><KeyTip label={t('nowplaying.previous')} keys={['←']} /></button>
-		<button class="play tip-host btn-media" aria-label={t('nowplaying.playPause')} onclick={() => player.toggle()} use:tapBounce>
-			<KeyTip label={t('nowplaying.playPause')} keys={['Space']} />
+		<button class="play tip-host btn-media" aria-label={t(player.playing ? 'nowplaying.pause' : 'nowplaying.play')} aria-busy={player.loading} onclick={() => player.toggle()} use:tapBounce>
+			<KeyTip label={t(player.playing ? 'nowplaying.pause' : 'nowplaying.play')} keys={['Space']} />
 			<span class="play-glyph" class:is-playing={player.playing} aria-hidden="true">
 				<span class="pg pg-play"><Play size={26} /></span>
 				<span class="pg pg-pause"><Pause size={26} /></span>

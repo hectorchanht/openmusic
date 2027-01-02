@@ -464,6 +464,7 @@ import CoverArt from '$lib/components/CoverArt.svelte';
 	     its aria-label is the row's whole readable content, since the visuals below are inert. -->
 	<button
 		class="hit"
+		aria-current={isActive ? 'true' : undefined}
 		data-design-lint={'skip' /* design-lint: skip T36 — an empty overlay reads as a blank button; the person sees the row on top of it, whose ⋮ also holds this menu */}
 		aria-label={`${names.dnTitle(track.title, track.artist)} — ${artistLine}${albumText ? ` · ${albumText}` : ''}`}
 		use:longpress

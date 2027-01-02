@@ -157,12 +157,12 @@
 </script>
 
 {#if dlState === 'busy'}
-	<span class="dc busy" aria-busy="true" aria-label={busyLabel} title={busyLabel}>
+	<span class="dc busy" role="img" aria-busy="true" aria-label={busyLabel} title={busyLabel}>
 		<DownloadRing value={dlFrac}><Download size={size} /></DownloadRing>
 	</span>
 {:else if dlState === 'unavailable'}
 	<!-- 34-D-06: still a download, but its file is gone — same 40×40 footprint, louder glyph. -->
-	<span class="dc unavailable" aria-label={t('menu.unavailable')} title={t('menu.unavailable')}>
+	<span class="dc unavailable" role="img" aria-label={t('menu.unavailable')} title={t('menu.unavailable')}>
 		<CircleAlert size={size} />
 	</span>
 {:else if dlState === 'downloaded' && dlTrack && !isDevice}
@@ -171,7 +171,7 @@
 		<Check size={size} />
 	</button>
 {:else if dlState === 'downloaded'}
-	<span class="dc downloaded" aria-label={t('menu.downloaded')} title={t('menu.downloaded')}>
+	<span class="dc downloaded" role="img" aria-label={t('menu.downloaded')} title={t('menu.downloaded')}>
 		<Check size={size} />
 	</span>
 {:else if probe}

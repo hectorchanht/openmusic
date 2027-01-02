@@ -534,7 +534,8 @@ const ko: Dict = {
 	"about.loading": "설명 불러오는 중…",
 	"about.empty": "이 영상에는 설명이 없어요.",
 	"about.error": "설명을 불러오지 못했어요.",
-	"nowplaying.playPause": "재생/일시정지",
+	"nowplaying.play": "재생",
+	"nowplaying.pause": "일시정지",
 	"nowplaying.next": "다음 곡",
 	"nowplaying.repeat": "반복",
 	"nowplaying.repeatModeOne": "한 곡 반복",
@@ -579,7 +580,6 @@ const ko: Dict = {
 
 	// --- now bar (layout) ---
 	"nowbar.openNowPlaying": "재생 화면 열기",
-	"nowbar.playPause": "재생/일시정지",
 	"nowbar.volume": "음량",
 	"nowbar.mute": "음소거",
 	"nowbar.unmute": "음소거 해제",

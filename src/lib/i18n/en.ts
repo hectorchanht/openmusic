@@ -538,7 +538,8 @@ const en = {
 	"about.loading": "Loading description…",
 	"about.empty": "This video has no description.",
 	"about.error": "Couldn't load the description.",
-	"nowplaying.playPause": "Play/pause",
+	"nowplaying.play": "Play",
+	"nowplaying.pause": "Pause",
 	"nowplaying.next": "Next",
 	"nowplaying.repeat": "Repeat",
 	"nowplaying.repeatModeOne": "Repeat one",
@@ -583,7 +584,6 @@ const en = {
 
 	// --- now bar (layout) ---
 	"nowbar.openNowPlaying": "Open now playing",
-	"nowbar.playPause": "Play/pause",
 	"nowbar.volume": "Volume",
 	"nowbar.mute": "Mute",
 	"nowbar.unmute": "Unmute",

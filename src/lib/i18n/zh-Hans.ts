@@ -466,7 +466,8 @@ const zhHans: Dict = {
 	"about.loading": "加载简介中…",
 	"about.empty": "这条片没有简介。",
 	"about.error": "加载不到简介。",
-	"nowplaying.playPause": "播放／暂停",
+	"nowplaying.play": "播放",
+	"nowplaying.pause": "暂停",
 	"nowplaying.next": "下一首",
 	"nowplaying.repeat": "重复播放",
 	"nowplaying.repeatModeOne": "单曲循环",
@@ -510,7 +511,6 @@ const zhHans: Dict = {
 
 	// --- now bar ---
 	"nowbar.openNowPlaying": "打开正在播放",
-	"nowbar.playPause": "播放／暂停",
 	"nowbar.volume": "音量",
 	"nowbar.mute": "静音",
 	"nowbar.unmute": "取消静音",

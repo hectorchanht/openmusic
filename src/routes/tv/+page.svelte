@@ -256,7 +256,7 @@
 					class="tv-btn tv-round tv-play btn-tv-play"
 					data-tv-focus
 					data-testid="tv-playpause"
-					aria-label={t('nowplaying.playPause')}
+					aria-label={t(player.playing ? 'nowplaying.pause' : 'nowplaying.play')} aria-busy={player.loading}
 					disabled={!np}
 					onclick={() => player.toggle()}
 				>

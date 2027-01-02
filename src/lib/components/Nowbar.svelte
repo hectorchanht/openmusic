@@ -405,20 +405,22 @@
     {#if resolving}
         <span
             class="np-btn np-spin motion-always btn-primary"
+            role="img"
             aria-label={t("common.loading")}
             aria-busy="true"><Loader size={18} /></span
         >
     {:else}
         <button
             class="np-btn tip-host btn-primary"
-            aria-label={t("nowbar.playPause")}
+            aria-label={t(player.playing ? "nowplaying.pause" : "nowplaying.play")}
+            aria-busy={player.loading}
             onclick={() => player.toggle()}
             use:tapBounce
         >
             <!-- quick-261008-keytip: left placement — the bar is overflow:hidden with ~12px of
                  headroom, so a top bubble would clip; leftwards is open bar. This snippet is
                  shared by the mobile button and the desktop cluster, so both get the tip. -->
-            <KeyTip label={t("nowbar.playPause")} keys={["Space"]} placement="left" />
+            <KeyTip label={t(player.playing ? "nowplaying.pause" : "nowplaying.play")} keys={["Space"]} placement="left" />
             <span
                 class="play-glyph"
                 class:is-playing={player.playing}

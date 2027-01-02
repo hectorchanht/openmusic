@@ -171,6 +171,7 @@ import { sizedCover, ROW_COVER_PX } from '$lib/services/cover-size';
 		<button
 			class="crow"
 			class:is-active={track != null && player.current?.uid === track.uid}
+			aria-current={track != null && player.current?.uid === track.uid ? 'true' : undefined}
 			use:tapBounce
 			use:longpress
 			onlongpress={(e) => {

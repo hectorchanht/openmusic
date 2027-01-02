@@ -61,13 +61,13 @@ describe('H batch 2 — transport stays icon-only (already shipped, pinned)', ()
 	it('NowPlaying five-control row: like/prev/play/next/download, all aria-labelled glyphs', () => {
 		expect(nowPlaying).toContain("aria-label={t('nowplaying.previous')}");
 		expect(nowPlaying).toContain("aria-label={t('nowplaying.next')}");
-		expect(nowPlaying).toContain("aria-label={t('nowplaying.playPause')}");
+		expect(nowPlaying).toContain("aria-label={t(player.playing ? 'nowplaying.pause' : 'nowplaying.play')}");
 		expect(nowPlaying).toContain('<SkipBack size={26} />');
 		expect(nowPlaying).toContain('<SkipForward size={26} />');
 		expect(nowPlaying).toContain('<DownloadControl track={player.current} size={20}/>');
 	});
 	it('Nowbar transport buttons keep aria-labels and glyphs', () => {
-		expect(nowbar).toContain('aria-label={t("nowbar.playPause")}');
+		expect(nowbar).toContain('aria-label={t(player.playing ? "nowplaying.pause" : "nowplaying.play")}');
 		expect(nowbar).toContain('aria-label={t("nowplaying.previous")}');
 		expect(nowbar).toContain('aria-label={t("nowplaying.next")}');
 	});

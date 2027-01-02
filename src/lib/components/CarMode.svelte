@@ -139,7 +139,7 @@
 			<button
 				type="button"
 				class="cm-btn cm-play btn-media"
-				aria-label={t('nowplaying.playPause')}
+				aria-label={t(player.playing ? 'nowplaying.pause' : 'nowplaying.play')} aria-busy={player.loading}
 				onclick={() => player.toggle()}
 				disabled={!np}
 				use:tapBounce

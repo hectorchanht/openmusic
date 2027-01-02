@@ -301,7 +301,7 @@
 	{/if}
 
 	<div class="v-bar">
-		<button class="v-btn" aria-label={t('nowplaying.playPause')} onclick={() => player.toggle()}>
+		<button class="v-btn" aria-label={t(player.playing ? 'nowplaying.pause' : 'nowplaying.play')} aria-busy={player.loading} onclick={() => player.toggle()}>
 			{#if player.playing}<Pause size={18} />{:else}<Play size={18} />{/if}
 		</button>
 		<span class="v-time">{fmtTime(shownTime)}</span>

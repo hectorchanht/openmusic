@@ -73,14 +73,14 @@
 {#if liked || dl === 'downloaded' || dl === 'unavailable'}
 	<span class="row-badges">
 		{#if liked}
-			<span class="rb liked" aria-label={t('menu.liked')} title={t('menu.liked')}><Heart {size} fill="currentColor" /></span>
+			<span class="rb liked" role="img" aria-label={t('menu.liked')} title={t('menu.liked')}><Heart {size} fill="currentColor" /></span>
 		{/if}
 		<!-- quick-260919-v71: a 'busy' row draws NO download glyph — this badge is PASSIVE, and the
 		     active DownloadControl (or the TrackMenu bar) owns the in-flight visual. -->
 		{#if dl === 'unavailable'}
-			<span class="rb unavailable" aria-label={t('menu.unavailable')} title={t('menu.unavailable')}><CircleAlert {size} /></span>
+			<span class="rb unavailable" role="img" aria-label={t('menu.unavailable')} title={t('menu.unavailable')}><CircleAlert {size} /></span>
 		{:else if dl === 'downloaded'}
-			<span class="rb downloaded" aria-label={t('menu.downloaded')} title={t('menu.downloaded')}><Check {size} /></span>
+			<span class="rb downloaded" role="img" aria-label={t('menu.downloaded')} title={t('menu.downloaded')}><Check {size} /></span>
 		{/if}
 	</span>
 {/if}

@@ -534,7 +534,8 @@ const ja: Dict = {
 	"about.loading": "概要を読み込み中…",
 	"about.empty": "この動画には概要がありません。",
 	"about.error": "概要を読み込めませんでした。",
-	"nowplaying.playPause": "再生／一時停止",
+	"nowplaying.play": "再生",
+	"nowplaying.pause": "一時停止",
 	"nowplaying.next": "次の曲",
 	"nowplaying.repeat": "リピート",
 	"nowplaying.repeatModeOne": "1曲リピート",
@@ -579,7 +580,6 @@ const ja: Dict = {
 
 	// --- now bar (layout) ---
 	"nowbar.openNowPlaying": "再生画面を開く",
-	"nowbar.playPause": "再生／一時停止",
 	"nowbar.volume": "音量",
 	"nowbar.mute": "ミュート",
 	"nowbar.unmute": "ミュート解除",
