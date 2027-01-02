@@ -26,7 +26,7 @@
 		'Home discovery — Deezer top-hits & top-artists charts plus Last.fm genre & region shelves you can pick, reorder & hide',
 		'Tap-to-play that re-resolves the best match across the enabled sources; a failing source quietly hands off to another',
 		'Real album & artist art via Deezer → iTunes → CN fallback',
-		'Synced lyrics that scroll with the song + per-part translation (artist / title / lyrics) across 15 UI languages',
+		'Synced lyrics that scroll with the song + per-part translation (artist / title / lyrics) across 17 UI languages',
 		'Favorites, playlists, listen history & offline downloads',
 		'Sleep timer with a gentle fade-out, background audio & lock-screen controls',
 		'Song comments + crowd-sourced cover picks — vote for better artwork',

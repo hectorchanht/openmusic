@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 // node Vitest project can't compile). These helpers are fully deterministic.
 // quick-261006-i18n: dictionaries are lazy now — `dicts` is populated once via
 // loadAllLocales() in beforeAll, so the parity/no-blank suites keep asserting all
-// 15 locales without pulling them into the app bundle.
+// 17 locales without pulling them into the app bundle.
 import { lookupKey, interpolate, detectAppLang, loadAllLocales } from './index';
 import type { AppLang, Dict } from './index';
 
@@ -84,21 +84,21 @@ describe('quick-261006-i18n lazy locales', () => {
 		await expect(ensureLocale('en')).resolves.toBeUndefined();
 	});
 
-	it('loadAllLocales returns all 15 locales', async () => {
+	it('loadAllLocales returns all 17 locales', async () => {
 		const { loadAllLocales } = await import('./index');
 		const table = await loadAllLocales();
 		expect(Object.keys(table).sort()).toEqual(
-			['ar', 'de', 'en', 'es', 'fr', 'hi', 'id', 'it', 'pt', 'ru', 'th', 'tr', 'vi', 'zh-Hans', 'zh-Hant'].sort()
+			['ar', 'de', 'en', 'es', 'fr', 'hi', 'id', 'it', 'ja', 'ko', 'pt', 'ru', 'th', 'tr', 'vi', 'zh-Hans', 'zh-Hant'].sort()
 		);
 	});
 });
 
 describe('dictionaries', () => {
-	// Phase 19 (Pitfall 5 / Wave 0): the parity + no-blank checks iterate ALL 15 locales (was
+	// Phase 19 (Pitfall 5 / Wave 0): the parity + no-blank checks iterate ALL 17 locales (was
 	// only en/zh-Hant/zh-Hans) so a key added only to en — e.g. the new menu.autoplay / toast.autoplaying
 	// / menu.preparing — fails CI in every locale that is missing it, self-enforcing parity for
 	// this phase AND all future ones.
-	it('every locale exposes a key set IDENTICAL to en (all 15 locales)', () => {
+	it('every locale exposes a key set IDENTICAL to en (all 17 locales)', () => {
 		const enKeys = Object.keys(dicts.en).sort();
 		for (const lang of Object.keys(dicts) as Array<keyof typeof dicts>) {
 			expect(Object.keys(dicts[lang]).sort(), `${lang} key set must match en`).toEqual(enKeys);
@@ -109,7 +109,7 @@ describe('dictionaries', () => {
 		// History has Claude Code co-authors (Dawn-App-Playbook §G "Credit from commit details"),
 		// so "built by one creator" with no AI beside it contradicts the commit record.
 		for (const lang of Object.keys(dicts) as Array<keyof typeof dicts>) {
-			expect(dicts[lang]['settings.whyFree'], `${lang}.settings.whyFree must name AI`).toMatch(/\bwith AI\b|與 ?AI/);
+			expect(dicts[lang]['settings.whyFree'], `${lang}.settings.whyFree must name AI`).toMatch(/\bwith AI\b|與 ?AI|AI ?と|AI와/);
 		}
 	});
 
@@ -144,7 +144,7 @@ describe('dictionaries', () => {
 		}
 	});
 
-	it('has no blank values in any locale (all 15 locales)', () => {
+	it('has no blank values in any locale (all 17 locales)', () => {
 		for (const lang of Object.keys(dicts) as Array<keyof typeof dicts>) {
 			for (const [key, val] of Object.entries(dicts[lang])) {
 				expect(val, `${lang}.${key} should not be blank`).not.toBe('');
@@ -255,8 +255,8 @@ describe('quote-style convention (IN-01)', () => {
 	// dotted identifiers with no embedded quotes, so [^'"]* is a safe key body.
 	const ENTRY = /^\s*(['"])[^'"]*\1\s*:\s*(['"])/;
 
-	it('discovers every locale source file (>= 15 dicts)', () => {
-		expect(localeFiles.length).toBeGreaterThanOrEqual(15);
+	it('discovers every locale source file (>= 17 dicts)', () => {
+		expect(localeFiles.length).toBeGreaterThanOrEqual(17);
 	});
 
 	for (const file of localeFiles) {
@@ -275,6 +275,39 @@ describe('quote-style convention (IN-01)', () => {
 	}
 });
 
+// JA-KO (2027-01-02): the parity test accepts an English sentence pasted into ja.ts. These do not.
+describe('ja and ko are translated, not filled in', () => {
+	const OWN = { ja: /[\u3040-\u30ff\u4e00-\u9fff]/, ko: /[\uac00-\ud7a3]/ } as const;
+	const WRONG = { ja: /[\uac00-\ud7a3]/, ko: /[\u3040-\u30ff]/ } as const;
+	const tokens = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join(' ');
+
+	for (const lang of ['ja', 'ko'] as const) {
+		it(`${lang}: no English sentence is left`, () => {
+			// Two lowercase English words in a row with no native letter = a sentence, not a name or a unit.
+			const left = Object.entries(dicts[lang]).filter(([, v]) => !OWN[lang].test(v) && /\b[a-z]{2,} [a-z]{2,}\b/.test(v));
+			expect(left).toEqual([]);
+		});
+
+		it(`${lang}: no text of the other language, and every {token} survives`, () => {
+			const bad = Object.entries(dicts[lang]).filter(
+				([k, v]) => WRONG[lang].test(v) || tokens(v) !== tokens(dicts.en[k as keyof Dict])
+			);
+			expect(bad).toEqual([]);
+		});
+	}
+
+	it('the picker, the Dawn language carrier and the dictionaries list the same languages', () => {
+		const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+		const carrier = /data-langs="([^"]+)"/.exec(readFileSync(join(root, 'app.html'), 'utf-8'))![1].split(',');
+		const page = readFileSync(join(root, 'routes', '(app)', 'settings', '+page.svelte'), 'utf-8');
+		const list = page.slice(page.indexOf('const appLangs'), page.indexOf('];', page.indexOf('const appLangs')));
+		const picker = [...list.matchAll(/v: '([^']+)'/g)].map((m) => m[1]);
+		const all = Object.keys(dicts).sort();
+		expect(carrier.sort()).toEqual(all);
+		expect(picker.sort()).toEqual(all);
+	});
+});
+
 describe('detectAppLang', () => {
 	it('maps Traditional Chinese locales to zh-Hant', () => {
 		expect(detectAppLang('zh-TW')).toBe('zh-Hant');
@@ -285,6 +318,12 @@ describe('detectAppLang', () => {
 		expect(detectAppLang('zh-CN')).toBe('zh-Hans');
 		expect(detectAppLang('zh-Hans')).toBe('zh-Hans');
 		expect(detectAppLang('zh')).toBe('zh-Hans');
+	});
+
+	it('maps Japanese and Korean devices to their own language', () => {
+		expect(detectAppLang('ja-JP')).toBe('ja');
+		expect(detectAppLang('ja')).toBe('ja');
+		expect(detectAppLang('ko-KR')).toBe('ko');
 	});
 
 	it('maps non-Chinese and undefined to en', () => {

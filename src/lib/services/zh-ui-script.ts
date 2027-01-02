@@ -7,7 +7,7 @@
 // The fact "which script does this UI show" has one owner: `settings.appLang`. 'auto' (the new
 // default) reads it, so the data→UI lock (names.applyLock, lyric-script, the address bar) always
 // paints names in the UI's own script. A non-Chinese UI keeps the old default target, zh-Hant,
-// so nothing changes for anyone but a zh-Hans UI. An explicit pick still wins: it is a user choice.
+// so nothing changes for anyone but a zh-Hans UI. A Japanese UI gets no lock: kanji are not Chinese script. An explicit pick still wins: it is a user choice.
 //
 // Pure + leaf (no store imports): names.test mocks the settings store, and this must not care.
 
@@ -23,6 +23,8 @@ export type ZhLockTarget = 'off' | 'zh-Hant' | 'zh-Hans';
  */
 export function zhLockTarget(choice: string | undefined, appLang: string | undefined): ZhLockTarget {
 	if (choice === 'off' || choice === 'zh-Hant' || choice === 'zh-Hans') return choice;
+	// 桜 / 国 in a Japanese name are correct as they stand; a Traditional lock would show 櫻 / 國.
+	if (choice === 'auto' && appLang === 'ja') return 'off';
 	if (choice === 'auto') return appLang === 'zh-Hans' ? 'zh-Hans' : 'zh-Hant';
 	return 'off';
 }

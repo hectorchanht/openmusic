@@ -24,11 +24,11 @@ const CACHE = cacheNameFor(version); // `cache-${version}` — rotates per deplo
 //
 // quick-261006-i18n: same treatment for the lazy locale-dictionary chunks
 // (`chunks/locale-<lang>.<hash>.js`, named by the localeChunkNames vite plugin).
-// ensureLocale() fetches them on demand; precaching all 14 (~600 KB) on every
+// ensureLocale() fetches them on demand; precaching all of them (~700 KB) on every
 // install/deploy would undo the lazy-load saving. The runtime fetch branch below
 // caches whichever locale the user actually loads, so offline keeps working after
 // first use.
-const LOCALE_CHUNK_RE = /\/chunks\/locale-(?:zh-Hant|zh-Hans|es|fr|de|pt|it|ru|tr|ar|hi|id|vi|th|shared)\.[^/]+\.js$/;
+const LOCALE_CHUNK_RE = /\/chunks\/locale-(?:zh-Hant|zh-Hans|ja|ko|es|fr|de|pt|it|ru|tr|ar|hi|id|vi|th|shared)\.[^/]+\.js$/;
 // Poteto slimming (2026-12-28): same lazy-only treatment for everything that is
 // NOT app shell — the tongwen/furigana dictionaries (`chunks/dict.<hash>.js`,
 // ~740 KB gz, dynamic-imported on demand), the /free showcase screenshots and

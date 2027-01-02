@@ -120,6 +120,8 @@ const LANG_REGION: Record<string, ChartRegion> = {
 	en: 'us',
 	'zh-Hant': 'hk',
 	'zh-Hans': 'tw',
+	ja: 'jp',
+	ko: 'kr',
 	de: 'de',
 	fr: 'fr',
 	es: 'es',

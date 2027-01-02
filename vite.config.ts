@@ -18,7 +18,7 @@ import { resolve } from 'node:path';
 // the client and the SSR bundle, so no isSsr special-casing is needed.
 // `apply: 'build'` keeps it out of vitest.
 function localeChunkNames(): Plugin {
-	const LOCALE_RE = /src\/lib\/i18n\/(zh-Hant|zh-Hans|es|fr|de|pt|it|ru|tr|ar|hi|id|vi|th)\.ts$/;
+	const LOCALE_RE = /src\/lib\/i18n\/(zh-Hant|zh-Hans|ja|ko|es|fr|de|pt|it|ru|tr|ar|hi|id|vi|th)\.ts$/;
 	// Poteto slimming (2026-12-28): the same naming trick for the other lazy-only
 	// dictionaries — tongwen zh-convert dicts (~600 KB gz) and the furigana reading
 	// tables (~140 KB gz) are dynamic-imported on demand, yet the SW precached them

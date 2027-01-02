@@ -18,6 +18,8 @@ export type AppLang =
 	| 'en'
 	| 'zh-Hant'
 	| 'zh-Hans'
+	| 'ja'
+	| 'ko'
 	| 'es'
 	| 'fr'
 	| 'de'
@@ -38,11 +40,13 @@ type LocaleModule = { default: Dict };
 // quick-261006-i18n: per-locale dynamic imports. Each non-English locale becomes
 // its own chunk, fetched on demand via ensureLocale(). `en` stays statically
 // imported: it is the TranslationKey source AND the runtime fallback, and it is
-// small next to the other 14 dictionaries (the old static import block pulled
+// small next to the other dictionaries (the old static import block pulled
 // ~600 KB of dictionaries into the initial bundle for every user).
 const localeLoaders: { [L in AppLang]?: () => Promise<LocaleModule> } = {
 	'zh-Hant': () => import('./zh-Hant'),
 	'zh-Hans': () => import('./zh-Hans'),
+	ja: () => import('./ja'),
+	ko: () => import('./ko'),
 	es: () => import('./es'),
 	fr: () => import('./fr'),
 	de: () => import('./de'),
@@ -139,7 +143,7 @@ export function detectAppLang(navLang?: string): AppLang {
 	}
 	// Match the 2-letter prefix against the supported world locales (pt-BR → pt, etc.).
 	const two = l.slice(0, 2);
-	const supported: AppLang[] = ['es', 'fr', 'de', 'pt', 'it', 'ru', 'tr', 'ar', 'hi', 'id', 'vi', 'th'];
+	const supported: AppLang[] = ['ja', 'ko', 'es', 'fr', 'de', 'pt', 'it', 'ru', 'tr', 'ar', 'hi', 'id', 'vi', 'th'];
 	if ((supported as string[]).includes(two)) return two as AppLang;
 	return 'en';
 }

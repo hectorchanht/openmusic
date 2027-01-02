@@ -76,6 +76,7 @@ describe('ZH-LEAK-GATE — song / artist / album text at the data→UI seam', ()
 		expect(zhLockTarget('auto', 'zh-Hans')).toBe('zh-Hans');
 		expect(zhLockTarget('auto', 'zh-Hant')).toBe('zh-Hant');
 		expect(zhLockTarget('auto', 'en')).toBe('zh-Hant'); // non-Chinese UI: the old default target
+		expect(zhLockTarget('auto', 'ja')).toBe('off'); // kanji names stay as written: 桜坂, not 櫻坂
 		expect(zhLockTarget('zh-Hant', 'zh-Hans')).toBe('zh-Hant'); // an explicit pick wins
 		expect(zhLockTarget('bogus', 'zh-Hans')).toBe('off'); // tampered → passthrough
 	});

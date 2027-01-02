@@ -9,12 +9,12 @@ warmModuleGraph(loadAllLocales); // 15 lazy dictionaries, outside the 5 s test b
 // them, but no user-facing string in any locale may say them ("no one knows what is Canon").
 // The UI says "original versions" instead. FAILS if any locale value (not key) leaks the term,
 // including a Latin "Canon" left inside a non-Latin locale.
-const BANNED = [/canon/i, /golden record/i];
+const BANNED = [/canon/i, /golden record/i, /カノン|캐논/];
 
 describe('NO-CANON-UI: internal names never reach user-facing strings', () => {
-	it('no value in any of the 15 locales contains Canon / golden record', async () => {
+	it('no value in any of the 17 locales contains Canon / golden record', async () => {
 		const dicts = await loadAllLocales();
-		expect(Object.keys(dicts).length).toBeGreaterThanOrEqual(15);
+		expect(Object.keys(dicts).length).toBeGreaterThanOrEqual(17);
 		const leaks: string[] = [];
 		for (const [lang, dict] of Object.entries(dicts)) {
 			for (const [key, val] of Object.entries(dict)) {

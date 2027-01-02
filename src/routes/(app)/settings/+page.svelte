@@ -71,6 +71,8 @@
 		{ v: 'en', label: 'English' },
 		{ v: 'zh-Hant', label: '繁體中文' },
 		{ v: 'zh-Hans', label: '简体中文' },
+		{ v: 'ja', label: '日本語' },
+		{ v: 'ko', label: '한국어' },
 		{ v: 'es', label: 'Español' },
 		{ v: 'fr', label: 'Français' },
 		{ v: 'de', label: 'Deutsch' },

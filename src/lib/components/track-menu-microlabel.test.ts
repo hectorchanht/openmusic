@@ -76,7 +76,7 @@ describe('TrackMenu micro labels (quick-261125-microlabel)', () => {
 		for (const [k, v] of Object.entries(approved)) expect(microOf('zh-Hant', k), k).toBe(v);
 	});
 
-	it('all 15 locales define every micro key, non-empty and ≤ 2 words', () => {
+	it('all 17 locales define every micro key, non-empty and ≤ 2 words', () => {
 		for (const lang of LOCALES) {
 			for (const k of MICRO_KEYS) {
 				const v = microOf(lang, k);

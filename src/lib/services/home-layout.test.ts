@@ -441,7 +441,9 @@ describe('resolveChartRegion (39-D-09)', () => {
 		'hi',
 		'id',
 		'vi',
-		'th'
+		'th',
+		'ja',
+		'ko'
 	];
 
 	it('an explicitly saved offered region wins', () => {
@@ -465,12 +467,14 @@ describe('resolveChartRegion (39-D-09)', () => {
 			vi: 'vn',
 			id: 'id',
 			hi: 'in',
-			ar: 'sa'
+			ar: 'sa',
+			ja: 'jp',
+			ko: 'kr'
 		};
 		for (const lang of APP_LANGS) expect(resolveChartRegion('auto', lang)).toBe(expected[lang]);
 	});
 
-	it('every one of the 15 AppLangs resolves to an offered region and never to cn', () => {
+	it('every one of the 17 AppLangs resolves to an offered region and never to cn', () => {
 		for (const lang of APP_LANGS) {
 			const r = resolveChartRegion('auto', lang);
 			expect(CHART_REGIONS).toContain(r);

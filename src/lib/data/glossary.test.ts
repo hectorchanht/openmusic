@@ -22,9 +22,9 @@ describe('GLOSSARY-GATE: one glossary, shared by the sheet, the Academy and sibl
 		}
 	});
 
-	it('every word is written in all 15 languages', async () => {
+	it('every word is written in all 17 languages', async () => {
 		const dicts = Object.entries(await loadAllLocales());
-		expect(dicts).toHaveLength(15);
+		expect(dicts).toHaveLength(17);
 		for (const [lang, d] of dicts)
 			for (const id of TERM_IDS)
 				for (const f of ['name', 'def', 'listen'] as const) expect(d[termKey(id, f)]?.trim(), `${lang} ${id}.${f}`).toBeTruthy();

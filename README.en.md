@@ -48,7 +48,7 @@ Ugly cover? Vote for a better one.
 
 😴 **Fall asleep to it.** Sleep timer with a gentle fade-out. Lock-screen controls on Android.
 
-🗣️ **Speaks 15 languages.** English, 繁體中文, 简体中文, Español, Français, Deutsch, Português,
+🗣️ **Speaks 17 languages.** English, 繁體中文, 简体中文, 日本語, 한국어, Español, Français, Deutsch, Português,
 Italiano, Русский, Türkçe, العربية, हिन्दी, Bahasa Indonesia, Tiếng Việt and ไทย.
 
 ## 🎼 Where the music comes from

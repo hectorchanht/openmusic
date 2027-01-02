@@ -70,12 +70,11 @@ function isHkLocale(tag: string): boolean {
 /**
  * The message language this user sees FIRST — their own app language.
  *
- * `appLang` is settings.appLang (typed loosely: the canon has ja/ko, which the app UI does not
- * speak yet; a future 'ja'/'ko' AppLang maps straight through). `deviceLangs` is
+ * `appLang` is settings.appLang (typed loosely); 'ja' and 'ko' map straight through. `deviceLangs` is
  * navigator.languages, consulted only where the app language cannot answer:
  *  - zh-Hant splits on region: an HK/Macau device → 廣東話, otherwise 台灣繁體.
  *  - a non-canon app language (en, es, fr, …) on a Japanese / Korean device → ja / ko, because the
- *    app UI simply has no ja/ko option to have been picked; otherwise English.
+ *    reader of the message may well share the device's language; otherwise English.
  */
 export function defaultPromoLang(appLang: string, deviceLangs: readonly string[] = []): PromoLangId {
 	const a = appLang.toLowerCase();

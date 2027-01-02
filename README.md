@@ -48,7 +48,7 @@ Up Next 會自動補上風格相近的歌曲。
 
 😴 **伴你入睡。** 睡眠計時器會柔和淡出。Android 支援鎖定畫面控制。
 
-🗣️ **支援 15 種語言。** English、繁體中文、简体中文、Español、Français、Deutsch、Português、
+🗣️ **支援 17 種語言。** English、繁體中文、简体中文、日本語、한국어、Español、Français、Deutsch、Português、
 Italiano、Русский、Türkçe、العربية、हिन्दी、Bahasa Indonesia、Tiếng Việt 及 ไทย。
 
 ## 🎼 音樂從何而來
