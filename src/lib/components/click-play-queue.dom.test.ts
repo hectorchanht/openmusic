@@ -35,6 +35,7 @@ import { history } from '$lib/stores/history.svelte';
 import { library } from '$lib/stores/library.svelte';
 import { player } from '$lib/stores/player.svelte';
 import { settings } from '$lib/stores/settings.svelte';
+import { settle, song as listed, stubPage } from '$lib/testing/page-test';
 import AlbumPage from '../../routes/(app)/album/[name]/+page.svelte';
 import ArtistPage from '../../routes/(app)/artist/[name]/+page.svelte';
 import CantopopPage from '../../routes/(app)/charts/cantopop-2026/+page.svelte';
@@ -43,12 +44,8 @@ import LibraryPage from '../../routes/(app)/library/+page.svelte';
 import SearchPage from '../../routes/(app)/search/+page.svelte';
 import TvPage from '../../routes/tv/+page.svelte';
 
-const song = (uid: string, title: string, artist = 'Adele') =>
-	({ uid, source: uid.split(':')[0], songid: uid.split(':')[1], title, artist, album: '', cover: 'https://img/c.jpg', audioUrl: `https://cdn/${uid}.mp3`, lrc: null, lrcUrl: null, detailsLoaded: true, quality: null, qualityLabel: null, keyword: '', displayIndex: 1 }) as Track;
-const settle = async () => {
-	for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
-	flushSync();
-};
+/** A song that is ready to play. */
+const song = (uid: string, title: string, artist?: string): Track => ({ ...listed(uid, title, artist), cover: 'https://img/c.jpg', audioUrl: `https://cdn/${uid}.mp3`, detailsLoaded: true });
 
 const PLAYED = ['Yellow', 'Clocks'];
 const NOW = 'Fix You';
@@ -79,8 +76,7 @@ async function click(title: string, within = 'body') {
 const upNext = () => player.queue.slice(upNextWindowStart(player.queue, player.current?.uid, player.upNextAnchorUid)).map((x) => x.title);
 
 beforeEach(() => {
-	vi.stubGlobal('fetch', vi.fn(async () => Response.json({})));
-	vi.spyOn(Element.prototype, 'animate').mockImplementation(() => ({ cancel() {}, finished: Promise.resolve() }) as unknown as Animation);
+	stubPage();
 	m.tracklist = [];
 	m.resolveStub.mockReset().mockImplementation(async (artist: string, title: string) => song(`kuwo:${artist}-${title}`, title, artist));
 	m.searchAll.mockReset().mockResolvedValue({ interleaved: [], perSource: [] });
@@ -214,23 +210,16 @@ describe('CLICK-PLAY-QUEUE-GATE a click on a song', () => {
 });
 
 describe('CLICK-PLAY-QUEUE-GATE the Play button of a list', () => {
-	it('chart pack: the pack replaces what was lined up, the played songs stay above it', async () => {
-		await open(CantopopPage, '/charts/cantopop-2026');
-		document.querySelector<HTMLButtonElement>(`button[aria-label="${t('pack.play')}"]`)!.click();
-		await vi.waitFor(() => expect(player.current?.title).toBe(CANTOPOP_2026[0].title));
-		await settle();
-		expect(upNext()).toEqual([...PLAYED, NOW, ...CANTOPOP_2026.map((s) => s.title)]);
-	});
-
-	it('the played songs are there while the first song still loads, and Next does not lose them', async () => {
-		m.ready = 0;
-		await open(CantopopPage, '/charts/cantopop-2026');
-		document.querySelector<HTMLButtonElement>(`button[aria-label="${t('pack.play')}"]`)!.click();
-		await vi.waitFor(() => expect(player.current?.title).toBe(CANTOPOP_2026[0].title));
-		await settle();
-		expect(upNext()).toEqual([...PLAYED, NOW, ...CANTOPOP_2026.map((s) => s.title)]);
-		player.next();
-		await settle();
-		expect(upNext().slice(0, 4)).toEqual([...PLAYED, NOW, CANTOPOP_2026[0].title]);
-	});
+	for (const [name, ready] of [['the played songs stay above the pack', 4], ['they are there while the first song still loads, and Next keeps them', 0]] as const)
+		it(`chart pack: ${name}`, async () => {
+			m.ready = ready;
+			await open(CantopopPage, '/charts/cantopop-2026');
+			document.querySelector<HTMLButtonElement>(`button[aria-label="${t('pack.play')}"]`)!.click();
+			await vi.waitFor(() => expect(player.current?.title).toBe(CANTOPOP_2026[0].title));
+			await settle();
+			expect(upNext()).toEqual([...PLAYED, NOW, ...CANTOPOP_2026.map((s) => s.title)]);
+			player.next();
+			await settle();
+			expect(upNext().slice(0, 4)).toEqual([...PLAYED, NOW, CANTOPOP_2026[0].title]);
+		});
 });

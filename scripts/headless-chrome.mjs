@@ -55,6 +55,19 @@ export function launchChrome(name, { flags = [], onEvent } = {}) {
 	return { send, ev, http, connect, connectFirstPage, disconnect, finish };
 }
 
+/** Run a live check's `body` and end it: PASS when every entry of `out.checks` is true. An error is a FAIL with a
+ *  'failure' screenshot. */
+export async function judge(out, { shot, finish }, body) {
+	try {
+		await body();
+		out.verdict = Object.values(out.checks).every((v) => v === true) ? 'PASS' : 'FAIL';
+	} catch (e) {
+		Object.assign(out, { verdict: 'FAIL', error: String(e?.message ?? e) });
+		await shot('failure').catch(() => {});
+	}
+	await finish(out);
+}
+
 /** A Chrome at 320x640 with one track in the player and video on, for checks of the UI alone: every /api/* call
  *  is failed locally, so the probe never reaches the server. Call `start` once, then navigate. */
 export function launchOfflinePlayer(name, origin, shots) {

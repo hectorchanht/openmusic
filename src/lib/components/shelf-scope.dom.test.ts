@@ -46,6 +46,7 @@ import { history } from '$lib/stores/history.svelte';
 import { library } from '$lib/stores/library.svelte';
 import { player } from '$lib/stores/player.svelte';
 import { settings } from '$lib/stores/settings.svelte';
+import { settle, song, stubPage } from '$lib/testing/page-test';
 import AlbumPage from '../../routes/(app)/album/[name]/+page.svelte';
 import ArtistPage from '../../routes/(app)/artist/[name]/+page.svelte';
 import DiscographyPage from '../../routes/(app)/artist/[name]/albums/+page.svelte';
@@ -53,13 +54,7 @@ import CantopopPage from '../../routes/(app)/charts/cantopop-2026/+page.svelte';
 import TagPage from '../../routes/(app)/charts/tags/[tag]/+page.svelte';
 import LibraryPage from '../../routes/(app)/library/+page.svelte';
 
-const song = (uid: string, title: string, artist = 'Adele') =>
-	({ uid, source: uid.split(':')[0], songid: uid.split(':')[1], title, artist, album: '', cover: null, audioUrl: null, lrc: null, lrcUrl: null, detailsLoaded: false, quality: null, qualityLabel: null, keyword: '', displayIndex: 1 }) as Track;
 const titles = (list: { title: string }[]) => list.map((x) => x.title).sort();
-const settle = async () => {
-	for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
-	flushSync();
-};
 
 let app: ReturnType<typeof mount> | null = null;
 let plays: { track: Track; opts: { sameList?: boolean } | undefined }[];
@@ -98,8 +93,7 @@ const finishDownloads = async (n: number) => {
 const count = () => document.querySelector('[data-pack-progress]')?.textContent?.trim() ?? null;
 
 beforeEach(() => {
-	vi.stubGlobal('fetch', vi.fn(async () => Response.json({})));
-	vi.spyOn(Element.prototype, 'animate').mockImplementation(() => ({ cancel() {}, finished: Promise.resolve() }) as unknown as Animation);
+	stubPage();
 	plays = [];
 	running = new Map();
 	enqueued = [];

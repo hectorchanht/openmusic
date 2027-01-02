@@ -4,10 +4,11 @@
 // chart pack must keep the played songs above the pack while its first song is still loading.
 // Usage: node scripts/click-play-live-check.mjs <origin> [screenshot folder]
 // Needs local Google Chrome. Exit 0 = PASS, 1 = FAIL.
-import { launchOfflinePlayer, sleep } from './headless-chrome.mjs';
+import { judge, launchOfflinePlayer, sleep } from './headless-chrome.mjs';
 
 const [origin, shots] = process.argv.slice(2);
-const { send, ev, waitFor, shot, start, finish } = launchOfflinePlayer('click-play', origin, shots);
+const chrome = launchOfflinePlayer('click-play', origin, shots);
+const { send, ev, waitFor, shot, start } = chrome;
 const out = { origin, at: new Date().toISOString(), checks: {}, seen: {} };
 const PLAYED = ['Yellow', 'Clocks', 'Fix You'];
 const LINED_UP = ['Sparks', 'Trouble'];
@@ -47,7 +48,7 @@ async function pane() {
 	return JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('.q-row')].slice(0, 8).map((r) => ({ text: r.innerText.split('\\n').map((x) => x.trim()).filter(Boolean)[0], played: !!r.closest('li.is-played') })))`));
 }
 
-try {
+await judge(out, chrome, async () => {
 	await start({ touch: true });
 	await send('Fetch.disable');
 	await send('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.origin === ${JSON.stringify(new URL(origin).origin)}) for (const [k, v] of Object.entries(${JSON.stringify(seed)})) localStorage.setItem(k, JSON.stringify(v));` });
@@ -91,10 +92,4 @@ try {
 	await visit('/library?tab=liked', `!!${rowNamed('Hello')}`);
 	await clickRow('Hello');
 	await expectSplice('library, Preserve: the lined-up songs stay too', { keep: true, title: 'Hello' });
-	out.verdict = Object.values(out.checks).every((v) => v === true) ? 'PASS' : 'FAIL';
-} catch (e) {
-	out.verdict = 'FAIL';
-	out.error = String(e?.message ?? e);
-	await shot('failure').catch(() => {});
-}
-await finish(out);
+});
