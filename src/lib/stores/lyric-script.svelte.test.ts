@@ -161,6 +161,38 @@ describe('parseLyrics — a Chinese clause inside a Japanese or Korean line', ()
 	});
 });
 
+describe('parseLyrics — the credit label of a row that names a Japanese or Korean writer', () => {
+	const shown = async (script: 'off' | 'zh-Hant' | 'zh-Hans', ...rows: string[]) => {
+		const { parseLyrics } = await load(script);
+		return parseLyrics(rows.map((r, i) => `[00:0${i}.00]${r}`).join('\n')).map((l) => l.text);
+	};
+
+	it('follows the lock, the names are byte-identical', async () => {
+		expect(
+			await shown('zh-Hant', '作词 : Billy Choi/茉ひる', '编曲：国仲さゆり', '监制 Producer: 김학国', '作词/编曲：学びの国')
+		).toEqual(['作詞 : Billy Choi/茉ひる', '編曲：国仲さゆり', '監製 Producer: 김학国', '作詞/編曲：学びの国']);
+	});
+
+	it('reaches every label of a row that holds several', async () => {
+		expect(await shown('zh-Hant', '作词：茉ひる 国仲 编曲：つんく')).toEqual(['作詞：茉ひる 国仲 編曲：つんく']);
+	});
+
+	it('converts a label Japanese could also write only when the song has a Chinese one', async () => {
+		expect(await shown('zh-Hant', '作词 : 茉ひる', '制作人 : 国仲さゆり')).toEqual(['作詞 : 茉ひる', '製作人 : 国仲さゆり']);
+		vi.resetModules();
+		expect(await shown('zh-Hant', '制作：さゆり')).toEqual(['制作：さゆり']);
+	});
+
+	it('leaves Japanese before a colon alone', async () => {
+		const rows = ['作词 : 茉ひる', '国の学園：さよなら', '学園：さよなら', 'さゆり国：ねえ'];
+		expect((await shown('zh-Hant', ...rows)).slice(1)).toEqual(rows.slice(1));
+	});
+
+	it('is a no-op while the lock is off', async () => {
+		expect(await shown('off', '作词 : 茉ひる')).toEqual(['作词 : 茉ひる']);
+	});
+});
+
 describe('lockLyricLines — the translation column', () => {
 	it('locks positionally and leaves non-Chinese alone', async () => {
 		const { lockLyricLines } = await load('zh-Hans');

@@ -41,6 +41,14 @@ const FOREIGN = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 const ASIDE = /（[^）]*）|\([^)]*\)|【[^】]*】|\[[^\]]*\]|［[^］]*］/g;
 /** ASIDE plus the quotation marks, which in a Japanese line normally quote Japanese. */
 const CLAUSE = new RegExp(`${ASIDE.source}|「[^」]*」|『[^』]*』|〈[^〉]*〉|《[^》]*》`, 'g');
+/**
+ * A credit label: the Han words right before a colon (`作词 :`, `作词/编曲：`, `监制 Producer:`). It
+ * starts at a word boundary and never spans a space, so a name in front of it stays out.
+ */
+const LABEL =
+	/(?<![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}ー])\p{Script=Han}+(?:\s*[/／&、·・+]\s*\p{Script=Han}+)*(?=(?:\s*[A-Za-z][A-Za-z ]*)?\s*[:：])/gu;
+/** Credit words Japanese spells with the same characters as Simplified Chinese. */
+const SHARED_CREDIT = /制作|和声|人声|企划|后期/;
 
 let jis: Set<string> | null = null;
 /** Every kanji of JIS X 0208, the everyday Japanese set, read out of the platform's own decoder. */
@@ -78,6 +86,16 @@ function lockClauses(text: string, translated: boolean): string {
 }
 
 /**
+ * Lock the credit labels of a row whose writer has a Japanese or Korean name. A label converts when
+ * its own characters prove it Chinese; a SHARED_CREDIT word needs another label of the song to.
+ */
+function lockLabels(text: string, chineseCredits: boolean): string {
+	return text.replace(LABEL, (c) =>
+		surelyChinese(c) || (chineseCredits && SHARED_CREDIT.test(c)) ? names.zhLock(c) : c
+	);
+}
+
+/**
  * Parse LRC text into display lines with the Chinese script lock applied — the drop-in replacement
  * for `parseLRC` at every LYRIC DISPLAY site.
  *
@@ -92,13 +110,17 @@ function lockClauses(text: string, translated: boolean): string {
  *
  * A Japanese or Korean line can carry its Chinese translation in brackets (Netease ships
  * `愛してる (我爱你)`). The line-level gate leaves such a line whole, so its clauses are locked here,
- * while the brackets are still there to tell a translation from a Japanese quotation.
+ * while the brackets are still there to tell a translation from a Japanese quotation. A credit row
+ * (`作词 : 茉ひる`) is the same case with a label before a colon: the label is locked, the name is not.
  */
 export function parseLyrics(txt: string | null | undefined): LyricLine[] {
 	const lines = parseLRC(txt ?? '');
 	const translated = lines.some((l) => FOREIGN.test(l.text) && [...l.text.matchAll(ASIDE)].some((m) => surelyChinese(m[0])));
+	const chineseCredits = lines.some((l) => (l.text.match(LABEL) ?? []).some(surelyChinese));
 	return lines.map((l) => {
-		const text = FOREIGN.test(l.text) ? lockClauses(l.text, translated) : names.zhLock(l.text);
+		const text = FOREIGN.test(l.text)
+			? lockLabels(lockClauses(l.text, translated), chineseCredits)
+			: names.zhLock(l.text);
 		if (text === l.text) return l;
 		// quick-261122-ugcb4: hand-set character spans follow the re-scripted text (same grapheme
 		// count → same timing per character); a mismatch drops them to the pre-allocation.
