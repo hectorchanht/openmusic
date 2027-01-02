@@ -18,7 +18,6 @@ const m = vi.hoisted(() => ({
 }));
 vi.mock('$app/state', () => ({ page: m.page }));
 vi.mock('$app/navigation', async () => (await import('$lib/testing/page-test')).navigation());
-vi.mock('$lib/config/sponsored', async (orig) => ({ ...(await orig<object>()), isSupporter: () => true }));
 vi.mock('$lib/services/discovery', async (orig) => ({ ...(await orig<object>()), resolveStub: m.resolveStub }));
 vi.mock('$lib/services/catalog', async (orig) => ({ ...(await orig<object>()), searchAll: m.searchAll, ensureTrackDetails: async (x: Track) => (x.uid === m.dead ? { ...x, audioUrl: null } : x) }));
 vi.mock('$lib/services/fallback', async (orig) => ({ ...(await orig<object>()), tryFallback: m.swap }));
