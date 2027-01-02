@@ -1720,11 +1720,13 @@ describe('player.prefetchNext — pre-resolve next track for gapless-ish play', 
 		expect(assets.images[0].src).toBe('https://img/already.jpg');
 	});
 
-	it('DEPTH-2 WARM: after landing the immediate-next, also pre-resolves the FOLLOWING entry (bg-resolve-gap-stall)', async () => {
+	it('DEPTH-2 WARM: after landing the immediate-next, also pre-resolves the FOLLOWING entry, details only (bg-resolve-gap-stall; RESOLVER-RULES-GATE conv-751)', async () => {
 		// Freeze 1 prevention: if the landed immediate-next 403s at play-time (region-lock), the never-stop
 		// chain SKIPS to the entry after it. warmAfter() pre-resolves that entry so its play() short-circuits
 		// ensureTrackDetails — no cold network resolve to hang in a frozen background WebView (the 0:00 freeze).
-		installAssetPreloadMocks();
+		const assets = installAssetPreloadMocks();
+		const fetchSpy = vi.fn(async (_url: unknown) => new Response('x'));
+		vi.stubGlobal('fetch', fetchSpy);
 		const cur = mk('netease', '0', 'A', 'Now');
 		const next = stub('qq', '1', 'B', 'Next'); // immediate-next — landed by the probe walk
 		const after = stub('kuwo', '2', 'C', 'After'); // the skip-target if `next` dies at play-time
@@ -1749,29 +1751,9 @@ describe('player.prefetchNext — pre-resolve next track for gapless-ish play', 
 		expect(player.queue[1].audioUrl).toBe('https://cdn/1.mp3');
 		expect(player.queue[2].detailsLoaded).toBe(true);
 		expect(player.queue[2].audioUrl).toBe('https://cdn/2.mp3');
-	});
-
-	it('RESOLVER-RULES-GATE conv-751: warmAfter resolves details only, it never touches the audio bytes', async () => {
-		const assets = installAssetPreloadMocks();
-		const fetchSpy = vi.fn(async (_url: unknown) => new Response('x'));
-		vi.stubGlobal('fetch', fetchSpy);
-		const cur = mk('netease', '0', 'A', 'Now');
-		const next = stub('qq', '1', 'B', 'Next');
-		const after = stub('kuwo', '2', 'C', 'After');
-		player.queue = [cur, next, after];
-		player.current = cur;
-		mockEnsure.mockImplementation(async (t: Track) => ({
-			...t,
-			detailsLoaded: true,
-			audioUrl: `https://cdn/${t.songid}.mp3`
-		}));
-
-		await prefetch();
-		await flush();
-
-		expect(player.queue[2].audioUrl).toBe('https://cdn/2.mp3'); // warmed…
+		// conv-751: warming never asks for a byte of the following song's audio.
 		const touched = [...assets.audios.map((a) => a.src), ...fetchSpy.mock.calls.map((c) => String(c[0]))];
-		expect(touched.filter((u) => u.includes('cdn/2.mp3'))).toEqual([]); // …with no byte of it asked for
+		expect(touched.filter((u) => u.includes('cdn/2.mp3'))).toEqual([]);
 	});
 
 	it('DEPTH-2 WARM is a no-op when the landed track is the queue tail (nothing after it to warm)', async () => {
