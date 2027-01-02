@@ -30,10 +30,12 @@ async function expectSplice(name, { keep = false, title } = {}) {
 /** Each visit starts again from the seeded queue. */
 async function visit(path, ready) {
 	await send('Page.navigate', { url: 'about:blank' });
-	await sleep(300);
+	await sleep(1500); // the page left behind saves its queue once more while it goes away
 	await send('Page.navigate', { url: `${origin}${path}` });
 	await waitFor(`${path} to be ready`, `location.pathname === '${path.split('?')[0]}' && document.readyState === 'complete' && (${ready})`, 40_000);
 	await sleep(1000);
+	const q = await titles();
+	if (q.join() !== [...PLAYED, ...LINED_UP].join()) throw new Error(`${path} did not start from the seeded queue: ${q.slice(0, 7)}`);
 }
 /** What the Up Next pane shows: every row's title, and whether it is drawn as played. */
 async function pane() {
