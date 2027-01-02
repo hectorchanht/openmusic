@@ -290,14 +290,14 @@ const authenticMemoKey = (artist: string, title: string) =>
 /**
  * RESOLVE-02 (POLICY.md / spikes 001+002+004): resolve a sourceless name-only stub (`{artist,title}`
  * — the shape Plan 26-03's Last.fm `track.getSimilar` Up-Next emits) to a playable Track by walking
- * the PLAYBACK_ORDER (quick-261102-sqn) through fallback.ts walkSource, as a staggered priority race
+ * the best-measured-first order (conv-753, source-rank.ts) through fallback.ts walkSource, as a staggered priority race
  * (conv-669: the next source starts on a miss or after WALK_HEAD_START_MS)
  * (quick-261102-sy0): single-source search, isAutoAcceptable gate + rankAutoCandidates order over the
  * RAW rows, up to three candidate resolves, return the best hit by priority with a truthy `audioUrl`.
  * Never-throws (per-source failures are swallowed), AbortSignal-honoring (bails after every await),
  * and stops at the first playable hit — so ~all plays resolve in ONE kuwo call (the ~59→~3 floor).
  *
- * 32-D-01: this walk follows PLAYBACK_ORDER, not qq-first, on purpose. It is the FAILURE path, and qq SEARCH is the
+ * 32-D-01: this walk follows the measured order, never a qq-first rule, on purpose. It is the FAILURE path, and qq SEARCH is the
  * flaky half of qq (0 rows intermittently under load, no throw), so leading with it here would make
  * the fallback less reliable. qq-first arrives on the paths that matter — dedupe rank (32-D-08) and
  * the edge mid cache (32-D-10) — never by reordering this walk.
@@ -543,7 +543,7 @@ async function resolveTrackDetails(
 	// PLAYBACK_ORDER. It may only lead for a track whose own source does not outrank qq — a
 	// joox/kuwo/kugou row the user tapped is resolved on its own source, never silently re-pointed
 	// at qq (that swap also turned a tapped "X (Live)" into qq's studio cut) — and never for a
-	// name stub, whose walk order is PLAYBACK_ORDER itself.
+	// name stub, whose walk order is the measured order itself.
 	const cacheMayLead = playbackRank(track.source) <= playbackRank('qq') && !track.resolveByName;
 	const shouldReadCache = cacheMayLead && !lyricBypass && (!hasQqMid || tier === 'lossless');
 	if (needsMidLookup) {
@@ -642,7 +642,7 @@ async function resolveTrackDetails(
 	// ─────────────────────────────────────────────────────────────────────────────────────────────
 
 	// RESOLVE-02: a lazy name-only stub (Plan 26-03's Up-Next) carries the `resolveByName` marker and
-	// no real source/songid. Resolve it in PLAYBACK_ORDER through ONE source at a time via resolveNameStub —
+	// no real source/songid. Resolve it in measured order through ONE source at a time via resolveNameStub —
 	// NEVER dispatch SOURCES[placeholder].resolve on it. On a null return (every source missed or the
 	// signal aborted) fall through by returning the unresolved stub: the caller (player.play) treats
 	// an audioUrl-less result as a failed resolve and routes to its existing error/fallback path
