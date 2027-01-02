@@ -4,7 +4,8 @@
 // same song surfaced by multiple sources collapses to one — the highest quality.
 import type { SourceId, Track } from '$lib/sources/types';
 import { foldScript } from '$lib/services/zh-convert';
-import { playbackRank, COVER_ORDER } from '$lib/sources/source-order';
+import { COVER_ORDER } from '$lib/sources/source-order';
+import { listRank } from '$lib/sources/source-rank';
 import { qualityRank } from '$lib/sources/quality';
 // quick-261102-t7i: dedupe ↔ song-variant is a deliberate import cycle — both sides use the other
 // only inside function bodies (never at module evaluation), so either load order is safe.
@@ -325,6 +326,17 @@ function aliasArtist(x: string, y: string): boolean {
 }
 
 /**
+ * conv-754: one spelling for width and Latin accents ('ＢＡＢＹ' = 'baby', 'Déjà' = 'Deja'); catalogs
+ * disagree on both. Used by the PAIRWISE predicates only, never inside songKey / matchKey: their
+ * output is stored (comment threads, cover cache, edge cache) and must not move. Only accents on a
+ * Latin letter go, so が stays が and й stays й.
+ */
+export function foldForms(s: string): string {
+	if (!s || /^[\x00-\x7f]*$/.test(s)) return s ?? '';
+	return s.normalize('NFKD').replace(/([A-Za-z])[\u0300-\u036f]+/g, '$1').normalize('NFC');
+}
+
+/**
  * Two tracks are "the same song" iff their normalized title+artist keys match (WR-06) — script-,
  * ytmusic-suffix- and bilingual-insensitive since quick-260926-n0r (see key()). Reuses the
  * exact `key()` normalization dedupe applies so a cross-source fallback can verify a fuzzy upstream
@@ -367,6 +379,7 @@ export function sameSongKey(a: Track, b: Track): boolean {
  * without minting a fake Track. sameSongKey delegates here — ONE predicate, zero behaviour change.
  */
 export function sameSongStrings(aArtist: string, aTitle: string, bArtist: string, bTitle: string): boolean {
+	[aArtist, aTitle, bArtist, bTitle] = [aArtist, aTitle, bArtist, bTitle].map(foldForms);
 	const ka = songKey(aArtist, aTitle);
 	if (!ka || ka === '|') return false;
 	const kb = songKey(bArtist, bTitle);
@@ -426,6 +439,7 @@ function altTitleKey(titleIn: string): string | null {
  * and its key() feeds persisted comment-thread hashes (comments.ts) that must not move.
  */
 export function sameArtistCredit(aArtist: string, bArtist: string): boolean {
+	[aArtist, bArtist] = [foldForms(aArtist), foldForms(bArtist)];
 	const artistHalf = (s: string): string => {
 		const k = songKey(s ?? '', '');
 		return k.slice(k.indexOf('|') + 1);
@@ -458,7 +472,7 @@ export function sameSongByCredit(
 	a: { artist: string; title: string },
 	b: { artist: string; title: string }
 ): boolean {
-	if (titleKey(a.title ?? '') !== titleKey(b.title ?? '')) return false;
+	if (titleKey(foldForms(a.title)) !== titleKey(foldForms(b.title))) return false;
 	return sameArtistCredit(a.artist ?? '', b.artist ?? '');
 }
 
@@ -489,9 +503,8 @@ function comparePreference(a: Track, b: Track, preferred?: SourceId): number {
 		if (a.source === preferred && b.source !== preferred) return -1;
 		if (b.source === preferred && a.source !== preferred) return 1;
 	}
-	// quick-261102-sqn (DECISIONS.md §5): the source tie-break is PLAYBACK_ORDER — the old local
-	// SOURCE_RANK (qq > joox > kuwo > kugou) contradicted the fallback ladder.
-	return playbackRank(b.source) - playbackRank(a.source);
+	// conv-753: the tie-break is the measured rank the fallback ladder uses (PLAYBACK_ORDER until measured).
+	return listRank(b.source) - listRank(a.source);
 }
 
 function better(a: Track, b: Track, preferred?: SourceId): Track {

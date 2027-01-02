@@ -11,8 +11,9 @@
 // Graceful degrade (D-03): null → caller shows unplayable / skips, never breaks the
 // surface or the player. catalog.ts / dedupe.ts are pure reuse — NOT modified here.
 import { searchAll, resolveNameStub, type SearchResult } from '$lib/services/catalog';
-import { dedupeBest, normField, preferenceOrder, seatEvidence, cjkTitleOf, trackQualityRank } from '$lib/services/dedupe';
+import { dedupeBest, normField, preferenceOrder, seatEvidence, cjkTitleOf, cjkSearchQuery, trackQualityRank } from '$lib/services/dedupe';
 import { rankPool, partitionOfficial, isAutoAcceptable, isAutoAcceptableArtist } from '$lib/services/song-variant';
+import { rankSources } from '$lib/sources/source-rank';
 import { tier1Only, SOURCES, getEnabledAdapters, PRIORITY_WINDOW_MS } from '$lib/sources/registry';
 import { priorityRace, type RaceHit } from '$lib/services/priority-race';
 import { DEGRADED_PRIORITY_WINDOW_MS } from '$lib/services/fallback';
@@ -54,12 +55,12 @@ export type Bests = { eligible: Track | null; ineligible: Track | null };
  * `ok []` by design and is not retried here (its gate owns the probe window). Cost: zero when every
  * source answered; one single-source-set search per tap otherwise.
  */
-async function withErroredRetried(r: SearchResult, keyword: string, signal?: AbortSignal): Promise<SearchResult> {
+async function withErroredRetried(r: SearchResult, query: ZhName, signal?: AbortSignal): Promise<SearchResult> {
 	const failed = new Set<SourceId>(r.perSource.filter((x) => x.status === 'error').map((x) => x.source));
 	if (failed.size === 0) return r;
 	const prefs: Partial<Record<SourceId, boolean>> = {};
 	for (const id of Object.keys(SOURCES) as SourceId[]) prefs[id] = failed.has(id);
-	const again = await searchAll(keyword, 1, prefs, signal);
+	const again = await searchAll(`${query.artist} ${query.title}`, 1, prefs, signal, undefined, cjkSearchQuery(query.artist, query.title));
 	const seen = new Set(r.interleaved.map((t) => t.uid));
 	return {
 		perSource: [...r.perSource.filter((x) => !failed.has(x.source)), ...again.perSource],
@@ -82,7 +83,7 @@ async function searchByPriority(
 	signal?: AbortSignal,
 	boundMs?: number
 ): Promise<{ result: SearchResult; clean: boolean }> {
-	const enabled = getEnabledAdapters(prefs).map((a) => a.id);
+	const enabled = rankSources(getEnabledAdapters(prefs).map((a) => a.id));
 	const isPreferred = (id: SourceId) => id === settings.preferredSource;
 	const order = [...enabled.filter(isPreferred), ...enabled.filter((id) => !isPreferred(id))];
 
@@ -92,7 +93,7 @@ async function searchByPriority(
 	const full = searchAll(`${query.artist} ${query.title}`, 1, prefs, signal, (p) => {
 		landed = { perSource: p.perSource, interleaved: p.interleaved };
 		for (const s of p.perSource) wake.get(s.source)?.();
-	});
+	}, cjkSearchQuery(query.artist, query.title));
 	let clean = false;
 	const byPriority = priorityRace<SourceId, true>({
 		order,
@@ -134,7 +135,7 @@ async function attempt(
 	await foldScriptReady(`${artist} ${title}`);
 	const search = async (prefs: Partial<Record<SourceId, boolean>>, boundMs?: number) => {
 		const { result, clean } = await searchByPriority(query, prefs, accept, signal, boundMs);
-		return clean ? result : withErroredRetried(result, `${artist} ${title}`, signal);
+		return clean ? result : withErroredRetried(result, query, signal);
 	};
 	// conv-669: a tier-1 source that stalls with nothing found yet does not hold back the full set.
 	const tier1 = await search(tier1Only(), DEGRADED_PRIORITY_WINDOW_MS);

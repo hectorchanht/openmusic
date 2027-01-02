@@ -528,7 +528,7 @@ describe('tryFallback — bilingual title split (quick-261103-cjk)', () => {
 		mockEnsure.mockReset();
 	});
 
-	it('full query dry everywhere → split query finds the same song on a CN source', async () => {
+	it('a CN source is asked for the CJK half only (conv-756)', async () => {
 		const cand = mk('qq', 'car', '陳柏宇', '車匙', 'https://cdn/car.mp3');
 		mockSearch.mockImplementation(async (q: string) =>
 			(q === '陳柏宇 車匙'
@@ -541,9 +541,7 @@ describe('tryFallback — bilingual title split (quick-261103-cjk)', () => {
 		const out = await tryFallback(failed, undefined);
 
 		expect(out?.uid).toBe(cand.uid);
-		const queries = mockSearch.mock.calls.map((c) => c[0]);
-		expect(queries).toContain('陳柏宇 車匙 - Car Key');
-		expect(queries).toContain('陳柏宇 車匙');
+		expect(new Set(mockSearch.mock.calls.map((c) => c[0]))).toEqual(new Set(['陳柏宇 車匙']));
 	});
 
 	it('a non-bilingual miss stays a single pass (no split query issued)', async () => {

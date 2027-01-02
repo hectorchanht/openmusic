@@ -34,9 +34,11 @@ import {
 } from '$lib/services/traffic/conductor';
 import { trafficLedger } from '$lib/services/traffic/shared';
 import { songDownloadState, type DownloadState } from '$lib/components/download-state';
-import { downloadTrack, type DownloadOpts, type DownloadResult } from '$lib/services/download-track';
+import { donorMatchesTier, donorRank, downloadTrack, type DownloadOpts, type DownloadResult } from '$lib/services/download-track';
 import { fetchVariants, versionsIncludingOwn } from '$lib/services/variants';
 import { probeDownload } from '$lib/services/download-probe';
+import { isSameShelfSong } from '$lib/services/dedupe';
+import { isNotableVersionMismatch } from '$lib/services/song-variant';
 import { library } from '$lib/stores/library.svelte';
 import { names } from '$lib/stores/names.svelte';
 import { settings } from '$lib/stores/settings.svelte';
@@ -72,7 +74,11 @@ export const downloadExecutor = {
 		// An explicit pick is pinned: the user chose THAT file, a substitute would betray the label.
 		if (req.opts.audioFrom) return [];
 		try {
-			const variants = await fetchVariants(req.track, signal);
+			// conv-757: only the SAME recording may stand in (the variant list also carries Live cuts,
+			// remixes and clips of the song).
+			const variants = (await fetchVariants(req.track, signal)).filter(
+				(v) => isSameShelfSong(v, req.track) && !isNotableVersionMismatch(v, req.track)
+			);
 			return versionsIncludingOwn(req.track, variants)
 				.filter((v) => v.source !== req.track.source)
 				.map((v) => ({ provider: v.source, version: versionOf(v), ref: v }));
@@ -93,6 +99,11 @@ export const downloadExecutor = {
 			// A donor rung carries the search row; measure it at the download tier first.
 			const p = await probeDownload(rung.ref, ctx.signal).catch(() => null);
 			if (!p?.track?.audioUrl) return 'no-audio';
+			const file = { container: p.container ?? null, quality: p.track.quality };
+			if (rung.offTier === undefined && !donorMatchesTier(file, settings.downloadQuality)) {
+				rung.offTier = donorRank(file);
+				return 'off-tier';
+			}
 			donor = p.track;
 			ctx.onVersion?.(versionOf(p.track) ?? p.container ?? null);
 		}

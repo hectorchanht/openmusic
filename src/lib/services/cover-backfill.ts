@@ -103,7 +103,8 @@ import { recordArtistImage } from '$lib/services/artist-record';
 import { evictSearch, searchAll } from '$lib/services/catalog';
 import { evictCached, peekCached, putCached } from '$lib/services/ttl-cache';
 import { MENU_TTL_MS } from '$lib/services/fetch-cache';
-import { dedupeBest } from '$lib/services/dedupe';
+import { cjkSearchQuery, dedupeBest } from '$lib/services/dedupe';
+import { songQuery } from '$lib/services/song-query';
 import { settings } from '$lib/stores/settings.svelte';
 import {
 	getCachedCover,
@@ -317,7 +318,7 @@ async function qqSongCover(
 	if (!isSourceEnabled('qq')) return null;
 	const s = combinedSignal(QQ_COVER_TIMEOUT_MS, signal);
 	try {
-		const r = await searchAll(`${artist} ${title}`, 1, onlySource('qq'), s);
+		const r = await searchAll(songQuery('qq', artist, title), 1, onlySource('qq'), s);
 		if (signal?.aborted) return null;
 		if (s.aborted || r.perSource.some((p) => p.status !== 'ok')) {
 			qqCoverGate.recordFail();
@@ -392,7 +393,7 @@ async function resolveTrackChain(
 			itunes: () => tier(() => itunesSongCover(qArtist, qTitle, signal, DISPLAY_ARTWORK_SIZE)),
 			cn: async () => {
 				// CN tier, walked in the registry COVER_ORDER (user: JOOX/Migu most accurate).
-				const r = await searchAll(`${qArtist} ${qTitle}`, 3, { qq: false, ytmusic: false }, signal);
+				const r = await searchAll(`${qArtist} ${qTitle}`, 3, { qq: false, ytmusic: false }, signal, undefined, cjkSearchQuery(qArtist, qTitle));
 				if (signal?.aborted) return null;
 				// quick-261021-cov5 (user): COVER_SKIP sources seldom have good covers —
 				// excluded from auto-resolve too, not just the picker.

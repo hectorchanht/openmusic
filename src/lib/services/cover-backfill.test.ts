@@ -226,7 +226,9 @@ describe('backfillCovers — track cover race (Phase 40 D-08 tiers, quick-261021
 			'Jay Chou Simple Love',
 			3,
 			{ qq: false, ytmusic: false },
-			undefined
+			undefined,
+			undefined,
+			null
 		);
 		expect(cnCalls()).toHaveLength(1);
 		expect(ytmCalls()).toHaveLength(1); // launched under cov3 — the CN cover outranks its hit

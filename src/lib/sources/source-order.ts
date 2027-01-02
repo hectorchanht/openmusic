@@ -28,6 +28,16 @@ export function playbackRank(id: SourceId): number {
 	return i < 0 ? -1 : PLAYBACK_ORDER.length - i;
 }
 
+/**
+ * conv-756: the sources whose search copes with a full bilingual title ('車匙 - Car-Key'). Every
+ * other source is a CN catalog that returns junk for it and is asked for the CJK half alone
+ * (services/song-query.ts). The Western catalogs are here because a CJK-only query finds nothing there.
+ */
+const FULL_TITLE_SEARCH: ReadonlySet<SourceId> = new Set<SourceId>([
+	'ytmusic', 'jamendo', 'audius', 'bandcamp', 'archive', 'ccmixter'
+]);
+export const searchesFullTitle = (id: SourceId): boolean => FULL_TITLE_SEARCH.has(id);
+
 /** How many leading auto-resolvable sources the tier-1 search covers (quick-261020-speed). */
 export const TIER_1_SIZE = 5;
 

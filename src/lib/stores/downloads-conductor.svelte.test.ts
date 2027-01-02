@@ -15,7 +15,10 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock('$app/environment', () => ({ browser: true, dev: false, building: false }));
-vi.mock('$lib/services/download-track', () => ({ downloadTrack: m.downloadTrack }));
+vi.mock('$lib/services/download-track', async (orig) => ({
+	...(await orig<typeof import('$lib/services/download-track')>()),
+	downloadTrack: m.downloadTrack
+}));
 vi.mock('$lib/services/variants', async (orig) => ({
 	...(await orig<typeof import('$lib/services/variants')>()),
 	fetchVariants: m.fetchVariants
@@ -137,6 +140,77 @@ describe('downloads.enqueue', () => {
 		expect(sent.uid).toBe('a');
 		expect(opts.audioFrom).toEqual(measured);
 		expect(downloads.jobFor(own)).toMatchObject({ state: 'done', provider: 'netease', version: 'FLAC' });
+	});
+
+	it('RESOLVER-RULES-GATE conv-757: when the own source is blocked, a same-quality donor is used before a lesser one', async () => {
+		const own = song('a');
+		const low = song('k', { source: 'kuwo', title: own.title });
+		const same = song('n', { source: 'netease', title: own.title });
+		m.fetchVariants.mockResolvedValue([low, same]);
+		m.probeDownload.mockImplementation(async (t: Track) => ({
+			container: 'mp3',
+			track: { ...t, audioUrl: `https://cdn.example/${t.uid}.mp3`, quality: t.uid === 'n' ? '320' : '128' }
+		}));
+		m.downloadTrack.mockResolvedValueOnce('rate-limited').mockResolvedValue('saved');
+		const { downloads } = await boot();
+		const p = downloads.enqueue(own);
+		await vi.advanceTimersByTimeAsync(5_000);
+		await expect(p).resolves.toBe('saved');
+		expect(m.downloadTrack.mock.calls.map((c) => c[1].audioFrom?.uid)).toEqual([undefined, 'n']);
+	});
+
+	it('RESOLVER-RULES-GATE conv-757: a lesser donor still saves the song when it is all there is', async () => {
+		m.fetchVariants.mockResolvedValue([song('k', { source: 'kuwo', title: 'Song a' })]);
+		m.probeDownload.mockImplementation(async (t: Track) => ({
+			container: 'mp3',
+			track: { ...t, audioUrl: 'https://cdn.example/k.mp3', quality: '128' }
+		}));
+		m.downloadTrack.mockResolvedValueOnce('rate-limited').mockResolvedValue('saved');
+		const { downloads } = await boot();
+		const p = downloads.enqueue(song('a'));
+		await vi.advanceTimersByTimeAsync(5_000);
+		await expect(p).resolves.toBe('saved');
+		expect(m.downloadTrack.mock.calls[1][1].audioFrom.uid).toBe('k');
+	});
+
+	it('RESOLVER-RULES-GATE conv-757: a Live cut or a clip never stands in for the studio song', async () => {
+		const own = song('a', { duration: 240 });
+		m.fetchVariants.mockResolvedValue([
+			song('l', { source: 'kuwo', title: `${own.title} (Live)`, duration: 250 }),
+			song('c', { source: 'netease', title: own.title, duration: 48 })
+		]);
+		m.downloadTrack.mockResolvedValue('failed');
+		const { downloads } = await boot();
+		const p = downloads.enqueue(own);
+		await vi.advanceTimersByTimeAsync(5_000);
+		await expect(p).resolves.toBe('failed');
+		expect(m.probeDownload).not.toHaveBeenCalled();
+	});
+
+	it('RESOLVER-RULES-GATE conv-757: an album from one source spreads over the others, one call each', async () => {
+		const live = new Map<string, number>();
+		const peak = new Map<string, number>();
+		m.fetchVariants.mockImplementation(async (t: Track) =>
+			(['kuwo', 'netease'] as const).map((source) => song(`${source}-${t.uid}`, { source, title: t.title }))
+		);
+		m.probeDownload.mockImplementation(async (t: Track) => ({
+			container: 'mp3',
+			track: { ...t, audioUrl: `https://cdn.example/${t.uid}.mp3`, quality: '320' }
+		}));
+		m.downloadTrack.mockImplementation(async (t: Track, o: { audioFrom?: Track }) => {
+			const src = (o.audioFrom ?? t).source;
+			live.set(src, (live.get(src) ?? 0) + 1);
+			peak.set(src, Math.max(peak.get(src) ?? 0, live.get(src)!));
+			await new Promise((r) => setTimeout(r, 1_000));
+			live.set(src, live.get(src)! - 1);
+			return 'saved';
+		});
+		const { downloads } = await boot();
+		const all = Promise.all(Array.from({ length: 9 }, (_, i) => downloads.enqueue(song(`s${i}`), { priority: 'bulk' })));
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(new Set(await all)).toEqual(new Set(['saved']));
+		expect([...peak.keys()].sort()).toEqual(['kuwo', 'netease', 'qq']);
+		for (const [src, n] of peak) expect(n, src).toBe(1);
 	});
 
 	it('skips a donor that has no audio and reports the failure in the centre', async () => {

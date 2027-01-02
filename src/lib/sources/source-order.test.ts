@@ -1,6 +1,6 @@
 // quick-261102-sqn (DECISIONS.md §5) — characterization + invariants for the source priority tables.
 import { describe, it, expect, vi } from 'vitest';
-import { SOURCES, TIER_1_SOURCES } from '$lib/sources/registry';
+import { SOURCES, tier1Sources } from '$lib/sources/registry';
 import { PLAYBACK_ORDER, COVER_ORDER } from '$lib/sources/source-order';
 import { fallbackOrder } from '$lib/services/fallback';
 import { dedupeBest } from '$lib/services/dedupe';
@@ -35,7 +35,7 @@ describe('source priority — one table per purpose (quick-261102-sqn)', () => {
 	});
 
 	it('tier-1 search set = the first five auto-resolvable sources', () => {
-		expect([...TIER_1_SOURCES]).toEqual(['joox', 'kuwo', 'kugou', 'qq', 'netease']);
+		expect(tier1Sources()).toEqual(['joox', 'kuwo', 'kugou', 'qq', 'netease']);
 	});
 
 	it('fallback floor is PLAYBACK_ORDER (suyin last of the auto floor, search-only sources never)', () => {

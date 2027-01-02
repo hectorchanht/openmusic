@@ -12,7 +12,7 @@
 // failure, an aborted signal, a blank query, or a no-match all map to [].
 import type { Track } from '$lib/sources/types';
 import { searchAll } from './catalog';
-import { collapseVariants, groupVariants, sameSongKey, songKey } from './dedupe';
+import { cjkSearchQuery, collapseVariants, groupVariants, sameSongKey, songKey } from './dedupe';
 import { getEnabledAdapters } from '$lib/sources/registry';
 import { evictCached, peekCached, putCached } from './ttl-cache';
 import { MENU_TTL_MS } from './fetch-cache';
@@ -61,7 +61,7 @@ export async function fetchVariants(track: Track, signal?: AbortSignal): Promise
 	if (!query) return [];
 	try {
 		// The ONE deliberate cross-source fan-out — prefs {} = all enabled sources (D-04 memoized).
-		const result = await searchAll(query, 1, {}, signal);
+		const result = await searchAll(query, 1, {}, signal, undefined, cjkSearchQuery(track.artist ?? '', track.title ?? ''));
 		// Supersedence/timeout: a newer caller (or a cancel) aborted mid-flight → drop this result.
 		if (signal?.aborted) return [];
 		// Group by the SAME normalized identity dedupeBest/groupVariants use (one source of truth),

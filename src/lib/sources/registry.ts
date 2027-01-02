@@ -20,6 +20,7 @@ import { bandcamp } from './bandcamp';
 import { ytmusic } from './ytmusic';
 import { settings } from '$lib/stores/settings.svelte';
 import { PLAYBACK_ORDER, TIER_1_SIZE } from './source-order';
+import { listRank } from './source-rank';
 export { PLAYBACK_ORDER, COVER_ORDER, COVER_SKIP, COVER_RACE_TIERS, PRIORITY_WINDOW_MS, playbackRank } from './source-order';
 
 // Enumeration ORDER is load-bearing (D-08 / POLICY.md, spikes 001+004): getEnabledAdapters walks
@@ -133,10 +134,11 @@ export function onlySource(id: SourceId): Partial<Record<SourceId, boolean>> {
 // --- SPEED TIERS (quick-261020-speed) ---------------------------------------------------------
 // Discovery and fallback search tier-1 first; only if no official version is found do they expand
 // to the full set (~5s → ~2s). quick-261102-sqn: tier-1 is DERIVED — the first TIER_1_SIZE
-// auto-resolvable sources of PLAYBACK_ORDER (was a hand-kept qq/joox/kuwo/netease/suyin literal).
-export const TIER_1_SOURCES: readonly SourceId[] = PLAYBACK_ORDER.filter(
-	(id) => ADAPTERS[id].autoResolveEligible !== false
-).slice(0, TIER_1_SIZE);
+// auto-resolvable sources, best measured first (conv-753; PLAYBACK_ORDER until measured).
+export const tier1Sources = (): SourceId[] =>
+	PLAYBACK_ORDER.filter((id) => ADAPTERS[id].autoResolveEligible !== false)
+		.toSorted((a, b) => listRank(b) - listRank(a))
+		.slice(0, TIER_1_SIZE);
 
 /**
  * A `prefs` object that enables ONLY the tier-1 sources.
@@ -144,8 +146,9 @@ export const TIER_1_SOURCES: readonly SourceId[] = PLAYBACK_ORDER.filter(
  */
 export function tier1Only(): Partial<Record<SourceId, boolean>> {
 	const prefs: Partial<Record<SourceId, boolean>> = {};
+	const tier1 = tier1Sources();
 	for (const sourceId of Object.keys(SOURCES) as SourceId[]) {
-		prefs[sourceId] = (TIER_1_SOURCES as readonly string[]).includes(sourceId);
+		prefs[sourceId] = tier1.includes(sourceId);
 	}
 	return prefs;
 }

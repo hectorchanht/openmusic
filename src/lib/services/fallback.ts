@@ -9,7 +9,7 @@
 // exactly ONE source — keeping the per-source attempts cheap and isolating any source failure.
 
 import { searchAll, ensureTrackDetails } from '$lib/services/catalog';
-import { cjkSearchQuery } from '$lib/services/dedupe';
+import { songQuery, songQueryRetry } from '$lib/services/song-query';
 import {
 	rankAutoCandidates,
 	candidateTier,
@@ -22,6 +22,7 @@ import {
 } from '$lib/services/song-variant';
 import { SOURCES, getEnabledAdapters, onlySource, isAutoResolveEligible, poolPage } from '$lib/sources/registry';
 import { PRIORITY_WINDOW_MS } from '$lib/sources/source-order';
+import { rankSources } from '$lib/sources/source-rank';
 import { priorityRace } from '$lib/services/priority-race';
 import { isDeviceUid } from '$lib/services/device-track';
 import type { SourceId, Track } from '$lib/sources/types';
@@ -31,10 +32,10 @@ import type { SourceId, Track } from '$lib/sources/types';
  * Drops the failed source AND every source in `attempted` (sources already tried for this logical
  * song — CR-03); surfaces `preferred` first when set. Pure — exported for testability.
  *
- * ORDER: `getEnabledAdapters({})` order = source-order.ts PLAYBACK_ORDER (quick-261102-sqn; it
- * absorbed quick-261021-fb2's measured pass-rate ranking). An explicit user
+ * ORDER (conv-753): best measured speed + quality first (source-rank.ts); PLAYBACK_ORDER is only the
+ * starting guess for a source not measured yet. An explicit user
  * `settings.preferredSource`, threaded in as `preferred`, still wins (hoisted first). This function
- * names NO source — change PLAYBACK_ORDER to change the floor.
+ * names NO source.
  *
  * OFF-THE-HOT-PATH EXCLUSION (Plan 27-04, YT-RESILIENCE-01): a source flagged
  * `autoResolveEligible === false` (ytmusic — adversarial + IP-locked upstream, 27-CONTEXT) is NEVER
@@ -53,7 +54,7 @@ export function fallbackOrder(
 	preferred?: SourceId,
 	attempted?: ReadonlySet<SourceId>
 ): SourceId[] {
-	const enabled = getEnabledAdapters({}).map((a) => a.id);
+	const enabled = rankSources(getEnabledAdapters({}).map((a) => a.id));
 	const remaining = enabled.filter(
 		// Plan 27-04: drop the failed source, every already-attempted source, AND every source flagged
 		// off the auto-resolve floor (autoResolveEligible === false → ytmusic) so it can never become a
@@ -61,9 +62,6 @@ export function fallbackOrder(
 		// quick-260926-c69: predicate hoisted to registry.ts isAutoResolveEligible, behaviour identical.
 		(s) => s !== failed && !attempted?.has(s) && isAutoResolveEligible(s)
 	);
-	// quick-261102-sqn (DECISIONS.md §5): no local rank table — getEnabledAdapters already returns
-	// PLAYBACK_ORDER (registry SOURCES is built from it). The fb2 pass-rate ranking (joox/kuwo/kugou
-	// > qq/netease/gdnetease/migu > suyin) IS that table now, shared with every other walk.
 	if (preferred && remaining.includes(preferred)) {
 		return [preferred, ...remaining.filter((s) => s !== preferred)];
 	}
@@ -111,20 +109,18 @@ export async function tryFallback(
 	// listener, handleDefinitiveFailure's retry — is covered by one line. `fallbackOrder` is untouched:
 	// a device uid has no source to order from in the first place.
 	if (isDeviceUid(failed.uid)) return null;
-	const query = `${failed.artist} ${failed.title}`.trim();
-	if (!query) return null;
+	if (!`${failed.artist} ${failed.title}`.trim()) return null;
 	const order = fallbackOrder(failed.source, preferred, attempted);
 	if (order.length === 0) return null;
 	// quick-261020-race1: RACE instead of sequential walk. All sources launch in parallel;
 	// the first to return a playable URL wins. Worst case drops from sum(latencies) to
 	// max(latency) — typically 3s instead of 10s+. The per-source gates (sameSongKey,
 	// isAcceptableSubstitute, rankAcceptable) still ensure authenticity; speed decides ties.
-	// quick-261103-cjk: one full race + exhaustive pass for ONE query string, extracted so
-	// the bilingual-split pass below reuses it verbatim. `attempted` marking is per-pass:
-	// a source genuinely tried under one query string is marked once, and the split pass
-	// re-tries the whole order because a different query is a genuinely different attempt.
-	const runPass = async (q: string): Promise<Track | null> => {
-		const race = await raceSources(order, (src, sig) => walkSource(src, q, failed, sig), signal);
+	// quick-261103-cjk / conv-756: one full race + exhaustive pass, each source asked in the words
+	// its search understands (song-query.ts). `attempted` marking is per-pass: the retry pass asks
+	// a source again because a different query is a genuinely different attempt.
+	const runPass = async (order: SourceId[], ask: (src: SourceId) => string): Promise<Track | null> => {
+		const race = await raceSources(order, (src, sig) => walkSource(src, ask(src), failed, sig), signal);
 		// quick-261102-exh1: only GENUINELY tried sources join the attempted set (see the
 		// doc-block above). A source the race aborted mid-flight or whose search threw was
 		// never really tried — it stays eligible for this call's second pass AND for the
@@ -148,24 +144,20 @@ export async function tryFallback(
 			const v = race.verdicts.get(src);
 			if (v && v !== 'inconclusive') continue;
 			if (sig.aborted) return null;
-			const attempt = await walkSource(src, q, failed, sig);
+			const attempt = await walkSource(src, ask(src), failed, sig);
 			if (attempt.verdict !== 'inconclusive') attempted?.add(src);
 			if (attempt.hit) return attempt.hit.track;
 		}
 		return null;
 	};
-	const hit = await runPass(query);
+	const hit = await runPass(order, (src) => songQuery(src, failed.artist, failed.title));
 	if (hit || signal?.aborted) return hit;
-	// quick-261103-cjk (user report 2026-11-03): a bilingual title ("車匙 - Car Key")
-	// defeats the strict CN search engines under its full spelling (live probe
-	// 2026-11-03: junk or nothing on kuwo / migu / netease; the CJK half alone hits
-	// the original), so a total miss earns ONE more pass with
-	// the CJK-half search string (dedupe.cjkSearchQuery). walkSource's gates still
-	// compare candidates against the FAILED track itself, so the split pool can only
-	// adopt the same song by the same artist — never a stranger's same-title cover.
-	const splitQuery = cjkSearchQuery(failed.artist, failed.title);
-	if (splitQuery && splitQuery !== query) return runPass(splitQuery);
-	return null;
+	// A bilingual title by a Latin-credited artist gets one more pass, its credit put back. The gates
+	// compare every candidate with the FAILED track itself, so neither pass can adopt a stranger's
+	// same-title song.
+	const retry = (src: SourceId) => songQueryRetry(src, failed.artist, failed.title);
+	const again = order.filter((src) => retry(src) !== null);
+	return again.length ? runPass(again, (src) => retry(src)!) : null;
 }
 
 /** One source's race result: the resolved track plus its candidate tier (song-variant). */

@@ -12,6 +12,7 @@ import {
 	type PartialSearchResult
 } from './catalog';
 import { sleep } from '$lib/proxy/http';
+import { __resetSourceRank } from '$lib/sources/source-rank';
 import { SOURCES } from '$lib/sources/registry';
 import { makeUid, type SourceId, type Track } from '$lib/sources/types';
 import { RESOLVE_URL_TTL_S, type ResolveEntry } from '$lib/proxy/resolve-cache';
@@ -88,6 +89,7 @@ afterEach(() => {
 	// Clear the D-04 TTL cache so the fan-out spy tests never observe a stale
 	// cached SearchResult from a prior case (they all reuse the keyword 'x', page 1).
 	__clearSearchCache();
+	__resetSourceRank(); // measured order must not leak between cases
 	// quick-261021-cache1: collectLyricCandidates memoizes by artist|title across calls —
 	// reset it too, or one case's candidates leak into every later case reusing a fixture name.
 	__clearLyricCandidatesCache();
@@ -832,7 +834,7 @@ describe('resolveNameStub — registry-first single-source name resolution (RESO
 	// spelling (live probe, 2026-11-03), so a total miss earns ONE more walk with the
 	// CJK-half search string. searchAll folds keywords to Simplified, so the adapter sees
 	// "陈柏宇 车匙" on the split pass.
-	it('bilingual title: full walk dry → split walk (CJK half) resolves (quick-261103-cjk)', async () => {
+	it('bilingual title: the walk asks a CN source for the CJK half at once (conv-756)', async () => {
 		stubAllEmpty();
 		const cand = mk('joox', 'car', 1, { artist: '陈柏宇', title: '车匙' });
 		const jxSearch = vi
@@ -849,10 +851,7 @@ describe('resolveNameStub — registry-first single-source name resolution (RESO
 
 		expect(out?.uid).toBe('joox:car');
 		expect(out?.audioUrl).toBe('https://cdn/car.flac');
-		// joox is the floor head: searched once per walk — full spelling first, split second.
-		expect(jxSearch).toHaveBeenCalledTimes(2);
-		expect(jxSearch.mock.calls[0][0]).toBe('陈柏宇 车匙 - Car Key');
-		expect(jxSearch.mock.calls[1][0]).toBe('陈柏宇 车匙');
+		expect(jxSearch.mock.calls.map((c) => c[0])).toEqual(['陈柏宇 车匙']);
 	});
 
 	it('returns null when the signal is already aborted (no search issued)', async () => {
@@ -1886,6 +1885,7 @@ describe('lyricWalk → Lyrics.ovh last rung (quick-261206-lovh)', () => {
 		lyricsOvhLrc.mockReset();
 		lyricsOvhLrc.mockResolvedValue(null);
 		__clearSearchCache();
+		__resetSourceRank(); // measured order must not leak between cases
 	});
 	afterEach(() => vi.restoreAllMocks());
 

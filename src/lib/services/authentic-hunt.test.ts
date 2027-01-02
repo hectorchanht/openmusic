@@ -12,6 +12,7 @@ import {
 	__clearSearchCache
 } from './catalog';
 import { DEGRADED_PRIORITY_WINDOW_MS } from './fallback';
+import { __resetSourceRank } from '$lib/sources/source-rank';
 import { SOURCES } from '$lib/sources/registry';
 import { makeUid, type SourceId, type Track } from '$lib/sources/types';
 import type { ResolveEntry } from '$lib/proxy/resolve-cache';
@@ -88,6 +89,7 @@ function hang(source: SourceId) {
 
 afterEach(() => {
 	__clearSearchCache();
+	__resetSourceRank(); // measured order must not leak between cases
 	vi.restoreAllMocks();
 	vi.useRealTimers();
 });

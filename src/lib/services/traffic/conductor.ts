@@ -19,6 +19,8 @@
 //  - FAILOVER LADDER with FULL-JITTER backoff (#6): a failed rung → next rung after
 //    random(0, min(30 s, 1 s × 2^attempt)), parked in a separate DELAYED lane keyed by next-attempt
 //    time, never in the main queue (#9). Failed only once every rung — own + expanded — is spent.
+//  - SAME QUALITY FIRST (conv-757): a rung measured off the wanted tier steps aside for every rung
+//    that is not, so spreading a burst over sources never costs quality while a match remains.
 //  - LANE AGING (#9): a download waiting ≥ AGE_RESERVE_MS may use the playback reserve slot;
 //    ≥ AGE_PROMOTE_MS it is promoted ahead of newer user jobs.
 //  - PRIORITY: 'user' (a tap) runs before 'bulk' (album/pack/heal/repair).
@@ -29,7 +31,8 @@ import type { Ledger } from './ledger';
 
 export type JobState = 'queued' | 'downloading' | 'retrying' | 'done' | 'failed' | 'cancelled';
 export type Priority = 'user' | 'bulk';
-export type AttemptResult = 'saved' | 'failed' | 'no-audio' | 'rate-limited';
+/** 'off-tier' = the file is there but not in the wanted quality; nothing was saved (conv-757). */
+export type AttemptResult = 'saved' | 'failed' | 'no-audio' | 'rate-limited' | 'off-tier';
 export type FinalResult = 'saved' | 'failed' | 'no-audio' | 'cancelled';
 
 /** One candidate: a provider, the version (quality/format label) and an opaque executor payload. */
@@ -37,6 +40,9 @@ export interface Rung<R = unknown> {
 	provider: string;
 	version: string | null;
 	ref: R;
+	/** conv-757: measured off-tier. Set by the executor with its quality rank; taken, best first, only
+	 *  once every other rung is spent, and then saved as it is. */
+	offTier?: number;
 }
 
 export interface Job {
@@ -178,7 +184,14 @@ export function createConductor<Req, R = unknown>(o: ConductorOptions<Req, R>): 
 		changed(); // every terminal transition notifies, whichever path reached it (pump, ladder, cancel)
 	};
 
-	const untried = (it: Internal<Req, R>) => it.rungs.filter((r) => !it.tried.has(rungKey(r)));
+	/** The rungs still worth a try; the off-tier ones only when nothing else is left. */
+	const untried = (it: Internal<Req, R>) => {
+		const left = it.rungs.filter((r) => !it.tried.has(rungKey(r)));
+		const wanted = left.filter((r) => r.offTier === undefined);
+		if (wanted.length || !it.expanded) return wanted;
+		const best = Math.max(...left.map((r) => r.offTier ?? 0));
+		return left.filter((r) => r.offTier === best);
+	};
 
 	const expand = (it: Internal<Req, R>) => {
 		if (it.expanded || it.expanding) return;
@@ -259,6 +272,10 @@ export function createConductor<Req, R = unknown>(o: ConductorOptions<Req, R>): 
 				} else if (res === 'saved') {
 					slot.release({ ok: true });
 					finish(it, 'done', 'saved');
+				} else if (res === 'off-tier') {
+					slot.release({ ok: false, notFound: true }); // it answered; the quality is no fault of its health
+					rung.offTier ??= 0; // whatever the executor measured, this rung waits its turn
+					patch(it, { state: 'queued', progress: null });
 				} else {
 					slot.release(res === 'no-audio' ? { ok: false, notFound: true } : { ok: false });
 					it.tried.add(rungKey(rung));

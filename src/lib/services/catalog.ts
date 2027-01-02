@@ -10,13 +10,15 @@ import type { DefaultQuality } from '$lib/stores/settings.svelte';
 import { sleep } from '$lib/proxy/http';
 import { cached, evictCached, peekCached, putCached, __clearSearchCache } from './ttl-cache';
 import { clearFetchMemo, DEFAULT_TTL_MS, MENU_TTL_MS } from './fetch-cache';
-import { matchKey, cjkSearchQuery } from './dedupe';
+import { matchKey, sameSongStrings } from './dedupe';
+import { songQuery, songQueryRetry } from './song-query';
 import { scoreMatch } from './score-match';
 import { lyricsOvhLrc } from './lyrics-ovh';
-import { lyricsMatchAcceptable, lyricVersionExact } from './song-variant';
+import { isPreviewSuspect, lyricsMatchAcceptable, lyricVersionExact } from './song-variant';
 import { walkSource, playable, DEGRADED_PRIORITY_WINDOW_MS, type FallbackHit } from './fallback';
 import { priorityRace } from './priority-race';
-import { PRIORITY_WINDOW_MS } from '$lib/sources/source-order';
+import { listRank, measured, rankSources } from '$lib/sources/source-rank';
+import { PRIORITY_WINDOW_MS, searchesFullTitle } from '$lib/sources/source-order';
 import { readResolveCache, registerServedResolve } from './resolve-cache-client';
 import { logAction } from '$lib/stores/actionLog.svelte';
 import { isTrackReady } from './track-ready';
@@ -24,7 +26,7 @@ import { isDeviceUid } from '$lib/services/device-track';
 import { foldScriptReady, foldScript } from '$lib/services/zh-convert';
 // 32-D-20: the cached url is filled at ONE tier (lossless), so the read gate and the adoption gate
 // both need the caller's EFFECTIVE tier. Same leaf-store + pure-helper pair sources/qq.ts uses.
-import { effectiveQuality } from '$lib/sources/quality';
+import { effectiveQuality, qualityRank } from '$lib/sources/quality';
 import { settings } from '$lib/stores/settings.svelte';
 
 /**
@@ -103,17 +105,21 @@ export async function searchAll(
 	page = 1,
 	prefs: Partial<Record<SourceId, boolean>> = {},
 	signal?: AbortSignal,
-	onPartial?: (partial: PartialSearchResult) => void
+	onPartial?: (partial: PartialSearchResult) => void,
+	/** conv-756, by-name lookups only: what to ask the sources that cannot search a full bilingual
+	 *  title (dedupe.cjkSearchQuery). Absent = everyone gets `keyword`. */
+	cjkKeyword?: string | null
 ): Promise<SearchResult> {
 	// quick-261102-sdm (DECISIONS.md §2, product call 2026-11-03): every search goes upstream in
 	// SIMPLIFIED — most providers index zhs only (QQ returned [] for "周杰倫 珊瑚海" while
 	// "周杰伦 珊瑚海" hit). One fold, one query, one cache entry: 周杰倫 and 周杰伦 are the same
 	// search. Display script is the names layer's job, never the search's.
 	keyword = await foldScriptReady(keyword);
+	const cjk = cjkKeyword ? await foldScriptReady(cjkKeyword) : null;
 	const enabledKey = getEnabledAdapters(prefs)
 		.map((a) => a.id)
 		.join(',');
-	const key = `${keyword.trim().toLowerCase()}|${enabledKey}|${page}`;
+	const key = `${keyword.trim().toLowerCase()}|${enabledKey}|${page}${cjk ? `|${cjk}` : ''}`;
 
 	// On a MISS, thread onPartial through so partials stream during the cold fetch.
 	// On a HIT, `cached` returns the resolved value WITHOUT invoking the factory, so we
@@ -131,7 +137,7 @@ export async function searchAll(
 		SEARCH_TTL_MS,
 		() => {
 			wasMiss = true;
-			return searchAllUncached(keyword, page, prefs, signal, onPartial);
+			return searchAllUncached(keyword, page, prefs, signal, onPartial, cjk);
 		},
 		(r) => !signal?.aborted && r.perSource.every((s) => s.status === 'ok')
 	);
@@ -174,9 +180,11 @@ async function searchAllUncached(
 	page = 1,
 	prefs: Partial<Record<SourceId, boolean>> = {},
 	signal?: AbortSignal,
-	onPartial?: (partial: PartialSearchResult) => void
+	onPartial?: (partial: PartialSearchResult) => void,
+	cjk: string | null = null
 ): Promise<SearchResult> {
-	const adapters = getEnabledAdapters(prefs);
+	// conv-753: the best-measured source starts first; the stagger is its head start.
+	const adapters = getEnabledAdapters(prefs).toSorted((a, b) => listRank(b.id) - listRank(a.id));
 	const sig = signal ?? new AbortController().signal;
 
 	const acc: SettledSourceResult[] = []; // grows as sources settle
@@ -194,7 +202,8 @@ async function searchAllUncached(
 			sleep(SEARCH_STAGGER_MS * idx)
 				.then(() => {
 					if (sig.aborted) return; // aborted mid-stagger — do NOT launch this adapter
-					return a.search(keyword, page, sig).then((tracks) => {
+					const q = cjk && !searchesFullTitle(a.id) ? cjk : keyword;
+					return measured(a.id, 'search', sig, () => a.search(q, page, sig)).then((tracks) => {
 						acc.push({ source: a.id, status: 'ok', tracks });
 					});
 				})
@@ -302,14 +311,12 @@ export async function resolveNameStub(
 	const query = `${artist} ${title}`.trim();
 	if (!query) return null;
 	const sig = signal ?? new AbortController().signal;
-	// PLAYBACK_ORDER inherited from the registry (quick-261102-sqn) — no source named here.
+	// conv-753: best measured source first (source-rank.ts) — no source named here.
 	// Plan 27-04 (YT-RESILIENCE-01): exclude sources flagged off the auto-resolve floor
 	// (autoResolveEligible === false → ytmusic) so an Up-Next name stub NEVER auto-resolves to a
 	// searchable-but-off-the-hot-path source. Registry-flag-driven — no source named here either.
 	// quick-260926-c69: predicate hoisted to registry.ts isAutoResolveEligible, behaviour identical.
-	const eligible = getEnabledAdapters({})
-		.map((a) => a.id)
-		.filter((id) => isAutoResolveEligible(id));
+	const eligible = rankSources(getEnabledAdapters({}).map((a) => a.id)).filter((id) => isAutoResolveEligible(id));
 	// 31-D-06(c): the edge entry remembers which sources came up DRY for this song. Searching a
 	// known-dry source is a wasted call, and skipping it is the entire point of caching the
 	// availability hint. Applied ONLY when at least one source survives — an all-dry (or stale)
@@ -355,13 +362,13 @@ export async function resolveNameStub(
 		evictCached(memoKey);
 	}
 	const startedAt = Date.now();
-	const walkAll = async (q: string): Promise<Track | null> => {
+	const walkAll = async (order: SourceId[], ask: (src: SourceId) => string): Promise<Track | null> => {
 		let inconclusive = false;
 		let hunted = false;
 		const { winner, complete } = await priorityRace<SourceId, FallbackHit>({
 			order,
 			run: async (src, s) => {
-				const attempt = await walkSource(src, q, want, s);
+				const attempt = await walkSource(src, ask(src), want, s);
 				if (attempt.verdict === 'inconclusive') inconclusive = true;
 				// conv-452 AUTHENTIC HUNT: a Live/DJ/short variant is held as a degraded hit while every
 				// source not asked yet gets one bounded parallel chance at the authentic cut: never a
@@ -388,19 +395,14 @@ export async function resolveNameStub(
 		}
 		return track;
 	};
-	const hit = await walkAll(query);
+	const hit = await walkAll(order, (src) => songQuery(src, artist, title));
 	if (hit || sig.aborted) return hit;
-	// quick-261103-cjk (user report 2026-11-03): a bilingual title ("車匙 - Car Key")
-	// defeats the strict CN search engines under its full spelling (live probe
-	// 2026-11-03: junk or nothing on kuwo / migu / netease; the CJK half alone hits
-	// the original), so a total miss earns ONE more walk with
-	// the CJK-half search string (dedupe.cjkSearchQuery — CJK artist kept, Latin artist
-	// dropped). `want` is unchanged: the walker's gates still compare every candidate
-	// against the ORIGINAL stub, so the split pool can only adopt a row that is the
-	// same song by the same artist — never a stranger's same-title cover.
-	const splitQuery = cjkSearchQuery(artist, title);
-	if (splitQuery && splitQuery !== query) return walkAll(splitQuery);
-	return null;
+	// conv-756: a bilingual title by a Latin-credited artist earns one more walk with the credit put
+	// back (song-query.ts). `want` is unchanged, so the gates still compare every candidate against
+	// the ORIGINAL stub: never a stranger's same-title cover.
+	const retry = (src: SourceId) => songQueryRetry(src, artist, title);
+	const again = order.filter((src) => retry(src) !== null);
+	return again.length ? walkAll(again, (src) => retry(src)!) : null;
 }
 
 /**
@@ -436,7 +438,7 @@ async function resolveFromCachedMid(
 		detailsLoaded: false
 	};
 	try {
-		const resolved = await SOURCES['qq'].resolve(derived, sig, quality);
+		const resolved = await measured('qq', 'resolve', sig, () => SOURCES['qq'].resolve(derived, sig, quality), answerQuality);
 		if (sig.aborted || !resolved.audioUrl) return null;
 		registerServedResolve(resolved.audioUrl, track.artist, track.title);
 		return resolved;
@@ -483,6 +485,13 @@ export async function ensureTrackDetails(
 		resolved.resolvedAt = Date.now();
 	}
 	return resolved;
+}
+
+/** conv-753: how good one resolve's answer was, 0…1. A preview is barely an answer. */
+function answerQuality(t: Track): number {
+	if (!t.audioUrl) return 0;
+	if (isPreviewSuspect(t)) return 0.2;
+	return 0.6 + (0.4 * qualityRank(`${t.qualityLabel ?? ''} ${t.quality ?? ''}`)) / 3;
 }
 
 async function resolveTrackDetails(
@@ -655,7 +664,13 @@ async function resolveTrackDetails(
 	// quick-261201-ytfp: snapshot the marker BEFORE the dispatch — an adapter may mutate `track` in
 	// place (ytmusic does), so "did THIS call defer the lyrics?" must compare against the entry state.
 	const markedOnEntry = Boolean(track.lrcUnresolved);
-	const resolved = fromMid ?? (await SOURCES[track.source].resolve(track, sig, tier, opts));
+	const resolved = fromMid ?? (await measured(
+		track.source,
+		'resolve',
+		sig,
+		() => SOURCES[track.source].resolve(track, sig, tier, opts),
+		answerQuality
+	));
 	// quick-261201-ytfp: the adapter honoured opts.deferLyrics and returned WITHOUT its lyrics hop.
 	// The serial crossSourceLyric below must not run on this critical path either — it is a searchAll
 	// plus a candidate resolve, seconds on a cold PoP, and the caller's backfillLyrics re-resolve
@@ -717,8 +732,6 @@ async function lyricWalk(
 ): Promise<string | null> {
 	try {
 		if (!artist && !title) return null;
-		const query = `${artist} ${title}`.trim();
-		const wantKey = matchKey(artist, title);
 		const q = { artist, title };
 		// PLAYBACK_ORDER inherited from the registry (quick-261102-sqn) — one lyric-capable source per step.
 		// conv-669: the same head-start race as the name walk, so a stalled source cannot hold up a
@@ -728,7 +741,7 @@ async function lyricWalk(
 				.map((a) => a.id)
 				.filter((src) => src !== skipSource && !LYRICLESS_SOURCES.has(src)),
 			run: async (src, sig) => {
-				const lrc = await lyricFromSource(src, query, wantKey, q, sig, false, durationSec);
+				const lrc = await lyricFromSource(src, songQuery(src, artist, title), q, sig, false, durationSec);
 				return lrc ? { value: lrc } : null;
 			},
 			staggerMs: WALK_HEAD_START_MS,
@@ -754,7 +767,6 @@ async function lyricWalk(
 async function lyricFromSource(
 	src: SourceId,
 	query: string,
-	wantKey: string,
 	q: { artist: string; title: string },
 	signal: AbortSignal,
 	// quick-261014-lyrnotitle: when true, identity is TITLE-ONLY — the candidate's artist is
@@ -772,8 +784,8 @@ async function lyricFromSource(
 		const best = sr.interleaved
 			.filter((c) =>
 				titleOnly
-					? matchKey('', c.title || '') === wantKey
-					: matchKey(c.artist || '', c.title || '') === wantKey
+					? matchKey('', c.title || '') === matchKey('', q.title)
+					: sameSongStrings(c.artist || '', c.title || '', q.artist, q.title)
 			)
 			// 2026-12-24 lyric match gate: matchKey strips (Clean)/(Live)/(Remix) — version class
 			// and duration must ALSO agree before adopting another recording's words/timing.
@@ -917,14 +929,12 @@ export async function collectLyricCandidates(
 			passArtist: string,
 			titleOnly: boolean
 		): Promise<LyricCandidate[]> => {
-			const query = `${passArtist} ${title}`.trim();
-			const wantKey = titleOnly ? matchKey('', title) : matchKey(passArtist, title);
 			const q = { artist: passArtist, title };
 			// Per-source never-throw, mirroring collectCoverCandidates' `safe()`: one source
 			// throwing or timing out still yields the others' candidates.
 			const safe = async (src: SourceId): Promise<LyricCandidate | null> => {
 				try {
-					const lrc = await lyricFromSource(src, query, wantKey, q, signal, titleOnly, 0, false);
+					const lrc = await lyricFromSource(src, songQuery(src, passArtist, title), q, signal, titleOnly, 0, false);
 					return lrc ? { source: src, lrc } : null;
 				} catch {
 					return null;
